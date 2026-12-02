@@ -269,3 +269,81 @@
   background: color-mix(in srgb, var(--text-secondary), transparent 85%);
   border-color: color-mix(in srgb, var(--text-secondary), transparent 70%);
 }
+
+/* ── Remarks Manager: Employee Status Group Sections (Kanban + List) ── */
+.remark-status-group {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 24px;
+}
+
+.remark-status-group:last-child {
+  margin-bottom: 0;
+}
+
+/* Avoid compounding margin-bottom with .task-list-view's flex gap */
+.task-list-view > .remark-status-group,
+.remark-status-body > .list-hub-group:last-child {
+  margin-bottom: 0;
+}
+
+.remark-status-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 6px 8px;
+  margin-bottom: 12px;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--text-color);
+  transition: background-color 0.2s ease;
+}
+
+.remark-status-header:hover {
+  background: var(--halo-bg);
+}
+
+.remark-status-header-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.remark-status-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+}
+
+.remark-status-meta {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.remark-status-divider {
+  flex: 1;
+  height: 1px;
+  background: color-mix(in srgb, var(--border-color), transparent 35%);
+}
+
+.remark-status-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.remark-status-group--dimmed .remark-status-body {
+  opacity: 0.72;
+}
+
+@media screen and (max-width: 768px) {
+  .remark-status-header {
+    min-height: 44px;
+  }
+}

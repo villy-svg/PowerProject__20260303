@@ -12,8 +12,14 @@
  *   be placed here — they belong on Charging Hubs -> Escalations Task Board.
  */
 import { REMARK_GRADE_MAP } from './remarksMapping';
+import {
+  getStatusBadgeClass,
+  getStatusDefinition,
+} from '../../services/employees/employeeStatusService';
 
 export const REMARKS_VERTICAL_ID = 'employee_tasks';
+
+export const UNASSIGNED_STATUS_KEY = 'Unassigned';
 
 // Left → right order. `id` is the stored priority value.
 export const REMARK_COLUMNS = [
@@ -62,28 +68,99 @@ export const getRemarkEmployeeName = (task, statusMap = {}) => {
 };
 
 /**
- * Builds ordered employee groups: active first, unassigned, then inactive.
- * Within each section, employees are ordered by highest remark grade counts
+ * Computes the logical sort rank for an employee status section on Remarks Manager.
+ * Order:
+ *   Tier 0: Active (always on top)
+ *   Tier 1: Default-visible statuses that allow login (e.g. On Hold, Notice Period)
+ *   Tier 2: Default-visible statuses without login (e.g. Pre-Joining)
+ *   Tier 3: Non-default-visible / exited statuses (e.g. Inactive)
+ *   Tier 4: Unassigned remarks (always last)
+ * Ties within a tier break by `sort_order` ascending, then label A→Z.
+ */
+export const getRemarkStatusSortRank = (statusKey, statusDef = null) => {
+  if (!statusKey || statusKey === UNASSIGNED_STATUS_KEY) {
+    return { tier: 4, sortOrder: 9999, label: UNASSIGNED_STATUS_KEY };
+  }
+  const def = statusDef || getStatusDefinition(statusKey);
+  const label = def?.label || statusKey;
+  if (String(statusKey).toLowerCase() === 'active') {
+    return { tier: 0, sortOrder: 0, label };
+  }
+  const sortOrder = typeof def?.sort_order === 'number' ? def.sort_order : 500;
+  if (def?.is_default_visible && def?.allows_login) {
+    return { tier: 1, sortOrder, label };
+  }
+  if (def?.is_default_visible) {
+    return { tier: 2, sortOrder, label };
+  }
+  return { tier: 3, sortOrder, label };
+};
+
+const compareStatusRanks = (rankA, rankB) => {
+  if (rankA.tier !== rankB.tier) return rankA.tier - rankB.tier;
+  if (rankA.sortOrder !== rankB.sortOrder) return rankA.sortOrder - rankB.sortOrder;
+  return rankA.label.localeCompare(rankB.label);
+};
+
+/**
+ * Resolves the canonical status code and definition for an employee map entry.
+ * Unknown employees (not yet loaded in statusMap) default to 'Active' so rows
+ * do not flash as Inactive before employee statuses resolve.
+ */
+const resolveEmployeeStatusMeta = (info, isUnassigned) => {
+  if (isUnassigned) {
+    return {
+      status: UNASSIGNED_STATUS_KEY,
+      statusLabel: UNASSIGNED_STATUS_KEY,
+      statusDef: null,
+      isActive: false,
+      isDefaultVisible: false,
+    };
+  }
+  if (!info) {
+    const activeDef = getStatusDefinition('Active');
+    return {
+      status: 'Active',
+      statusLabel: activeDef.label,
+      statusDef: activeDef,
+      isActive: true,
+      isDefaultVisible: Boolean(activeDef.is_default_visible),
+    };
+  }
+  const status = info.status || (info.isActive === false ? 'Inactive' : 'Active');
+  const statusDef = info.statusDef || getStatusDefinition(status);
+  return {
+    status: statusDef.code || status,
+    statusLabel: statusDef.label || status,
+    statusDef,
+    isActive: String(status).toLowerCase() === 'active',
+    isDefaultVisible: Boolean(statusDef.is_default_visible),
+  };
+};
+
+/**
+ * Builds ordered employee groups: Active first, then On Hold, Pre-Joining,
+ * other statuses in logical order, Inactive, and Unassigned last.
+ * Within each status, employees are ordered by highest remark grade counts
  * (Special Conditions → Level 2 → Level 1 → Level 0), then A→Z.
  * @param {Array} tasks - Filtered remarks/tasks
- * @param {Object} statusMap - Map of { [employeeId]: { name, isActive } }
+ * @param {Object} statusMap - Map of { [employeeId]: { name, status, isActive, statusDef } }
  * @param {Object} options - { activeNamedOnly: boolean }
- * @returns {Array<{key:string,label:string,isActive:boolean,isUnassigned:boolean,tasks:Array,gradeCounts:Array}>}
+ * @returns {Array<{key:string,label:string,status:string,statusLabel:string,statusDef:Object|null,isActive:boolean,isDefaultVisible:boolean,isUnassigned:boolean,tasks:Array,gradeCounts:Array}>}
  */
 export const groupRemarksByEmployee = (tasks = [], statusMap = {}, options = {}) => {
   const { activeNamedOnly = false } = options;
   const groups = new Map();
-  tasks.forEach((t) => {
+  (tasks || []).forEach((t) => {
     const key = getRemarkEmployeeId(t) || 'unassigned';
     if (!groups.has(key)) {
       const info = statusMap[key];
       const isUnassigned = key === 'unassigned';
-      // Unknown status (not yet loaded) is treated as active unless it is unassigned.
-      const isActive = isUnassigned ? false : (info ? info.isActive : true);
+      const meta = resolveEmployeeStatusMeta(info, isUnassigned);
       groups.set(key, {
         key,
         label: getRemarkEmployeeName(t, statusMap),
-        isActive,
+        ...meta,
         isUnassigned,
         tasks: [],
       });
@@ -106,8 +183,11 @@ export const groupRemarksByEmployee = (tasks = [], statusMap = {}, options = {})
     })
     .filter((g) => g.tasks.length > 0)
     .sort((a, b) => {
-      if (a.isActive !== b.isActive) return a.isActive ? -1 : 1;
-      if (a.isUnassigned !== b.isUnassigned) return a.isUnassigned ? 1 : -1;
+      const rankDiff = compareStatusRanks(
+        getRemarkStatusSortRank(a.status, a.statusDef),
+        getRemarkStatusSortRank(b.status, b.statusDef)
+      );
+      if (rankDiff !== 0) return rankDiff;
 
       // Order by highest remark severity count first:
       // Urgent (Special Conditions) → High (Level 2) → Medium (Level 1) → Low (Level 0)
@@ -123,4 +203,50 @@ export const groupRemarksByEmployee = (tasks = [], statusMap = {}, options = {})
     return sorted.filter((g) => g.isActive && !g.isUnassigned);
   }
   return sorted;
+};
+
+/**
+ * Groups remarks into ordered employee-status sections (Active on top, then
+ * On Hold, Pre-Joining, other statuses, Inactive, Unassigned).
+ * Only non-empty status sections are returned.
+ * @param {Array} tasks - Filtered remarks/tasks
+ * @param {Object} statusMap - Map of { [employeeId]: { name, status, isActive, statusDef } }
+ * @returns {Array<{statusKey:string,label:string,badgeClass:string,isActive:boolean,isDefaultVisible:boolean,isUnassigned:boolean,employees:Array,totalRemarks:number}>}
+ */
+export const groupRemarksByEmployeeStatus = (tasks = [], statusMap = {}) => {
+  const employeeGroups = groupRemarksByEmployee(tasks, statusMap);
+  const sections = new Map();
+
+  employeeGroups.forEach((empGroup) => {
+    const statusKey = empGroup.status;
+    if (!sections.has(statusKey)) {
+      const badgeClass = empGroup.isUnassigned
+        ? 'badge-base'
+        : getStatusBadgeClass(
+            statusKey,
+            empGroup.statusDef ? { [statusKey]: empGroup.statusDef } : undefined
+          );
+      sections.set(statusKey, {
+        statusKey,
+        label: empGroup.statusLabel,
+        statusDef: empGroup.statusDef,
+        badgeClass,
+        isActive: empGroup.isActive,
+        isDefaultVisible: empGroup.isDefaultVisible,
+        isUnassigned: empGroup.isUnassigned,
+        employees: [],
+        totalRemarks: 0,
+      });
+    }
+    const section = sections.get(statusKey);
+    section.employees.push(empGroup);
+    section.totalRemarks += empGroup.tasks.length;
+  });
+
+  return [...sections.values()].sort((a, b) =>
+    compareStatusRanks(
+      getRemarkStatusSortRank(a.statusKey, a.statusDef),
+      getRemarkStatusSortRank(b.statusKey, b.statusDef)
+    )
+  );
 };

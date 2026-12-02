@@ -1,8 +1,9 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useCallback } from 'react';
 import { hierarchyUtils } from '../../utils/hierarchyUtils';
 import { taskUtils } from '../../utils/taskUtils';
-import { groupRemarksByEmployee, getRemarkGradeCounts } from '../../verticals/Employees/remarksBoard';
+import { groupRemarksByEmployeeStatus, getRemarkGradeCounts } from '../../verticals/Employees/remarksBoard';
 import ListViewRow from './ListViewRow';
+import RemarkStatusSection from './RemarkStatusSection';
 import './TaskListView.css';
 
 const TaskListView = ({
@@ -41,9 +42,17 @@ const TaskListView = ({
   employeeStatusMap = {},
   allTasks,          // Full unfiltered task list for parent lookups in hub resolution
 }) => {
-  const [expandedIds, setExpandedIds] = React.useState(new Set(['ALL'])); // Default expand all or empty? 
+  const [expandedIds, setExpandedIds] = useState(new Set(['ALL'])); // Default expand all or empty? 
   // Actually, user wants "dropdown kind of a nesting", let's default to expanded so they see the hierarchy first, or collapsed? 
   // Conventionally, project boards start expanded but let's just use an empty set and they can expand.
+  const [collapsedStatuses, setCollapsedStatuses] = useState({});
+
+  const toggleStatusSection = useCallback((statusKey) => {
+    setCollapsedStatuses((prev) => ({
+      ...prev,
+      [statusKey]: !prev[statusKey],
+    }));
+  }, []);
 
   // Pre-index tasks once per tasks-array change for O(1) ancestor lookups during render
   const allTasksMap = useMemo(
@@ -243,28 +252,25 @@ const TaskListView = ({
     <div className="task-list-view">
       {groupByEmployee ? (
         /* ── Employee-Grouped Mode (Remarks Manager) ──────────────────────
-           Active employees first, inactive employees below a divider,
-           grouped inside by Remark Grade stages. */
-        (() => {
-          const groups = groupRemarksByEmployee(tasks, employeeStatusMap);
-          const firstInactiveIdx = groups.findIndex(g => !g.isActive && !g.isUnassigned);
-          return groups.map((group, idx) => (
-            <React.Fragment key={group.key}>
-              {idx === firstInactiveIdx && (
-                <header className="list-hub-header">
-                  <h3 className="list-hub-title">Inactive Employees</h3>
-                </header>
-              )}
-              {renderListGroupSection({
+           Grouped by employee status (Active on top, then On Hold, Pre-Joining,
+           Inactive, Unassigned), with each employee's remarks grouped by grade. */
+        groupRemarksByEmployeeStatus(tasks, employeeStatusMap).map((statusGroup) => (
+          <RemarkStatusSection
+            key={statusGroup.statusKey}
+            statusGroup={statusGroup}
+            isCollapsed={!!collapsedStatuses[statusGroup.statusKey]}
+            onToggle={() => toggleStatusSection(statusGroup.statusKey)}
+          >
+            {statusGroup.employees.map((group) =>
+              renderListGroupSection({
                 groupKey: group.key,
-                title: `${group.label}${!group.isActive && !group.isUnassigned ? ' (Inactive)' : ''}`,
+                title: group.label,
                 groupTasks: group.tasks,
                 badgeCounts: group.gradeCounts,
-                isInactive: !group.isActive,
-              })}
-            </React.Fragment>
-          ));
-        })()
+              })
+            )}
+          </RemarkStatusSection>
+        ))
       ) : groupByHubs ? (
         /* ── Hub-Grouped Mode ────────────────────────────────────────────
            Hub Header → Stage Header → Tasks (3-level hierarchy) */

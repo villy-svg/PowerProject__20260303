@@ -107,7 +107,7 @@ const EmployeeListRow = ({
           )}
           {/* Temporary compliance badge: profile picture not yet uploaded */}
           {!emp.avatar_url && (
-            <span className="badge-base badge-danger u-text-xs" title="Profile picture not uploaded">PRO NA</span>
+            <span className="badge-base badge-warning u-text-xs" title="Profile picture not uploaded">PRO NA</span>
           )}
           {emp.attendance_exempt && (
             <span className="badge-base badge-info u-text-xs" title="Excluded from daily Unmarked Attendance manager tasks">ATT EXEMPT</span>

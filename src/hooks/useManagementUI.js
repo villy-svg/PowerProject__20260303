@@ -79,7 +79,8 @@ export const useManagementUI = ({
   }, []);
 
   // ─── 4. Specialized State ──────────────────────────────────────────────
-  const [showInactive, setShowInactive] = useState(true);
+  // Hide inactive records by default so management boards open on active items
+  const [showInactive, setShowInactive] = useState(false);
   const [expandedId, setExpandedId] = useState(null);
   const [isTrayVisible, setIsTrayVisible] = useState(true);
 

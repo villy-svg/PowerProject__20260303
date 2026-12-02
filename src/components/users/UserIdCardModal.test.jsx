@@ -91,8 +91,11 @@ describe('UserIdCardModal', () => {
     expect(dialog.textContent).toContain('Scan to verify employee details');
     expect(dialog.querySelector('.id-card-status--success')).not.toBeNull();
     expect(dialog.querySelector('.id-card-qr-frame svg')).not.toBeNull();
-    // Shows PRO NA badge when avatarUrl is empty
-    expect(dialog.textContent).toContain('PRO NA');
+    // Shows orange (warning) PRO NA badge when avatarUrl is empty
+    const proNaBadge = dialog.querySelector('.badge-warning');
+    expect(proNaBadge).not.toBeNull();
+    expect(proNaBadge.textContent.trim()).toBe('PRO NA');
+    expect(dialog.querySelector('.badge-danger')).toBeNull();
     expect(dialog.textContent).toContain('Upload Picture');
   });
 

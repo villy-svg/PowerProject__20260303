@@ -172,7 +172,7 @@ const ProfilePhotoPicker = ({
           <div className="profile-photo-picker__heading-row">
             <span className="profile-photo-picker__label">Profile Picture</span>
             {!currentAvatarUrl && !previewUrl && (
-              <span className="badge-base badge-danger u-text-xs">PRO NA</span>
+              <span className="badge-base badge-warning u-text-xs">PRO NA</span>
             )}
             {isPendingApproval && (
               <span className="ui-badge warning">⏳ Pending Approval</span>

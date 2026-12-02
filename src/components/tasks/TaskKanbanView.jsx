@@ -14,7 +14,8 @@ import { useLayoutShell } from '../../app/shells/useLayoutShell';
 import { taskUtils } from '../../utils/taskUtils';
 import { isEmployeeApprovalTask } from '../../services/employees/employeeRequestService';
 import { isAttendanceClosureTask } from '../../services/employees/unmarkedAttendanceTaskService';
-import { groupRemarksByEmployee, getRemarkGradeCounts } from '../../verticals/Employees/remarksBoard';
+import { groupRemarksByEmployeeStatus, getRemarkGradeCounts } from '../../verticals/Employees/remarksBoard';
+import RemarkStatusSection from './RemarkStatusSection';
 import './TaskKanbanView.css';
 
 /**
@@ -235,6 +236,14 @@ const TaskKanbanView = ({
   const [activeStageId, setActiveStageId] = useState(stageList.some(s => s.id === 'BACKLOG') ? 'BACKLOG' : stageList[0]?.id);
   const [expandedParents, setExpandedParents] = useState({});
   const [expandedEmployees, setExpandedEmployees] = useState({});
+  const [collapsedStatuses, setCollapsedStatuses] = useState({});
+
+  const toggleStatusSection = useCallback((statusKey) => {
+    setCollapsedStatuses((prev) => ({
+      ...prev,
+      [statusKey]: !prev[statusKey],
+    }));
+  }, []);
 
   const toggleEmployeeRow = useCallback((empKey) => {
     setExpandedEmployees(prev => ({
@@ -480,16 +489,25 @@ const TaskKanbanView = ({
 
       {groupByEmployee ? (
         /* ── Employee-Grouped Mode (Remarks Manager) ──────────────────────
-           By default ONLY shows active employees who have remarks, rendered
-           as collapsible rows with colored remark grade tags. */
-        groupRemarksByEmployee(filteredTasks, employeeStatusMap, { activeNamedOnly: true }).map((group) =>
-          renderCollapsibleSection({
-            rowKey: group.key,
-            title: group.label,
-            rowTasks: group.tasks,
-            badgeCounts: group.gradeCounts,
-          })
-        )
+           Grouped by employee status (Active on top, then On Hold, Pre-Joining,
+           Inactive, Unassigned), with collapsible employee rows inside each section. */
+        groupRemarksByEmployeeStatus(filteredTasks, employeeStatusMap).map((statusGroup) => (
+          <RemarkStatusSection
+            key={statusGroup.statusKey}
+            statusGroup={statusGroup}
+            isCollapsed={!!collapsedStatuses[statusGroup.statusKey]}
+            onToggle={() => toggleStatusSection(statusGroup.statusKey)}
+          >
+            {statusGroup.employees.map((group) =>
+              renderCollapsibleSection({
+                rowKey: group.key,
+                title: group.label,
+                rowTasks: group.tasks,
+                badgeCounts: group.gradeCounts,
+              })
+            )}
+          </RemarkStatusSection>
+        ))
       ) : groupByHubs ? (
         /* ── Hub-Grouped Mode ─────────────────────────────────────────────
            One collapsible kanban-hub-section per unique hub, with colored

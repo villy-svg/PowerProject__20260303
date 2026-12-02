@@ -400,10 +400,11 @@ input[type="checkbox"].halo-checkbox:disabled {
   opacity: 1;
 }
 
+/* Uses --status-warning (amber/orange) so warning badges match the unified 4-color palette */
 .badge-warning {
-  color: var(--priority-medium);
-  background: color-mix(in srgb, var(--priority-medium), transparent 90%);
-  border-color: color-mix(in srgb, var(--priority-medium), transparent 80%);
+  color: var(--status-warning);
+  background: color-mix(in srgb, var(--status-warning), transparent 85%);
+  border-color: color-mix(in srgb, var(--status-warning), transparent 70%);
   opacity: 1;
 }
 

@@ -213,7 +213,7 @@ const UserIdCardModal = ({ user, onClose, initialData = null, onPhotoRequestSubm
                 <span className="role-badge">{cardData.roleCode}</span>
               )}
               {!cardData.avatarUrl && (
-                <span className="badge-base badge-danger u-text-xs" title="Profile picture not uploaded">
+                <span className="badge-base badge-warning u-text-xs" title="Profile picture not uploaded">
                   PRO NA
                 </span>
               )}
