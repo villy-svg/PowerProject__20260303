@@ -63,6 +63,11 @@
   box-shadow: 0 0 12px var(--halo-glow);
 }
 
+.bulk-update-modal__date-chip--disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
 .bulk-update-modal__date-weekday {
   font-size: 0.65rem;
   font-weight: 700;

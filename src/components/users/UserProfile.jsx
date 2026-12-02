@@ -79,13 +79,20 @@ const UserProfile = ({
     return 'Update App';
   };
 
+  const closeMenuTimerRef = useRef(null);
+
   const closeMenu = () => {
     setIsOpen(false);
-    setTimeout(() => {
+    if (closeMenuTimerRef.current) clearTimeout(closeMenuTimerRef.current);
+    closeMenuTimerRef.current = setTimeout(() => {
       setMenuView('main');
       setSearchQuery('');
     }, 200);
   };
+
+  useEffect(() => () => {
+    if (closeMenuTimerRef.current) clearTimeout(closeMenuTimerRef.current);
+  }, []);
 
   const closeIdCardModal = useCallback(() => {
     setShowIdCardModal(false);
@@ -106,28 +113,34 @@ const UserProfile = ({
   }, []);
 
   useEffect(() => {
-    if (!user?.employeeId) return;
+    // Only query pending bank task when menu is open and the bank request modal is closed
+    if (!user?.employeeId || !isOpen || showBankChangeModal) return;
+    let cancelled = false;
 
     const checkPendingBankTask = async () => {
       try {
         const { data, error } = await supabase
           .from('tasks')
-          .select('id, stage_id')
-          .ilike('description', '%"type":"BANK_UPDATE"%')
-          .ilike('description', `%"employeeId":"${user.employeeId}"%`);
-          
+          .select('id')
+          .not('stage_id', 'in', '(COMPLETED,DEPRIORITIZED)')
+          .ilike('description', '%BANK_UPDATE%')
+          .ilike('description', `%${user.employeeId}%`)
+          .limit(1);
+
         if (error) throw error;
-        const hasOpen = (data || []).some(
-          t => t.stage_id && !['COMPLETED', 'DEPRIORITIZED'].includes(t.stage_id)
-        );
-        setIsBankUpdatePending(hasOpen);
+        if (!cancelled) {
+          setIsBankUpdatePending(Array.isArray(data) && data.length > 0);
+        }
       } catch (err) {
-        console.error("Error checking pending bank task:", err);
+        if (!cancelled) {
+          console.error("Error checking pending bank task:", err);
+        }
       }
     };
-    
+
     checkPendingBankTask();
-  }, [user?.employeeId, user?.name, showBankChangeModal, isOpen, tasks]);
+    return () => { cancelled = true; };
+  }, [user?.employeeId, showBankChangeModal, isOpen]);
 
   useEffect(() => {
     if (window.innerWidth <= 768) {
@@ -429,6 +442,7 @@ const UserProfile = ({
         <UserIdCardModal
           user={user}
           onClose={closeIdCardModal}
+          onPhotoRequestSubmitted={() => { if (fetchTasks) fetchTasks(false); }}
         />
       )}
 

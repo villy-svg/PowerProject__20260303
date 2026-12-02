@@ -9,7 +9,11 @@
  *   - Format: Human-readable WhatsApp/Slack-ready list, optionally grouped by Hub.
  */
 
-import { shiftDateString } from './attendanceDateUtils';
+import {
+  shiftDateString,
+  getEmployeeJoiningDate,
+  isBeforeJoiningDate,
+} from './attendanceDateUtils';
 
 export const UNMARKED_COPY_MIN_AGE_DAYS = 2;
 
@@ -46,6 +50,9 @@ export function getUnmarkedEmployeesForDate(employees = [], dateStr, getCellData
   }
   return employees.filter((emp) => {
     if (!emp?.id) return false;
+    // Exclude dates strictly before the employee's joining date
+    const joiningDate = getEmployeeJoiningDate(emp);
+    if (isBeforeJoiningDate(dateStr, joiningDate)) return false;
     const record = getCellData(emp.id, dateStr);
     return isCellUnmarked(record);
   });

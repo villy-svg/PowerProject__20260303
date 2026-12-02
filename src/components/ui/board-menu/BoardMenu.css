@@ -253,9 +253,35 @@
 }
 
 .data-ops-trigger[aria-expanded="true"],
-.data-ops-trigger.is-open,
-.data-ops-trigger.has-active {
-  background: color-mix(in srgb, var(--brand-mint), transparent 88%);
+.data-ops-trigger.is-open {
+  background: color-mix(in srgb, var(--text-color), transparent 92%);
+  border-color: transparent;
+  color: var(--text-color);
+}
+
+.actions-dropdown-container .data-ops-trigger.data-ops-trigger--compact {
+  min-width: var(--menu-control-height, 36px);
+  padding: 0 11px;
+  gap: 6px;
+  opacity: 0.85;
+}
+
+.actions-dropdown-container .data-ops-trigger.data-ops-trigger--compact:hover,
+.actions-dropdown-container .data-ops-trigger.data-ops-trigger--compact.is-open {
+  opacity: 1;
+}
+
+/* Active filter state: keep the same clean bordered surface as sibling buttons, accent icon & count in brand green */
+.actions-dropdown-container .data-ops-trigger.data-ops-trigger--compact.has-active {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--brand-green), transparent 55%);
+  color: var(--brand-green);
+  opacity: 1;
+}
+
+.actions-dropdown-container .data-ops-trigger.data-ops-trigger--compact.has-active:hover,
+.actions-dropdown-container .data-ops-trigger.data-ops-trigger--compact.has-active.is-open {
+  background: color-mix(in srgb, var(--brand-mint), transparent 90%);
   border-color: transparent;
   color: var(--brand-mint);
 }
@@ -264,22 +290,12 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  opacity: 0.8;
 }
 
-.data-ops-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--brand-mint), transparent 80%);
-  color: var(--brand-mint);
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.65rem;
-  font-weight: 800;
+.data-ops-count {
+  font-family: var(--font-main);
+  font-size: var(--menu-control-font-size, 0.75rem);
+  font-weight: 700;
   line-height: 1;
 }
 
@@ -504,10 +520,17 @@
     display: flex;
     justify-content: space-between;
     width: 100%;
-    height: 42px;
-    min-height: 42px;
+    height: 44px;
+    min-height: 44px;
     padding: 0 14px;
     box-sizing: border-box;
+  }
+
+  .actions-dropdown-container .data-ops-trigger.data-ops-trigger--compact {
+    width: auto;
+    min-width: 44px;
+    justify-content: center;
+    padding: 0 12px;
   }
 
   /* Scoped under .actions-dropdown-container to override DropdownSystem.css (position: absolute) on mobile/tablet
@@ -534,8 +557,8 @@
   .board-view-toggle,
   .view-mode-toggle {
     width: 100%;
-    height: 42px;
-    min-height: 42px;
+    height: 44px;
+    min-height: 44px;
     display: flex;
     gap: 4px;
   }
@@ -543,8 +566,8 @@
   .board-view-toggle__btn,
   .view-mode-toggle .view-toggle-btn {
     flex: 1;
-    height: 34px;
-    min-height: 34px;
+    height: 36px;
+    min-height: 36px;
     padding: 0 8px;
     text-align: center;
   }
@@ -559,8 +582,8 @@
   .board-filter-group .board-filter-pill,
   .header-filter-group .toggle-depri-btn {
     flex: 1;
-    height: 42px;
-    min-height: 42px;
+    height: 44px;
+    min-height: 44px;
     padding: 0 8px;
     text-align: center;
   }

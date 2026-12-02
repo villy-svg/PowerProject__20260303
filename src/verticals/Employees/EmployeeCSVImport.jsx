@@ -24,7 +24,7 @@ const EmployeeCSVImport = ({ onImportComplete, className, label = 'Import CSV' }
       supabase.from('departments').select('id, name, dept_code'),
       supabase.from('employee_roles').select('id, name, role_code'),
       supabase.from('hubs').select('id, name, hub_code'),
-      supabase.from('employees').select('id, email, full_name, phone, emp_code, badge_id'),
+      supabase.from('employees').select('id, email, full_name, phone, emp_code, badge_id, role_id, department_id'),
     ]);
 
     // Robust Mapping: Support both Names and Codes
@@ -45,7 +45,11 @@ const EmployeeCSVImport = ({ onImportComplete, className, label = 'Import CSV' }
       deptMap: createMap(depts, 'dept_code'),
       roleMap: createMap(roles, 'role_code'),
       hubMap: createMap(hubs, 'hub_code'),
-      managerMap: Object.fromEntries(emps?.map(e => [e.full_name.toLowerCase().trim(), e.id]) || [])
+      managerMap: Object.fromEntries(
+        (emps || [])
+          .filter(e => e.full_name)
+          .map(e => [e.full_name.toLowerCase().trim(), e.id])
+      )
     };
 
     setExistingEmps(emps || []);
@@ -211,10 +215,8 @@ const EmployeeCSVImport = ({ onImportComplete, className, label = 'Import CSV' }
 
       if (error) throw error;
 
-      // History Logging (Batch)
-      for (const emp of empsToInsert) {
-        await logEmployeeHistory(emp.id, emp, 'CSV_IMPORT');
-      }
+      // History Logging (Parallelized)
+      await Promise.all(empsToInsert.map(emp => logEmployeeHistory(emp.id, emp, 'CSV_IMPORT')));
 
       alert(`Successfully processed ${empsToInsert.length} employees.`);
       setExistingEmps(null); // Reset for next import

@@ -33,6 +33,8 @@ import {
   toISTDateString,
   shiftDateString,
   getPresetDateRange,
+  getEmployeeJoiningDate,
+  isBeforeJoiningDate,
 } from './attendance/utils/attendanceDateUtils';
 import {
   isDateEligibleForUnmarkedCopy,
@@ -238,8 +240,20 @@ const EmployeeAttendanceBoard = ({
   const handleCellClick = useCallback((empId, date) => {
     const record = getCellData(empId, date);
     const emp = displayedEmployees.find(e => e.id === empId) || allEmployees.find(e => e.id === empId);
+    const joiningDate = getEmployeeJoiningDate(emp);
+
     const employeeName = emp?.full_name || emp?.name || 'Unknown Employee';
-    setSelectedCell({ employeeId: empId, date, record, employeeName });
+
+    // Block marking attendance before the employee's joining date (allow Editors to review any legacy pending edit)
+    if (isBeforeJoiningDate(date, joiningDate)) {
+      if (canApprove && record.has_pending_edit) {
+        setSelectedCell({ employeeId: empId, date, record, employeeName, joiningDate });
+        setViewMode('pending-requests');
+      }
+      return;
+    }
+
+    setSelectedCell({ employeeId: empId, date, record, employeeName, joiningDate });
     if (canApprove && record.has_pending_edit) {
       setViewMode('pending-requests');
     }

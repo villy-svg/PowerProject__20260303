@@ -124,4 +124,44 @@ describe('AttendanceGrid Copy Unmarked Button (Desktop)', () => {
 
     expect(html).not.toContain('attendance-grid__copy-btn');
   });
+
+  it('locks pre-joining cells as non-interactive while allowing cells on/after joining date', () => {
+    const joinedMidWeekEmployees = [
+      {
+        id: 'emp-new',
+        full_name: 'New Joinee',
+        emp_code: 'EMP999',
+        hire_date: '2026-12-01',
+        hubs: { id: 'h1', name: 'Koramangala', hub_code: 'BLR-H1' },
+      },
+    ];
+    const unmarkedGetCellData = (empId, date) => ({
+      employee_id: empId,
+      shift_date: date,
+      attendance_status: 'null',
+      has_pending_edit: false,
+    });
+
+    const html = renderToStaticMarkup(
+      <AttendanceGrid
+        employees={joinedMidWeekEmployees}
+        dateRange={['2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02']}
+        getCellData={unmarkedGetCellData}
+        hubMap={new Map()}
+        isLoading={false}
+        onCellClick={vi.fn()}
+      />
+    );
+
+    // 2 pre-joining cells (Nov 29, Nov 30) locked with attendance-cell--pre-join & aria-disabled="true"
+    const preJoinMatches = html.match(/attendance-cell--pre-join/g) || [];
+    expect(preJoinMatches).toHaveLength(2);
+    const disabledMatches = html.match(/aria-disabled="true"/g) || [];
+    expect(disabledMatches).toHaveLength(2);
+    expect(html).toContain('attendance cannot be marked before joining date');
+
+    // 2 post/on-joining cells (Dec 1, Dec 2) remain interactive role="button"
+    const interactiveCellMatches = html.match(/role="button"/g) || [];
+    expect(interactiveCellMatches).toHaveLength(2);
+  });
 });

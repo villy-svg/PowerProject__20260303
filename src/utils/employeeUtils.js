@@ -18,7 +18,11 @@ export const generateEmpCode = () => {
  */
 export const calculateBadgeId = async (metadata, hireDate) => {
   const currentYY = new Date().getFullYear().toString().slice(-2);
-  const joinYY = new Date(hireDate || new Date()).getFullYear().toString().slice(-2);
+  const isoYearMatch = typeof hireDate === 'string' && /^(\d{4})/.exec(hireDate.trim());
+  const joinYear = isoYearMatch
+    ? isoYearMatch[1]
+    : new Date(hireDate || new Date()).getUTCFullYear().toString();
+  const joinYY = joinYear.slice(-2);
   
   // Get role and dept codes if not provided
   let rCode = metadata.role_code;

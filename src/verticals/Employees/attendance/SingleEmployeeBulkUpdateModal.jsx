@@ -19,7 +19,12 @@ import {
   ATTENDANCE_STATUS_OPTIONS,
   SHIFT_TYPE_OPTIONS,
 } from './utils/attendanceStatusMeta';
-import { buildDefaultShiftTimes } from './utils/attendanceDateUtils';
+import {
+  buildDefaultShiftTimes,
+  getEmployeeJoiningDate,
+  isBeforeJoiningDate,
+  formatJoiningDateLabel,
+} from './utils/attendanceDateUtils';
 import './SingleEmployeeBulkUpdateModal.css';
 
 function formatShortDay(dateStr) {
@@ -58,14 +63,36 @@ const SingleEmployeeBulkUpdateModal = ({
     [employees]
   );
 
+  const selectedEmployee = useMemo(
+    () => (employees || []).find((emp) => emp.id === selectedEmployeeId) || null,
+    [employees, selectedEmployeeId]
+  );
+  const selectedJoiningDate = useMemo(
+    () => getEmployeeJoiningDate(selectedEmployee),
+    [selectedEmployee]
+  );
+
+  // Prune any pre-joining selected dates when switching employees
+  const handleEmployeeChange = (nextEmployeeId) => {
+    setSelectedEmployeeId(nextEmployeeId);
+    const nextEmp = (employees || []).find((emp) => emp.id === nextEmployeeId) || null;
+    const nextJoiningDate = getEmployeeJoiningDate(nextEmp);
+    if (nextJoiningDate) {
+      setSelectedDates((prev) => prev.filter((d) => !isBeforeJoiningDate(d, nextJoiningDate)));
+    }
+  };
+
   const toggleDate = (date) => {
+    if (isBeforeJoiningDate(date, selectedJoiningDate)) return;
     setSelectedDates((prev) =>
       prev.includes(date) ? prev.filter((d) => d !== date) : [...prev, date]
     );
   };
 
   const handleSelectAll = () => {
-    setSelectedDates([...(dateRange || [])]);
+    setSelectedDates(
+      (dateRange || []).filter((date) => !isBeforeJoiningDate(date, selectedJoiningDate))
+    );
   };
 
   const handleClearDates = () => {
@@ -84,6 +111,12 @@ const SingleEmployeeBulkUpdateModal = ({
       setSubmitError('Please select at least one date.');
       return;
     }
+    if (selectedDates.some((d) => isBeforeJoiningDate(d, selectedJoiningDate))) {
+      setSubmitError(
+        `Cannot mark attendance before joining date (${formatJoiningDateLabel(selectedJoiningDate)}).`
+      );
+      return;
+    }
     if (status === 'present' && !shiftType) {
       setSubmitError('Please select a shift type (Day or Night) for Present.');
       return;
@@ -95,6 +128,7 @@ const SingleEmployeeBulkUpdateModal = ({
 
     setIsSubmitting(true);
     let succeeded = 0;
+    const succeededDates = new Set();
     let firstError = null;
 
     try {
@@ -123,18 +157,19 @@ const SingleEmployeeBulkUpdateModal = ({
           if (!firstError) firstError = error;
         } else {
           succeeded++;
+          succeededDates.add(date);
         }
       }
 
       if (firstError) {
+        if (succeededDates.size > 0) {
+          setSelectedDates((prev) => prev.filter((d) => !succeededDates.has(d)));
+        }
         setSubmitError(
           succeeded > 0
-            ? `Submitted ${succeeded} of ${selectedDates.length} dates. Some failed: ${firstError.message || 'Unknown error'}`
+            ? `Submitted ${succeeded} of ${selectedDates.length} dates. Remaining failed: ${firstError.message || 'Unknown error'}`
             : firstError.message || 'Failed to submit updates. Please try again.'
         );
-        if (succeeded > 0 && onSubmitComplete) {
-          onSubmitComplete();
-        }
       } else if (onSubmitComplete) {
         onSubmitComplete();
       }
@@ -182,7 +217,7 @@ const SingleEmployeeBulkUpdateModal = ({
                   id="bulk-update-employee"
                   options={employeeOptions}
                   value={selectedEmployeeId}
-                  onChange={setSelectedEmployeeId}
+                  onChange={handleEmployeeChange}
                   mode="single"
                   searchable={true}
                   searchPlaceholder="Search employee..."
@@ -217,7 +252,8 @@ const SingleEmployeeBulkUpdateModal = ({
 
               <div className="bulk-update-modal__date-grid">
                 {(dateRange || []).map((date) => {
-                  const isSelected = selectedDates.includes(date);
+                  const isPreJoin = isBeforeJoiningDate(date, selectedJoiningDate);
+                  const isSelected = !isPreJoin && selectedDates.includes(date);
                   const { weekday, dayMonth } = formatShortDay(date);
                   return (
                     <button
@@ -225,9 +261,15 @@ const SingleEmployeeBulkUpdateModal = ({
                       type="button"
                       className={`bulk-update-modal__date-chip ${
                         isSelected ? 'bulk-update-modal__date-chip--selected' : ''
-                      }`}
+                      } ${isPreJoin ? 'bulk-update-modal__date-chip--disabled' : ''}`}
                       onClick={() => toggleDate(date)}
+                      disabled={isPreJoin}
                       aria-pressed={isSelected}
+                      title={
+                        isPreJoin
+                          ? `Joined on ${formatJoiningDateLabel(selectedJoiningDate)} — cannot mark before joining date`
+                          : undefined
+                      }
                     >
                       <span className="bulk-update-modal__date-weekday">{weekday}</span>
                       <span className="bulk-update-modal__date-day">{dayMonth}</span>

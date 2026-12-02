@@ -14,17 +14,29 @@ export function toISTDateString(date) {
 }
 
 /**
+ * Parses a 'YYYY-MM-DD' string into a UTC-midnight Date (timezone-independent).
+ */
+function parseISODateUTC(dateStr) {
+  const [y, m, d] = String(dateStr).slice(0, 10).split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d));
+}
+
+function formatUTCDateString(utcDate) {
+  return utcDate.toISOString().slice(0, 10);
+}
+
+/**
  * Builds an inclusive array of 'YYYY-MM-DD' strings between startDate and endDate.
  */
 export function buildDateRange(startDate, endDate) {
   if (!startDate || !endDate) return [];
   const dates = [];
-  const current = new Date(`${startDate}T00:00:00`);
-  const end = new Date(`${endDate}T00:00:00`);
+  const current = parseISODateUTC(startDate);
+  const end = parseISODateUTC(endDate);
 
   while (current <= end) {
-    dates.push(toISTDateString(current));
-    current.setDate(current.getDate() + 1);
+    dates.push(formatUTCDateString(current));
+    current.setUTCDate(current.getUTCDate() + 1);
   }
 
   return dates;
@@ -34,27 +46,27 @@ export function buildDateRange(startDate, endDate) {
  * Returns the default Mon–Sun week range around today in IST.
  */
 export function getDefaultWeekRange() {
-  const today = new Date();
-  const dayOfWeek = today.getDay(); // 0=Sun, 1=Mon, ..., 6=Sat
+  const todayIST = parseISODateUTC(toISTDateString(new Date()));
+  const dayOfWeek = todayIST.getUTCDay(); // 0=Sun, 1=Mon, ..., 6=Sat
   const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-  const monday = new Date(today);
-  monday.setDate(today.getDate() + diffToMonday);
-  const sunday = new Date(monday);
-  sunday.setDate(monday.getDate() + 6);
+  const monday = new Date(todayIST.getTime());
+  monday.setUTCDate(todayIST.getUTCDate() + diffToMonday);
+  const sunday = new Date(monday.getTime());
+  sunday.setUTCDate(monday.getUTCDate() + 6);
 
   return {
-    startDate: toISTDateString(monday),
-    endDate: toISTDateString(sunday),
+    startDate: formatUTCDateString(monday),
+    endDate: formatUTCDateString(sunday),
   };
 }
 
 /**
- * Shifts a 'YYYY-MM-DD' date string by `deltaDays` days in IST.
+ * Shifts a 'YYYY-MM-DD' date string by `deltaDays` days (timezone-independent).
  */
 export function shiftDateString(dateStr, deltaDays) {
-  const d = new Date(`${dateStr}T00:00:00`);
-  d.setDate(d.getDate() + deltaDays);
-  return toISTDateString(d);
+  const d = parseISODateUTC(dateStr);
+  d.setUTCDate(d.getUTCDate() + deltaDays);
+  return formatUTCDateString(d);
 }
 
 /**
@@ -62,24 +74,24 @@ export function shiftDateString(dateStr, deltaDays) {
  * into an IST { startDate, endDate } pair.
  */
 export function getPresetDateRange(preset) {
-  const today = new Date();
+  const todayStr = toISTDateString(new Date());
+  const todayUTC = parseISODateUTC(todayStr);
+
   if (preset === 'this-week') {
     return getDefaultWeekRange();
   }
   if (preset === 'last-14') {
-    const start = new Date(today);
-    start.setDate(today.getDate() - 13);
-    return { startDate: toISTDateString(start), endDate: toISTDateString(today) };
+    return { startDate: shiftDateString(todayStr, -13), endDate: todayStr };
   }
   if (preset === 'this-month') {
-    const first = new Date(today.getFullYear(), today.getMonth(), 1);
-    const last = new Date(today.getFullYear(), today.getMonth() + 1, 0);
-    return { startDate: toISTDateString(first), endDate: toISTDateString(last) };
+    const first = new Date(Date.UTC(todayUTC.getUTCFullYear(), todayUTC.getUTCMonth(), 1));
+    const last = new Date(Date.UTC(todayUTC.getUTCFullYear(), todayUTC.getUTCMonth() + 1, 0));
+    return { startDate: formatUTCDateString(first), endDate: formatUTCDateString(last) };
   }
   if (preset === 'last-month') {
-    const first = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-    const last = new Date(today.getFullYear(), today.getMonth(), 0);
-    return { startDate: toISTDateString(first), endDate: toISTDateString(last) };
+    const first = new Date(Date.UTC(todayUTC.getUTCFullYear(), todayUTC.getUTCMonth() - 1, 1));
+    const last = new Date(Date.UTC(todayUTC.getUTCFullYear(), todayUTC.getUTCMonth(), 0));
+    return { startDate: formatUTCDateString(first), endDate: formatUTCDateString(last) };
   }
   return { startDate: '', endDate: '' };
 }
@@ -108,23 +120,18 @@ export function buildDefaultShiftTimes(date, status, shiftType) {
 }
 
 /**
- * Returns a week string (e.g., '2024-W05') for a given date.
+ * Returns an ISO-8601 week string (e.g., '2026-W01') for a given date in IST.
  */
 export function getWeekStringFromDate(dateInput) {
-  const now = new Date(dateInput.valueOf());
-  const day = now.getDay() || 7;
-  now.setDate(now.getDate() - day + 1);
-  const year = now.getFullYear();
-  const target = new Date(now.valueOf());
-  const dayNr = (now.getDay() + 6) % 7;
-  target.setDate(target.getDate() - dayNr + 3);
-  const firstThursday = target.valueOf();
-  target.setMonth(0, 1);
-  if (target.getDay() !== 4) {
-    target.setMonth(0, 1 + ((4 - target.getDay()) + 7) % 7);
-  }
-  const weekNumber = 1 + Math.ceil((firstThursday - target) / 604800000);
-  return `${year}-W${weekNumber.toString().padStart(2, '0')}`;
+  const dateObj = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  const utc = parseISODateUTC(toISTDateString(dateObj));
+  const dayNum = utc.getUTCDay() || 7; // Mon=1 .. Sun=7
+  // Shift to Thursday of the same ISO week to get canonical ISO week-year
+  utc.setUTCDate(utc.getUTCDate() + 4 - dayNum);
+  const isoYear = utc.getUTCFullYear();
+  const yearStart = new Date(Date.UTC(isoYear, 0, 1));
+  const weekNumber = Math.ceil((((utc - yearStart) / 86400000) + 1) / 7);
+  return `${isoYear}-W${String(weekNumber).padStart(2, '0')}`;
 }
 
 /**
@@ -135,24 +142,67 @@ export function getCurrentWeekString() {
 }
 
 /**
- * Returns the from and to dates (YYYY-MM-DD) for a given week string.
+ * Returns the Mon–Sun from and to dates (YYYY-MM-DD) for an ISO-8601 week string.
  */
 export function getDatesFromWeekString(weekStr) {
   if (!weekStr) return { from: '', to: '' };
-  const [year, week] = weekStr.split('-W');
-  const date = new Date(year, 0, 1);
-  const days = (week - 1) * 7;
-  const dayOffset = date.getDay() <= 4 && date.getDay() !== 0 ? date.getDay() - 1 : date.getDay() + 6;
-  date.setDate(date.getDate() - dayOffset + days);
-  
-  const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
-  const fromDateIST = new Date(date.getTime() + IST_OFFSET_MS);
-  const fromStr = fromDateIST.toISOString().slice(0, 10);
-  
-  const toDate = new Date(date);
-  toDate.setDate(toDate.getDate() + 6);
-  const toDateIST = new Date(toDate.getTime() + IST_OFFSET_MS);
-  const toStr = toDateIST.toISOString().slice(0, 10);
-  
-  return { from: fromStr, to: toStr };
+  const [yearPart, weekPart] = String(weekStr).split('-W');
+  const year = Number(yearPart);
+  const week = Number(weekPart);
+  if (!Number.isFinite(year) || !Number.isFinite(week)) return { from: '', to: '' };
+
+  // ISO-8601: Jan 4 is always in Week 1
+  const jan4 = new Date(Date.UTC(year, 0, 4));
+  const jan4Day = jan4.getUTCDay() || 7; // Mon=1 .. Sun=7
+  const week1Monday = new Date(jan4.getTime());
+  week1Monday.setUTCDate(jan4.getUTCDate() - (jan4Day - 1));
+
+  const monday = new Date(week1Monday.getTime());
+  monday.setUTCDate(week1Monday.getUTCDate() + (week - 1) * 7);
+
+  const sunday = new Date(monday.getTime());
+  sunday.setUTCDate(monday.getUTCDate() + 6);
+
+  return {
+    from: formatUTCDateString(monday),
+    to: formatUTCDateString(sunday),
+  };
+}
+
+/**
+ * Resolves an employee's canonical Joining Date ('YYYY-MM-DD') or null.
+ * Prefers actively maintained `hire_date` over legacy `doj` (matches Postgres
+ * COALESCE(hire_date, doj) in attendance RPCs).
+ */
+export function getEmployeeJoiningDate(employee) {
+  const raw = employee?.hire_date || employee?.doj || null;
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim().slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : null;
+}
+
+/**
+ * Returns true when `shiftDate` ('YYYY-MM-DD') is strictly before `joiningDate`.
+ * Returns false if either date is missing (unconstrained fallback for legacy profiles)
+ * or if `shiftDate >= joiningDate` (attendance on the joining date itself is allowed).
+ */
+export function isBeforeJoiningDate(shiftDate, joiningDate) {
+  if (!shiftDate || !joiningDate) return false;
+  return String(shiftDate).slice(0, 10) < String(joiningDate).slice(0, 10);
+}
+
+/**
+ * Formats an ISO 'YYYY-MM-DD' joining date into a concise display label (e.g. "1 Dec 2026").
+ */
+export function formatJoiningDateLabel(joiningDate) {
+  if (!joiningDate) return '';
+  const parts = String(joiningDate).slice(0, 10).split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return joiningDate;
+  const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+  return dt.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
 }

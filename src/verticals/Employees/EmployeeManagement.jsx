@@ -1,5 +1,5 @@
 // @prod-critical
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import './Employees.css';
 import EmployeeCSVDownload from './EmployeeCSVDownload';
 import EmployeeCSVImport from './EmployeeCSVImport';
@@ -15,17 +15,19 @@ import { useEmployees } from '../../hooks/useEmployees';
 import { useManagementUI } from '../../hooks/useManagementUI';
 import { matchesCriteria } from '../../utils/matchingAlgorithms';
 import ConflictModal from '../../components/modals/ConflictModal';
-import { IconEdit, IconTrash, IconX, IconCopy, IconCheck, IconFilter } from '../../components/ui/Icons';
+import { IconEdit, IconX, IconCopy, IconCheck, IconFilter } from '../../components/ui/Icons';
 import { hasHighRemarks } from './remarkRules';
 import RBACManageButton from '../../components/ui/RBACManageButton';
-import { taskService } from '../../services/tasks/taskService';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { BoardViewToggle, BoardFilterPill, DataOperationsDropdown } from '../../components/ui/board-menu';
 import {
   createBankUpdateRequest,
   createStatusChangeRequest,
 } from '../../services/employees/employeeRequestService';
-import { uploadEmployeeProfilePhoto } from '../../services/employees/profilePhotoService';
+import {
+  uploadEmployeeProfilePhoto,
+  removeUploadedProfilePhoto,
+} from '../../services/employees/profilePhotoService';
 import { statusIsDefaultVisible } from '../../services/employees/employeeStatusService';
 import { matchesMissingDocFilters, formatEmployeeNamesForCopy } from '../../utils/employeeUtils';
 import { useTaskBoard } from '../../app/contexts/TaskBoardContext';
@@ -141,7 +143,8 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
     if (permissions?.canAccessEmployees) {
       fetchEmployees(employees.length === 0);
     }
-  }, [fetchEmployees, permissions?.canAccessEmployees, tasks]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetchEmployees, permissions?.canAccessEmployees]);
 
   // Feature-level ("Employees List") effective permissions = vertical level capped by the feature override.
   // `??` falls back to the vertical-level flag when no feature_access row exists (inherited access).
@@ -151,16 +154,105 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
 
   // Shared card/row permission override: adds feature-level canCreate/canUpdate/canDelete so
   // actions respect both the EMPLOYEES vertical and the Employees List feature override.
-  const rowPermissions = {
+  const rowPermissions = useMemo(() => ({
     ...permissions,
     canCreate: canCreateEmployeesEffective,
     canUpdate: canUpdateEmployeesEffective,
     canDelete: canDeleteEmployeesEffective
+  }), [permissions, canCreateEmployeesEffective, canUpdateEmployeesEffective, canDeleteEmployeesEffective]);
+
+  // Pre-index employee remarks once per `tasks` change: O(T) instead of O(E × T) per render
+  const remarksByKey = useMemo(() => {
+    const map = new Map();
+    const empVerticalId = verticals?.EMPLOYEES?.id;
+    (tasks || []).forEach(t => {
+      const isRemark = t.verticalId === 'EMPLOYEES' || t.verticalId === 'employee_tasks' || (empVerticalId && t.verticalId === empVerticalId);
+      if (!isRemark) return;
+      const assigned = Array.isArray(t.assigned_to) ? t.assigned_to : (t.assigned_to ? [t.assigned_to] : []);
+      assigned.forEach(key => {
+        if (!key) return;
+        if (!map.has(key)) map.set(key, []);
+        map.get(key).push(t);
+      });
+    });
+    return map;
+  }, [tasks, verticals]);
+
+  const getEmployeeRemarks = (emp) => {
+    const byId = remarksByKey.get(emp.id);
+    const byBadge = emp.badge_id ? remarksByKey.get(emp.badge_id) : null;
+    if (!byId && !byBadge) return [];
+    if (!byBadge) return byId;
+    if (!byId) return byBadge;
+    const seen = new Set(byId.map(t => t.id));
+    return [...byId, ...byBadge.filter(t => !seen.has(t.id))];
   };
 
+  const filteredEmployees = useMemo(() => employees.filter(emp => {
+    // Restrict viewer to their own record only
+    if (permissions?.level === 'viewer' && user?.roleId !== 'master_admin') {
+      if (emp.id !== user?.employeeId) return false;
+    }
 
+    const matchesStatus = ui.showInactive || statusIsDefaultVisible(emp.status, statusMap);
 
-  if (!permissions?.canAccessEmployees && !permissions?.scope === 'global') {
+    const matchesRole = !filters?.role?.length || filters.role.some(r =>
+      r?.trim().toUpperCase() === emp.role_code?.trim().toUpperCase()
+    );
+    const matchesHub = !filters?.hub?.length || filters.hub.includes(emp.hub_id);
+    const matchesDept = !filters?.department?.length || filters.department.some(d =>
+      d?.trim().toUpperCase() === emp.dept_code?.trim().toUpperCase()
+    );
+
+    if (filters?.highRemarksOnly) {
+      if (!hasHighRemarks(emp, getEmployeeRemarks(emp))) return false;
+    }
+
+    if (!matchesMissingDocFilters(emp, missingDocFilters)) return false;
+
+    return matchesStatus && matchesRole && matchesHub && matchesDept;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [employees, permissions?.level, user?.roleId, user?.employeeId, ui.showInactive, statusMap, filters, remarksByKey, missingDocFilters]);
+
+  const activeEmps = useMemo(
+    () => filteredEmployees.filter(emp => emp.status === 'Active'),
+    [filteredEmployees]
+  );
+
+  const groupedActiveEmps = useMemo(() => activeEmps.reduce((acc, emp) => {
+    let groupName;
+    let sortKey;
+
+    if (groupBy === 'role') {
+      groupName = emp.role_code || emp.role || 'Unassigned Role';
+      const seniorityNum = typeof emp.seniority_level === 'number' ? emp.seniority_level : 0;
+      sortKey = `${String(seniorityNum).padStart(3, '0')}|${groupName}`;
+    } else {
+      groupName = emp.hub_code || emp.hub_id || 'Unassigned Hub';
+      sortKey = groupName;
+    }
+
+    if (!acc[sortKey]) acc[sortKey] = { groupName, overrideKey: sortKey, emps: [] };
+    acc[sortKey].emps.push(emp);
+    return acc;
+  }, {}), [activeEmps, groupBy]);
+
+  const otherVisibleEmps = useMemo(
+    () => filteredEmployees.filter(emp => emp.status !== 'Active' && statusIsDefaultVisible(emp.status, statusMap)),
+    [filteredEmployees, statusMap]
+  );
+
+  const inactiveEmps = useMemo(
+    () => filteredEmployees.filter(emp => !statusIsDefaultVisible(emp.status, statusMap)),
+    [filteredEmployees, statusMap]
+  );
+
+  const visibleNamesPayload = useMemo(() => formatEmployeeNamesForCopy(filteredEmployees, {
+    viewMode: actualViewMode,
+    statusMap,
+  }), [filteredEmployees, actualViewMode, statusMap]);
+
+  if (!permissions?.canAccessEmployees && permissions?.scope !== 'global') {
     return (
       <div className="empty-state-container">
         <div className="empty-state-icon">🔒</div>
@@ -252,11 +344,20 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
       } else {
         // Upload initial profile picture if one was chosen during new employee onboarding
         let payloadToCreate = formData;
+        let uploadedStoragePath = null;
         if (formData.pendingAvatarFile) {
-          const { url } = await uploadEmployeeProfilePhoto(null, formData.pendingAvatarFile);
+          const { url, storagePath } = await uploadEmployeeProfilePhoto(null, formData.pendingAvatarFile);
+          uploadedStoragePath = storagePath;
           payloadToCreate = { ...formData, avatarUrl: url };
         }
-        await addEmployee(payloadToCreate);
+        try {
+          await addEmployee(payloadToCreate);
+        } catch (createErr) {
+          if (uploadedStoragePath) {
+            await removeUploadedProfilePhoto(uploadedStoragePath);
+          }
+          throw createErr;
+        }
       }
       ui.closeModal();
     } catch (err) {
@@ -330,69 +431,6 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
     }
   };
 
-  const filteredEmployees = employees.filter(emp => {
-    // Restrict viewer to their own record only
-    if (permissions?.level === 'viewer' && user?.roleId !== 'master_admin') {
-      if (emp.id !== user?.employeeId) return false;
-    }
-
-    const matchesStatus = ui.showInactive || statusIsDefaultVisible(emp.status, statusMap);
-
-    const matchesRole = !filters?.role?.length || filters.role.some(r =>
-      r?.trim().toUpperCase() === emp.role_code?.trim().toUpperCase()
-    );
-    const matchesHub = !filters?.hub?.length || filters.hub.includes(emp.hub_id);
-    const matchesDept = !filters?.department?.length || filters.department.some(d =>
-      d?.trim().toUpperCase() === emp.dept_code?.trim().toUpperCase()
-    );
-
-    if (filters?.highRemarksOnly) {
-      const empRemarks = (tasks || []).filter(t => {
-        const isRemark = t.verticalId === 'EMPLOYEES' || t.verticalId === 'employee_tasks' || t.verticalId === verticals.EMPLOYEES?.id;
-        if (!isRemark) return false;
-        const assigned = Array.isArray(t.assigned_to) ? t.assigned_to : (t.assigned_to ? [t.assigned_to] : []);
-        return assigned.includes(emp.id) || (emp.badge_id && assigned.includes(emp.badge_id));
-      });
-      if (!hasHighRemarks(emp, empRemarks)) return false;
-    }
-
-    if (!matchesMissingDocFilters(emp, missingDocFilters)) return false;
-
-    return matchesStatus && matchesRole && matchesHub && matchesDept;
-  });
-
-  const activeEmps = filteredEmployees.filter(emp => emp.status === 'Active');
-
-  const groupedActiveEmps = activeEmps.reduce((acc, emp) => {
-    let groupName;
-    let sortKey;
-
-    if (groupBy === 'role') {
-      groupName = emp.role_code || emp.role || 'Unassigned Role';
-      const seniorityNum = typeof emp.seniority_level === 'number' ? emp.seniority_level : 0;
-      sortKey = `${String(seniorityNum).padStart(3, '0')}|${groupName}`;
-    } else {
-      groupName = emp.hub_code || emp.hub_id || 'Unassigned Hub';
-      sortKey = groupName;
-    }
-
-    if (!acc[sortKey]) acc[sortKey] = { groupName, overrideKey: sortKey, emps: [] };
-    acc[sortKey].emps.push(emp);
-    return acc;
-  }, {});
-
-  const otherVisibleEmps = filteredEmployees.filter(
-    emp => emp.status !== 'Active' && statusIsDefaultVisible(emp.status, statusMap)
-  );
-  const inactiveEmps = filteredEmployees.filter(
-    emp => !statusIsDefaultVisible(emp.status, statusMap)
-  );
-
-  const visibleNamesPayload = formatEmployeeNamesForCopy(filteredEmployees, {
-    viewMode: actualViewMode,
-    statusMap,
-  });
-
   const handleCopyVisibleNames = async () => {
     if (visibleNamesPayload.count === 0) return;
     try {
@@ -447,8 +485,9 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
           <>
             <DataOperationsDropdown
               label="Filters"
+              hideLabel
               align="left"
-              icon={<IconFilter size={13} />}
+              icon={<IconFilter size={14} />}
               activeCount={activeQuickFilterCount}
               isOpen={isFiltersDropdownOpen}
               onToggle={setIsFiltersDropdownOpen}
@@ -554,7 +593,7 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
         }
         rightActions={
           <>
-            {permissions.canCreateEmployees && (
+            {canCreateEmployeesEffective && (
               <button className="halo-button master-action-btn" onClick={handleOpenAdd}>
                 + Add Employee
               </button>
@@ -568,7 +607,7 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
             />
           </>
         }
-        canAdd={permissions.canCreateEmployees}
+        canAdd={canCreateEmployeesEffective}
         addLabel="Add Employee"
         onAddClick={handleOpenAdd}
         expandedLeft={
@@ -597,7 +636,7 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
             </div>
             <EmployeeCSVDownload className="master-action-btn" data={employees} label="Export Team" />
             <EmployeeCSVDownload className="master-action-btn" isTemplate label="Download Template" />
-            {permissions.canCreateEmployees && (
+            {canCreateEmployeesEffective && (
               <EmployeeCSVImport className="master-action-btn" label="Import Team" onImportComplete={() => {
                 fetchEmployees();
                 setIsActionsDropdownOpen(false);
@@ -622,219 +661,120 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
           onEdit={handleOpenEdit}
           onView={handleOpenView}
           onDelete={handleDelete}
-          onToggleStatus={handleToggleStatus}
-          permissions={permissions}
-          availableHubs={hubs}
-          onUpdateHub={updateEmployeeHub}
+          permissions={rowPermissions}
+          statusMap={statusMap}
+          showInactive={ui.showInactive}
           selectedIds={ui.selectedIds}
           onSelect={ui.handleSelectIndividual}
         />
-      ) : (
-        <div className="employees-container">
-          {/* ACTIVE SECTION */}
-          <div className="status-section">
-            <h4 className="section-title">Active Team ({activeEmps.length})</h4>
-            {activeEmps.length === 0 ? (
-              <p className="empty-sub-state">No active employees found matching filters.</p>
-            ) : (
-              <div className="grouped-employee-sections">
-                {Object.values(groupedActiveEmps)
-                  .sort((a, b) => groupBy === 'role' ? b.overrideKey.localeCompare(a.overrideKey) : a.overrideKey.localeCompare(b.overrideKey))
-                  .map(({ groupName, emps: empsInGroup }) => (
-                    <div key={groupName} className="role-group-section">
-                      <h5 className="role-group-header">
-                        <span>
-                          {groupName} <span className="role-count">({empsInGroup.length})</span>
-                        </span>
-                        <button
-                          className="halo-button role-select-btn"
-                          onClick={() => ui.handleSelectAll(empsInGroup)}
-                        >
-                          {empsInGroup.every(id => ui.selectedIds.includes(id.id)) ? `Deselect ${groupBy === 'role' ? 'Role' : 'Hub'}` : `Select ${groupBy === 'role' ? 'Role' : 'Hub'}`}
-                        </button>
-                      </h5>
-                      <div className={actualViewMode === 'grid' ? 'employee-grid' : 'responsive-table-wrapper employee-list'}>
-                        {empsInGroup.map(emp => (
-                          actualViewMode === 'grid' ? (
-                            <EmployeeCard
-                              key={emp.id}
-                              emp={emp}
-                              statusMap={statusMap}
-                              onEdit={handleOpenEdit}
-                              onView={handleOpenView}
-                              onUpload={handleOpenUpload}
-                              onDelete={handleDelete}
-                              onToggleStatus={handleToggleStatus}
-                              permissions={rowPermissions}
-                              availableHubs={hubs}
-                              isSelected={ui.selectedIds.includes(emp.id)}
-                              onSelect={ui.handleSelectIndividual}
-                              remarks={(tasks || []).filter(t => {
-                                const isRemark = t.verticalId === 'EMPLOYEES' || t.verticalId === 'employee_tasks' || t.verticalId === verticals.EMPLOYEES?.id;
-                                if (!isRemark) return false;
-                                const assigned = Array.isArray(t.assigned_to) ? t.assigned_to : (t.assigned_to ? [t.assigned_to] : []);
-                                return assigned.includes(emp.id) || (emp.badge_id && assigned.includes(emp.badge_id));
-                              })}
-                            />
-                          ) : (
-                            <EmployeeListRow
-                              key={emp.id}
-                              emp={emp}
-                              statusMap={statusMap}
-                              onEdit={handleOpenEdit}
-                              onView={handleOpenView}
-                              onUpload={handleOpenUpload}
-                              onDelete={handleDelete}
-                              onToggleStatus={handleToggleStatus}
-                              permissions={rowPermissions}
-                              availableHubs={hubs}
-                              onUpdateHub={updateEmployeeHub}
-                              isSelected={ui.selectedIds.includes(emp.id)}
-                              onSelect={ui.handleSelectIndividual}
-                              isRowExpanded={ui.expandedId === emp.id}
-                              onToggleRowExpand={() => ui.setExpandedId(ui.expandedId === emp.id ? null : emp.id)}
-                              remarks={(tasks || []).filter(t => {
-                                const isRemark = t.verticalId === 'EMPLOYEES' || t.verticalId === 'employee_tasks' || t.verticalId === verticals.EMPLOYEES?.id;
-                                if (!isRemark) return false;
-                                const assigned = Array.isArray(t.assigned_to) ? t.assigned_to : (t.assigned_to ? [t.assigned_to] : []);
-                                return assigned.includes(emp.id) || (emp.badge_id && assigned.includes(emp.badge_id));
-                              })}
-                            />
-                          )
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-              </div>
-            )}
-          </div>
+      ) : (() => {
+        const renderEmployeeItem = (emp) => {
+          const empRemarks = getEmployeeRemarks(emp);
+          return actualViewMode === 'grid' ? (
+            <EmployeeCard
+              key={emp.id}
+              emp={emp}
+              statusMap={statusMap}
+              onEdit={handleOpenEdit}
+              onView={handleOpenView}
+              onUpload={handleOpenUpload}
+              onDelete={handleDelete}
+              onToggleStatus={handleToggleStatus}
+              permissions={rowPermissions}
+              availableHubs={hubs}
+              onUpdateHub={updateEmployeeHub}
+              isSelected={ui.selectedIds.includes(emp.id)}
+              onSelect={ui.handleSelectIndividual}
+              remarks={empRemarks}
+            />
+          ) : (
+            <EmployeeListRow
+              key={emp.id}
+              emp={emp}
+              statusMap={statusMap}
+              onEdit={handleOpenEdit}
+              onView={handleOpenView}
+              onUpload={handleOpenUpload}
+              onDelete={handleDelete}
+              onToggleStatus={handleToggleStatus}
+              permissions={rowPermissions}
+              availableHubs={hubs}
+              onUpdateHub={updateEmployeeHub}
+              isSelected={ui.selectedIds.includes(emp.id)}
+              onSelect={ui.handleSelectIndividual}
+              isRowExpanded={ui.expandedId === emp.id}
+              onToggleRowExpand={() => ui.setExpandedId(ui.expandedId === emp.id ? null : emp.id)}
+              remarks={empRemarks}
+            />
+          );
+        };
 
-          {/* NON-ACTIVE DEFAULT-VISIBLE STATUSES (e.g., On Hold) */}
-          {otherVisibleEmps.length > 0 && (
+        return (
+          <div className="employees-container">
+            {/* ACTIVE SECTION */}
             <div className="status-section">
-              <div className="section-header-row">
-                <h4 className="section-title">On Hold / Paused ({otherVisibleEmps.length})</h4>
-                <div className="section-divider"></div>
-              </div>
-              <div className={actualViewMode === 'grid' ? 'employee-grid' : 'responsive-table-wrapper employee-list'}>
-                {otherVisibleEmps.map(emp => (
-                  actualViewMode === 'grid' ? (
-                    <EmployeeCard
-                      key={emp.id}
-                      emp={emp}
-                      statusMap={statusMap}
-                      onEdit={handleOpenEdit}
-                      onView={handleOpenView}
-                      onUpload={handleOpenUpload}
-                      onDelete={handleDelete}
-                      onToggleStatus={handleToggleStatus}
-                      permissions={rowPermissions}
-                      availableHubs={hubs}
-                      onUpdateHub={updateEmployeeHub}
-                      isSelected={ui.selectedIds.includes(emp.id)}
-                      onSelect={ui.handleSelectIndividual}
-                      remarks={(tasks || []).filter(t => {
-                        const isRemark = t.verticalId === 'EMPLOYEES' || t.verticalId === 'employee_tasks' || t.verticalId === verticals.EMPLOYEES?.id;
-                        if (!isRemark) return false;
-                        const assigned = Array.isArray(t.assigned_to) ? t.assigned_to : (t.assigned_to ? [t.assigned_to] : []);
-                        return assigned.includes(emp.id) || (emp.badge_id && assigned.includes(emp.badge_id));
-                      })}
-                    />
-                  ) : (
-                    <EmployeeListRow
-                      key={emp.id}
-                      emp={emp}
-                      statusMap={statusMap}
-                      onEdit={handleOpenEdit}
-                      onView={handleOpenView}
-                      onUpload={handleOpenUpload}
-                      onDelete={handleDelete}
-                      onToggleStatus={handleToggleStatus}
-                      permissions={rowPermissions}
-                      availableHubs={hubs}
-                      onUpdateHub={updateEmployeeHub}
-                      isSelected={ui.selectedIds.includes(emp.id)}
-                      onSelect={ui.handleSelectIndividual}
-                      isRowExpanded={ui.expandedId === emp.id}
-                      onToggleRowExpand={() => ui.setExpandedId(ui.expandedId === emp.id ? null : emp.id)}
-                      remarks={(tasks || []).filter(t => {
-                        const isRemark = t.verticalId === 'EMPLOYEES' || t.verticalId === 'employee_tasks' || t.verticalId === verticals.EMPLOYEES?.id;
-                        if (!isRemark) return false;
-                        const assigned = Array.isArray(t.assigned_to) ? t.assigned_to : (t.assigned_to ? [t.assigned_to] : []);
-                        return assigned.includes(emp.id) || (emp.badge_id && assigned.includes(emp.badge_id));
-                      })}
-                    />
-                  )
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* INACTIVE SECTION */}
-          {ui.showInactive && (
-            <div className="status-section inactive-section">
-              <div className="section-header-row">
-                <h4 className="section-title inactive-title">Inactive / History ({inactiveEmps.length})</h4>
-                <div className="section-divider"></div>
-              </div>
-
-              {inactiveEmps.length === 0 ? (
-                <p className="empty-sub-state faded">No inactive records.</p>
+              <h4 className="section-title">Active Team ({activeEmps.length})</h4>
+              {activeEmps.length === 0 ? (
+                <p className="empty-sub-state">No active employees found matching filters.</p>
               ) : (
-                <div className={actualViewMode === 'grid' ? 'employee-grid' : 'responsive-table-wrapper employee-list'}>
-                  {inactiveEmps.map(emp => (
-                    actualViewMode === 'grid' ? (
-                      <EmployeeCard
-                        key={emp.id}
-                        emp={emp}
-                        statusMap={statusMap}
-                        onEdit={handleOpenEdit}
-                        onView={handleOpenView}
-                        onUpload={handleOpenUpload}
-                        onDelete={handleDelete}
-                        onToggleStatus={handleToggleStatus}
-                        permissions={rowPermissions}
-                        availableHubs={hubs}
-                        onUpdateHub={updateEmployeeHub}
-                        remarks={(tasks || []).filter(t => {
-                          const isRemark = t.verticalId === 'EMPLOYEES' || t.verticalId === 'employee_tasks' || t.verticalId === verticals.EMPLOYEES?.id;
-                          if (!isRemark) return false;
-                          const assigned = Array.isArray(t.assigned_to) ? t.assigned_to : (t.assigned_to ? [t.assigned_to] : []);
-                          return assigned.includes(emp.id) || (emp.badge_id && assigned.includes(emp.badge_id));
-                        })}
-                      />
-                    ) : (
-                      <EmployeeListRow
-                        key={emp.id}
-                        emp={emp}
-                        statusMap={statusMap}
-                        onEdit={handleOpenEdit}
-                        onView={handleOpenView}
-                        onUpload={handleOpenUpload}
-                        onDelete={handleDelete}
-                        onToggleStatus={handleToggleStatus}
-                        permissions={rowPermissions}
-                        availableHubs={hubs}
-                        onUpdateHub={updateEmployeeHub}
-                         isSelected={ui.selectedIds.includes(emp.id)}
-                         onSelect={ui.handleSelectIndividual}
-                         isRowExpanded={ui.expandedId === emp.id}
-                         onToggleRowExpand={() => ui.setExpandedId(ui.expandedId === emp.id ? null : emp.id)}
-                         remarks={(tasks || []).filter(t => {
-                           const isRemark = t.verticalId === 'EMPLOYEES' || t.verticalId === 'employee_tasks' || t.verticalId === verticals.EMPLOYEES?.id;
-                           if (!isRemark) return false;
-                           const assigned = Array.isArray(t.assigned_to) ? t.assigned_to : (t.assigned_to ? [t.assigned_to] : []);
-                           return assigned.includes(emp.id) || (emp.badge_id && assigned.includes(emp.badge_id));
-                         })}
-                       />
-                    )
-                  ))}
+                <div className="grouped-employee-sections">
+                  {Object.values(groupedActiveEmps)
+                    .sort((a, b) => groupBy === 'role' ? b.overrideKey.localeCompare(a.overrideKey) : a.overrideKey.localeCompare(b.overrideKey))
+                    .map(({ groupName, emps: empsInGroup }) => (
+                      <div key={groupName} className="role-group-section">
+                        <h5 className="role-group-header">
+                          <span>
+                            {groupName} <span className="role-count">({empsInGroup.length})</span>
+                          </span>
+                          <button
+                            className="halo-button role-select-btn"
+                            onClick={() => ui.handleSelectAll(empsInGroup)}
+                          >
+                            {empsInGroup.every(id => ui.selectedIds.includes(id.id)) ? `Deselect ${groupBy === 'role' ? 'Role' : 'Hub'}` : `Select ${groupBy === 'role' ? 'Role' : 'Hub'}`}
+                          </button>
+                        </h5>
+                        <div className={actualViewMode === 'grid' ? 'employee-grid' : 'responsive-table-wrapper employee-list'}>
+                          {empsInGroup.map(renderEmployeeItem)}
+                        </div>
+                      </div>
+                    ))}
                 </div>
               )}
             </div>
-          )}
-        </div>
-      )}
+
+            {/* NON-ACTIVE DEFAULT-VISIBLE STATUSES (e.g., On Hold) */}
+            {otherVisibleEmps.length > 0 && (
+              <div className="status-section">
+                <div className="section-header-row">
+                  <h4 className="section-title">On Hold / Paused ({otherVisibleEmps.length})</h4>
+                  <div className="section-divider"></div>
+                </div>
+                <div className={actualViewMode === 'grid' ? 'employee-grid' : 'responsive-table-wrapper employee-list'}>
+                  {otherVisibleEmps.map(renderEmployeeItem)}
+                </div>
+              </div>
+            )}
+
+            {/* INACTIVE SECTION */}
+            {ui.showInactive && (
+              <div className="status-section inactive-section">
+                <div className="section-header-row">
+                  <h4 className="section-title inactive-title">Inactive / History ({inactiveEmps.length})</h4>
+                  <div className="section-divider"></div>
+                </div>
+
+                {inactiveEmps.length === 0 ? (
+                  <p className="empty-sub-state faded">No inactive records.</p>
+                ) : (
+                  <div className={actualViewMode === 'grid' ? 'employee-grid' : 'responsive-table-wrapper employee-list'}>
+                    {inactiveEmps.map(renderEmployeeItem)}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Floating Bulk Action Bar (disabled while BULK_UPDATE_ENABLED is false) */}
       {BULK_UPDATE_ENABLED && (
@@ -868,11 +808,11 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
           // Contributors (create-only on Employees List) may upload documents but must not edit profile tabs
           isViewOnly={ui.isViewOnly || (!!ui.editingItem && !canUpdateEmployeesEffective)}
           requiresBankApproval={user?.roleId !== 'master_admin' && !!ui.editingItem}
-          allowDocumentUpload={!!(canCreateEmployeesEffective || canUpdateEmployeesEffective)}
+          allowDocumentUpload={!ui.isViewOnly && !!(canCreateEmployeesEffective || canUpdateEmployeesEffective)}
           // Refresh the list silently so the DEC NA badge reflects uploads/deletes immediately
           onDocumentsChange={() => fetchEmployees(false)}
           onPhotoRequestSubmitted={() => { if (fetchTasks) fetchTasks(false); }}
-          disableBankDetails={!permissions?.canUpdate && !!ui.editingItem}
+          disableBankDetails={!canUpdateEmployeesEffective && !!ui.editingItem}
           user={user}
           initialData={ui.editingItem ? {
             id: ui.editingItem.id,
@@ -948,4 +888,3 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
 };
 
 export default EmployeeManagement;
-;

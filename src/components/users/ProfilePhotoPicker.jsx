@@ -44,6 +44,16 @@ const ProfilePhotoPicker = ({
     };
   }, [previewUrl]);
 
+  const isMountedRef = useRef(true);
+  const pickSeqRef = useRef(0);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
   const clearSelection = () => {
     setSelectedFile(null);
     setPreviewUrl('');
@@ -58,12 +68,14 @@ const ProfilePhotoPicker = ({
     event.target.value = '';
     if (!file) return;
 
+    const seq = ++pickSeqRef.current;
     setSubmitFeedback(null);
     setIsValidating(true);
     setValidationState(null);
 
     try {
       const result = await validateProfilePhoto(file);
+      if (!isMountedRef.current || seq !== pickSeqRef.current) return;
       setValidationState(result);
 
       if (!result.valid) {
@@ -76,6 +88,10 @@ const ProfilePhotoPicker = ({
       }
 
       const nextPreview = URL.createObjectURL(file);
+      if (!isMountedRef.current || seq !== pickSeqRef.current) {
+        URL.revokeObjectURL(nextPreview);
+        return;
+      }
       setSelectedFile(file);
       setPreviewUrl(nextPreview);
 
@@ -83,12 +99,15 @@ const ProfilePhotoPicker = ({
         onDirectFileChange(file);
       }
     } catch (err) {
+      if (!isMountedRef.current || seq !== pickSeqRef.current) return;
       setValidationState({
         valid: false,
         error: err?.message || 'Could not validate selected image.',
       });
     } finally {
-      setIsValidating(false);
+      if (isMountedRef.current && seq === pickSeqRef.current) {
+        setIsValidating(false);
+      }
     }
   };
 
@@ -98,6 +117,7 @@ const ProfilePhotoPicker = ({
     setSubmitFeedback(null);
     try {
       const res = await onSubmitApproval(selectedFile);
+      if (!isMountedRef.current) return;
       clearSelection();
       if (res?.status === 'duplicate') {
         setSubmitFeedback({
@@ -111,13 +131,16 @@ const ProfilePhotoPicker = ({
         });
       }
     } catch (err) {
+      if (!isMountedRef.current) return;
       console.error('[ProfilePhotoPicker] Submission failed:', err);
       setSubmitFeedback({
         type: 'error',
         text: err?.message || 'Failed to submit profile picture. Please try again.',
       });
     } finally {
-      setIsSubmitting(false);
+      if (isMountedRef.current) {
+        setIsSubmitting(false);
+      }
     }
   };
 

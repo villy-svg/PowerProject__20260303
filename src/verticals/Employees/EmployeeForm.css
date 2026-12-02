@@ -189,19 +189,7 @@
   }
 
   .employee-form .form-group label {
-    font-size: 0.78rem;
-  }
-}
-
-@media screen and (max-width: 380px) {
-  .employee-form .form-group label {
-    font-size: 0.7rem;
-  }
-}
-
-@media screen and (max-width: 320px) {
-  .employee-form .form-group label {
-    font-size: 0.62rem;
+    font-size: clamp(0.62rem, 2.2vw, 0.78rem);
   }
 }
 

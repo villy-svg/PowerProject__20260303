@@ -439,6 +439,23 @@
   pointer-events: none;
 }
 
+@media screen and (max-width: 768px) {
+  .halo-button.live-attendance__refresh-btn,
+  .halo-button.live-attendance__force-end-btn,
+  .halo-button.live-attendance__force-confirm-btn,
+  .halo-button.live-attendance__force-cancel-btn,
+  .live-attendance__contact-btn {
+    min-width: 44px;
+    min-height: 44px;
+    width: auto;
+    height: auto;
+  }
+
+  .live-attendance__contact-btn {
+    opacity: 0.85;
+  }
+}
+
 @media screen and (max-width: 480px) {
   .live-attendance__hub-grid {
     grid-template-columns: 1fr;

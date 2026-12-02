@@ -17,12 +17,12 @@ import { useHierarchyDnd } from '../../hooks/useHierarchyDnd';
 import { useTaskViewActions } from '../../features/task-board/hooks/useTaskViewActions';
 import { hierarchyService } from '../../services/rules/hierarchyService';
 import { taskUtils } from '../../utils/taskUtils';
-import { useIsMobile } from '../../hooks/useIsMobile';
 import { resolvePriorityLabel } from '../../registry/verticalRegistry';
 import {
   canReviewEmployeeRequests,
   isEmployeeApprovalTask,
   isProfilePhotoApprovalTask,
+  parseEmployeeApprovalPayload,
   formatEmployeeApprovalSummary,
 } from '../../services/employees/employeeRequestService';
 import {
@@ -77,7 +77,6 @@ const TaskCard = ({
   isExpanded = false,
   onToggleExpand
 }) => {
-  const { isMobile } = useIsMobile();
   const [showDetails, setShowDetails] = useState(false);
   const lastTapRef = useRef(0);
   const tva = useTaskViewActions({
@@ -153,7 +152,15 @@ const TaskCard = ({
   const isQRSubmission = task.description?.includes('Public cleaning report submitted via QR code');
   const isEmpApproval = isEmployeeApprovalTask(task);
   const isPhotoApproval = isProfilePhotoApprovalTask(task);
-  const canReviewEmpApproval = isEmpApproval && canReviewEmployeeRequests(currentUser);
+  const empReqPayload = isEmpApproval ? parseEmployeeApprovalPayload(task) : null;
+  const isSelfEmpRequest = Boolean(
+    currentUser?.id &&
+    (task.created_by === currentUser.id || empReqPayload?.requestedBy === currentUser.id)
+  );
+  const canReviewEmpApproval =
+    isEmpApproval &&
+    canReviewEmployeeRequests(currentUser) &&
+    (currentUser?.roleId === 'master_admin' || !isSelfEmpRequest);
   const canReviewSub = ['editor', 'admin'].includes(permissions.level) && task.latestSubmission && task.latestSubmission.status === 'pending';
 
   return (
@@ -333,8 +340,9 @@ const TaskCard = ({
                 className="action-icon-btn btn-promote-up"
                 onClick={() => {
                   const parent = tasks.find(t => t.id === task.parentTask);
-                  if (parent) onMoveToParent(task.id, parent.parentTask);
-                  if (parent) onPromote(task.id, parent.parentTask);
+                  if (!parent) return;
+                  if (onMoveToParent) onMoveToParent(task.id, parent.parentTask);
+                  else if (onPromote) onPromote(task.id, parent.parentTask);
                 }}
                 title="Promote to Parent's Sibling (Promote to Grandparent)"
               >

@@ -12,7 +12,7 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { fetchLiveAttendance } from '../services/employees/attendanceService';
+import { fetchLiveAttendance, isOpenSessionEntry } from '../services/employees/attendanceService';
 
 // ---------------------------------------------------------------------------
 // Standard shift length (hours) — raises overtime flag when exceeded
@@ -53,8 +53,8 @@ function groupByHub(records, allHubsMap) {
       try { sessions = JSON.parse(sessions); } catch(e) { sessions = []; }
     }
 
-    // Get the open session (logout_time === null)
-    const openSession = sessions.find(s => s.logout_time === null);
+    // Get the open session (handles both null and Capacitor Android "null" string)
+    const openSession = Array.isArray(sessions) ? sessions.find(isOpenSessionEntry) : null;
     if (!openSession) return; // Already checked out — skip
 
     // Use the session's hub_id (selected in UI), OR fallback to generic
@@ -105,11 +105,13 @@ export function useLiveAttendance() {
   const [error, setError] = useState(null);
   const [lastRefresh, setLastRefresh] = useState(null);
   const pollTimerRef = useRef(null);
+  const isMountedRef = useRef(true);
 
   // ---------------------------------------------------------------------------
   // Fetch and process live attendance data
   // ---------------------------------------------------------------------------
   const refresh = useCallback(async () => {
+    if (!isMountedRef.current) return;
     setError(null);
     try {
       // Import supabase to fetch hubs dict
@@ -119,6 +121,7 @@ export function useLiveAttendance() {
         supabase.from('hubs').select('id, name, hub_code')
       ]);
 
+      if (!isMountedRef.current) return;
       if (attendanceRes.error) throw attendanceRes.error;
       if (hubsRes.error) throw hubsRes.error;
 
@@ -129,26 +132,48 @@ export function useLiveAttendance() {
       setHubGroups(grouped);
       setLastRefresh(new Date());
     } catch (err) {
+      if (!isMountedRef.current) return;
       console.error('[useLiveAttendance] refresh error:', err);
       setError(err?.message || 'Failed to load live attendance data.');
     } finally {
-      setIsLoading(false);
+      if (isMountedRef.current) setIsLoading(false);
     }
   }, []);
 
   // ---------------------------------------------------------------------------
-  // On mount: initial fetch + set up poll every 60s
+  // On mount: initial fetch + set up poll every 60s (paused when tab is hidden)
   // ---------------------------------------------------------------------------
   useEffect(() => {
+    isMountedRef.current = true;
     refresh();
 
-    // Set up recurring poll
-    pollTimerRef.current = setInterval(refresh, POLL_INTERVAL_MS);
+    const startPolling = () => {
+      if (pollTimerRef.current) clearInterval(pollTimerRef.current);
+      pollTimerRef.current = setInterval(() => {
+        if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
+          refresh();
+        }
+      }, POLL_INTERVAL_MS);
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        refresh();
+      }
+    };
+
+    startPolling();
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
 
     return () => {
-      // Clean up poll on unmount
+      isMountedRef.current = false;
       if (pollTimerRef.current) {
         clearInterval(pollTimerRef.current);
+      }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
       }
     };
   }, [refresh]);

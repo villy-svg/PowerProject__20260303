@@ -21,10 +21,13 @@ const LEVEL_RANK: Record<string, number> = {
 };
 
 const MAX_PAGES_PER_CATALOG = 10;
+const ALLOWED_ZOHO_DCS = new Set(["in", "com", "eu", "com.au", "jp", "ca", "sa"]);
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-// Warm-start in-memory cache for short-lived Zoho OAuth access token
+// Warm-start in-memory cache + in-flight lock for short-lived Zoho OAuth access token
 let cachedAccessToken: string | null = null;
 let cachedTokenExpiry = 0;
+let tokenRefreshInFlight: Promise<string> | null = null;
 
 interface ZohoConfig {
   clientId: string;
@@ -34,17 +37,39 @@ interface ZohoConfig {
   dc: string;
 }
 
+interface VerticalAccessRow {
+  vertical_id?: string | null;
+  access_level?: string | null;
+}
+
+interface FeatureAccessRow {
+  vertical_id?: string | null;
+  feature_id?: string | null;
+  access_level?: string | null;
+}
+
 function getZohoConfig(): ZohoConfig | null {
   const clientId = Deno.env.get("ZOHO_CLIENT_ID")?.trim() ?? "";
   const clientSecret = Deno.env.get("ZOHO_CLIENT_SECRET")?.trim() ?? "";
   const refreshToken = Deno.env.get("ZOHO_REFRESH_TOKEN")?.trim() ?? "";
   const orgId = Deno.env.get("ZOHO_ORG_ID")?.trim() ?? "";
-  const dc = (Deno.env.get("ZOHO_DC")?.trim() || "in").toLowerCase();
+  const rawDc = (Deno.env.get("ZOHO_DC")?.trim() || "in").toLowerCase();
 
-  if (!clientId || !clientSecret || !refreshToken || !orgId) {
+  if (!clientId || !clientSecret || !refreshToken || !orgId || !ALLOWED_ZOHO_DCS.has(rawDc)) {
     return null;
   }
-  return { clientId, clientSecret, refreshToken, orgId, dc };
+  return { clientId, clientSecret, refreshToken, orgId, dc: rawDc };
+}
+
+function isValidISODate(val: string): boolean {
+  if (!ISO_DATE_RE.test(val)) return false;
+  const [y, m, d] = val.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return (
+    dt.getUTCFullYear() === y &&
+    dt.getUTCMonth() === m - 1 &&
+    dt.getUTCDate() === d
+  );
 }
 
 function jsonResponse(body: Record<string, unknown>, status = 200): Response {
@@ -67,30 +92,33 @@ function minLevel(a: string, b: string): string {
 
 /**
  * Computes effective permission level for BILLING / canAccessZohoInvoicing
- * matching PowerProject's frontend useRBAC intersection rules.
+ * from normalized vertical_access and feature_access tables, matching
+ * PowerProject's frontend useRBAC intersection rules.
  */
-function resolveBillingFeatureLevel(profile: {
-  role_id?: string | null;
-  vertical_access?: Record<string, unknown> | null;
-  feature_access?: Record<string, Record<string, unknown>> | null;
-}): string {
-  const roleId = String(profile?.role_id ?? "").toLowerCase();
+function resolveBillingFeatureLevel(
+  roleIdRaw: string | null | undefined,
+  verticalAccessRows: VerticalAccessRow[],
+  featureAccessRows: FeatureAccessRow[]
+): string {
+  const roleId = String(roleIdRaw ?? "").trim().toLowerCase();
   if (roleId.startsWith("master_")) {
     return normalizeLevel(roleId.replace("master_", ""));
   }
 
-  const verticalAccess = profile?.vertical_access ?? {};
-  const billingKey = Object.keys(verticalAccess).find((k) => k.toUpperCase() === "BILLING");
-  const verticalLevel = billingKey ? normalizeLevel(verticalAccess[billingKey]) : "none";
+  const billingVertical = verticalAccessRows.find(
+    (row) => String(row.vertical_id ?? "").trim().toUpperCase() === "BILLING"
+  );
+  const verticalLevel = billingVertical ? normalizeLevel(billingVertical.access_level) : "none";
   if (verticalLevel === "none") return "none";
 
-  const featureAccess = profile?.feature_access ?? {};
-  const billingFeatureKey = Object.keys(featureAccess).find((k) => k.toUpperCase() === "BILLING");
-  const billingFeatures = billingFeatureKey ? featureAccess[billingFeatureKey] : null;
+  const billingFeature = featureAccessRows.find(
+    (row) =>
+      String(row.vertical_id ?? "").trim().toUpperCase() === "BILLING" &&
+      String(row.feature_id ?? "").trim() === "canAccessZohoInvoicing"
+  );
 
-  if (billingFeatures && typeof billingFeatures === "object" && "canAccessZohoInvoicing" in billingFeatures) {
-    const rawFeatureLevel = normalizeLevel(billingFeatures.canAccessZohoInvoicing);
-    return minLevel(verticalLevel, rawFeatureLevel);
+  if (billingFeature) {
+    return minLevel(verticalLevel, normalizeLevel(billingFeature.access_level));
   }
 
   return verticalLevel;
@@ -101,33 +129,45 @@ async function getZohoAccessToken(config: ZohoConfig, forceRefresh = false): Pro
     return cachedAccessToken;
   }
 
-  const tokenUrl = `https://accounts.zoho.${config.dc}/oauth/v2/token`;
-  const params = new URLSearchParams({
-    refresh_token: config.refreshToken,
-    client_id: config.clientId,
-    client_secret: config.clientSecret,
-    grant_type: "refresh_token",
-  });
-
-  const resp = await fetch(tokenUrl, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: params,
-  });
-
-  const data = await resp.json().catch(() => ({}));
-  if (!resp.ok || !data.access_token) {
-    cachedAccessToken = null;
-    cachedTokenExpiry = 0;
-    const errDetail = data.error || data.message || `HTTP ${resp.status}`;
-    throw new Error(`Zoho OAuth refresh failed: ${errDetail}`);
+  if (tokenRefreshInFlight) {
+    return tokenRefreshInFlight;
   }
 
-  cachedAccessToken = data.access_token;
-  const expiresInSec = Number(data.expires_in) || 3600;
-  // 5-minute safety buffer before expiry
-  cachedTokenExpiry = Date.now() + Math.max(60, expiresInSec - 300) * 1000;
-  return cachedAccessToken!;
+  tokenRefreshInFlight = (async () => {
+    try {
+      const tokenUrl = `https://accounts.zoho.${config.dc}/oauth/v2/token`;
+      const params = new URLSearchParams({
+        refresh_token: config.refreshToken,
+        client_id: config.clientId,
+        client_secret: config.clientSecret,
+        grant_type: "refresh_token",
+      });
+
+      const resp = await fetch(tokenUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: params,
+      });
+
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.access_token) {
+        cachedAccessToken = null;
+        cachedTokenExpiry = 0;
+        const errDetail = data.error || data.message || `HTTP ${resp.status}`;
+        throw new Error(`Zoho OAuth refresh failed: ${errDetail}`);
+      }
+
+      cachedAccessToken = data.access_token;
+      const expiresInSec = Number(data.expires_in) || 3600;
+      // 5-minute safety buffer before expiry
+      cachedTokenExpiry = Date.now() + Math.max(60, expiresInSec - 300) * 1000;
+      return cachedAccessToken!;
+    } finally {
+      tokenRefreshInFlight = null;
+    }
+  })();
+
+  return tokenRefreshInFlight;
 }
 
 async function zohoApiRequest(
@@ -170,10 +210,11 @@ async function fetchAllPaginated(
   config: ZohoConfig,
   basePath: string,
   listKey: string
-): Promise<{ rows: Record<string, unknown>[]; apiCalls: number }> {
+): Promise<{ rows: Record<string, unknown>[]; apiCalls: number; truncated: boolean }> {
   const rows: Record<string, unknown>[] = [];
   let page = 1;
   let apiCalls = 0;
+  let truncated = false;
 
   while (page <= MAX_PAGES_PER_CATALOG) {
     const sep = basePath.includes("?") ? "&" : "?";
@@ -187,10 +228,14 @@ async function fetchAllPaginated(
     if (!pageContext?.has_more_page || batch.length === 0) {
       break;
     }
+    if (page === MAX_PAGES_PER_CATALOG) {
+      truncated = true;
+      break;
+    }
     page += 1;
   }
 
-  return { rows, apiCalls };
+  return { rows, apiCalls, truncated };
 }
 
 function normalizeCustomer(c: Record<string, unknown>) {
@@ -261,17 +306,41 @@ serve(async (req: Request) => {
     const adminClient = createClient(supabaseUrl, supabaseServiceKey);
 
     // 2. Enforce server-side RBAC for BILLING / canAccessZohoInvoicing
-    const { data: profile, error: profileError } = await adminClient
-      .from("user_profiles")
-      .select("role_id, vertical_access, feature_access, full_name, email")
-      .eq("id", user.id)
-      .single();
+    const [profileRes, verticalAccessRes, featureAccessRes] = await Promise.all([
+      adminClient
+        .from("user_profiles")
+        .select("role_id, is_active, name, email")
+        .eq("id", user.id)
+        .single(),
+      adminClient
+        .from("vertical_access")
+        .select("vertical_id, access_level")
+        .eq("user_id", user.id),
+      adminClient
+        .from("feature_access")
+        .select("vertical_id, feature_id, access_level")
+        .eq("user_id", user.id),
+    ]);
 
-    if (profileError || !profile) {
+    const profile = profileRes.data;
+    if (profileRes.error || !profile) {
       return jsonResponse({ success: false, error: "User profile not found" }, 403);
     }
 
-    const effectiveLevel = resolveBillingFeatureLevel(profile);
+    if (profile.is_active !== true) {
+      return jsonResponse({ success: false, error: "Forbidden: User account is inactive" }, 403);
+    }
+
+    if (verticalAccessRes.error || featureAccessRes.error) {
+      console.error("[zoho-books-service] Permission lookup failed:", verticalAccessRes.error || featureAccessRes.error);
+      return jsonResponse({ success: false, error: "Failed to verify Billing permissions" }, 500);
+    }
+
+    const effectiveLevel = resolveBillingFeatureLevel(
+      profile.role_id,
+      verticalAccessRes.data ?? [],
+      featureAccessRes.data ?? []
+    );
     const effectiveRank = LEVEL_RANK[effectiveLevel] ?? 0;
 
     if (effectiveRank < LEVEL_RANK.viewer) {
@@ -341,6 +410,7 @@ serve(async (req: Request) => {
       }
 
       const syncedData: Record<string, unknown[]> = {};
+      const truncatedTypes: string[] = [];
       const syncedAt = new Date().toISOString();
       let totalApiCalls = 0;
 
@@ -353,14 +423,17 @@ serve(async (req: Request) => {
             "contacts"
           );
           totalApiCalls += res.apiCalls;
+          if (res.truncated) truncatedTypes.push(catalogType);
           normalized = res.rows.map(normalizeCustomer).filter((c) => c.contact_id);
         } else if (catalogType === "items") {
           const res = await fetchAllPaginated(config, "/items?status=active", "items");
           totalApiCalls += res.apiCalls;
+          if (res.truncated) truncatedTypes.push(catalogType);
           normalized = res.rows.map(normalizeItem).filter((i) => i.item_id);
         } else if (catalogType === "taxes") {
           const res = await fetchAllPaginated(config, "/settings/taxes", "taxes");
           totalApiCalls += res.apiCalls;
+          if (res.truncated) truncatedTypes.push(catalogType);
           normalized = res.rows.map(normalizeTax).filter((t) => t.tax_id);
         }
 
@@ -384,6 +457,7 @@ serve(async (req: Request) => {
         syncedData[catalogType] = normalized;
       }
 
+      const isTruncated = truncatedTypes.length > 0;
       return jsonResponse({
         success: true,
         syncedTypes: requestedTypes,
@@ -395,6 +469,13 @@ serve(async (req: Request) => {
         },
         data: syncedData,
         apiCallsUsed: totalApiCalls,
+        truncated: isTruncated,
+        ...(isTruncated
+          ? {
+              truncatedTypes,
+              warning: `Catalog sync reached the ${MAX_PAGES_PER_CATALOG}-page limit for: ${truncatedTypes.join(", ")}. Some records may be omitted.`,
+            }
+          : {}),
       });
     }
 
@@ -420,31 +501,14 @@ serve(async (req: Request) => {
       if (!customerId) {
         return jsonResponse({ success: false, error: "Customer is required" }, 400);
       }
-      if (!invoiceDate) {
-        return jsonResponse({ success: false, error: "Invoice date is required" }, 400);
+      if (!invoiceDate || !isValidISODate(invoiceDate)) {
+        return jsonResponse({ success: false, error: "Invoice date must be a valid YYYY-MM-DD date" }, 400);
+      }
+      if (dueDate && !isValidISODate(dueDate)) {
+        return jsonResponse({ success: false, error: "Due date must be a valid YYYY-MM-DD date" }, 400);
       }
       if (rawItems.length === 0) {
         return jsonResponse({ success: false, error: "At least one line item is required" }, 400);
-      }
-
-      // Deduplication check BEFORE calling Zoho (saves Zoho API call & prevents duplicate drafts)
-      if (idempotencyKey) {
-        const { data: existingDraft } = await adminClient
-          .from("billing_zoho_draft_invoices")
-          .select("*")
-          .eq("idempotency_key", idempotencyKey)
-          .maybeSingle();
-
-        if (existingDraft) {
-          return jsonResponse({
-            success: true,
-            deduplicated: true,
-            invoice: existingDraft,
-            zohoInvoiceNumber: existingDraft.zoho_invoice_number,
-            zohoInvoiceUrl: existingDraft.zoho_invoice_url,
-            apiCallsUsed: 0,
-          });
-        }
       }
 
       const zohoLineItems: Record<string, unknown>[] = [];
@@ -473,6 +537,64 @@ serve(async (req: Request) => {
         zohoLineItems.push(entry);
       }
 
+      const createdByName = profile.name || profile.email || "PowerProject User";
+
+      // Atomic idempotency reservation BEFORE calling Zoho (eliminates TOCTOU race & duplicate Zoho drafts)
+      let reservedRowId: string | null = null;
+      if (idempotencyKey) {
+        const { data: reservedRow, error: reserveError } = await adminClient
+          .from("billing_zoho_draft_invoices")
+          .insert({
+            idempotency_key: idempotencyKey,
+            zoho_invoice_id: `pending:${idempotencyKey}`,
+            zoho_invoice_number: "PENDING",
+            zoho_customer_id: customerId,
+            customer_name: customerName || "Unknown Customer",
+            invoice_date: invoiceDate,
+            due_date: dueDate || null,
+            reference_number: referenceNumber || null,
+            status: "pending",
+            created_by: user.id,
+            created_by_name: createdByName,
+          })
+          .select("id")
+          .single();
+
+        if (reserveError) {
+          if (reserveError.code === "23505") {
+            const { data: existingDraft } = await adminClient
+              .from("billing_zoho_draft_invoices")
+              .select("*")
+              .eq("idempotency_key", idempotencyKey)
+              .maybeSingle();
+
+            if (existingDraft && existingDraft.status !== "pending") {
+              return jsonResponse({
+                success: true,
+                deduplicated: true,
+                invoice: existingDraft,
+                zohoInvoiceNumber: existingDraft.zoho_invoice_number,
+                zohoInvoiceUrl: existingDraft.zoho_invoice_url,
+                apiCallsUsed: 0,
+              });
+            }
+
+            return jsonResponse(
+              {
+                success: false,
+                error: "Draft invoice creation is already in progress for this request. Please wait a moment.",
+                apiCallsUsed: 0,
+              },
+              409
+            );
+          }
+
+          throw new Error(`Failed to reserve draft idempotency lock: ${reserveError.message}`);
+        }
+
+        reservedRowId = reservedRow?.id ?? null;
+      }
+
       const zohoPayload: Record<string, unknown> = {
         customer_id: customerId,
         date: invoiceDate,
@@ -485,10 +607,22 @@ serve(async (req: Request) => {
       if (terms) zohoPayload.terms = terms;
 
       // Strictly 1 Zoho API call — omitting `send=true` guarantees DRAFT status in Zoho Books
-      const zohoRes = await zohoApiRequest(config, "/invoices", {
-        method: "POST",
-        body: zohoPayload,
-      });
+      let zohoRes: Record<string, unknown>;
+      try {
+        zohoRes = await zohoApiRequest(config, "/invoices", {
+          method: "POST",
+          body: zohoPayload,
+        });
+      } catch (zohoErr) {
+        if (reservedRowId) {
+          await adminClient
+            .from("billing_zoho_draft_invoices")
+            .delete()
+            .eq("id", reservedRowId)
+            .eq("status", "pending");
+        }
+        throw zohoErr;
+      }
 
       const created = (zohoRes.invoice ?? {}) as Record<string, unknown>;
       const zohoInvoiceId = String(created.invoice_id ?? "");
@@ -523,17 +657,24 @@ serve(async (req: Request) => {
         })),
         zoho_invoice_url: zohoInvoiceUrl,
         created_by: user.id,
-        created_by_name: profile.full_name || profile.email || "PowerProject User",
+        created_by_name: createdByName,
       };
 
-      const { data: savedRow, error: insertError } = await adminClient
-        .from("billing_zoho_draft_invoices")
-        .insert(auditRecord)
-        .select("*")
-        .single();
+      const { data: savedRow, error: persistError } = reservedRowId
+        ? await adminClient
+            .from("billing_zoho_draft_invoices")
+            .update(auditRecord)
+            .eq("id", reservedRowId)
+            .select("*")
+            .single()
+        : await adminClient
+            .from("billing_zoho_draft_invoices")
+            .insert(auditRecord)
+            .select("*")
+            .single();
 
-      if (insertError) {
-        console.error("[zoho-books-service] Audit insert failed:", insertError);
+      if (persistError) {
+        console.error("[zoho-books-service] Audit persist failed:", persistError);
         return jsonResponse({
           success: true,
           invoice: auditRecord,

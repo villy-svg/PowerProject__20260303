@@ -57,6 +57,19 @@ describe('unmarkedAttendanceCopyUtils', () => {
       const unmarked = getUnmarkedEmployeesForDate(employees, '2026-11-30', getCellData);
       expect(unmarked.map((e) => e.id)).toEqual(['e1', 'e3']);
     });
+
+    it('excludes employees whose joining date is strictly after the target date', () => {
+      const employees = [
+        { id: 'e1', full_name: 'Joined Earlier', hire_date: '2026-11-01' },
+        { id: 'e2', full_name: 'Joined Same Day', hire_date: '2026-11-30' },
+        { id: 'e3', full_name: 'Joined Later', hire_date: '2026-12-01' },
+        { id: 'e4', full_name: 'No Hire Date', hire_date: null, doj: null },
+      ];
+      const getCellData = () => ({ attendance_status: 'null' });
+
+      const unmarked = getUnmarkedEmployeesForDate(employees, '2026-11-30', getCellData);
+      expect(unmarked.map((e) => e.id)).toEqual(['e1', 'e2', 'e4']);
+    });
   });
 
   describe('formatUnmarkedAttendanceClipboardText', () => {

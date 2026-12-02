@@ -50,12 +50,12 @@ export const employeeService = {
   async getEmployees() {
     const [
       { data: emps, error: empErr },
-      { data: hubsData },
-      { data: roles },
-      { data: depts },
+      { data: hubsData, error: hubErr },
+      { data: roles, error: roleErr },
+      { data: depts, error: deptErr },
       statusDefs,
     ] = await Promise.all([
-      supabase.from('employees').select('*, user_profiles(id)').order('full_name', { ascending: true }),
+      supabase.from('employees').select('*, user_profiles(id, is_active)').order('full_name', { ascending: true }),
       supabase.from('hubs').select('id, hub_code').order('hub_code'),
       supabase.from('employee_roles').select('id, role_code, seniority_level'),
       supabase.from('departments').select('id, dept_code'),
@@ -63,16 +63,28 @@ export const employeeService = {
     ]);
 
     if (empErr) throw empErr;
+    if (hubErr) throw hubErr;
+    if (roleErr) throw roleErr;
+    if (deptErr) throw deptErr;
 
     const hubMap  = new Map((hubsData || []).map(h => [h.id, h.hub_code]));
     const roleMap = new Map((roles    || []).map(r => [r.id, { role_code: r.role_code, seniority_level: r.seniority_level }]));
     const deptMap = new Map((depts    || []).map(d => [d.id, d.dept_code]));
 
-    // Flatten user_profiles(id) to user_id
-    const processedEmps = (emps || []).map(e => ({
-      ...e,
-      user_id: e.user_profiles?.[0]?.id || e.user_profiles?.id || null
-    }));
+    // Flatten user_profiles(id, is_active) to user_id / app_user_id / is_app_user
+    const processedEmps = (emps || []).map(e => {
+      const profiles = Array.isArray(e.user_profiles)
+        ? e.user_profiles
+        : (e.user_profiles ? [e.user_profiles] : []);
+      const activeProfile = profiles.find(p => p?.is_active !== false) || profiles[0] || null;
+      const linkedUserId = activeProfile?.id || null;
+      return {
+        ...e,
+        user_id: linkedUserId,
+        app_user_id: linkedUserId,
+        is_app_user: Boolean(activeProfile && activeProfile.is_active !== false),
+      };
+    });
 
     return {
       employees: resolveEmployeeCodes(processedEmps, hubMap, roleMap, deptMap),
@@ -227,37 +239,7 @@ export const employeeService = {
   async updateStatus(id, targetStatus, statusMap) {
     const destDef = getStatusDefinition(targetStatus, statusMap);
 
-    // HIERARCHY REPAIR: Only reassign reportees upward when destination state requires it
-    if (destDef.reassigns_reportees) {
-      try {
-        const { data: emp } = await supabase
-          .from('employees')
-          .select('manager_id, full_name')
-          .eq('id', id)
-          .single();
-
-        if (emp) {
-          const newManagerId = emp.manager_id || null;
-          const { data: reportees, error: repErr } = await supabase
-            .from('employees')
-            .update({ manager_id: newManagerId, updated_at: new Date().toISOString() })
-            .eq('manager_id', id)
-            .select('id, full_name');
-
-          if (repErr) {
-            console.error(`[HierarchyRepair] Failed to reassign reportees for ${emp.full_name}:`, repErr);
-          } else if (reportees && reportees.length > 0) {
-            console.log(`[HierarchyRepair] Reassigned ${reportees.length} reportees of ${emp.full_name} to manager ${newManagerId || 'None (Root)'}`);
-            for (const rep of reportees) {
-              await logEmployeeHistory(rep.id, { ...rep, manager_id: newManagerId }, 'HIERARCHY_REPAIR_INACTIVATION');
-            }
-          }
-        }
-      } catch (err) {
-        console.error('[HierarchyRepair] Critical logical error during status transition:', err);
-      }
-    }
-
+    // 1. Update employee status FIRST so a failed status update never leaves reportees reassigned
     const { data, error } = await supabase
       .from('employees')
       .update({ status: targetStatus, updated_at: new Date().toISOString() })
@@ -265,8 +247,31 @@ export const employeeService = {
       .select();
     if (error) throw error;
 
-    if (data?.[0]) {
-      await logEmployeeHistory(id, data[0], 'STATUS_CHANGE');
+    const updatedEmp = data?.[0];
+    if (updatedEmp) {
+      await logEmployeeHistory(id, updatedEmp, 'STATUS_CHANGE');
+    }
+
+    // 2. HIERARCHY REPAIR: Reassign reportees upward when destination state requires it
+    if (destDef.reassigns_reportees && updatedEmp) {
+      try {
+        const newManagerId = updatedEmp.manager_id || null;
+        const { data: reportees, error: repErr } = await supabase
+          .from('employees')
+          .update({ manager_id: newManagerId, updated_at: new Date().toISOString() })
+          .eq('manager_id', id)
+          .select('*');
+
+        if (repErr) {
+          console.error(`[HierarchyRepair] Failed to reassign reportees for ${updatedEmp.full_name}:`, repErr);
+        } else if (reportees && reportees.length > 0) {
+          await Promise.all(
+            reportees.map(rep => logEmployeeHistory(rep.id, rep, 'HIERARCHY_REPAIR_INACTIVATION'))
+          );
+        }
+      } catch (err) {
+        console.error('[HierarchyRepair] Critical logical error during status transition:', err);
+      }
     }
 
     return targetStatus;
@@ -292,53 +297,9 @@ export const employeeService = {
   },
 
   /**
-   * Bulk update multiple employee records.
-   * @param {string[]} ids - Array of employee IDs to update.
-   * @param {Object} updates - Object containing fields to update.
+   * Bulk update multiple employee records (temporarily disabled).
    */
-  async bulkUpdateEmployees(ids, updates) {
-    // TEMPORARILY DISABLED: bulk employee updates are switched off (UI hidden in EmployeeManagement).
-    // Remove this guard together with BULK_UPDATE_ENABLED to re-enable.
+  async bulkUpdateEmployees() {
     throw new Error('Bulk update of employees is temporarily disabled.');
-
-    // eslint-disable-next-line no-unreachable
-    if (!ids || ids.length === 0) return;
-
-    if (ids.length > 50) {
-      throw new Error('Bulk update payload exceeds maximum batch limit of 500 records.');
-    }
-
-    if (!updates || typeof updates !== 'object' || Object.keys(updates).length === 0) {
-      throw new Error('Bulk update payload contains no valid field modifications.');
-    }
-
-    // Protected / Immutable system fields that must never be modified via generic bulk update
-    const PROTECTED_FIELDS = ['id', 'created_at', 'employee_code', 'email'];
-    const invalidFields = Object.keys(updates).filter(key => PROTECTED_FIELDS.includes(key));
-
-    if (invalidFields.length > 0) {
-      throw new Error(`Bulk update rejected: Protected system fields cannot be modified (${invalidFields.join(', ')}).`);
-    }
-    
-    const row = {
-      ...updates,
-      updated_at: new Date().toISOString()
-    };
-
-    const { data, error } = await supabase
-      .from('employees')
-      .update(row)
-      .in('id', ids)
-      .select();
-
-    if (error) throw error;
-
-    // Log history for each updated employee
-    if (data) {
-      for (const emp of data) {
-        await logEmployeeHistory(emp.id, emp, 'BULK_UPDATE');
-      }
-    }
-    return data;
   },
 };

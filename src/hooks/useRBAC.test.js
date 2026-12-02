@@ -1,0 +1,62 @@
+import { describe, it, expect } from 'vitest';
+import { renderHook } from '@testing-library/react';
+import { useRBAC } from './useRBAC';
+import { DEFAULT_ROLE_PERMISSIONS } from '../constants/roles';
+
+const VERTICALS = {
+  CHARGING_HUBS: { id: 'CHARGING_HUBS' },
+  EMPLOYEES: { id: 'EMPLOYEES' },
+  BILLING: { id: 'BILLING' },
+};
+
+describe('useRBAC', () => {
+  it('respects baseCapabilities.canAccessConfig for master roles (master_viewer cannot access config, master_admin can)', () => {
+    const viewerUser = {
+      roleId: 'master_viewer',
+      baseCapabilities: DEFAULT_ROLE_PERMISSIONS.master_viewer,
+    };
+    const adminUser = {
+      roleId: 'master_admin',
+      baseCapabilities: DEFAULT_ROLE_PERMISSIONS.master_admin,
+    };
+
+    const { result: viewerPerms } = renderHook(() => useRBAC(viewerUser, 'EMPLOYEES', VERTICALS));
+    const { result: adminPerms } = renderHook(() => useRBAC(adminUser, 'EMPLOYEES', VERTICALS));
+
+    expect(viewerPerms.current.canAccessConfig).toBe(false);
+    expect(adminPerms.current.canAccessConfig).toBe(true);
+  });
+
+  it('does not treat explicit canAccessHubTasks="none" as truthy for canAccessEscalationTasks', () => {
+    const restrictedUser = {
+      roleId: 'vertical_editor',
+      verticalPermissions: {
+        CHARGING_HUBS: {
+          level: 'editor',
+          features: {
+            canAccessHubTasks: 'none',
+          },
+        },
+      },
+    };
+
+    const { result } = renderHook(() => useRBAC(restrictedUser, 'escalation_tasks', VERTICALS));
+    expect(result.current.canAccessEscalationTasks).toBe(false);
+  });
+
+  it('maps leave_wallet to EMPLOYEES vertical permissions', () => {
+    const empEditor = {
+      roleId: 'vertical_editor',
+      verticalPermissions: {
+        EMPLOYEES: {
+          level: 'editor',
+          features: {},
+        },
+      },
+    };
+
+    const { result } = renderHook(() => useRBAC(empEditor, 'leave_wallet', VERTICALS));
+    expect(result.current.canUpdate).toBe(true);
+    expect(result.current.level).toBe('editor');
+  });
+});

@@ -14,7 +14,7 @@
  *   development-best-practices §4 (Single-responsibility sub-components)
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useLiveAttendance } from '../../../hooks/useLiveAttendance';
 import { adminForceCheckout } from '../../../services/employees/attendanceService';
 // Standardized monochrome SF-style SVG icons (avoids color emoji rendering on mobile browsers/WebViews)
@@ -43,28 +43,13 @@ function formatHours(hours) {
 
 // ---------------------------------------------------------------------------
 // LiveHoursCounter
-// Ticks every minute to keep the displayed hours up-to-date.
-// Receives the loginTime ISO string and overtime threshold (hours).
+// Uses the shared parent `now` clock (single 60s timer) instead of spawning
+// per-employee intervals, keeping overtime state and display 100% in sync.
 // ---------------------------------------------------------------------------
-const LiveHoursCounter = ({ loginTime, standardShiftHours }) => {
-  const [hoursWorked, setHoursWorked] = useState(() => {
-    if (!loginTime) return 0;
-    return (Date.now() - new Date(loginTime).getTime()) / (1000 * 60 * 60);
-  });
-
-  // Tick every 60 seconds to update the live counter
-  const tickRef = useRef(null);
-  useEffect(() => {
-    if (!loginTime) return;
-    const computeHours = () => {
-      const diff = (Date.now() - new Date(loginTime).getTime()) / (1000 * 60 * 60);
-      setHoursWorked(Math.max(0, diff));
-    };
-    // Android 8 fix: use 60000 instead of 60_000 (numeric separators unsupported on Chrome 64)
-    tickRef.current = setInterval(computeHours, 60000);
-    return () => clearInterval(tickRef.current);
-  }, [loginTime]);
-
+const LiveHoursCounter = ({ loginTime, standardShiftHours, now }) => {
+  const hoursWorked = loginTime
+    ? Math.max(0, (now - new Date(loginTime).getTime()) / (1000 * 60 * 60))
+    : 0;
   const isOvertime = hoursWorked >= standardShiftHours;
 
   return (
@@ -130,7 +115,7 @@ const UserRow = ({ session, standardShiftHours, isMasterAdmin, onForceCheckout, 
         {isOvertime && (
           <span className="live-attendance__overtime-badge">OVERTIME</span>
         )}
-        <LiveHoursCounter loginTime={session.loginTime} standardShiftHours={standardShiftHours} />
+        <LiveHoursCounter loginTime={session.loginTime} standardShiftHours={standardShiftHours} now={now} />
         {isMasterAdmin && (
           isConfirming ? (
             /* Inline confirm UI — replaces window.confirm() which is blocked on Android 8 */

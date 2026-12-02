@@ -96,6 +96,7 @@ export const zohoBooksService = {
     const { data, error } = await supabase
       .from('billing_zoho_draft_invoices')
       .select('*')
+      .neq('status', 'pending')
       .order('created_at', { ascending: false })
       .limit(limit);
 

@@ -255,6 +255,18 @@
   opacity: 0.35;
 }
 
+/* Pre-joining locked cell — strictly non-editable */
+.attendance-cell--pre-join {
+  background-color: color-mix(in srgb, var(--text-color), transparent 97.5%);
+  color: var(--text-secondary);
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.attendance-cell--pre-join:hover {
+  background-color: color-mix(in srgb, var(--text-color), transparent 97.5%);
+}
+
 .attendance-cell--present {
   background-color: color-mix(in srgb, var(--brand-green), transparent 85%);
   color: var(--brand-green);

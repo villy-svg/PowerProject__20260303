@@ -68,7 +68,7 @@ const DraftInvoiceModal = ({
   const [placeOfSupply, setPlaceOfSupply] = useState('');
   const [notes, setNotes] = useState('');
   const [terms, setTerms] = useState('');
-  const [lineItems, setLineItems] = useState([createEmptyLineItem]);
+  const [lineItems, setLineItems] = useState(() => [createEmptyLineItem()]);
   const [validationError, setValidationError] = useState('');
   const [idempotencyKey] = useState(generateIdempotencyKey);
 

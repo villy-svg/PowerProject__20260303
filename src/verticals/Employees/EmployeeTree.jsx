@@ -13,12 +13,23 @@ import './Employees.css';
  * - Collapsible branches with +/- toggles.
  * - Defaults to showing current user's upstream path.
  */
+const isSameUser = (emp, user) => {
+  if (!emp || !user) return false;
+  if (user.employeeId && emp.id && emp.id === user.employeeId) return true;
+  if (user.id && emp.user_id && emp.user_id === user.id) return true;
+  if (user.email && emp.email && emp.email.toLowerCase() === user.email.toLowerCase()) return true;
+  return false;
+};
+
 const EmployeeTree = ({ 
   employees = [], 
   user, 
   onEdit,
+  onView,
   onDelete,
   permissions = {},
+  statusMap,
+  showInactive = false,
   selectedIds = [],
   onSelect
 }) => {
@@ -26,21 +37,24 @@ const EmployeeTree = ({
   const [showOthersIds, setShowOthersIds] = useState(new Set());
   const hasInitializedRef = useRef(false);
 
-  const activeEmployees = useMemo(
-    () => employees.filter(e => statusIsDefaultVisible(e.status)),
-    [employees]
+  const visibleEmployees = useMemo(
+    () => (showInactive ? employees : employees.filter(e => statusIsDefaultVisible(e.status, statusMap))),
+    [employees, showInactive, statusMap]
   );
 
-  // Build tree from flat data
+  // Build tree from flat data (cycle-safe via hierarchyUtils.buildTree)
   const treeData = useMemo(() => {
-    return hierarchyUtils.buildTree(activeEmployees, 'id', 'manager_id');
-  }, [activeEmployees]);
+    return hierarchyUtils.buildTree(visibleEmployees, 'id', 'manager_id');
+  }, [visibleEmployees]);
 
   // All nodes that have at least one child (used for Expand All / Collapse All)
   const expandableIds = useMemo(() => {
     const ids = [];
+    const visited = new Set();
     const walk = (nodes) => {
       for (const n of nodes) {
+        if (visited.has(n.id)) continue;
+        visited.add(n.id);
         if (n.children && n.children.length > 0) {
           ids.push(n.id);
           walk(n.children);
@@ -53,12 +67,12 @@ const EmployeeTree = ({
 
   // Identify the "Management Line" (Path from Roots to Current User)
   const pathIds = useMemo(() => {
-    if (!user || !activeEmployees.length) return new Set();
-    const currentUser = activeEmployees.find(e => e.email === user.email || e.user_id === user.id);
+    if (!user || !visibleEmployees.length) return new Set();
+    const currentUser = visibleEmployees.find(e => isSameUser(e, user));
     if (!currentUser) return new Set();
-    const ancestors = hierarchyUtils.getAncestors(activeEmployees, currentUser.id, 'id', 'manager_id');
+    const ancestors = hierarchyUtils.getAncestors(visibleEmployees, currentUser.id, 'id', 'manager_id');
     return new Set([...ancestors.map(a => a.id), currentUser.id]);
-  }, [user, activeEmployees]);
+  }, [user, visibleEmployees]);
 
   useEffect(() => {
     if (pathIds.size > 0 && !hasInitializedRef.current) {
@@ -98,7 +112,11 @@ const EmployeeTree = ({
     setShowOthersIds(new Set());
   };
 
-  const renderNode = (node) => {
+  const renderNode = (node, visited = new Set()) => {
+    if (!node || visited.has(node.id)) return null;
+    const nextVisited = new Set(visited);
+    nextVisited.add(node.id);
+
     const children = node.children || [];
     const hasChildren = children.length > 0;
     const isExpanded = expandedIds.has(node.id);
@@ -128,8 +146,10 @@ const EmployeeTree = ({
             emp={node}
             user={user}
             onEdit={onEdit}
+            onView={onView}
             onDelete={onDelete}
             permissions={permissions}
+            statusMap={statusMap}
             isSelected={selectedIds.includes(node.id)}
             onSelect={onSelect}
             hasChildren={hasChildren}
@@ -141,7 +161,7 @@ const EmployeeTree = ({
         {hasChildren && isExpanded && (
           <div className="tree-children">
             {/* Render direct management line child (or all children if not on focused path) */}
-            {primaryChildren.map(child => renderNode(child))}
+            {primaryChildren.map(child => renderNode(child, nextVisited))}
             
             {/* Show "+N other reportees" trigger when sibling reportees are collapsed */}
             {otherChildren.length > 0 && !isShowingOthers && (
@@ -164,7 +184,7 @@ const EmployeeTree = ({
                   <span className="others-label">Other Reportees ({otherChildren.length})</span>
                   <button type="button" className="hide-others-link" onClick={() => toggleShowOthers(node.id)}>Hide</button>
                 </div>
-                {otherChildren.map(child => renderNode(child))}
+                {otherChildren.map(child => renderNode(child, nextVisited))}
               </>
             )}
           </div>
@@ -173,13 +193,15 @@ const EmployeeTree = ({
     );
   };
 
-  if (!activeEmployees.length) return <div className="empty-state">No active employees found.</div>;
+  if (!visibleEmployees.length) {
+    return <div className="empty-state">{showInactive ? 'No employees found.' : 'No active employees found.'}</div>;
+  }
 
   return (
     <div className="employee-tree-container">
       <div className="employee-tree-toolbar">
         <span className="employee-tree-summary">
-          {activeEmployees.length} active · {treeData.length} top-level
+          {visibleEmployees.length} {showInactive ? 'total' : 'active'} · {treeData.length} top-level
         </span>
         {expandableIds.length > 0 && (
           <div className="employee-tree-toolbar-actions">

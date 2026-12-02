@@ -39,12 +39,16 @@ export const formatRoleLabel = (rawRole) => {
  */
 export const formatIdCardDate = (dateStr) => {
   if (!dateStr) return null;
-  const parsed = new Date(dateStr);
+  const isoDateMatch = typeof dateStr === 'string' && /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr.trim());
+  const parsed = isoDateMatch
+    ? new Date(Date.UTC(Number(isoDateMatch[1]), Number(isoDateMatch[2]) - 1, Number(isoDateMatch[3])))
+    : new Date(dateStr);
   if (Number.isNaN(parsed.getTime())) return null;
   return parsed.toLocaleDateString('en-IN', {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
+    timeZone: 'UTC',
   });
 };
 

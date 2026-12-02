@@ -13,33 +13,52 @@
 
 import { supabase } from '../core/supabaseClient';
 import { fetchEmployeeStatusDefinitions } from './employeeStatusService';
+import { toISTDateString } from '../../verticals/Employees/attendance/utils/attendanceDateUtils';
+
+const PAGE_SIZE = 1000;
+
+/**
+ * Paginates a PostgREST query in chunks of 1,000 rows to prevent silent truncation
+ * when employee count × date range exceeds PostgREST's default 1,000-row cap.
+ */
+async function fetchAllPages(buildQuery) {
+  const allRows = [];
+  let offset = 0;
+
+  while (true) {
+    const { data, error } = await buildQuery().range(offset, offset + PAGE_SIZE - 1);
+    if (error) return { data: null, error };
+    if (!data || data.length === 0) break;
+    allRows.push(...data);
+    if (data.length < PAGE_SIZE) break;
+    offset += PAGE_SIZE;
+  }
+
+  return { data: allRows, error: null };
+}
 
 // ---------------------------------------------------------------------------
 // Utility: Detect open (unchecked-out) session entry.
 // Capacitor Android native HTTP can deserialize JSONB null as the string "null".
 // ---------------------------------------------------------------------------
-function isOpenSessionEntry(session) {
+export function isOpenSessionEntry(session) {
   return session?.logout_time === null || session?.logout_time === 'null';
 }
 
 // ---------------------------------------------------------------------------
-// Utility: toISTDateString(date)
-//
-// Returns a 'YYYY-MM-DD' string in the Asia/Kolkata (IST, UTC+5:30) timezone.
-//
-// Why NOT Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' })?
-// Android 8 (Chrome 64 WebView) has incomplete Intl locale data. The 'en-CA'
-// locale may not be available or may return a non-YYYY-MM-DD format (e.g.
-// 'DD/MM/YYYY'), causing DB queries to produce empty results and making the
-// attendance screen falsely appear blank for checked-in employees.
-//
-// This approach is locale-independent: it applies a fixed UTC+5:30 offset and
-// extracts the ISO date string slice, which always produces 'YYYY-MM-DD'.
+// Utility: Safely parse session_logs_data (JSONB array or stringified JSON).
 // ---------------------------------------------------------------------------
-function toISTDateString(date) {
-  const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000; // +5:30
-  const istDate = new Date(date.getTime() + IST_OFFSET_MS);
-  return istDate.toISOString().slice(0, 10); // 'YYYY-MM-DD'
+function parseSessions(rawSessions) {
+  if (!rawSessions) return [];
+  if (typeof rawSessions === 'string') {
+    try {
+      const parsed = JSON.parse(rawSessions);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return Array.isArray(rawSessions) ? rawSessions : [];
 }
 
 // ---------------------------------------------------------------------------
@@ -55,26 +74,32 @@ function toISTDateString(date) {
 export async function fetchAttendanceForDateRange(startDate, endDate) {
   // Selects session_logs_data only to extract lightweight worked_hub_ids[],
   // then omits the raw geolocation JSONB from returned records to keep React state lean.
-  const { data, error } = await supabase
-    .from('daily_attendances')
-    .select(`
-      id,
-      employee_id,
-      shift_date,
-      attendance_status,
-      shift_type,
-      first_login_time,
-      logout_time,
-      updated_at,
-      session_logs_data,
-      attendance_edit_requests (
+  const { data, error } = await fetchAllPages(() =>
+    supabase
+      .from('daily_attendances')
+      .select(`
         id,
-        request_status
-      )
-    `)
-    .gte('shift_date', startDate)
-    .lte('shift_date', endDate)
-    .order('shift_date', { ascending: true });
+        employee_id,
+        shift_date,
+        attendance_status,
+        shift_type,
+        first_login_time,
+        logout_time,
+        marked_source,
+        marked_by,
+        approved_by,
+        updated_at,
+        session_logs_data,
+        attendance_edit_requests (
+          id,
+          request_status
+        )
+      `)
+      .gte('shift_date', startDate)
+      .lte('shift_date', endDate)
+      .order('shift_date', { ascending: true })
+      .order('id', { ascending: true })
+  );
 
   if (error) {
     console.error('[attendanceService] fetchAttendanceForDateRange error:', error);
@@ -84,24 +109,19 @@ export async function fetchAttendanceForDateRange(startDate, endDate) {
   // Annotate each record with `has_pending_edit` and deduplicated `worked_hub_ids`
   const annotated = (data || []).map((record) => {
     const { session_logs_data: rawSessions, ...rest } = record;
-    let sessions = rawSessions || [];
-    if (typeof sessions === 'string') {
-      try { sessions = JSON.parse(sessions); } catch { sessions = []; }
-    }
+    const sessions = parseSessions(rawSessions);
 
     const seenHubs = new Set();
     const workedHubIds = [];
-    if (Array.isArray(sessions)) {
-      sessions.forEach((s) => {
-        if (s?.hub_id) {
-          const idStr = String(s.hub_id);
-          if (!seenHubs.has(idStr)) {
-            seenHubs.add(idStr);
-            workedHubIds.push(idStr);
-          }
+    sessions.forEach((s) => {
+      if (s?.hub_id) {
+        const idStr = String(s.hub_id);
+        if (!seenHubs.has(idStr)) {
+          seenHubs.add(idStr);
+          workedHubIds.push(idStr);
         }
-      });
-    }
+      }
+    });
 
     return {
       ...rest,
@@ -153,6 +173,8 @@ export async function fetchAllEmployeesForAttendanceSearch(filters = {}) {
       full_name,
       emp_code,
       status,
+      hire_date,
+      doj,
       hub_id,
       hubs ( id, name, hub_code ),
       departments ( id, name, dept_code )
@@ -325,30 +347,20 @@ export async function fetchMyTodayAttendance(userId) {
     return { data: null, error: null };
   }
 
-  // Helper to safely parse session logs
-  const parseSessions = (record) => {
-    let sessions = record.session_logs_data || [];
-    if (typeof sessions === 'string') {
-      try { sessions = JSON.parse(sessions); } catch (e) { sessions = []; }
-    }
-    return sessions;
-  };
-
   // 1. Prioritize ANY record in the last 3 days that has an open session
-  const openRecord = recentRecords.find(record => {
-    const sessions = parseSessions(record);
-    return sessions.some(s => s.logout_time === null || s.logout_time === 'null');
-  });
+  const openRecord = recentRecords.find(record =>
+    parseSessions(record.session_logs_data).some(isOpenSessionEntry)
+  );
 
   if (openRecord) {
-    openRecord.session_logs_data = parseSessions(openRecord);
+    openRecord.session_logs_data = parseSessions(openRecord.session_logs_data);
     return { data: openRecord, error: null };
   }
 
   // 2. Fallback to today's completed record (if it exists)
   const todayRecord = recentRecords.find(r => r.shift_date === today);
   if (todayRecord) {
-    todayRecord.session_logs_data = parseSessions(todayRecord);
+    todayRecord.session_logs_data = parseSessions(todayRecord.session_logs_data);
     return { data: todayRecord, error: null };
   }
 
@@ -385,39 +397,37 @@ export async function fetchLiveAttendance() {
   // toISTDateString() is locale-independent — safe on Android 8 Chrome 64 WebView.
   const threeDaysAgo = toISTDateString(new Date(threeDaysAgoMs));
 
-  const { data, error } = await supabase
-    .from('daily_attendances')
-    .select(`
-      id,
-      employee_id,
-      shift_type,
-      first_login_time,
-      session_logs_data,
-      employees (
+  const { data, error } = await fetchAllPages(() =>
+    supabase
+      .from('daily_attendances')
+      .select(`
         id,
-        full_name,
-        emp_code,
-        phone,
-        hub_id,
-        hubs ( id, name, hub_code )
-      )
-    `)
-    // Include the last 3 days to safely catch old unclosed sessions
-    .gte('shift_date', threeDaysAgo);
+        employee_id,
+        shift_type,
+        first_login_time,
+        session_logs_data,
+        employees (
+          id,
+          full_name,
+          emp_code,
+          phone,
+          hub_id,
+          hubs ( id, name, hub_code )
+        )
+      `)
+      // Include the last 3 days to safely catch old unclosed sessions
+      .gte('shift_date', threeDaysAgo)
+      .order('id', { ascending: true })
+  );
 
   if (error) {
     console.error('[attendanceService] fetchLiveAttendance error:', error);
     return { data: null, error };
   }
 
-  const liveRecords = (data || []).filter(record => {
-    let sessions = record?.session_logs_data || [];
-    if (typeof sessions === 'string') {
-      try { sessions = JSON.parse(sessions); } catch(e) { sessions = []; }
-    }
-    const hasOpenSession = sessions.some(isOpenSessionEntry);
-    return hasOpenSession;
-  });
+  const liveRecords = (data || []).filter(record =>
+    parseSessions(record?.session_logs_data).some(isOpenSessionEntry)
+  );
 
   return { data: liveRecords, error: null };
 }

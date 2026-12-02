@@ -11,6 +11,7 @@ import {
 } from '../../services/employees/employeeIdCardService';
 import {
   uploadEmployeeProfilePhoto,
+  removeUploadedProfilePhoto,
   hasPendingPhotoUpdateRequest,
 } from '../../services/employees/profilePhotoService';
 import { createPhotoUpdateRequest } from '../../services/employees/employeeRequestService';
@@ -40,7 +41,7 @@ const getStatusToneClass = (status) => {
  * @param {Function} props.onClose       - Callback to close the modal.
  * @param {Object}   [props.initialData] - Optional pre-resolved card data (useful for previews/tests).
  */
-const UserIdCardModal = ({ user, onClose, initialData = null }) => {
+const UserIdCardModal = ({ user, onClose, initialData = null, onPhotoRequestSubmitted }) => {
   const fallbackCard = useMemo(() => buildFallbackIdCard(user), [user]);
   const [cardData, setCardData] = useState(() => initialData || fallbackCard);
   const [isLoading, setIsLoading] = useState(() => !initialData && Boolean(user?.employeeId));
@@ -115,11 +116,25 @@ const UserIdCardModal = ({ user, onClose, initialData = null }) => {
     if (!cardData.employeeId) {
       throw new Error('No linked employee record found for this account.');
     }
-    const { url } = await uploadEmployeeProfilePhoto(cardData.employeeId, file);
-    const res = await createPhotoUpdateRequest(cardData.employeeId, url);
-    setIsPhotoPending(true);
-    return res;
-  }, [cardData.employeeId]);
+    const { url, storagePath } = await uploadEmployeeProfilePhoto(cardData.employeeId, file);
+    try {
+      const res = await createPhotoUpdateRequest(cardData.employeeId, url);
+      if (res?.status === 'duplicate' && storagePath) {
+        await removeUploadedProfilePhoto(storagePath);
+      }
+      setIsPhotoPending(true);
+      setShowPhotoUploader(false);
+      if (typeof onPhotoRequestSubmitted === 'function') {
+        onPhotoRequestSubmitted();
+      }
+      return res;
+    } catch (err) {
+      if (storagePath) {
+        await removeUploadedProfilePhoto(storagePath);
+      }
+      throw err;
+    }
+  }, [cardData.employeeId, onPhotoRequestSubmitted]);
 
   const initials = getUserInitials(cardData.fullName);
   const formattedJoinDate = formatIdCardDate(cardData.hireDate);

@@ -57,6 +57,20 @@ export const uploadEmployeeProfilePhoto = async (employeeId, file) => {
 };
 
 /**
+ * Best-effort cleanup of an uploaded profile photo if a subsequent RPC/insert fails
+ * or returns a duplicate status, preventing orphaned files in Storage.
+ * @param {string|null|undefined} storagePath
+ */
+export const removeUploadedProfilePhoto = async (storagePath) => {
+  if (!storagePath) return;
+  try {
+    await supabase.storage.from(BUCKET_NAME).remove([storagePath]);
+  } catch (err) {
+    console.warn('[profilePhotoService] Failed to clean up orphan photo:', err);
+  }
+};
+
+/**
  * Check whether an employee currently has an open PROFILE_PHOTO_UPDATE approval task.
  * @param {string|null|undefined} employeeId
  * @returns {Promise<boolean>}
@@ -64,16 +78,18 @@ export const uploadEmployeeProfilePhoto = async (employeeId, file) => {
 export const hasPendingPhotoUpdateRequest = async (employeeId) => {
   if (!employeeId) return false;
   try {
+    // Prefer indexed metadata lookup; fall back to whitespace-tolerant description filter for legacy rows
     const { data, error } = await supabase
       .from('tasks')
-      .select('id, stage_id')
-      .ilike('description', `%"type":"${REQUEST_TYPES.PROFILE_PHOTO_UPDATE}"%`)
-      .ilike('description', `%"employeeId":"${employeeId}"%`);
+      .select('id')
+      .not('stage_id', 'in', '(COMPLETED,DEPRIORITIZED)')
+      .or(
+        `and(metadata->>type.eq.${REQUEST_TYPES.PROFILE_PHOTO_UPDATE},metadata->>employee_id.eq.${employeeId}),and(description.ilike.%${REQUEST_TYPES.PROFILE_PHOTO_UPDATE}%,description.ilike.%${employeeId}%)`
+      )
+      .limit(1);
 
     if (error) throw error;
-    return (data || []).some(
-      (t) => t.stage_id && !['COMPLETED', 'DEPRIORITIZED'].includes(t.stage_id)
-    );
+    return Array.isArray(data) && data.length > 0;
   } catch (err) {
     console.error('[profilePhotoService] Error checking pending photo request:', err);
     return false;

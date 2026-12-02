@@ -314,8 +314,9 @@ const AttendanceApprovalDrawer = ({
             ? `Approved ${succeeded} of ${requestsToApprove.length}. Error: ${firstError.message || 'Some failed.'}`
             : firstError.message || 'Failed to bulk approve requests.'
         );
+      } else if (succeeded > 0) {
+        onActionComplete();
       }
-      if (succeeded > 0) onActionComplete();
     } catch (err) {
       setActionError(err?.message || 'Failed to bulk approve some requests.');
     } finally {
@@ -349,8 +350,9 @@ const AttendanceApprovalDrawer = ({
             ? `Rejected ${succeeded} of ${requestsToReject.length}. Error: ${firstError.message || 'Some failed.'}`
             : firstError.message || 'Failed to bulk reject requests.'
         );
+      } else if (succeeded > 0) {
+        onActionComplete();
       }
-      if (succeeded > 0) onActionComplete();
     } catch (err) {
       setActionError(err?.message || 'Failed to bulk reject some requests.');
     } finally {

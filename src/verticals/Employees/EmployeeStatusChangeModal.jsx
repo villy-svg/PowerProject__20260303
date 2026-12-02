@@ -41,11 +41,18 @@ const EmployeeStatusChangeModal = ({
   const [reason, setReason] = useState('');
 
   useEffect(() => {
-    if (isOpen && employee) {
+    if (isOpen && employee?.id) {
       setTargetStatus(availableTargets[0]?.code || '');
       setReason('');
     }
-  }, [isOpen, employee, availableTargets]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, employee?.id, employee?.status]);
+
+  useEffect(() => {
+    if (isOpen && targetStatus && !availableTargets.some((s) => s.code === targetStatus)) {
+      setTargetStatus(availableTargets[0]?.code || '');
+    }
+  }, [isOpen, targetStatus, availableTargets]);
 
   if (!isOpen || !employee) return null;
 

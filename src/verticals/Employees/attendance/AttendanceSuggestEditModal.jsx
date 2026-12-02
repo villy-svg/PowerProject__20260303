@@ -27,7 +27,12 @@ import {
   ATTENDANCE_STATUS_OPTIONS,
   SHIFT_TYPE_OPTIONS,
 } from './utils/attendanceStatusMeta';
-import { buildDefaultShiftTimes } from './utils/attendanceDateUtils';
+import {
+  buildDefaultShiftTimes,
+  getEmployeeJoiningDate,
+  isBeforeJoiningDate,
+  formatJoiningDateLabel,
+} from './utils/attendanceDateUtils';
 
 const MOBILE_STATUS_CHIPS = [
   { key: 'present-day',     status: 'present',         shiftType: 'day',   label: '☀ Day' },
@@ -47,7 +52,9 @@ const AttendanceSuggestEditModal = ({
 }) => {
   const { shellType } = useLayoutShell();
   const isMobileSheet = shellType === 'mobile';
-  const { employeeId, date, record, employeeName } = selectedCell || {};
+  const { employeeId, date, record, employeeName, joiningDate: cellJoiningDate } = selectedCell || {};
+  const joiningDate = cellJoiningDate || getEmployeeJoiningDate(selectedCell?.employee);
+  const isPreJoinDate = isBeforeJoiningDate(date, joiningDate);
 
   // Form state — default to the existing record's values if available
   const initialStatus = (record?.attendance_status && record.attendance_status !== 'null') 
@@ -77,6 +84,13 @@ const AttendanceSuggestEditModal = ({
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitError(null);
+
+    if (isPreJoinDate) {
+      setSubmitError(
+        `Cannot mark attendance before joining date (${formatJoiningDateLabel(joiningDate)}).`
+      );
+      return;
+    }
 
     if (suggestedStatus === 'present' && !suggestedShiftType) {
       setSubmitError('Please select a Shift Type (Day or Night) for Present.');
@@ -271,7 +285,7 @@ const AttendanceSuggestEditModal = ({
             <button
               type="submit"
               className="halo-button suggest-edit-modal__submit-btn"
-              disabled={isSubmitting}
+              disabled={isSubmitting || isPreJoinDate}
               id="suggest-edit-submit"
             >
               {isSubmitting ? 'Submitting…' : 'Submit for Approval'}

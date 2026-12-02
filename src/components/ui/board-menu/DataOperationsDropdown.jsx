@@ -14,6 +14,7 @@ import './BoardMenu.css';
  */
 const DataOperationsDropdown = ({
   label = 'Data Operations',
+  hideLabel = false,
   isOpen: controlledIsOpen,
   onToggle: controlledOnToggle,
   align = 'right',
@@ -75,24 +76,28 @@ const DataOperationsDropdown = ({
         <button
           ref={triggerRef}
           type="button"
-          className={`data-ops-trigger filters-row-toggle ${isOpen ? 'is-open' : ''} ${activeCount > 0 ? 'has-active' : ''}`.trim()}
+          className={`data-ops-trigger filters-row-toggle ${hideLabel ? 'data-ops-trigger--compact' : ''} ${isOpen ? 'is-open' : ''} ${activeCount > 0 ? 'has-active' : ''}`.trim()}
           aria-haspopup="menu"
           aria-expanded={isOpen}
+          aria-label={hideLabel ? (activeCount > 0 ? `${label} (${activeCount} active)` : label) : undefined}
+          title={hideLabel ? (activeCount > 0 ? `${label} (${activeCount} active)` : label) : undefined}
           onClick={() => setOpenState(!isOpen)}
         >
           {icon && <span className="data-ops-trigger__icon" aria-hidden="true">{icon}</span>}
-          <span className="data-ops-trigger__label u-uppercase">{label}</span>
+          {!hideLabel && <span className="data-ops-trigger__label u-uppercase">{label}</span>}
           {activeCount > 0 && (
-            <span className="data-ops-badge" aria-label={`${activeCount} active`}>
+            <span className="data-ops-count" aria-hidden="true">
               {activeCount}
             </span>
           )}
-          <span
-            className={`data-ops-chevron dropdown-chevron-icon ${isOpen ? 'is-open' : ''}`.trim()}
-            aria-hidden="true"
-          >
-            <IconChevronDown size={12} />
-          </span>
+          {!hideLabel && (
+            <span
+              className={`data-ops-chevron dropdown-chevron-icon ${isOpen ? 'is-open' : ''}`.trim()}
+              aria-hidden="true"
+            >
+              <IconChevronDown size={12} />
+            </span>
+          )}
         </button>
 
         <div

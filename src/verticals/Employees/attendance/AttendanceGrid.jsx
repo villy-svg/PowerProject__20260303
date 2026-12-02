@@ -23,7 +23,12 @@ import {
   ATTENDANCE_STATUS_META,
   formatAttendanceStatusLabel,
 } from './utils/attendanceStatusMeta';
-import { toISTDateString } from './utils/attendanceDateUtils';
+import {
+  toISTDateString,
+  getEmployeeJoiningDate,
+  isBeforeJoiningDate,
+  formatJoiningDateLabel,
+} from './utils/attendanceDateUtils';
 import {
   isDateEligibleForUnmarkedCopy,
   formatCopyHeaderDate,
@@ -61,14 +66,19 @@ function formatHoverTooltip(record, status, shiftType, shiftHubBadge) {
 // TODO(future-rebuild): Inline cell <select> editing (isEditing/onCellChange/hubs)
 // was stripped when bulk Schedule Planner was parked. Restore when rebuilding bulk planner.
 // ---------------------------------------------------------------------------
-const AttendanceCell = React.memo(({ record, onClick, isToday, shiftHubBadge }) => {
+const AttendanceCell = React.memo(({ record, employeeId, date, onCellClick, isToday, shiftHubBadge, isPreJoin, joiningDate }) => {
   const status = record?.attendance_status || 'null';
   const meta = ATTENDANCE_STATUS_META[status] || ATTENDANCE_STATUS_META['null'];
   const hasPendingEdit = !!record?.has_pending_edit;
   const shiftType = record?.shift_type;
+  const isUnmarked = !status || status === 'null';
+  const isCellLocked = isPreJoin && !hasPendingEdit;
+  const handleActivate = () => onCellClick(employeeId, date);
 
   let icon = null;
-  if (status === 'present') {
+  if (isPreJoin && isUnmarked) {
+    icon = <span className="u-fw-800 u-opacity-40">—</span>;
+  } else if (status === 'present') {
     icon = shiftType === 'night' ? <IconMoon size={14} /> : <IconSun size={14} />;
   } else if (status === 'week-off') {
     icon = <IconCoffee size={14} />;
@@ -84,15 +94,20 @@ const AttendanceCell = React.memo(({ record, onClick, isToday, shiftHubBadge }) 
     icon = <span className="u-fw-800 u-opacity-50">NULL</span>;
   }
 
+  const preJoinTooltip = joiningDate
+    ? `Joined on ${formatJoiningDateLabel(joiningDate)} — attendance cannot be marked before joining date`
+    : 'Attendance cannot be marked before joining date';
+
   return (
     <td
-      className={`attendance-cell ${meta.gridClass} ${hasPendingEdit ? 'attendance-cell--has-pending' : ''} ${isToday ? 'attendance-cell--today' : ''}`}
-      onClick={onClick}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onClick(); }}
-      title={formatHoverTooltip(record, status, shiftType, shiftHubBadge)}
-      aria-label={`Status: ${meta.label}${shiftHubBadge ? `, ${shiftHubBadge.tooltip}` : ''}${hasPendingEdit ? ', has pending edit' : ''}`}
+      className={`attendance-cell ${isPreJoin && isUnmarked ? 'attendance-cell--pre-join' : `${meta.gridClass}${isPreJoin ? ' attendance-cell--pre-join' : ''}`} ${hasPendingEdit ? 'attendance-cell--has-pending' : ''} ${isToday ? 'attendance-cell--today' : ''}`}
+      onClick={isCellLocked ? undefined : handleActivate}
+      role={isCellLocked ? undefined : 'button'}
+      tabIndex={isCellLocked ? undefined : 0}
+      aria-disabled={isCellLocked ? 'true' : undefined}
+      onKeyDown={isCellLocked ? undefined : (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleActivate(); } }}
+      title={isPreJoin ? preJoinTooltip : formatHoverTooltip(record, status, shiftType, shiftHubBadge)}
+      aria-label={isPreJoin ? preJoinTooltip : `Status: ${meta.label}${shiftHubBadge ? `, ${shiftHubBadge.tooltip}` : ''}${hasPendingEdit ? ', has pending edit' : ''}`}
     >
       <span className={`attendance-cell__status-label u-flex-center ${shiftHubBadge ? 'attendance-cell__status-label--with-hub' : ''}`}>
         {icon}
@@ -112,8 +127,14 @@ const AttendanceCell = React.memo(({ record, onClick, isToday, shiftHubBadge }) 
   );
 }, (prev, next) => {
   return prev.isToday === next.isToday &&
+         prev.isPreJoin === next.isPreJoin &&
+         prev.joiningDate === next.joiningDate &&
+         prev.employeeId === next.employeeId &&
+         prev.date === next.date &&
+         prev.onCellClick === next.onCellClick &&
          prev.shiftHubBadge?.code === next.shiftHubBadge?.code &&
          prev.shiftHubBadge?.tooltip === next.shiftHubBadge?.tooltip &&
+         prev.shiftHubBadge?.isMulti === next.shiftHubBadge?.isMulti &&
          prev.record?.attendance_status === next.record?.attendance_status &&
          prev.record?.shift_type === next.record?.shift_type &&
          prev.record?.first_login_time === next.record?.first_login_time &&
@@ -308,26 +329,34 @@ const AttendanceGrid = ({
                       </td>
                     </tr>
                   )}
-                  {groupEmployees.map(employee => (
-                    <tr key={employee.id} id={`attendance-row-${employee.id}`} className="attendance-grid__row">
-                      <EmployeeRowCells employee={employee} />
-                      {dateRange.map(date => {
-                        const cellRecord = getCellData(employee.id, date);
-                        const shiftHubBadge = resolveNonNativeShiftHub(cellRecord, employee, hubMap, {
-                          preferCityMulti: true,
-                        });
-                        return (
-                          <AttendanceCell
-                            key={`${employee.id}_${date}`}
-                            record={cellRecord}
-                            shiftHubBadge={shiftHubBadge}
-                            onClick={() => onCellClick(employee.id, date)}
-                            isToday={date === todayStr}
-                          />
-                        );
-                      })}
-                    </tr>
-                  ))}
+                  {groupEmployees.map(employee => {
+                    const joiningDate = getEmployeeJoiningDate(employee);
+                    return (
+                      <tr key={employee.id} id={`attendance-row-${employee.id}`} className="attendance-grid__row">
+                        <EmployeeRowCells employee={employee} />
+                        {dateRange.map(date => {
+                          const cellRecord = getCellData(employee.id, date);
+                          const isPreJoin = isBeforeJoiningDate(date, joiningDate);
+                          const shiftHubBadge = resolveNonNativeShiftHub(cellRecord, employee, hubMap, {
+                            preferCityMulti: true,
+                          });
+                          return (
+                            <AttendanceCell
+                              key={`${employee.id}_${date}`}
+                              record={cellRecord}
+                              employeeId={employee.id}
+                              date={date}
+                              onCellClick={onCellClick}
+                              shiftHubBadge={shiftHubBadge}
+                              isToday={date === todayStr}
+                              isPreJoin={isPreJoin}
+                              joiningDate={joiningDate}
+                            />
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
                 </React.Fragment>
               ))
           }

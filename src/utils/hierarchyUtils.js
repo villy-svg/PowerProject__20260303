@@ -27,17 +27,48 @@ export const hierarchyUtils = {
     const roots = [];
 
     // First pass: Create a map of all nodes
-    data.forEach(item => {
+    (data || []).forEach(item => {
       map.set(item[idKey], { ...item, [childrenKey]: [] });
     });
 
-    // Second pass: Link children to parents
-    data.forEach(item => {
+    // Second pass: Link children to parents (guarding against direct self-loops)
+    (data || []).forEach(item => {
+      const itemId = item[idKey];
       const parentId = item[parentIdKey];
-      if (parentId && map.has(parentId)) {
-        map.get(parentId)[childrenKey].push(map.get(item[idKey]));
+      if (parentId && parentId !== itemId && map.has(parentId)) {
+        map.get(parentId)[childrenKey].push(map.get(itemId));
       } else {
-        roots.push(map.get(item[idKey]));
+        roots.push(map.get(itemId));
+      }
+    });
+
+    // Third pass: Cycle recovery — any node unreachable from `roots` belongs to a
+    // reporting cycle. Promote one entry per cyclic component to `roots` and sever
+    // its back-edge so cyclic subgraphs never silently vanish or loop infinitely.
+    const reachable = new Set();
+    const markReachable = (node, ancestors) => {
+      const id = node[idKey];
+      if (reachable.has(id)) return;
+      reachable.add(id);
+      ancestors.add(id);
+      const safeChildren = [];
+      for (const child of node[childrenKey]) {
+        const cid = child[idKey];
+        if (!ancestors.has(cid)) {
+          safeChildren.push(child);
+          markReachable(child, ancestors);
+        }
+      }
+      node[childrenKey] = safeChildren;
+      ancestors.delete(id);
+    };
+
+    roots.forEach(r => markReachable(r, new Set()));
+
+    map.forEach((node, id) => {
+      if (!reachable.has(id)) {
+        roots.push(node);
+        markReachable(node, new Set());
       }
     });
 

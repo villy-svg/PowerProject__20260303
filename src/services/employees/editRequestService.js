@@ -37,26 +37,32 @@ export async function submitEditRequest({
   shiftDate,
   suggestedStatus,
   suggestedShiftType = null,
+  suggestedLeaveType = null,
   suggestedFirstLoginTime = null,
   suggestedLogoutTime = null,
   dailyAttendanceId = null,
   requestedBy,
   makerNote = null,
 }) {
+  const payload = {
+    employee_id:                employeeId,
+    shift_date:                 shiftDate,
+    suggested_status:           suggestedStatus,
+    suggested_shift_type:       suggestedShiftType,
+    suggested_first_login_time: suggestedFirstLoginTime,
+    suggested_logout_time:      suggestedLogoutTime,
+    daily_attendance_id:        dailyAttendanceId,
+    requested_by:               requestedBy,
+    request_status:             'pending',   // Always starts as pending
+    maker_note:                 makerNote,
+  };
+  if (suggestedLeaveType) {
+    payload.suggested_leave_type = suggestedLeaveType;
+  }
+
   const { data, error } = await supabase
     .from('attendance_edit_requests')
-    .insert({
-      employee_id:                   employeeId,
-      shift_date:                    shiftDate,
-      suggested_status:              suggestedStatus,
-      suggested_shift_type:          suggestedShiftType,
-      suggested_first_login_time:    suggestedFirstLoginTime,
-      suggested_logout_time:         suggestedLogoutTime,
-      daily_attendance_id:           dailyAttendanceId,
-      requested_by:                  requestedBy,
-      request_status:                'pending',   // Always starts as pending
-      maker_note:                    makerNote,
-    })
+    .insert(payload)
     .select()
     .single();
 
@@ -128,7 +134,7 @@ export async function fetchPendingRequests() {
 //   @param {object} params.request            - The full request object from fetchPendingRequests
 // @returns {Promise<{ data: object|null, error: object|null }>}
 // ---------------------------------------------------------------------------
-export async function approveRequest({ requestId, reviewedBy, request }) {
+export async function approveRequest({ requestId, reviewedBy }) {
   const { data, error } = await supabase.rpc('approve_attendance_edit_request', {
     p_request_id: requestId,
     p_reviewer_id: reviewedBy
@@ -163,6 +169,7 @@ export async function rejectRequest({ requestId, reviewedBy, reviewNote = '' }) 
       updated_at:     new Date().toISOString(),
     })
     .eq('id', requestId)
+    .eq('request_status', 'pending')
     .select()
     .single();
 

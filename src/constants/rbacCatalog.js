@@ -265,25 +265,25 @@ export const RAW_CONTEXT = {
     },
     editor: {
       can: [
-        'Create & update employee profiles (including bulk updates); submit any-to-any status change & bank/PAN requests',
-        'Approve/reject pending Employee Bank/PAN updates & Status Change requests (no self-approval)',
-        'Org-wide Attendance Board: approve/reject edits & closure tasks (Checker), directly correct attendance, copy unmarked attendances on 2+ day old dates (Desktop), and act as upward-manager Maker on Unmarked Attendance / Week-Off closure tasks',
+        'Create & update employee profiles; submit any-to-any status change, bank/PAN, and profile picture update requests',
+        'Approve/reject pending Employee Bank/PAN, Status Change, and Profile Picture requests (no self-approval or approving own/master records)',
+        'Org-wide Attendance Board: approve/reject edits & closure tasks (Checker; no self-approval), directly correct attendance, copy unmarked attendances on 2+ day old dates (Desktop), and act as upward-manager Maker on Unmarked Attendance / Week-Off closure tasks',
         'Create & edit Remarks (Sphere applies if Seniority ≤ 6); read Rules & Regulations',
       ],
       cannot: [
         'Delete employee/attendance/remark records or access Employee Configuration',
-        'Bypass approval for bank updates or employee status changes (Master Admin only)',
+        'Bypass approval for bank updates, profile picture updates, or employee status changes (Master Admin only)',
       ],
       summary: 'For HR managers who maintain employee data and approve attendance & HR requests.',
     },
     admin: {
       can: [
         'Full CRUD over Employees List, Attendance Board, and Remarks Manager (including copying unmarked attendances on 2+ day old dates on Desktop)',
-        'Approve/reject bank/PAN & any-to-any status change requests; act as Maker/Checker on attendance closure tasks',
+        'Approve/reject bank/PAN, profile picture, & any-to-any status change requests (no self-approval); act as Maker/Checker on attendance closure tasks',
         'Access Employee Configuration (Departments, Employee Roles, Rule Management)',
       ],
       cannot: [
-        'Direct bank edits without approval, direct employee status changes, document deletion, Force Checkout, and Orphan attendance tasks remain Master Admin only',
+        'Direct bank/profile-picture edits without approval, direct employee status changes, document deletion, Force Checkout, and Orphan attendance tasks remain Master Admin only',
       ],
       summary: 'Complete vertical authority over Employees and Employee Configuration.',
     },
@@ -299,7 +299,7 @@ export const RAW_CONTEXT = {
     viewer: {
       can: [
         'View YOUR OWN employee profile only (other employees are hidden)',
-        'Submit self-only bank/PAN detail update requests (requires approval)',
+        'Submit self-only bank/PAN detail & profile picture update requests (via View ID; requires approval)',
       ],
       cannot: [
         'Browse other employees, onboard staff, edit profiles, or change status/delete records',
@@ -310,7 +310,7 @@ export const RAW_CONTEXT = {
       can: [
         'Browse all employee profiles, roles, and department assignments',
         'Onboard and register new employee records',
-        'Add initial bank/PAN details during onboarding',
+        'Add initial bank/PAN details & profile picture during onboarding',
       ],
       cannot: [
         'Edit existing profiles, request status changes, approve requests, or delete records',
@@ -319,26 +319,26 @@ export const RAW_CONTEXT = {
     },
     editor: {
       can: [
-        'Browse, onboard, and update employee profiles (including bulk updates)',
-        'Submit bank/PAN update & any-to-any employee status change requests (all transitions require Maker-Checker approval)',
-        'Approve/reject pending Bank/PAN & Status Change requests (when Employees vertical is Editor+; no self-approval)',
+        'Browse, onboard, and update employee profiles',
+        'Submit bank/PAN, profile picture, & any-to-any employee status change requests (all transitions require Maker-Checker approval)',
+        'Approve/reject pending Bank/PAN, Profile Picture, & Status Change requests (when Employees vertical is Editor+; no self-approval)',
       ],
       cannot: [
         'Permanently delete employee records or employee documents (Master Admin only)',
-        'Apply bank updates or employee status changes without approval (Master Admin only)',
+        'Apply bank updates, profile picture updates, or employee status changes without approval (Master Admin only)',
       ],
       summary: 'For HR managers who maintain the directory and review employee change requests.',
     },
     admin: {
       can: [
-        'Full CRUD — add, edit, bulk-update, and permanently remove employee records',
+        'Full CRUD — add, edit, and permanently remove employee records',
         'Toggle Unmarked Attendance task exemptions (attendance_exempt) in Employee Form',
-        'Approve/reject pending Bank/PAN & any-to-any Status Change requests (no self-approval)',
+        'Approve/reject pending Bank/PAN, Profile Picture, & any-to-any Status Change requests (no self-approval)',
       ],
       cannot: [
-        'Direct bank updates without approval, direct employee status changes, and deleting employee documents remain Master Admin only',
+        'Direct bank/profile-picture updates without approval, direct employee status changes, and deleting employee documents remain Master Admin only',
       ],
-      summary: 'Full directory authority (Master Admin still holds direct bank/status-change/document-delete overrides).',
+      summary: 'Full directory authority (Master Admin still holds direct bank/photo/status-change/document-delete overrides).',
     },
   },
 
@@ -400,10 +400,9 @@ export const RAW_CONTEXT = {
       can: [
         'View YOUR OWN historical attendance records only',
         'See personal attendance status breakdown',
-        'Direct reporting managers can still act as Maker on their own assigned Unmarked Attendance / Week-Off closure tasks',
       ],
       cannot: [
-        'View other employees\' attendance, suggest edits for others, or approve edits',
+        'View other employees\' attendance, suggest edits for others, act as Maker on Unmarked Attendance closure tasks, or approve edits',
       ],
       summary: 'Self-only historical attendance view for standard employees.',
     },
@@ -411,9 +410,10 @@ export const RAW_CONTEXT = {
       can: [
         'View attendance records for YOURSELF + YOUR DOWNWARD REPORTING TREE (reportees) only',
         'Suggest edits to attendance records for your team (Maker — requires Checker approval)',
+        'Act as Maker on assigned Unmarked Attendance / Week-Off closure tasks for direct reportees',
       ],
       cannot: [
-        'View employees outside your reporting tree, approve edits (Checker), copy unmarked attendances, or act as upward-manager Maker on closure tasks',
+        'View employees outside your reporting tree, approve edits (Checker), or copy unmarked attendances',
       ],
       summary: 'For team leads viewing their own downward team and suggesting attendance corrections.',
     },

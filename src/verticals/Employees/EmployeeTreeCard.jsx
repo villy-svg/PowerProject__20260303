@@ -1,5 +1,6 @@
 import React from 'react';
 import { IconChevronDown, IconChevronRight, IconEdit, IconTrash } from '../../components/ui/Icons';
+import { statusIsDefaultVisible } from '../../services/employees/employeeStatusService';
 
 /**
  * EmployeeTreeCard
@@ -10,8 +11,10 @@ const EmployeeTreeCard = ({
   emp, 
   user,
   onEdit, 
+  onView,
   onDelete, 
   permissions = {},
+  statusMap,
   isSelected = false,
   onSelect,
   className = '',
@@ -19,13 +22,20 @@ const EmployeeTreeCard = ({
   isExpanded,
   onToggle
 }) => {
-  const isCurrentUser = Boolean(user && (emp.email === user.email || emp.user_id === user.id));
-  const isAccessibleReportee = Boolean(user?.reporteeUserIds?.includes(emp.user_id));
+  const isCurrentUser = Boolean(
+    user && (
+      (user.employeeId && emp.id && emp.id === user.employeeId) ||
+      (user.id && emp.user_id && emp.user_id === user.id) ||
+      (user.email && emp.email && emp.email.toLowerCase() === user.email.toLowerCase())
+    )
+  );
+  const isAccessibleReportee = Boolean(emp.user_id && user?.reporteeUserIds?.includes(emp.user_id));
+  const isInactiveVisual = !statusIsDefaultVisible(emp.status, statusMap);
 
   return (
     <div 
-      className={`employee-tree-card ${emp.status === 'Inactive' ? 'inactive' : ''} ${isSelected ? 'selected' : ''} ${isCurrentUser ? 'is-current-user' : ''} ${isAccessibleReportee ? 'is-accessible-reportee' : ''} ${className}`}
-      onDoubleClick={() => onEdit && onEdit(emp)}
+      className={`employee-tree-card ${isInactiveVisual ? 'inactive' : ''} ${isSelected ? 'selected' : ''} ${isCurrentUser ? 'is-current-user' : ''} ${isAccessibleReportee ? 'is-accessible-reportee' : ''} ${className}`}
+      onDoubleClick={() => (onView ? onView(emp) : onEdit?.(emp))}
     >
       {/* Tree Expand/Collapse Toggle */}
       <div className="tree-toggle-container">

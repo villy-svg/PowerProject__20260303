@@ -11,6 +11,7 @@ import {
 } from '../../services/employees/attendanceExemptionService';
 import {
   uploadEmployeeProfilePhoto,
+  removeUploadedProfilePhoto,
   hasPendingPhotoUpdateRequest,
 } from '../../services/employees/profilePhotoService';
 import { createPhotoUpdateRequest } from '../../services/employees/employeeRequestService';
@@ -60,11 +61,21 @@ const EmployeeForm = ({ onSubmit, onCancel, loading, initialData = {}, isViewOnl
     if (!initialData.id) {
       throw new Error('Employee must be created before requesting a photo change.');
     }
-    const { url } = await uploadEmployeeProfilePhoto(initialData.id, file);
-    const res = await createPhotoUpdateRequest(initialData.id, url);
-    setIsPhotoApprovalPending(true);
-    if (onPhotoRequestSubmitted) onPhotoRequestSubmitted();
-    return res;
+    const { url, storagePath } = await uploadEmployeeProfilePhoto(initialData.id, file);
+    try {
+      const res = await createPhotoUpdateRequest(initialData.id, url);
+      if (res?.status === 'duplicate' && storagePath) {
+        await removeUploadedProfilePhoto(storagePath);
+      }
+      setIsPhotoApprovalPending(true);
+      if (onPhotoRequestSubmitted) onPhotoRequestSubmitted();
+      return res;
+    } catch (err) {
+      if (storagePath) {
+        await removeUploadedProfilePhoto(storagePath);
+      }
+      throw err;
+    }
   };
 
   useEffect(() => {
@@ -95,51 +106,68 @@ const EmployeeForm = ({ onSubmit, onCancel, loading, initialData = {}, isViewOnl
 
   // Fetch Hubs, Departments, Roles, and Employees for dropdowns
   useEffect(() => {
+    let cancelled = false;
     const fetchCompanyData = async () => {
-      const [hubsRes, deptRes, roleRes, empRes] = await Promise.all([
-        supabase.from('hubs').select('id, name, hub_code').order('name'),
-        supabase.from('departments').select('id, name, dept_code').order('name'),
-        supabase.from('employee_roles').select('id, name, role_code').order('name'),
-        supabase.from('employees').select('id, full_name, role_id, status').order('full_name')
-      ]);
-      
-      if (hubsRes.data) setHubs(hubsRes.data);
-      if (deptRes.data) setDepartments(deptRes.data);
-      if (roleRes.data) setRoles(roleRes.data);
-      
-      if (empRes.data) {
-        const roleSubset = roleRes.data || [];
-        const enrichedEmps = empRes.data.map(e => ({
-          ...e,
-          role_code: roleSubset.find(r => r.id === e.role_id)?.role_code || ''
-        }));
-        setAllEmployees(enrichedEmps);
+      try {
+        const [hubsRes, deptRes, roleRes, empRes] = await Promise.all([
+          supabase.from('hubs').select('id, name, hub_code').order('name'),
+          supabase.from('departments').select('id, name, dept_code').order('name'),
+          supabase.from('employee_roles').select('id, name, role_code').order('name'),
+          supabase.from('employees').select('id, full_name, role_id, manager_id, status').order('full_name')
+        ]);
+
+        if (cancelled) return;
+        if (hubsRes.data) setHubs(hubsRes.data);
+        if (deptRes.data) setDepartments(deptRes.data);
+        if (roleRes.data) setRoles(roleRes.data);
+
+        if (empRes.data) {
+          const roleCodeMap = new Map((roleRes.data || []).map(r => [r.id, r.role_code || '']));
+          const enrichedEmps = empRes.data.map(e => ({
+            ...e,
+            role_code: roleCodeMap.get(e.role_id) || ''
+          }));
+          setAllEmployees(enrichedEmps);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          console.error('[EmployeeForm] Failed to load company lookup data:', err);
+        }
       }
     };
     fetchCompanyData();
+    return () => { cancelled = true; };
   }, []);
 
-  const [formData, setFormData] = useState({
-    name: initialData.name || '',
-    contactNumber: initialData.contactNumber || '',
-    emailId: initialData.emailId || '',
-    gender: initialData.gender || '',
-    dob: initialData.dob || '',
-    doj: initialData.doj || new Date().toISOString().split('T')[0],
-    hub_id: initialData.hub_id || '',
-    role_id: initialData.role_id || '',
-    department_id: initialData.department_id || '',
-    manager_id: initialData.manager_id || '',
-    accountNumber: initialData.accountNumber || '',
-    ifscCode: initialData.ifscCode || '',
-    accountName: initialData.accountName || '',
-    panNumber: initialData.panNumber || '',
-    emp_code: initialData.emp_code || '',
-    badge_id: initialData.badge_id || ''
+  const buildInitialFormState = (src = {}) => ({
+    id: src.id || '',
+    name: src.name || '',
+    contactNumber: src.contactNumber || '',
+    emailId: src.emailId || '',
+    gender: src.gender || '',
+    dob: src.dob || '',
+    doj: src.doj || new Date().toISOString().split('T')[0],
+    hub_id: src.hub_id || '',
+    role_id: src.role_id || '',
+    department_id: src.department_id || '',
+    manager_id: src.manager_id || '',
+    accountNumber: src.accountNumber || '',
+    ifscCode: src.ifscCode || '',
+    accountName: src.accountName || '',
+    panNumber: src.panNumber || '',
+    emp_code: src.emp_code || '',
+    badge_id: src.badge_id || ''
   });
+
+  const [formData, setFormData] = useState(() => buildInitialFormState(initialData));
+
+  useEffect(() => {
+    setFormData(buildInitialFormState(initialData));
+  }, [initialData?.id]);
 
   // Check if form has changes
   const isDirty = initialData.id ? Object.keys(formData).some(key => {
+    if (key === 'id') return false;
     const initialVal = initialData[key] || '';
     const currentVal = formData[key] || '';
     return String(initialVal) !== String(currentVal);
@@ -154,35 +182,42 @@ const EmployeeForm = ({ onSubmit, onCancel, loading, initialData = {}, isViewOnl
 
   const validatePage = (page) => {
     if (page === 1) {
-      if (!formData.name.trim()) { alert('Name is required'); return false; }
-      
+      if (!formData.name.trim()) { alert('Name is required'); return { valid: false, data: formData }; }
+
       let phone = formData.contactNumber.replace(/\s+/g, '');
       if (phone.startsWith('0')) phone = '+91' + phone.substring(1);
       else if (phone && !phone.startsWith('+')) phone = '+91' + phone;
-      
+
       if (phone && phone.startsWith('+91') && phone.length < 13) {
         alert('Indian phone numbers must have at least 10 digits after +91.');
-        return false;
+        return { valid: false, data: formData };
       }
-      setFormData(prev => ({ ...prev, contactNumber: phone }));
-      return true;
+      const nextData = phone !== formData.contactNumber ? { ...formData, contactNumber: phone } : formData;
+      if (nextData !== formData) setFormData(nextData);
+      return { valid: true, data: nextData };
     }
     if (page === 2) {
       if (formData.manager_id && initialData.id) {
-        const isCycle = hierarchyUtils.detectCycle(allEmployees, initialData.id, formData.manager_id);
+        const isCycle = hierarchyUtils.detectCycle(
+          allEmployees,
+          initialData.id,
+          formData.manager_id,
+          'id',
+          'manager_id'
+        );
         if (isCycle) {
           alert('Circular Reporting Error: This manager reports to this employee (directly or indirectly). Please select a different manager.');
-          return false;
+          return { valid: false, data: formData };
         }
       }
-      return true;
+      return { valid: true, data: formData };
     }
-    return true;
+    return { valid: true, data: formData };
   };
 
   const handleNext = (e) => {
     e.preventDefault();
-    if (validatePage(currentPage)) {
+    if (validatePage(currentPage).valid) {
       setCurrentPage(prev => Math.min(prev + 1, TOTAL_STEPS));
     }
   };
@@ -192,17 +227,28 @@ const EmployeeForm = ({ onSubmit, onCancel, loading, initialData = {}, isViewOnl
     setCurrentPage(prev => Math.max(prev - 1, 1));
   };
 
+  const validateAllBeforeSave = () => {
+    const step1 = validatePage(1);
+    if (!step1.valid) return { valid: false, data: step1.data };
+    const step2 = validatePage(2);
+    if (!step2.valid) return { valid: false, data: step1.data };
+    return { valid: true, data: step1.data };
+  };
+
   const handleSubmit = (e) => {
     if (e) e.preventDefault();
     if (isViewOnly) return;
-    onSubmit({ ...formData, pendingAvatarFile });
+    const { valid, data } = validateAllBeforeSave();
+    if (!valid) return;
+    onSubmit({ ...data, pendingAvatarFile });
   };
 
   const handleSaveAndExit = (e) => {
     e.preventDefault();
     if (isViewOnly) return;
-    if (validatePage(currentPage)) {
-      onSubmit({ ...formData, pendingAvatarFile });
+    const { valid, data } = validateAllBeforeSave();
+    if (valid) {
+      onSubmit({ ...data, pendingAvatarFile });
     }
   };
 
@@ -217,7 +263,7 @@ const EmployeeForm = ({ onSubmit, onCancel, loading, initialData = {}, isViewOnl
     else {
       let canProceed = true;
       for (let p = currentPage; p < targetPage; p++) {
-        if (!validatePage(p)) {
+        if (!validatePage(p).valid) {
           canProceed = false;
           break;
         }

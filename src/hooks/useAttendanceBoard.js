@@ -207,8 +207,14 @@ export function useAttendanceBoard(user, defaultStatus = null) {
 
     // 1. If we have a live record in daily_attendances
     if (live) {
-      // If it has actual check-in data, or it's an explicit override (like week-off/leave)
-      if (live.first_login_time || live.attendance_status !== 'absent') {
+      // Preserve actual check-ins, explicit non-absent statuses, AND manually marked/approved absent records
+      if (
+        live.first_login_time ||
+        live.attendance_status !== 'absent' ||
+        live.marked_source ||
+        live.marked_by ||
+        live.approved_by
+      ) {
         return live;
       }
     }

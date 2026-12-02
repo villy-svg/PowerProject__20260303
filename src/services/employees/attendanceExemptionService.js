@@ -12,6 +12,7 @@
  * Canonical location: src/services/employees/attendanceExemptionService.js
  */
 import { supabase } from '../core/supabaseClient';
+import { fetchEmployeeStatusDefinitions } from './employeeStatusService';
 
 /**
  * Pure RBAC guard mirroring `rpc_set_employee_attendance_exempt`.
@@ -24,14 +25,19 @@ export const canManageAttendanceExemptions = (user) => {
 };
 
 /**
- * Fetch all active employees currently marked `attendance_exempt = true`.
+ * Fetch all attendance-tracked employees currently marked `attendance_exempt = true`.
  * Returns an array of `{ id, full_name, emp_code, hub_id, attendance_exempt }`.
  */
 export const fetchAttendanceExemptEmployees = async () => {
+  const statusDefs = await fetchEmployeeStatusDefinitions();
+  const trackingCodes = statusDefs
+    .filter((def) => def.tracks_attendance)
+    .map((def) => def.code);
+
   const { data, error } = await supabase
     .from('employees')
     .select('id, full_name, emp_code, hub_id, attendance_exempt')
-    .eq('status', 'Active')
+    .in('status', trackingCodes.length > 0 ? trackingCodes : ['Active'])
     .eq('attendance_exempt', true)
     .order('full_name', { ascending: true });
 

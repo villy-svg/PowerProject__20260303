@@ -62,7 +62,7 @@ const EmployeeCard = ({
     >
       {/* Row 0: Header (Selection) */}
       <div className="card-header-row">
-        <div className="task-selection-area card-selection" onClick={(e) => { e.stopPropagation(); onSelect(emp.id); }}>
+        <div className="task-selection-area card-selection" onClick={(e) => { e.stopPropagation(); if (onSelect) onSelect(emp.id); }}>
           <div className={`selection-checkbox ${isSelected ? 'checked' : ''}`}>
             {isSelected && '✓'}
           </div>

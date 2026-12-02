@@ -29,11 +29,14 @@ export const useAssignees = (autoFetch = false) => {
 
       if (fetchError) throw fetchError;
       
-      // Flatten the joined seniority_level
-      const processed = (data || []).map(emp => ({
-        ...emp,
-        seniority_level: emp.employee_roles?.seniority_level || 999
-      }));
+      // Flatten the joined seniority_level (default to 1, matching employeeService)
+      const processed = (data || []).map(emp => {
+        const roleRel = Array.isArray(emp.employee_roles) ? emp.employee_roles[0] : emp.employee_roles;
+        return {
+          ...emp,
+          seniority_level: roleRel?.seniority_level ?? 1,
+        };
+      });
 
       setAssignees(processed);
     } catch (err) {

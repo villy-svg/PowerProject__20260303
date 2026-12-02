@@ -8,6 +8,9 @@ import {
   getPresetDateRange,
   getWeekStringFromDate,
   getDatesFromWeekString,
+  getEmployeeJoiningDate,
+  isBeforeJoiningDate,
+  formatJoiningDateLabel,
 } from './attendanceDateUtils';
 
 describe('attendanceDateUtils', () => {
@@ -91,13 +94,37 @@ describe('attendanceDateUtils', () => {
     });
   });
 
-  it('formats ISO week strings and resolves week bounds', () => {
+  it('formats ISO week strings and resolves week bounds (including year-boundary ISO weeks)', () => {
     const weekStr = getWeekStringFromDate(new Date('2026-04-15T06:00:00.000Z'));
     expect(weekStr).toBe('2026-W16');
     expect(getDatesFromWeekString('2026-W16')).toEqual({
       from: '2026-04-13',
       to: '2026-04-19',
     });
+    // Jan 1 2027 is Friday -> 2027-W01 starts Monday 2027-01-04
+    expect(getDatesFromWeekString('2027-W01')).toEqual({
+      from: '2027-01-04',
+      to: '2027-01-10',
+    });
+    // 2025-12-29 is Monday of ISO week 2026-W01
+    expect(getWeekStringFromDate(new Date('2025-12-29T12:00:00.000Z'))).toBe('2026-W01');
     expect(getDatesFromWeekString('')).toEqual({ from: '', to: '' });
+  });
+
+  it('resolves canonical joining date (hire_date > doj) and enforces pre-joining bound', () => {
+    expect(getEmployeeJoiningDate({ hire_date: '2026-12-01', doj: '2026-11-15' })).toBe('2026-12-01');
+    expect(getEmployeeJoiningDate({ hire_date: null, doj: '2026-11-15' })).toBe('2026-11-15');
+    expect(getEmployeeJoiningDate({ hire_date: null, doj: null })).toBeNull();
+    expect(getEmployeeJoiningDate(null)).toBeNull();
+
+    // Strictly before joining date is blocked; ON and AFTER joining date are allowed
+    expect(isBeforeJoiningDate('2026-11-30', '2026-12-01')).toBe(true);
+    expect(isBeforeJoiningDate('2026-12-01', '2026-12-01')).toBe(false);
+    expect(isBeforeJoiningDate('2026-12-02', '2026-12-01')).toBe(false);
+    // Missing joining date is unconstrained
+    expect(isBeforeJoiningDate('2026-11-30', null)).toBe(false);
+    expect(isBeforeJoiningDate(null, '2026-12-01')).toBe(false);
+
+    expect(formatJoiningDateLabel('2026-12-01')).toContain('2026');
   });
 });

@@ -27,17 +27,8 @@ export const useEmployees = () => {
     if (showLoading) setLoading(true);
     try {
       const { employees: resolved, hubs: hubList, statuses: statusList } = await employeeService.getEmployees();
-      
-      // Fetch users to map App Access status
-      const { data: usersData } = await (await import('../services/core/supabaseClient')).supabase
-        .from('user_profiles').select('id, email');
 
-      const finalEmployees = resolved.map(emp => {
-        const matchingUser = (usersData || []).find(u => u.email && emp.email && u.email.toLowerCase() === emp.email.toLowerCase());
-        return { ...emp, is_app_user: !!matchingUser, app_user_id: matchingUser?.id };
-      });
-
-      setEmployees(finalEmployees);
+      setEmployees(resolved);
       setHubs(hubList);
       if (Array.isArray(statusList) && statusList.length > 0) {
         setStatuses(statusList);

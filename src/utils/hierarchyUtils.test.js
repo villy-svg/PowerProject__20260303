@@ -116,5 +116,19 @@ describe('hierarchyUtils', () => {
       ]);
       expect(hierarchyUtils.areAncestorsExpanded(cyclicMap.get('x'), cyclicMap, new Set(['x', 'y']))).toBe(true);
     });
+
+    it('buildTree recovers cyclic subgraphs without dropping nodes or looping', () => {
+      const cyclic = [
+        { id: 'a', manager_id: 'b' },
+        { id: 'b', manager_id: 'a' },
+        { id: 'c', manager_id: 'b' },
+      ];
+      const roots = hierarchyUtils.buildTree(cyclic, 'id', 'manager_id');
+      expect(roots.length).toBe(1);
+      const ids = [];
+      const collect = (nodes) => nodes.forEach(n => { ids.push(n.id); collect(n.children || []); });
+      collect(roots);
+      expect(ids.sort()).toEqual(['a', 'b', 'c']);
+    });
   });
 });

@@ -47,7 +47,7 @@ export const useRBAC = (user, activeVertical, verticals = {}) => {
         canAccessAttendanceSelfService: true,
         canAccessLeaveWallet: true,
         canAccessZohoInvoicing: true,
-        canAccessConfig: true,
+        canAccessConfig: !!baseCaps.canAccessConfig,
         canSkipTutorial: !!baseCaps.canCreate,
       };
 
@@ -79,7 +79,7 @@ export const useRBAC = (user, activeVertical, verticals = {}) => {
     const rootVerticalId = 
       (current === verticals.CHARGING_HUBS?.id || current === 'hub_tasks' || current === 'daily_hub_tasks' || current === 'daily_task_templates' || current === 'escalation_tasks') ? verticals.CHARGING_HUBS?.id :
       (current === verticals.CLIENTS?.id || current === 'client_tasks' || current === 'leads_funnel') ? verticals.CLIENTS?.id :
-      (current === verticals.EMPLOYEES?.id || current === 'employee_tasks' || current === 'employee_rules_board' || current === 'employee_attendance_board' || current === 'attendance_self_service') ? verticals.EMPLOYEES?.id :
+      (current === verticals.EMPLOYEES?.id || current === 'employee_tasks' || current === 'employee_rules_board' || current === 'employee_attendance_board' || current === 'attendance_self_service' || current === 'leave_wallet') ? verticals.EMPLOYEES?.id :
       (current === verticals.BILLING?.id || current === 'zoho_invoicing') ? (verticals.BILLING?.id || 'BILLING') :
       (current === verticals.DATA_MANAGER?.id || current === 'model_verification_board') ? verticals.DATA_MANAGER?.id :
       current.toUpperCase();
@@ -88,10 +88,7 @@ export const useRBAC = (user, activeVertical, verticals = {}) => {
     const verticalLevel = permData?.level || 'none';
     const featureLevels = permData?.features || {};
 
-    // 1. Calculate effective capabilities at the vertical root level
-    const verticalCaps = getPermissionsForLevel(verticalLevel);
-    
-    // 2. Determine the active feature name (if any) to set the board's effective base level
+    // 1. Determine the active feature name (if any) to set the board's effective base level
     // This allows a "Contributor" on a specific board to be treated as a Contributor globally within that view.
     const isFeatureView = (current.includes('_') && !verticals[current] && current !== verticals.CHARGING_HUBS?.id) || current === 'DATA_MANAGER' || current === 'BILLING' || current === verticals.BILLING?.id;
     let activeFeatureLevel = verticalLevel; // Default to vertical level
@@ -119,6 +116,11 @@ export const useRBAC = (user, activeVertical, verticals = {}) => {
     // This solves Scenario 1 where `editor` on vertical but `contributor` on board allows edits incorrectly.
     const effectiveCaps = getPermissionsForLevel(activeFeatureLevel);
 
+    const hubTasksRawLevel = featureLevels['canAccessHubTasks'];
+    const effectiveHubTasksLevel = hubTasksRawLevel !== undefined
+      ? getMinLevel(verticalLevel, hubTasksRawLevel)
+      : verticalLevel;
+
     // Build final permissions map, starting with effectiveCaps
     const finalPerms = {
       ...effectiveCaps,
@@ -126,7 +128,7 @@ export const useRBAC = (user, activeVertical, verticals = {}) => {
       scope: 'assigned',
       canAccessConfig: verticalLevel === 'admin',
       canViewKanbanHierarchy,
-      canAccessEscalationTasks: !!(featureLevels['canAccessHubTasks'] || verticalLevel !== 'none'),
+      canAccessEscalationTasks: effectiveHubTasksLevel !== 'none',
       canSkipTutorial: !!effectiveCaps.canCreate,
     };
 
