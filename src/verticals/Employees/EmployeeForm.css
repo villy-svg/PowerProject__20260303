@@ -554,3 +554,94 @@
     top: 12px;
   }
 }
+
+/* Full Lifecycle — Rejoiner Detection & Pre-Joining Hints */
+.emp-rejoiner-banner {
+  margin-bottom: 1rem;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--status-warning), transparent 45%);
+  background: color-mix(in srgb, var(--status-warning), transparent 90%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.emp-rejoiner-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--text-color);
+}
+
+.emp-rejoiner-dismiss {
+  background: transparent;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 0.75rem;
+  color: var(--text-color);
+  cursor: pointer;
+}
+
+.emp-rejoiner-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.emp-rejoiner-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg-color), transparent 35%);
+  border: 1px solid var(--border-color);
+}
+
+.emp-rejoiner-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.emp-rejoiner-name {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-color);
+}
+
+.emp-rejoiner-meta {
+  font-size: 0.76rem;
+  color: var(--text-color);
+  opacity: 0.78;
+}
+
+.emp-rejoiner-action {
+  padding: 6px 12px;
+  font-size: 0.78rem;
+}
+
+.emp-lifecycle-hint {
+  margin: 6px 0 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--text-color);
+}
+
+.emp-lifecycle-hint--info {
+  border: 1px solid color-mix(in srgb, var(--status-info), transparent 55%);
+  background: color-mix(in srgb, var(--status-info), transparent 90%);
+}
+
+.emp-lifecycle-hint--warning {
+  border: 1px solid color-mix(in srgb, var(--status-warning), transparent 55%);
+  background: color-mix(in srgb, var(--status-warning), transparent 90%);
+}

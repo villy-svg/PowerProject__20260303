@@ -26,7 +26,9 @@ import {
 import {
   toISTDateString,
   getEmployeeJoiningDate,
+  getEmployeeExitDate,
   isBeforeJoiningDate,
+  isAfterExitDate,
   formatJoiningDateLabel,
 } from './utils/attendanceDateUtils';
 import {
@@ -66,17 +68,18 @@ function formatHoverTooltip(record, status, shiftType, shiftHubBadge) {
 // TODO(future-rebuild): Inline cell <select> editing (isEditing/onCellChange/hubs)
 // was stripped when bulk Schedule Planner was parked. Restore when rebuilding bulk planner.
 // ---------------------------------------------------------------------------
-const AttendanceCell = React.memo(({ record, employeeId, date, onCellClick, isToday, shiftHubBadge, isPreJoin, joiningDate }) => {
+const AttendanceCell = React.memo(({ record, employeeId, date, onCellClick, isToday, shiftHubBadge, isPreJoin, isPostExit, joiningDate, exitDate }) => {
   const status = record?.attendance_status || 'null';
   const meta = ATTENDANCE_STATUS_META[status] || ATTENDANCE_STATUS_META['null'];
   const hasPendingEdit = !!record?.has_pending_edit;
   const shiftType = record?.shift_type;
   const isUnmarked = !status || status === 'null';
-  const isCellLocked = isPreJoin && !hasPendingEdit;
+  const isOutOfWindow = isPreJoin || isPostExit;
+  const isCellLocked = isOutOfWindow && !hasPendingEdit;
   const handleActivate = () => onCellClick(employeeId, date);
 
   let icon = null;
-  if (isPreJoin && isUnmarked) {
+  if (isOutOfWindow && isUnmarked) {
     icon = <span className="u-fw-800 u-opacity-40">—</span>;
   } else if (status === 'present') {
     icon = shiftType === 'night' ? <IconMoon size={14} /> : <IconSun size={14} />;
@@ -94,20 +97,24 @@ const AttendanceCell = React.memo(({ record, employeeId, date, onCellClick, isTo
     icon = <span className="u-fw-800 u-opacity-50">NULL</span>;
   }
 
-  const preJoinTooltip = joiningDate
-    ? `Joined on ${formatJoiningDateLabel(joiningDate)} — attendance cannot be marked before joining date`
-    : 'Attendance cannot be marked before joining date';
+  const outOfWindowTooltip = isPreJoin
+    ? (joiningDate
+      ? `Joined on ${formatJoiningDateLabel(joiningDate)} — attendance cannot be marked before joining date`
+      : 'Attendance cannot be marked before joining date')
+    : (exitDate
+      ? `Exited on ${formatJoiningDateLabel(exitDate)} — attendance cannot be marked after exit date`
+      : 'Attendance cannot be marked after exit date');
 
   return (
     <td
-      className={`attendance-cell ${isPreJoin && isUnmarked ? 'attendance-cell--pre-join' : `${meta.gridClass}${isPreJoin ? ' attendance-cell--pre-join' : ''}`} ${hasPendingEdit ? 'attendance-cell--has-pending' : ''} ${isToday ? 'attendance-cell--today' : ''}`}
+      className={`attendance-cell ${isOutOfWindow && isUnmarked ? 'attendance-cell--pre-join' : `${meta.gridClass}${isOutOfWindow ? ' attendance-cell--pre-join' : ''}`} ${hasPendingEdit ? 'attendance-cell--has-pending' : ''} ${isToday ? 'attendance-cell--today' : ''}`}
       onClick={isCellLocked ? undefined : handleActivate}
       role={isCellLocked ? undefined : 'button'}
       tabIndex={isCellLocked ? undefined : 0}
       aria-disabled={isCellLocked ? 'true' : undefined}
       onKeyDown={isCellLocked ? undefined : (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleActivate(); } }}
-      title={isPreJoin ? preJoinTooltip : formatHoverTooltip(record, status, shiftType, shiftHubBadge)}
-      aria-label={isPreJoin ? preJoinTooltip : `Status: ${meta.label}${shiftHubBadge ? `, ${shiftHubBadge.tooltip}` : ''}${hasPendingEdit ? ', has pending edit' : ''}`}
+      title={isOutOfWindow ? outOfWindowTooltip : formatHoverTooltip(record, status, shiftType, shiftHubBadge)}
+      aria-label={isOutOfWindow ? outOfWindowTooltip : `Status: ${meta.label}${shiftHubBadge ? `, ${shiftHubBadge.tooltip}` : ''}${hasPendingEdit ? ', has pending edit' : ''}`}
     >
       <span className={`attendance-cell__status-label u-flex-center ${shiftHubBadge ? 'attendance-cell__status-label--with-hub' : ''}`}>
         {icon}
@@ -128,7 +135,9 @@ const AttendanceCell = React.memo(({ record, employeeId, date, onCellClick, isTo
 }, (prev, next) => {
   return prev.isToday === next.isToday &&
          prev.isPreJoin === next.isPreJoin &&
+         prev.isPostExit === next.isPostExit &&
          prev.joiningDate === next.joiningDate &&
+         prev.exitDate === next.exitDate &&
          prev.employeeId === next.employeeId &&
          prev.date === next.date &&
          prev.onCellClick === next.onCellClick &&
@@ -331,12 +340,14 @@ const AttendanceGrid = ({
                   )}
                   {groupEmployees.map(employee => {
                     const joiningDate = getEmployeeJoiningDate(employee);
+                    const exitDate = getEmployeeExitDate(employee);
                     return (
                       <tr key={employee.id} id={`attendance-row-${employee.id}`} className="attendance-grid__row">
                         <EmployeeRowCells employee={employee} />
                         {dateRange.map(date => {
                           const cellRecord = getCellData(employee.id, date);
                           const isPreJoin = isBeforeJoiningDate(date, joiningDate);
+                          const isPostExit = isAfterExitDate(date, exitDate);
                           const shiftHubBadge = resolveNonNativeShiftHub(cellRecord, employee, hubMap, {
                             preferCityMulti: true,
                           });
@@ -350,7 +361,9 @@ const AttendanceGrid = ({
                               shiftHubBadge={shiftHubBadge}
                               isToday={date === todayStr}
                               isPreJoin={isPreJoin}
+                              isPostExit={isPostExit}
                               joiningDate={joiningDate}
+                              exitDate={exitDate}
                             />
                           );
                         })}

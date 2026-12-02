@@ -50,8 +50,8 @@ describe('employeeStatusService', () => {
 
     const result = await fetchEmployeeStatusDefinitions();
     expect(mockFrom).toHaveBeenCalledWith('employee_status_definitions');
-    expect(result).toHaveLength(4);
-    expect(result[3].code).toBe('Sabbatical');
+    expect(result).toHaveLength(DEFAULT_EMPLOYEE_STATUS_DEFINITIONS.length + 1);
+    expect(result[result.length - 1].code).toBe('Sabbatical');
   });
 
   it('falls back safely to DEFAULT_EMPLOYEE_STATUS_DEFINITIONS on DB error', async () => {
@@ -66,10 +66,18 @@ describe('employeeStatusService', () => {
   it('resolves On Hold capability flags accurately', () => {
     const map = buildStatusMap(DEFAULT_EMPLOYEE_STATUS_DEFINITIONS);
 
+    expect(getStatusBadgeVariant('Pre-Joining', map)).toBe('neutral');
     expect(getStatusBadgeVariant('Active', map)).toBe('success');
     expect(getStatusBadgeVariant('On Hold', map)).toBe('warning');
     expect(getStatusBadgeVariant('Inactive', map)).toBe('danger');
     expect(getStatusBadgeVariant('UnknownState', map)).toBe('neutral');
+
+    // Pre-Joining: login, attendance, leave, manager & assignee all disabled; visible by default
+    expect(getStatusDefinition('Pre-Joining', map).allows_login).toBe(false);
+    expect(statusTracksAttendance('Pre-Joining', map)).toBe(false);
+    expect(statusCanBeManager('Pre-Joining', map)).toBe(false);
+    expect(statusCanBeTaskAssignee('Pre-Joining', map)).toBe(false);
+    expect(statusIsDefaultVisible('Pre-Joining', map)).toBe(true);
 
     // On Hold: login & hierarchy intact, attendance & leave paused
     expect(getStatusDefinition('On Hold', map).allows_login).toBe(true);

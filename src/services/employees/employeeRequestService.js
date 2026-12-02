@@ -90,8 +90,10 @@ export const formatEmployeeApprovalSummary = (task) => {
   if (!payload) return task?.description || '';
   if (payload.type === REQUEST_TYPES.STATUS_CHANGE) {
     const fromPart = payload.fromStatus ? ` from ${payload.fromStatus}` : '';
+    const exitPart = payload.exitDate ? ` Date of Exit: ${payload.exitDate}.` : '';
+    const rejoinPart = payload.rejoinDate ? ` Rejoining Date: ${payload.rejoinDate}.` : '';
     const reasonPart = payload.reason ? ` Reason: "${payload.reason}".` : '';
-    return `${payload.requestedByName || 'An editor'} requested to change ${payload.employeeName || 'this employee'}'s status${fromPart} to ${payload.targetStatus || 'new status'}.${reasonPart} Open History to approve or reject.`;
+    return `${payload.requestedByName || 'An editor'} requested to change ${payload.employeeName || 'this employee'}'s status${fromPart} to ${payload.targetStatus || 'new status'}.${exitPart}${rejoinPart}${reasonPart} Open History to approve or reject.`;
   }
   if (payload.type === REQUEST_TYPES.DEACTIVATION) {
     return `${payload.requestedByName || 'An editor'} requested to mark ${payload.employeeName || 'this employee'} as Inactive. Open History to approve or reject.`;
@@ -114,13 +116,16 @@ export const formatEmployeeApprovalSummary = (task) => {
  * @param {string} employeeId
  * @param {string} targetStatus
  * @param {string} [reason]
+ * @param {{ exitDate?: string|null, rejoinDate?: string|null }} [options]
  * @returns {Promise<{status: 'created'|'duplicate', task_id: string}>}
  */
-export const createStatusChangeRequest = async (employeeId, targetStatus, reason = '') => {
+export const createStatusChangeRequest = async (employeeId, targetStatus, reason = '', options = {}) => {
   const { data, error } = await supabase.rpc('create_employee_status_change_request', {
     p_employee_id: employeeId,
     p_target_status: targetStatus,
     p_reason: reason?.trim() || null,
+    p_exit_date: options?.exitDate || null,
+    p_rejoin_date: options?.rejoinDate || null,
   });
   if (error) throw error;
   return data;

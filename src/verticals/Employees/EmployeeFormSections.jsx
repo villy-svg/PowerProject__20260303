@@ -2,6 +2,7 @@ import CustomSelect from '../../components/ui/CustomSelect';
 import { statusCanBeManager } from '../../services/employees/employeeStatusService';
 import ProfilePhotoPicker from '../../components/users/ProfilePhotoPicker';
 import { getUserInitials } from '../../services/employees/employeeIdCardService';
+import { isFutureDateIST } from './attendance/utils/attendanceDateUtils';
 
 export const BasicDetailsSection = ({
   formData,
@@ -80,12 +81,19 @@ export const CompanyDetailsSection = ({
   roles,
   employees = [],
   isViewOnly = false,
+  isNewEmployee = false,
+  isMasterAdmin = false,
   canManageAttendanceExempt = false,
   attendanceExempt = false,
   isTogglingExempt = false,
   exemptError = '',
   onToggleAttendanceExempt,
-}) => (
+}) => {
+  const isFutureDoj = isFutureDateIST(formData.doj);
+  const showPreJoiningDueNotice =
+    !isNewEmployee && formData.status === 'Pre-Joining' && Boolean(formData.doj) && !isFutureDoj;
+
+  return (
   <div className="form-section u-mt-1p5rem">
     <h3 className="form-section-header">Company Details</h3>
     <div className="form-grid">
@@ -106,7 +114,45 @@ export const CompanyDetailsSection = ({
         <div className="form-input-container">
           <input type="date" name="doj" value={formData.doj} onChange={onChange} required disabled={isViewOnly} />
         </div>
+        {isNewEmployee && isFutureDoj && (
+          <p className="emp-lifecycle-hint emp-lifecycle-hint--info">
+            Future joining date — employee will be created as <strong>Pre-Joining</strong> (login, attendance &amp; leave paused until activated).
+          </p>
+        )}
+        {showPreJoiningDueNotice && (
+          <p className="emp-lifecycle-hint emp-lifecycle-hint--warning">
+            Joining date has arrived — use <strong>Change Status</strong> on the employee card to move this employee to <strong>Active</strong>.
+          </p>
+        )}
       </div>
+      {!isNewEmployee && (formData.exit_date || formData.status === 'Inactive') && (
+        <div className="form-group">
+          <label>Date of Exit {isMasterAdmin && !isViewOnly ? '' : <span className="optional">(Via Status Change)</span>}</label>
+          <div className="form-input-container">
+            <input
+              type="date"
+              name="exit_date"
+              value={formData.exit_date || ''}
+              min={formData.rejoin_date || formData.doj || undefined}
+              onChange={onChange}
+              disabled={isViewOnly || !isMasterAdmin}
+            />
+          </div>
+        </div>
+      )}
+      {!isNewEmployee && formData.rejoin_date && (
+        <div className="form-group">
+          <label>
+            Rejoining Date
+            {Number(formData.rehire_count) > 0 && (
+              <span className="optional"> (Rehire #{formData.rehire_count})</span>
+            )}
+          </label>
+          <div className="form-input-container">
+            <input type="date" value={formData.rejoin_date} readOnly disabled />
+          </div>
+        </div>
+      )}
       <div className="form-group">
         <label>Primary Hub</label>
         <div className="form-input-container">
@@ -214,7 +260,8 @@ export const CompanyDetailsSection = ({
       )}
     </div>
   </div>
-);
+  );
+};
 
 export const BankDetailsSection = ({ formData, onChange, isViewOnly = false, requiresBankApproval = false }) => {
   return (

@@ -12,6 +12,23 @@ import { supabase } from '../core/supabaseClient';
  */
 export const DEFAULT_EMPLOYEE_STATUS_DEFINITIONS = [
   {
+    code: 'Pre-Joining',
+    label: 'Pre-Joining',
+    description:
+      'Upcoming hire whose joining date is in the future. App login, attendance tracking, leave accrual, and task/manager assignment remain disabled until moved to Active.',
+    allows_login: false,
+    wipes_access_grants: false,
+    tracks_attendance: false,
+    accrues_leave: false,
+    reassigns_reportees: false,
+    can_be_manager: false,
+    can_be_task_assignee: false,
+    badge_variant: 'neutral',
+    sort_order: 5,
+    is_default_visible: true,
+    is_system: true,
+  },
+  {
     code: 'Active',
     label: 'Active',
     description:

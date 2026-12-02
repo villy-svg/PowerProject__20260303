@@ -170,12 +170,59 @@ export function getDatesFromWeekString(weekStr) {
 }
 
 /**
+ * Returns today's calendar date ('YYYY-MM-DD') in Asia/Kolkata (IST).
+ */
+export function getTodayISTString(now = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now);
+  const year = parts.find((p) => p.type === 'year')?.value;
+  const month = parts.find((p) => p.type === 'month')?.value;
+  const day = parts.find((p) => p.type === 'day')?.value;
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Returns true when `dateStr` ('YYYY-MM-DD') is strictly in the future relative to today IST.
+ */
+export function isFutureDateIST(dateStr, now = new Date()) {
+  if (!dateStr || typeof dateStr !== 'string') return false;
+  const normalized = dateStr.trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(normalized)) return false;
+  return normalized > getTodayISTString(now);
+}
+
+/**
  * Resolves an employee's canonical Joining Date ('YYYY-MM-DD') or null.
  * Prefers actively maintained `hire_date` over legacy `doj` (matches Postgres
  * COALESCE(hire_date, doj) in attendance RPCs).
  */
 export function getEmployeeJoiningDate(employee) {
   const raw = employee?.hire_date || employee?.doj || null;
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim().slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : null;
+}
+
+/**
+ * Resolves an employee's Date of Exit ('YYYY-MM-DD') or null.
+ */
+export function getEmployeeExitDate(employee) {
+  const raw = employee?.exit_date || null;
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim().slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : null;
+}
+
+/**
+ * Resolves an employee's latest effective start date (rejoin_date > hire_date > doj)
+ * used as the minimum valid Date of Exit.
+ */
+export function getEmployeeEffectiveStartDate(employee) {
+  const raw = employee?.rejoin_date || employee?.hire_date || employee?.doj || null;
   if (!raw || typeof raw !== 'string') return null;
   const trimmed = raw.trim().slice(0, 10);
   return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : null;
@@ -192,7 +239,17 @@ export function isBeforeJoiningDate(shiftDate, joiningDate) {
 }
 
 /**
- * Formats an ISO 'YYYY-MM-DD' joining date into a concise display label (e.g. "1 Dec 2026").
+ * Returns true when `shiftDate` ('YYYY-MM-DD') is strictly after `exitDate`.
+ * Returns false if either date is missing or if `shiftDate <= exitDate`
+ * (attendance ON the exit date / Last Working Day is allowed).
+ */
+export function isAfterExitDate(shiftDate, exitDate) {
+  if (!shiftDate || !exitDate) return false;
+  return String(shiftDate).slice(0, 10) > String(exitDate).slice(0, 10);
+}
+
+/**
+ * Formats an ISO 'YYYY-MM-DD' date into a concise display label (e.g. "1 Dec 2026").
  */
 export function formatJoiningDateLabel(joiningDate) {
   if (!joiningDate) return '';

@@ -9,7 +9,11 @@ import {
   getWeekStringFromDate,
   getDatesFromWeekString,
   getEmployeeJoiningDate,
+  getEmployeeExitDate,
+  getEmployeeEffectiveStartDate,
   isBeforeJoiningDate,
+  isAfterExitDate,
+  isFutureDateIST,
   formatJoiningDateLabel,
 } from './attendanceDateUtils';
 
@@ -126,5 +130,24 @@ describe('attendanceDateUtils', () => {
     expect(isBeforeJoiningDate(null, '2026-12-01')).toBe(false);
 
     expect(formatJoiningDateLabel('2026-12-01')).toContain('2026');
+  });
+
+  it('resolves exit date, effective start date, post-exit bound, and future IST dates', () => {
+    expect(getEmployeeExitDate({ exit_date: '2026-12-05' })).toBe('2026-12-05');
+    expect(getEmployeeExitDate({ exit_date: null })).toBeNull();
+    expect(getEmployeeEffectiveStartDate({ hire_date: '2026-01-01', rejoin_date: '2026-09-01' })).toBe('2026-09-01');
+    expect(getEmployeeEffectiveStartDate({ hire_date: '2026-01-01' })).toBe('2026-01-01');
+
+    // ON exit date (Last Working Day) is allowed; strictly AFTER exit date is blocked
+    expect(isAfterExitDate('2026-12-05', '2026-12-05')).toBe(false);
+    expect(isAfterExitDate('2026-12-04', '2026-12-05')).toBe(false);
+    expect(isAfterExitDate('2026-12-06', '2026-12-05')).toBe(true);
+    expect(isAfterExitDate('2026-12-06', null)).toBe(false);
+
+    // Fixed IST date check: 2026-12-02T12:00:00Z is 2026-12-02 17:30 IST
+    const refNow = new Date('2026-12-02T12:00:00.000Z');
+    expect(isFutureDateIST('2026-12-03', refNow)).toBe(true);
+    expect(isFutureDateIST('2026-12-02', refNow)).toBe(false);
+    expect(isFutureDateIST('2026-12-01', refNow)).toBe(false);
   });
 });

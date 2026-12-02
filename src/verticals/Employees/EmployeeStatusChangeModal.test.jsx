@@ -71,4 +71,40 @@ describe('EmployeeStatusChangeModal', () => {
     expect(html).toContain('Apply ');
     expect(html).not.toContain('Requires Maker-Checker approval');
   });
+
+  it('requires Date of Exit input when targeting Inactive', () => {
+    const html = renderToStaticMarkup(
+      <EmployeeStatusChangeModal
+        isOpen={true}
+        employee={{ ...sampleEmployee, hire_date: '2026-01-10' }}
+        statuses={DEFAULT_EMPLOYEE_STATUS_DEFINITIONS}
+        initialTargetStatus="Inactive"
+        isMasterAdmin={true}
+        onClose={vi.fn()}
+        onConfirm={vi.fn()}
+      />
+    );
+
+    expect(html).toContain('Date of Exit (Last Working Day)');
+    expect(html).toContain('id="emp-status-exit-date"');
+    expect(html).toContain('min="2026-01-10"');
+  });
+
+  it('requires Rejoining Date input when reactivating an Inactive employee', () => {
+    const html = renderToStaticMarkup(
+      <EmployeeStatusChangeModal
+        isOpen={true}
+        employee={{ ...sampleEmployee, status: 'Inactive', exit_date: '2026-10-15' }}
+        statuses={DEFAULT_EMPLOYEE_STATUS_DEFINITIONS}
+        initialTargetStatus="Active"
+        isMasterAdmin={false}
+        onClose={vi.fn()}
+        onConfirm={vi.fn()}
+      />
+    );
+
+    expect(html).toContain('Rejoining Date');
+    expect(html).toContain('id="emp-status-rejoin-date"');
+    expect(html).toContain('min="2026-10-15"');
+  });
 });

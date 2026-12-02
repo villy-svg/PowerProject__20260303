@@ -22,7 +22,9 @@ import {
 import {
   buildDefaultShiftTimes,
   getEmployeeJoiningDate,
+  getEmployeeExitDate,
   isBeforeJoiningDate,
+  isAfterExitDate,
   formatJoiningDateLabel,
 } from './utils/attendanceDateUtils';
 import './SingleEmployeeBulkUpdateModal.css';
@@ -71,19 +73,26 @@ const SingleEmployeeBulkUpdateModal = ({
     () => getEmployeeJoiningDate(selectedEmployee),
     [selectedEmployee]
   );
+  const selectedExitDate = useMemo(
+    () => getEmployeeExitDate(selectedEmployee),
+    [selectedEmployee]
+  );
 
-  // Prune any pre-joining selected dates when switching employees
+  // Prune any out-of-window selected dates when switching employees
   const handleEmployeeChange = (nextEmployeeId) => {
     setSelectedEmployeeId(nextEmployeeId);
     const nextEmp = (employees || []).find((emp) => emp.id === nextEmployeeId) || null;
     const nextJoiningDate = getEmployeeJoiningDate(nextEmp);
-    if (nextJoiningDate) {
-      setSelectedDates((prev) => prev.filter((d) => !isBeforeJoiningDate(d, nextJoiningDate)));
+    const nextExitDate = getEmployeeExitDate(nextEmp);
+    if (nextJoiningDate || nextExitDate) {
+      setSelectedDates((prev) =>
+        prev.filter((d) => !isBeforeJoiningDate(d, nextJoiningDate) && !isAfterExitDate(d, nextExitDate))
+      );
     }
   };
 
   const toggleDate = (date) => {
-    if (isBeforeJoiningDate(date, selectedJoiningDate)) return;
+    if (isBeforeJoiningDate(date, selectedJoiningDate) || isAfterExitDate(date, selectedExitDate)) return;
     setSelectedDates((prev) =>
       prev.includes(date) ? prev.filter((d) => d !== date) : [...prev, date]
     );
@@ -91,7 +100,9 @@ const SingleEmployeeBulkUpdateModal = ({
 
   const handleSelectAll = () => {
     setSelectedDates(
-      (dateRange || []).filter((date) => !isBeforeJoiningDate(date, selectedJoiningDate))
+      (dateRange || []).filter(
+        (date) => !isBeforeJoiningDate(date, selectedJoiningDate) && !isAfterExitDate(date, selectedExitDate)
+      )
     );
   };
 
@@ -114,6 +125,12 @@ const SingleEmployeeBulkUpdateModal = ({
     if (selectedDates.some((d) => isBeforeJoiningDate(d, selectedJoiningDate))) {
       setSubmitError(
         `Cannot mark attendance before joining date (${formatJoiningDateLabel(selectedJoiningDate)}).`
+      );
+      return;
+    }
+    if (selectedDates.some((d) => isAfterExitDate(d, selectedExitDate))) {
+      setSubmitError(
+        `Cannot mark attendance after exit date (${formatJoiningDateLabel(selectedExitDate)}).`
       );
       return;
     }
@@ -253,23 +270,26 @@ const SingleEmployeeBulkUpdateModal = ({
               <div className="bulk-update-modal__date-grid">
                 {(dateRange || []).map((date) => {
                   const isPreJoin = isBeforeJoiningDate(date, selectedJoiningDate);
-                  const isSelected = !isPreJoin && selectedDates.includes(date);
+                  const isPostExit = isAfterExitDate(date, selectedExitDate);
+                  const isLockedDate = isPreJoin || isPostExit;
+                  const isSelected = !isLockedDate && selectedDates.includes(date);
                   const { weekday, dayMonth } = formatShortDay(date);
+                  const lockTooltip = isPreJoin
+                    ? `Joined on ${formatJoiningDateLabel(selectedJoiningDate)} — cannot mark before joining date`
+                    : isPostExit
+                      ? `Exited on ${formatJoiningDateLabel(selectedExitDate)} — cannot mark after exit date`
+                      : undefined;
                   return (
                     <button
                       key={date}
                       type="button"
                       className={`bulk-update-modal__date-chip ${
                         isSelected ? 'bulk-update-modal__date-chip--selected' : ''
-                      } ${isPreJoin ? 'bulk-update-modal__date-chip--disabled' : ''}`}
+                      } ${isLockedDate ? 'bulk-update-modal__date-chip--disabled' : ''}`}
                       onClick={() => toggleDate(date)}
-                      disabled={isPreJoin}
+                      disabled={isLockedDate}
                       aria-pressed={isSelected}
-                      title={
-                        isPreJoin
-                          ? `Joined on ${formatJoiningDateLabel(selectedJoiningDate)} — cannot mark before joining date`
-                          : undefined
-                      }
+                      title={lockTooltip}
                     >
                       <span className="bulk-update-modal__date-weekday">{weekday}</span>
                       <span className="bulk-update-modal__date-day">{dayMonth}</span>

@@ -12,6 +12,7 @@ import {
   fetchEmployeeStatusDefinitions,
   getStatusDefinition,
 } from './employeeStatusService';
+import { isFutureDateIST } from '../../verticals/Employees/attendance/utils/attendanceDateUtils';
 
 // ---------------------------------------------------------------------------
 // Internal Utilities
@@ -102,6 +103,9 @@ export const employeeService = {
     const empCode = generateEmpCode();
     const badgeId = await calculateBadgeId(formData, formData.doj);
 
+    const initialStatus = formData.status
+      || (isFutureDateIST(formData.doj) ? 'Pre-Joining' : 'Active');
+
     const row = {
       full_name: formData.name,
       phone: formData.contactNumber,
@@ -117,7 +121,7 @@ export const employeeService = {
       ifsc_code: formData.ifscCode,
       account_name: formData.accountName,
       pan_number: formData.panNumber || null,
-      status: 'Active',
+      status: initialStatus,
       emp_code: empCode,
       badge_id: badgeId,
       avatar_url: formData.avatarUrl || null,
@@ -167,6 +171,7 @@ export const employeeService = {
       ifsc_code: formData.ifscCode,
       account_name: formData.accountName,
       pan_number: formData.panNumber || null,
+      ...(formData.exit_date !== undefined ? { exit_date: formData.exit_date || null } : {}),
       badge_id: badgeId,
       updated_at: new Date().toISOString(),
     };
@@ -230,29 +235,57 @@ export const employeeService = {
 
   /**
    * Direct status update (used by Master Admins; non-masters must use
-   * createStatusChangeRequest via Maker-Checker). Applies destination-state
-   * hierarchy repair when destination has reassigns_reportees = true.
+   * createStatusChangeRequest via Maker-Checker). Uses the atomic
+   * apply_employee_status_change_direct RPC to persist lifecycle dates
+   * (exit_date / rejoin_date / rehire_count), reassign reportees, and audit.
    * @param {string} id
    * @param {string} targetStatus
    * @param {Record<string, Object>} [statusMap]
+   * @param {{ exitDate?: string|null, rejoinDate?: string|null, reason?: string|null }} [options]
    */
-  async updateStatus(id, targetStatus, statusMap) {
-    const destDef = getStatusDefinition(targetStatus, statusMap);
+  async updateStatus(id, targetStatus, statusMap, options = {}) {
+    const { data, error } = await supabase.rpc('apply_employee_status_change_direct', {
+      p_employee_id: id,
+      p_target_status: targetStatus,
+      p_reason: options?.reason?.trim() || null,
+      p_exit_date: options?.exitDate || null,
+      p_rejoin_date: options?.rejoinDate || null,
+    });
 
-    // 1. Update employee status FIRST so a failed status update never leaves reportees reassigned
-    const { data, error } = await supabase
+    if (!error) {
+      return data || targetStatus;
+    }
+
+    // Graceful fallback ONLY if the RPC does not exist yet on an unmigrated env
+    const isMissingRpc = error.code === 'PGRST202' || /apply_employee_status_change_direct/i.test(error.message || '');
+    if (!isMissingRpc) {
+      throw error;
+    }
+
+    const destDef = getStatusDefinition(targetStatus, statusMap);
+    const patch = {
+      status: targetStatus,
+      updated_at: new Date().toISOString(),
+    };
+    if (targetStatus === 'Inactive' && options?.exitDate) {
+      patch.exit_date = options.exitDate;
+    } else if (options?.rejoinDate) {
+      patch.rejoin_date = options.rejoinDate;
+      patch.exit_date = null;
+    }
+
+    const { data: rows, error: updErr } = await supabase
       .from('employees')
-      .update({ status: targetStatus, updated_at: new Date().toISOString() })
+      .update(patch)
       .eq('id', id)
       .select();
-    if (error) throw error;
+    if (updErr) throw updErr;
 
-    const updatedEmp = data?.[0];
+    const updatedEmp = rows?.[0];
     if (updatedEmp) {
       await logEmployeeHistory(id, updatedEmp, 'STATUS_CHANGE');
     }
 
-    // 2. HIERARCHY REPAIR: Reassign reportees upward when destination state requires it
     if (destDef.reassigns_reportees && updatedEmp) {
       try {
         const newManagerId = updatedEmp.manager_id || null;
@@ -275,6 +308,49 @@ export const employeeService = {
     }
 
     return targetStatus;
+  },
+
+  /**
+   * Look up existing employees matching phone, email, or PAN for Rejoiner Detection.
+   * @param {{ phone?: string, email?: string, pan?: string }} criteria
+   * @returns {Promise<Object[]>}
+   */
+  async findMatchingEmployees({ phone, email, pan } = {}) {
+    try {
+      const { data, error } = await supabase.rpc('rpc_find_matching_employees', {
+        p_phone: phone || null,
+        p_email: email || null,
+        p_pan: pan || null,
+      });
+      if (error) {
+        console.warn('[employeeService] Rejoiner lookup skipped:', error.message);
+        return [];
+      }
+      return Array.isArray(data) ? data : [];
+    } catch (err) {
+      console.warn('[employeeService] Rejoiner lookup failed:', err?.message);
+      return [];
+    }
+  },
+
+  /**
+   * Count existing attendance rows strictly after a proposed backdated exit_date.
+   * @param {string} employeeId
+   * @param {string} exitDate - 'YYYY-MM-DD'
+   * @returns {Promise<number>}
+   */
+  async countPostExitAttendance(employeeId, exitDate) {
+    if (!employeeId || !exitDate) return 0;
+    try {
+      const { data, error } = await supabase.rpc('rpc_count_post_exit_attendance', {
+        p_employee_id: employeeId,
+        p_exit_date: exitDate,
+      });
+      if (error) return 0;
+      return typeof data === 'number' ? data : Number(data) || 0;
+    } catch {
+      return 0;
+    }
   },
 
   /**

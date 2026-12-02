@@ -68,8 +68,20 @@ describe('employeeRequestService — extensible status change workflow', () => {
       p_employee_id: 'emp-1',
       p_target_status: 'On Hold',
       p_reason: 'Temporary pause',
+      p_exit_date: null,
+      p_rejoin_date: null,
     });
     expect(created).toEqual({ status: 'created', task_id: 't-1' });
+
+    mockRpc.mockResolvedValueOnce({ data: { status: 'created', task_id: 't-2' }, error: null });
+    await createStatusChangeRequest('emp-1', 'Inactive', 'Resigned', { exitDate: '2026-12-02' });
+    expect(mockRpc).toHaveBeenCalledWith('create_employee_status_change_request', {
+      p_employee_id: 'emp-1',
+      p_target_status: 'Inactive',
+      p_reason: 'Resigned',
+      p_exit_date: '2026-12-02',
+      p_rejoin_date: null,
+    });
 
     mockRpc.mockResolvedValueOnce({ data: { ok: true, target_status: 'On Hold' }, error: null });
     const approved = await approveStatusChangeRequest('t-1');

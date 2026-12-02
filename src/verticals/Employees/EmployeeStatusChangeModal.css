@@ -155,9 +155,48 @@
   resize: vertical;
 }
 
-.emp-status-reason-input:focus {
+.emp-status-reason-input:focus,
+.emp-status-date-input:focus {
   outline: none;
   border-color: var(--brand-green);
+}
+
+.emp-status-date-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.emp-status-required-star {
+  color: var(--status-danger);
+  margin-left: 2px;
+}
+
+.emp-status-date-input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--halo-bg);
+  color: var(--text-color);
+  font-family: inherit;
+  font-size: 0.9rem;
+}
+
+.emp-status-date-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-color);
+  opacity: 0.72;
+}
+
+.emp-status-date-error {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--status-danger);
 }
 
 .emp-status-governance-note {

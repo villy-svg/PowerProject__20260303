@@ -568,6 +568,16 @@ const SubmissionHistory = ({ taskId, task, permissions = {}, currentUser = {}, o
             ) : null}{' '}
             to <strong>{statusChangePayload.targetStatus || 'Inactive'}</strong>.
           </p>
+          {statusChangePayload.exitDate && (
+            <p className="employee-request-review-subtitle">
+              Date of Exit: <strong>{statusChangePayload.exitDate}</strong>
+            </p>
+          )}
+          {statusChangePayload.rejoinDate && (
+            <p className="employee-request-review-subtitle">
+              Rejoining Date: <strong>{statusChangePayload.rejoinDate}</strong>
+            </p>
+          )}
           {statusChangePayload.reason && (
             <p className="employee-request-review-subtitle">
               Reason: <em>{statusChangePayload.reason}</em>

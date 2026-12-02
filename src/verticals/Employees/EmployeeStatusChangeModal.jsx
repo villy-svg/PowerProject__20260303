@@ -5,6 +5,13 @@ import {
   getStatusBadgeClass,
   getStatusTransitionEffects,
 } from '../../services/employees/employeeStatusService';
+import { employeeService } from '../../services/employees/employeeService';
+import {
+  getTodayISTString,
+  getEmployeeEffectiveStartDate,
+  getEmployeeExitDate,
+  formatJoiningDateLabel,
+} from './attendance/utils/attendanceDateUtils';
 import './EmployeeStatusChangeModal.css';
 
 /**
@@ -14,6 +21,9 @@ import './EmployeeStatusChangeModal.css';
  * - Master Admins (Decision 1B) can apply immediately OR submit for approval.
  * - Dynamically lists all statuses from public.employee_status_definitions
  *   and previews the exact destination-state capability rules.
+ * - Captures mandatory Date of Exit when moving to Inactive (with backdated
+ *   post-exit attendance warning) and mandatory Rejoining Date when moving
+ *   out of Inactive.
  */
 const EmployeeStatusChangeModal = ({
   isOpen,
@@ -22,6 +32,7 @@ const EmployeeStatusChangeModal = ({
   statusMap,
   isMasterAdmin = false,
   submitting = false,
+  initialTargetStatus = '',
   onClose,
   onConfirm,
 }) => {
@@ -37,22 +48,56 @@ const EmployeeStatusChangeModal = ({
     return list.filter((s) => s.code !== employee?.status);
   }, [statuses, employee?.status]);
 
-  const [targetStatus, setTargetStatus] = useState(() => availableTargets[0]?.code || '');
+  const resolveDefaultTarget = () => {
+    if (initialTargetStatus && availableTargets.some((s) => s.code === initialTargetStatus)) {
+      return initialTargetStatus;
+    }
+    return availableTargets[0]?.code || '';
+  };
+
+  const [targetStatus, setTargetStatus] = useState(resolveDefaultTarget);
   const [reason, setReason] = useState('');
+  const [exitDate, setExitDate] = useState(() => getTodayISTString());
+  const [rejoinDate, setRejoinDate] = useState(() => getTodayISTString());
+  const [postExitCount, setPostExitCount] = useState(0);
 
   useEffect(() => {
     if (isOpen && employee?.id) {
-      setTargetStatus(availableTargets[0]?.code || '');
+      setTargetStatus(resolveDefaultTarget());
       setReason('');
+      const today = getTodayISTString();
+      setExitDate(today);
+      setRejoinDate(today);
+      setPostExitCount(0);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, employee?.id, employee?.status]);
+  }, [isOpen, employee?.id, employee?.status, initialTargetStatus]);
 
   useEffect(() => {
     if (isOpen && targetStatus && !availableTargets.some((s) => s.code === targetStatus)) {
       setTargetStatus(availableTargets[0]?.code || '');
     }
   }, [isOpen, targetStatus, availableTargets]);
+
+  const isDeactivating = targetStatus === 'Inactive';
+  const isReactivating = employee?.status === 'Inactive' && targetStatus && targetStatus !== 'Inactive';
+  const effectiveStartDate = getEmployeeEffectiveStartDate(employee);
+  const previousExitDate = getEmployeeExitDate(employee);
+
+  // Check if a backdated exit date has existing attendance records after it (Decision A4)
+  useEffect(() => {
+    let cancelled = false;
+    if (!isOpen || !isDeactivating || !employee?.id || !exitDate) {
+      setPostExitCount(0);
+      return;
+    }
+    employeeService.countPostExitAttendance(employee.id, exitDate).then((cnt) => {
+      if (!cancelled) setPostExitCount(cnt);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, isDeactivating, employee?.id, exitDate]);
 
   if (!isOpen || !employee) return null;
 
@@ -61,13 +106,32 @@ const EmployeeStatusChangeModal = ({
     ? getStatusTransitionEffects(employee.status, targetStatus, resolvedMap)
     : [];
 
+  let dateValidationError = '';
+  if (isDeactivating) {
+    if (!exitDate) {
+      dateValidationError = 'Date of Exit is required when marking an employee Inactive.';
+    } else if (effectiveStartDate && exitDate < effectiveStartDate) {
+      dateValidationError = `Date of Exit cannot be earlier than ${formatJoiningDateLabel(effectiveStartDate)}.`;
+    }
+  } else if (isReactivating) {
+    if (!rejoinDate) {
+      dateValidationError = 'Rejoining Date is required when reactivating an Inactive employee.';
+    } else if (previousExitDate && rejoinDate < previousExitDate) {
+      dateValidationError = `Rejoining Date cannot be earlier than previous Date of Exit (${formatJoiningDateLabel(previousExitDate)}).`;
+    }
+  }
+
+  const canSubmit = Boolean(targetStatus) && !submitting && !dateValidationError;
+
   const handleSubmit = (directApply) => {
-    if (!targetStatus || submitting) return;
+    if (!canSubmit) return;
     onConfirm({
       employee,
       targetStatus,
       reason: reason.trim(),
       directApply,
+      exitDate: isDeactivating ? exitDate : null,
+      rejoinDate: isReactivating ? rejoinDate : null,
     });
   };
 
@@ -141,6 +205,60 @@ const EmployeeStatusChangeModal = ({
             </div>
           )}
 
+          {isDeactivating && (
+            <div className="emp-status-date-group">
+              <label htmlFor="emp-status-exit-date" className="emp-status-section-label">
+                Date of Exit (Last Working Day)<span className="emp-status-required-star">*</span>
+              </label>
+              <input
+                id="emp-status-exit-date"
+                type="date"
+                className="emp-status-date-input"
+                value={exitDate}
+                min={effectiveStartDate || undefined}
+                onChange={(e) => setExitDate(e.target.value)}
+                disabled={submitting}
+                required
+              />
+              <p className="emp-status-date-hint">
+                Attendance on this date is allowed; new attendance marks after this date will be blocked.
+              </p>
+              {dateValidationError && (
+                <p className="emp-status-date-error" role="alert">{dateValidationError}</p>
+              )}
+              {postExitCount > 0 && !dateValidationError && (
+                <div className="emp-status-governance-note" role="status">
+                  Note: <strong>{postExitCount}</strong> attendance record{postExitCount === 1 ? '' : 's'} already exist after{' '}
+                  <strong>{formatJoiningDateLabel(exitDate)}</strong>. Existing records will remain untouched for audit, and new marks after this date will be blocked.
+                </div>
+              )}
+            </div>
+          )}
+
+          {isReactivating && (
+            <div className="emp-status-date-group">
+              <label htmlFor="emp-status-rejoin-date" className="emp-status-section-label">
+                Rejoining Date<span className="emp-status-required-star">*</span>
+              </label>
+              <input
+                id="emp-status-rejoin-date"
+                type="date"
+                className="emp-status-date-input"
+                value={rejoinDate}
+                min={previousExitDate || undefined}
+                onChange={(e) => setRejoinDate(e.target.value)}
+                disabled={submitting}
+                required
+              />
+              <p className="emp-status-date-hint">
+                Reactivating this employee records them as a rejoiner, clears the active exit date, and increments their rehire count.
+              </p>
+              {dateValidationError && (
+                <p className="emp-status-date-error" role="alert">{dateValidationError}</p>
+              )}
+            </div>
+          )}
+
           <div className="emp-status-reason-group">
             <label htmlFor="emp-status-reason-input" className="emp-status-section-label">
               Reason / Note (Optional)
@@ -180,7 +298,7 @@ const EmployeeStatusChangeModal = ({
                 type="button"
                 className="halo-button secondary"
                 onClick={() => handleSubmit(false)}
-                disabled={!targetStatus || submitting}
+                disabled={!canSubmit}
               >
                 {submitting ? 'Submitting...' : 'Request Approval'}
               </button>
@@ -188,7 +306,7 @@ const EmployeeStatusChangeModal = ({
                 type="button"
                 className="halo-button"
                 onClick={() => handleSubmit(true)}
-                disabled={!targetStatus || submitting}
+                disabled={!canSubmit}
               >
                 {submitting ? 'Applying...' : `Apply ${targetStatus || 'Status'}`}
               </button>
@@ -198,7 +316,7 @@ const EmployeeStatusChangeModal = ({
               type="button"
               className="halo-button"
               onClick={() => handleSubmit(false)}
-              disabled={!targetStatus || submitting}
+              disabled={!canSubmit}
             >
               {submitting ? 'Submitting...' : 'Submit for Approval'}
             </button>

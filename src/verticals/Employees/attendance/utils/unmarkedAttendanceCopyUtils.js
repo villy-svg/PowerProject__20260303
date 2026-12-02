@@ -12,7 +12,9 @@
 import {
   shiftDateString,
   getEmployeeJoiningDate,
+  getEmployeeExitDate,
   isBeforeJoiningDate,
+  isAfterExitDate,
 } from './attendanceDateUtils';
 
 export const UNMARKED_COPY_MIN_AGE_DAYS = 2;
@@ -50,9 +52,11 @@ export function getUnmarkedEmployeesForDate(employees = [], dateStr, getCellData
   }
   return employees.filter((emp) => {
     if (!emp?.id) return false;
-    // Exclude dates strictly before the employee's joining date
+    // Exclude dates strictly before joining date or strictly after exit date
     const joiningDate = getEmployeeJoiningDate(emp);
     if (isBeforeJoiningDate(dateStr, joiningDate)) return false;
+    const exitDate = getEmployeeExitDate(emp);
+    if (isAfterExitDate(dateStr, exitDate)) return false;
     const record = getCellData(emp.id, dateStr);
     return isCellUnmarked(record);
   });

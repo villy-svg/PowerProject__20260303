@@ -80,6 +80,8 @@ export const logEmployeeHistory = async (empId, empData, changeType, changedBy =
     badge_id: empData.badge_id,
     status: empData.status || 'Active',
     hire_date: empData.hire_date,
+    exit_date: empData.exit_date || null,
+    rejoin_date: empData.rejoin_date || null,
     account_number: empData.account_number,
     ifsc_code: empData.ifsc_code,
     account_name: empData.account_name,
@@ -121,7 +123,8 @@ export const matchesMissingDocFilters = (emp, missingFilters = {}) => {
 };
 
 /**
- * Formats the names of currently visible post-filter employees (one per line) for clipboard copy.
+ * Formats the names of currently visible post-filter employees grouped by hub code
+ * (alphabetical, with ALL / NO HUB / Unassigned last) for clean WhatsApp/Slack clipboard copy.
  * In tree view, mirrors EmployeeTree's default-visible status filter so copied names match what is shown.
  *
  * @param {Array<Object>} filteredEmployees
@@ -133,12 +136,38 @@ export const formatEmployeeNamesForCopy = (filteredEmployees = [], { viewMode = 
     ? filteredEmployees.filter((emp) => statusIsDefaultVisible(emp?.status, statusMap))
     : filteredEmployees;
 
-  const names = visible
-    .map((emp) => String(emp?.full_name || '').trim())
-    .filter(Boolean);
+  const groups = new Map();
+  let count = 0;
+
+  for (const emp of visible) {
+    const name = String(emp?.full_name || '').trim();
+    if (!name) continue;
+    const hubCode = String(emp?.hub_code || emp?.hubs?.hub_code || emp?.hubs?.name || '').trim() || 'Unassigned';
+    if (!groups.has(hubCode)) groups.set(hubCode, []);
+    groups.get(hubCode).push(name);
+    count += 1;
+  }
+
+  if (count === 0) {
+    return { text: '', count: 0 };
+  }
+
+  const trailingBuckets = new Set(['ALL', 'NO HUB', 'Unassigned']);
+  const sortedHubCodes = Array.from(groups.keys()).sort((a, b) => {
+    const aTrail = trailingBuckets.has(a);
+    const bTrail = trailingBuckets.has(b);
+    if (aTrail !== bTrail) return aTrail ? 1 : -1;
+    return a.localeCompare(b);
+  });
+
+  const sections = sortedHubCodes.map((hubCode) => {
+    const members = groups.get(hubCode).sort((a, b) => a.localeCompare(b));
+    const lines = members.map((name, idx) => `${idx + 1}. ${name}`);
+    return `${hubCode} (${members.length})\n${lines.join('\n')}`;
+  });
 
   return {
-    text: names.join('\n'),
-    count: names.length,
+    text: sections.join('\n\n'),
+    count,
   };
 };

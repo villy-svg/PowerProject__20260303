@@ -134,6 +134,8 @@ const EmployeeCard = ({
         <div className="u-flex-wrap-gap-8">
           <span>ID: {emp.badge_id || emp.id.slice(0, 8)}</span>
           {emp.hire_date && <span className="u-fw-600 u-text-brand-green">📅 Joined: {new Date(emp.hire_date).toLocaleDateString()}</span>}
+          {emp.rejoin_date && <span className="u-fw-600">🔄 Rejoined: {new Date(emp.rejoin_date).toLocaleDateString()}</span>}
+          {emp.exit_date && <span className="u-fw-600">🚪 Exit: {new Date(emp.exit_date).toLocaleDateString()}</span>}
           <span>📞 {emp.phone || 'N/A'}</span>
           {emp.email && <span className="u-opacity-80">✉️ {emp.email}</span>}
         </div>

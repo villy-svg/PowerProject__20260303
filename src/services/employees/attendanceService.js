@@ -175,6 +175,8 @@ export async function fetchAllEmployeesForAttendanceSearch(filters = {}) {
       status,
       hire_date,
       doj,
+      exit_date,
+      rejoin_date,
       hub_id,
       hubs ( id, name, hub_code ),
       departments ( id, name, dept_code )

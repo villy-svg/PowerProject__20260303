@@ -8,7 +8,9 @@ import {
 import {
   toISTDateString,
   getEmployeeJoiningDate,
+  getEmployeeExitDate,
   isBeforeJoiningDate,
+  isAfterExitDate,
   formatJoiningDateLabel,
 } from './utils/attendanceDateUtils';
 import { resolveNonNativeShiftHub } from './utils/attendanceHubUtils';
@@ -135,16 +137,21 @@ const AttendanceMobileList = ({
       const record = getCellData(emp.id, selectedDay);
       const status = record?.attendance_status || 'null';
       const joiningDate = getEmployeeJoiningDate(emp);
+      const exitDate = getEmployeeExitDate(emp);
       const isPreJoin = isBeforeJoiningDate(selectedDay, joiningDate);
+      const isPostExit = isAfterExitDate(selectedDay, exitDate);
+      const isOutOfWindow = isPreJoin || isPostExit;
       const rawBucket = getStatusBucket(status);
       return {
         emp,
         record,
         status,
         joiningDate,
+        exitDate,
         isPreJoin,
-        // Exclude pre-joining unmarked days from the 'null' (Not Marked) bucket
-        bucket: isPreJoin && rawBucket === 'null' ? 'pre-join' : rawBucket,
+        isPostExit,
+        // Exclude out-of-window unmarked days from the 'null' (Not Marked) bucket
+        bucket: isOutOfWindow && rawBucket === 'null' ? 'pre-join' : rawBucket,
         hasPendingEdit: !!record?.has_pending_edit,
       };
     });
@@ -175,11 +182,12 @@ const AttendanceMobileList = ({
     const c = { total: dateRange?.length || 0, present: 0, weekOff: 0, leave: 0, absent: 0, nullCount: 0 };
     if (!selectedEmployee || !dateRange) return c;
     const joiningDate = getEmployeeJoiningDate(selectedEmployee);
+    const exitDate = getEmployeeExitDate(selectedEmployee);
     dateRange.forEach((date) => {
       const record = getCellData(selectedEmployee.id, date);
       const bucket = getStatusBucket(record?.attendance_status || 'null');
-      const isPreJoin = isBeforeJoiningDate(date, joiningDate);
-      if (isPreJoin && bucket === 'null') return;
+      const isOutOfWindow = isBeforeJoiningDate(date, joiningDate) || isAfterExitDate(date, exitDate);
+      if (isOutOfWindow && bucket === 'null') return;
       if (bucket === 'present') c.present++;
       else if (bucket === 'week-off') c.weekOff++;
       else if (bucket === 'leave') c.leave++;
@@ -309,29 +317,34 @@ const AttendanceMobileList = ({
                 No employees match this status on {selectedDay ? formatFullDate(selectedDay) : 'this day'}.
               </div>
             ) : (
-              filteredDayRows.map(({ emp, record, status, hasPendingEdit, isPreJoin, joiningDate }) => {
+              filteredDayRows.map(({ emp, record, status, hasPendingEdit, isPreJoin, isPostExit, joiningDate, exitDate }) => {
                 const meta = ATTENDANCE_STATUS_META[status] || ATTENDANCE_STATUS_META['null'];
                 const shiftType = record?.shift_type;
                 const isUnmarked = !status || status === 'null';
-                const readableLabel = isPreJoin && isUnmarked
-                  ? 'Pre-Join'
+                const isOutOfWindow = isPreJoin || isPostExit;
+                const readableLabel = isOutOfWindow && isUnmarked
+                  ? (isPreJoin ? 'Pre-Join' : 'Post-Exit')
                   : formatAttendanceStatusLabel(status, shiftType);
-                const preJoinTooltip = joiningDate
-                  ? `Joined on ${formatJoiningDateLabel(joiningDate)} — attendance cannot be marked before joining date`
-                  : 'Attendance cannot be marked before joining date';
+                const outOfWindowTooltip = isPreJoin
+                  ? (joiningDate
+                    ? `Joined on ${formatJoiningDateLabel(joiningDate)} — attendance cannot be marked before joining date`
+                    : 'Attendance cannot be marked before joining date')
+                  : (exitDate
+                    ? `Exited on ${formatJoiningDateLabel(exitDate)} — attendance cannot be marked after exit date`
+                    : 'Attendance cannot be marked after exit date');
                 const loginStr = formatTimeShort(record?.first_login_time);
                 const logoutStr = formatTimeShort(record?.logout_time);
                 const shiftHubBadge = resolveNonNativeShiftHub(record, emp, hubMap, {
                   preferCityMulti: false,
                 });
 
-                const isRowLocked = isPreJoin && !hasPendingEdit;
+                const isRowLocked = isOutOfWindow && !hasPendingEdit;
                 const handleActivate = () => onCellClick(emp.id, selectedDay);
 
                 return (
                   <div
                     key={emp.id}
-                    className={`attendance-list-item attendance-list-item--rollcall ${isPreJoin && isUnmarked ? 'attendance-list-item--pre-join' : `${meta.mobileClass}${isPreJoin ? ' attendance-list-item--pre-join' : ''}`} ${
+                    className={`attendance-list-item attendance-list-item--rollcall ${isOutOfWindow && isUnmarked ? 'attendance-list-item--pre-join' : `${meta.mobileClass}${isOutOfWindow ? ' attendance-list-item--pre-join' : ''}`} ${
                       hasPendingEdit ? 'attendance-list-item--has-pending' : ''
                     }`}
                     onClick={isRowLocked ? undefined : handleActivate}
@@ -339,7 +352,7 @@ const AttendanceMobileList = ({
                     role={isRowLocked ? undefined : 'button'}
                     tabIndex={isRowLocked ? undefined : 0}
                     aria-disabled={isRowLocked ? 'true' : undefined}
-                    title={isPreJoin ? preJoinTooltip : undefined}
+                    title={isOutOfWindow ? outOfWindowTooltip : undefined}
                   >
                     <div className="attendance-list-item__emp-col">
                       <div className="attendance-list-item__emp-name">{emp.full_name}</div>
@@ -446,27 +459,34 @@ const AttendanceMobileList = ({
               const hasPendingEdit = !!record?.has_pending_edit;
               const shiftType = record?.shift_type;
               const joiningDate = getEmployeeJoiningDate(selectedEmployee);
+              const exitDate = getEmployeeExitDate(selectedEmployee);
               const isPreJoin = isBeforeJoiningDate(date, joiningDate);
+              const isPostExit = isAfterExitDate(date, exitDate);
+              const isOutOfWindow = isPreJoin || isPostExit;
               const isUnmarked = !status || status === 'null';
-              const readableLabel = isPreJoin && isUnmarked
-                ? 'Pre-Join'
+              const readableLabel = isOutOfWindow && isUnmarked
+                ? (isPreJoin ? 'Pre-Join' : 'Post-Exit')
                 : formatAttendanceStatusLabel(status, shiftType);
-              const preJoinTooltip = joiningDate
-                ? `Joined on ${formatJoiningDateLabel(joiningDate)} — attendance cannot be marked before joining date`
-                : 'Attendance cannot be marked before joining date';
+              const outOfWindowTooltip = isPreJoin
+                ? (joiningDate
+                  ? `Joined on ${formatJoiningDateLabel(joiningDate)} — attendance cannot be marked before joining date`
+                  : 'Attendance cannot be marked before joining date')
+                : (exitDate
+                  ? `Exited on ${formatJoiningDateLabel(exitDate)} — attendance cannot be marked after exit date`
+                  : 'Attendance cannot be marked after exit date');
               const loginStr = formatTimeShort(record?.first_login_time);
               const logoutStr = formatTimeShort(record?.logout_time);
               const shiftHubBadge = resolveNonNativeShiftHub(record, selectedEmployee, hubMap, {
                 preferCityMulti: false,
               });
 
-              const isRowLocked = isPreJoin && !hasPendingEdit;
+              const isRowLocked = isOutOfWindow && !hasPendingEdit;
               const handleActivate = () => onCellClick(selectedEmployee.id, date);
 
               return (
                 <div
                   key={date}
-                  className={`attendance-list-item ${isPreJoin && isUnmarked ? 'attendance-list-item--pre-join' : `${meta.mobileClass}${isPreJoin ? ' attendance-list-item--pre-join' : ''}`} ${
+                  className={`attendance-list-item ${isOutOfWindow && isUnmarked ? 'attendance-list-item--pre-join' : `${meta.mobileClass}${isOutOfWindow ? ' attendance-list-item--pre-join' : ''}`} ${
                     hasPendingEdit ? 'attendance-list-item--has-pending' : ''
                   }`}
                   onClick={isRowLocked ? undefined : handleActivate}
@@ -474,7 +494,7 @@ const AttendanceMobileList = ({
                   role={isRowLocked ? undefined : 'button'}
                   tabIndex={isRowLocked ? undefined : 0}
                   aria-disabled={isRowLocked ? 'true' : undefined}
-                  title={isPreJoin ? preJoinTooltip : undefined}
+                  title={isOutOfWindow ? outOfWindowTooltip : undefined}
                 >
                   <div className="attendance-list-item__emp-col">
                     <div className="attendance-list-item__date">

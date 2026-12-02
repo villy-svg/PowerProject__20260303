@@ -72,29 +72,41 @@ describe('employeeUtils — missing-docs compliance filters', () => {
 
 describe('employeeUtils — formatEmployeeNamesForCopy', () => {
   const list = [
-    { id: '1', full_name: '  Asha Rao  ', status: 'Active' },
-    { id: '2', full_name: 'Ravi Kumar', status: 'Inactive' },
-    { id: '3', full_name: '', status: 'Active' },
-    { id: '4', full_name: 'Meera Nair', status: 'Active' },
+    { id: '1', full_name: '  Meera Nair  ', status: 'Active', hub_code: 'BLR-01' },
+    { id: '2', full_name: 'Ravi Kumar', status: 'Inactive', hub_code: 'DEL-02' },
+    { id: '3', full_name: '', status: 'Active', hub_code: 'BLR-01' },
+    { id: '4', full_name: 'Asha Rao', status: 'Active', hub_code: 'BLR-01' },
+    { id: '5', full_name: 'Vikram Singh', status: 'Active', hub_code: 'ALL' },
   ];
 
-  it('copies all non-empty filtered names (one per line) in grid/list views', () => {
+  it('groups non-empty filtered names by hub code alphabetically with ALL/Unassigned last', () => {
     const result = formatEmployeeNamesForCopy(list, { viewMode: 'list' });
     expect(result).toEqual({
-      text: 'Asha Rao\nRavi Kumar\nMeera Nair',
-      count: 3,
+      text: [
+        'BLR-01 (2)\n1. Asha Rao\n2. Meera Nair',
+        'DEL-02 (1)\n1. Ravi Kumar',
+        'ALL (1)\n1. Vikram Singh',
+      ].join('\n\n'),
+      count: 4,
     });
   });
 
   it('excludes non-default-visible employees in tree view to match what EmployeeTree displays', () => {
     const result = formatEmployeeNamesForCopy(list, { viewMode: 'tree' });
     expect(result).toEqual({
-      text: 'Asha Rao\nMeera Nair',
-      count: 2,
+      text: [
+        'BLR-01 (2)\n1. Asha Rao\n2. Meera Nair',
+        'ALL (1)\n1. Vikram Singh',
+      ].join('\n\n'),
+      count: 3,
     });
   });
 
-  it('returns empty text and count 0 when given no employees', () => {
+  it('falls back to Unassigned when hub_code is missing and returns empty when given no employees', () => {
+    expect(formatEmployeeNamesForCopy([{ id: '9', full_name: 'Kiran', status: 'Active' }])).toEqual({
+      text: 'Unassigned (1)\n1. Kiran',
+      count: 1,
+    });
     expect(formatEmployeeNamesForCopy([])).toEqual({ text: '', count: 0 });
   });
 });

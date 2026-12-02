@@ -94,12 +94,22 @@ export const useEmployees = () => {
     }
   };
 
-  const changeStatus = async (id, targetStatus) => {
+  const changeStatus = async (id, targetStatus, options = {}) => {
     // Optimistic UI update
-    setEmployees(prev => prev.map(emp => emp.id === id ? { ...emp, status: targetStatus } : emp));
+    setEmployees(prev => prev.map(emp => {
+      if (emp.id !== id) return emp;
+      const next = { ...emp, status: targetStatus };
+      if (targetStatus === 'Inactive' && options?.exitDate) {
+        next.exit_date = options.exitDate;
+      } else if (emp.status === 'Inactive' && options?.rejoinDate) {
+        next.rejoin_date = options.rejoinDate;
+        next.exit_date = null;
+      }
+      return next;
+    }));
 
     try {
-      await employeeService.updateStatus(id, targetStatus, statusMap);
+      await employeeService.updateStatus(id, targetStatus, statusMap, options);
       await fetchEmployees(false);
     } catch (error) {
       masterErrorHandler.handleDatabaseError(error, 'useEmployees.changeStatus');

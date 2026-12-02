@@ -30,7 +30,9 @@ import {
 import {
   buildDefaultShiftTimes,
   getEmployeeJoiningDate,
+  getEmployeeExitDate,
   isBeforeJoiningDate,
+  isAfterExitDate,
   formatJoiningDateLabel,
 } from './utils/attendanceDateUtils';
 
@@ -52,9 +54,11 @@ const AttendanceSuggestEditModal = ({
 }) => {
   const { shellType } = useLayoutShell();
   const isMobileSheet = shellType === 'mobile';
-  const { employeeId, date, record, employeeName, joiningDate: cellJoiningDate } = selectedCell || {};
+  const { employeeId, date, record, employeeName, joiningDate: cellJoiningDate, exitDate: cellExitDate } = selectedCell || {};
   const joiningDate = cellJoiningDate || getEmployeeJoiningDate(selectedCell?.employee);
+  const exitDate = cellExitDate || getEmployeeExitDate(selectedCell?.employee);
   const isPreJoinDate = isBeforeJoiningDate(date, joiningDate);
+  const isPostExitDate = isAfterExitDate(date, exitDate);
 
   // Form state — default to the existing record's values if available
   const initialStatus = (record?.attendance_status && record.attendance_status !== 'null') 
@@ -88,6 +92,13 @@ const AttendanceSuggestEditModal = ({
     if (isPreJoinDate) {
       setSubmitError(
         `Cannot mark attendance before joining date (${formatJoiningDateLabel(joiningDate)}).`
+      );
+      return;
+    }
+
+    if (isPostExitDate) {
+      setSubmitError(
+        `Cannot mark attendance after exit date (${formatJoiningDateLabel(exitDate)}).`
       );
       return;
     }

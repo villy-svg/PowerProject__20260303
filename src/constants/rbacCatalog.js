@@ -167,7 +167,7 @@ export const MASTER_ROLE_ACCESS = {
       'Full CRUD across all verticals, boards, and System Configuration',
       'Manage Users, Roles, Presets, Mass Sync, and Board RBAC',
       'Bypasses all Sphere of Influence & Maker-Checker self-approval restrictions',
-      'Direct bank/PAN updates & immediate employee status changes (or submit for Maker-Checker)',
+      'Direct bank/PAN updates, Date of Exit edits, & immediate employee status changes (or submit for Maker-Checker)',
       'Toggle Unmarked Attendance task exemptions (attendance_exempt) per employee',
       'Permanently delete employee documents & Force Checkout on Live Attendance',
       'View & resolve Orphan Attendance tasks; access Sandbox Mode & Dev Tools',
@@ -319,8 +319,8 @@ export const RAW_CONTEXT = {
     },
     editor: {
       can: [
-        'Browse, onboard, and update employee profiles',
-        'Submit bank/PAN, profile picture, & any-to-any employee status change requests (all transitions require Maker-Checker approval)',
+        'Browse, onboard (with Rejoiner Detection & automatic Pre-Joining for future DOJ), and update employee profiles',
+        'Submit bank/PAN, profile picture, & any-to-any employee status change requests with mandatory Date of Exit / Rejoining Date (all transitions require Maker-Checker approval)',
         'Approve/reject pending Bank/PAN, Profile Picture, & Status Change requests (when Employees vertical is Editor+; no self-approval)',
       ],
       cannot: [

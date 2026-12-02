@@ -63,6 +63,7 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
   const actualViewMode = isMobile ? 'grid' : ui.viewMode;
   const [pendingConflict, setPendingConflict] = useState(null); // { formData, existingRecord }
   const [statusModalEmployee, setStatusModalEmployee] = useState(null);
+  const [statusModalInitialTarget, setStatusModalInitialTarget] = useState('');
   const [isStatusSubmitting, setIsStatusSubmitting] = useState(false);
   const [isActionsDropdownOpen, setIsActionsDropdownOpen] = useState(false);
   const [isFiltersDropdownOpen, setIsFiltersDropdownOpen] = useState(false);
@@ -376,24 +377,35 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
   const handleToggleStatus = (id) => {
     const emp = employees.find(e => e.id === id);
     if (!emp) return;
+    setStatusModalInitialTarget('');
     setStatusModalEmployee(emp);
   };
 
-  const handleConfirmStatusChange = async ({ employee, targetStatus, reason, directApply }) => {
+  const handleReactivateRejoiner = (matchedEmployee) => {
+    if (!matchedEmployee?.id) return;
+    const fullEmp = employees.find(e => e.id === matchedEmployee.id) || matchedEmployee;
+    ui.closeModal();
+    setStatusModalInitialTarget('Active');
+    setStatusModalEmployee(fullEmp);
+  };
+
+  const handleConfirmStatusChange = async ({ employee, targetStatus, reason, directApply, exitDate, rejoinDate }) => {
     if (!employee || !targetStatus) return;
     setIsStatusSubmitting(true);
     try {
       const isMaster = user?.roleId === 'master_admin';
       if (isMaster && directApply) {
-        await changeStatus(employee.id, targetStatus);
+        await changeStatus(employee.id, targetStatus, { exitDate, rejoinDate, reason });
         if (fetchTasks) fetchTasks(false);
         setStatusModalEmployee(null);
+        setStatusModalInitialTarget('');
         return;
       }
 
-      const result = await createStatusChangeRequest(employee.id, targetStatus, reason);
+      const result = await createStatusChangeRequest(employee.id, targetStatus, reason, { exitDate, rejoinDate });
       if (fetchTasks) fetchTasks(false);
       setStatusModalEmployee(null);
+      setStatusModalInitialTarget('');
       if (result?.status === 'duplicate') {
         alert(`A status change request for ${employee.full_name} is already pending approval.`);
       } else {
@@ -581,7 +593,7 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
               title={
                 visibleNamesPayload.count === 0
                   ? 'No visible members to copy'
-                  : `Copy ${visibleNamesPayload.count} shown member ${visibleNamesPayload.count === 1 ? 'name' : 'names'} to clipboard`
+                  : `Copy ${visibleNamesPayload.count} shown member ${visibleNamesPayload.count === 1 ? 'name' : 'names'} grouped by hub to clipboard`
               }
               icon={copiedNamesCount !== null ? <IconCheck size={14} /> : <IconCopy size={14} />}
             >
@@ -814,6 +826,7 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
           onPhotoRequestSubmitted={() => { if (fetchTasks) fetchTasks(false); }}
           disableBankDetails={!canUpdateEmployeesEffective && !!ui.editingItem}
           user={user}
+          onReactivateRejoiner={canUpdateEmployeesEffective ? handleReactivateRejoiner : undefined}
           initialData={ui.editingItem ? {
             id: ui.editingItem.id,
             name: ui.editingItem.full_name,
@@ -822,6 +835,10 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
             gender: ui.editingItem.gender,
             dob: ui.editingItem.dob ? ui.editingItem.dob.split('T')[0] : '',
             doj: ui.editingItem.hire_date ? ui.editingItem.hire_date.split('T')[0] : '',
+            exit_date: ui.editingItem.exit_date ? ui.editingItem.exit_date.split('T')[0] : '',
+            rejoin_date: ui.editingItem.rejoin_date ? ui.editingItem.rejoin_date.split('T')[0] : '',
+            rehire_count: ui.editingItem.rehire_count || 0,
+            status: ui.editingItem.status || 'Active',
             hub_id: ui.editingItem.hub_id || 'ALL',
             role_id: ui.editingItem.role_id,
             department_id: ui.editingItem.department_id,
@@ -880,7 +897,13 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
         statusMap={statusMap}
         isMasterAdmin={user?.roleId === 'master_admin'}
         submitting={isStatusSubmitting}
-        onClose={() => !isStatusSubmitting && setStatusModalEmployee(null)}
+        initialTargetStatus={statusModalInitialTarget}
+        onClose={() => {
+          if (!isStatusSubmitting) {
+            setStatusModalEmployee(null);
+            setStatusModalInitialTarget('');
+          }
+        }}
         onConfirm={handleConfirmStatusChange}
       />
     </div>

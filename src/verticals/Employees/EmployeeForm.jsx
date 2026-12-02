@@ -15,6 +15,8 @@ import {
   hasPendingPhotoUpdateRequest,
 } from '../../services/employees/profilePhotoService';
 import { createPhotoUpdateRequest } from '../../services/employees/employeeRequestService';
+import { employeeService } from '../../services/employees/employeeService';
+import { formatJoiningDateLabel } from './attendance/utils/attendanceDateUtils';
 
 // Number of wizard steps (1 Basic, 2 Company, 3 Banking & PAN, 4 Documents, 5 Declaration Form)
 const TOTAL_STEPS = 5;
@@ -25,7 +27,7 @@ const TOTAL_STEPS = 5;
  * Form for adding or editing employee records.
  * Features a 5-page wizard flow with View-Only support.
  */
-const EmployeeForm = ({ onSubmit, onCancel, loading, initialData = {}, isViewOnly = false, requiresBankApproval = false, allowDocumentUpload = false, disableBankDetails = false, initialPage = 1, user, onDocumentsChange, onPhotoRequestSubmitted }) => {
+const EmployeeForm = ({ onSubmit, onCancel, loading, initialData = {}, isViewOnly = false, requiresBankApproval = false, allowDocumentUpload = false, disableBankDetails = false, initialPage = 1, user, onDocumentsChange, onPhotoRequestSubmitted, onReactivateRejoiner }) => {
   const [currentPage, setCurrentPage] = useState(initialPage);
   const [hubs, setHubs] = useState([]);
   const [departments, setDepartments] = useState([]);
@@ -36,6 +38,8 @@ const EmployeeForm = ({ onSubmit, onCancel, loading, initialData = {}, isViewOnl
   const [exemptError, setExemptError] = useState('');
   const [pendingAvatarFile, setPendingAvatarFile] = useState(null);
   const [isPhotoApprovalPending, setIsPhotoApprovalPending] = useState(false);
+  const [rejoinerMatches, setRejoinerMatches] = useState([]);
+  const [dismissedRejoiner, setDismissedRejoiner] = useState(false);
 
   useEffect(() => {
     setCurrentPage(initialPage);
@@ -147,6 +151,10 @@ const EmployeeForm = ({ onSubmit, onCancel, loading, initialData = {}, isViewOnl
     gender: src.gender || '',
     dob: src.dob || '',
     doj: src.doj || new Date().toISOString().split('T')[0],
+    exit_date: src.exit_date || '',
+    rejoin_date: src.rejoin_date || '',
+    rehire_count: src.rehire_count || 0,
+    status: src.status || 'Active',
     hub_id: src.hub_id || '',
     role_id: src.role_id || '',
     department_id: src.department_id || '',
@@ -163,7 +171,50 @@ const EmployeeForm = ({ onSubmit, onCancel, loading, initialData = {}, isViewOnl
 
   useEffect(() => {
     setFormData(buildInitialFormState(initialData));
+    setRejoinerMatches([]);
+    setDismissedRejoiner(false);
   }, [initialData?.id]);
+
+  // Debounced Rejoiner Detection when creating a new employee (phone, email, or PAN)
+  useEffect(() => {
+    if (initialData?.id || isViewOnly) {
+      setRejoinerMatches([]);
+      return;
+    }
+
+    const phoneDigits = String(formData.contactNumber || '').replace(/\D/g, '');
+    const hasPhone = phoneDigits.length >= 10;
+    const trimmedEmail = String(formData.emailId || '').trim();
+    const hasEmail = trimmedEmail.includes('@') && trimmedEmail.length >= 5;
+    const trimmedPan = String(formData.panNumber || '').trim();
+    const hasPan = trimmedPan.length >= 10;
+
+    if (!hasPhone && !hasEmail && !hasPan) {
+      setRejoinerMatches([]);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      employeeService
+        .findMatchingEmployees({
+          phone: hasPhone ? formData.contactNumber : null,
+          email: hasEmail ? trimmedEmail : null,
+          pan: hasPan ? trimmedPan : null,
+        })
+        .then((matches) => {
+          if (!cancelled) {
+            setRejoinerMatches(matches);
+            if (matches.length > 0) setDismissedRejoiner(false);
+          }
+        });
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [initialData?.id, isViewOnly, formData.contactNumber, formData.emailId, formData.panNumber]);
 
   // Check if form has changes
   const isDirty = initialData.id ? Object.keys(formData).some(key => {
@@ -318,6 +369,49 @@ const EmployeeForm = ({ onSubmit, onCancel, loading, initialData = {}, isViewOnl
 
       <div className="modal-content-area">
         <div className="form-content-area">
+          {!initialData.id && !dismissedRejoiner && rejoinerMatches.length > 0 && (
+            <div className="emp-rejoiner-banner" role="status">
+              <div className="emp-rejoiner-header">
+                <strong>Possible Rejoiner / Existing Employee Detected</strong>
+                <button
+                  type="button"
+                  className="emp-rejoiner-dismiss"
+                  onClick={() => setDismissedRejoiner(true)}
+                >
+                  Continue as New
+                </button>
+              </div>
+              <div className="emp-rejoiner-list">
+                {rejoinerMatches.map((match) => (
+                  <div key={match.id} className="emp-rejoiner-row">
+                    <div className="emp-rejoiner-info">
+                      <span className="emp-rejoiner-name">
+                        {match.full_name} {match.emp_code ? `(${match.emp_code})` : ''}
+                      </span>
+                      <span className="emp-rejoiner-meta">
+                        Status: <strong>{match.status}</strong>
+                        {Array.isArray(match.match_reasons) && match.match_reasons.length > 0
+                          ? ` • Matched: ${match.match_reasons.join(', ')}`
+                          : ''}
+                        {match.hire_date ? ` • Joined: ${formatJoiningDateLabel(match.hire_date)}` : ''}
+                        {match.exit_date ? ` • Exit: ${formatJoiningDateLabel(match.exit_date)}` : ''}
+                      </span>
+                    </div>
+                    {match.status === 'Inactive' && onReactivateRejoiner && (
+                      <button
+                        type="button"
+                        className="halo-button emp-rejoiner-action"
+                        onClick={() => onReactivateRejoiner(match)}
+                      >
+                        Reactivate as Rejoiner
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {currentPage === 1 && (
             <div className="form-page fade-in">
               <BasicDetailsSection
@@ -343,6 +437,8 @@ const EmployeeForm = ({ onSubmit, onCancel, loading, initialData = {}, isViewOnl
                 roles={roles} 
                 employees={allEmployees}
                 isViewOnly={isViewOnly}
+                isNewEmployee={!initialData.id}
+                isMasterAdmin={user?.roleId === 'master_admin'}
                 canManageAttendanceExempt={canManageAttendanceExempt}
                 attendanceExempt={attendanceExempt}
                 isTogglingExempt={isTogglingExempt}
