@@ -30,17 +30,21 @@ import ClientTaskForm from '../verticals/Clients/ClientTaskForm';
 import ClientTaskTile from '../verticals/Clients/ClientTaskTile';
 
 import DataManagerSubSidebar from '../verticals/DataManager/DataManagerSubSidebar';
+import BillingSubSidebar from '../verticals/Billing/BillingSubSidebar';
 
 import { REMARK_GRADE_MAP } from '../verticals/Employees/remarksMapping';
-import { EMPLOYEE_NAV_ITEMS, HUB_NAV_ITEMS } from '../constants/verticalFeatures';
+import { EMPLOYEE_NAV_ITEMS, HUB_NAV_ITEMS, BILLING_NAV_ITEMS } from '../constants/verticalFeatures';
 
-export { EMPLOYEE_NAV_ITEMS, HUB_NAV_ITEMS };
+export { EMPLOYEE_NAV_ITEMS, HUB_NAV_ITEMS, BILLING_NAV_ITEMS };
 
 /** All activeVertical values belonging to ChargingHubs vertical */
 export const HUB_VIEWS = HUB_NAV_ITEMS.map(item => item.id);
 
 /** All activeVertical values belonging to Employees vertical */
 export const EMPLOYEE_VIEWS = EMPLOYEE_NAV_ITEMS.map(item => item.id);
+
+/** All activeVertical values belonging to Billing vertical */
+export const BILLING_VIEWS = BILLING_NAV_ITEMS.map(item => item.id);
 
 /** All activeVertical values belonging to Clients vertical */
 export const CLIENT_VIEWS = ['client_tasks', 'leads_funnel'];
@@ -52,17 +56,20 @@ export const CLIENT_VIEWS = ['client_tasks', 'leads_funnel'];
 export function resolveVerticalComponents(activeVertical, verticals = {}) {
   const hubId    = verticals?.CHARGING_HUBS?.id;
   const empId    = verticals?.EMPLOYEES?.id;
+  const billingId = verticals?.BILLING?.id || 'BILLING';
   const clientId = verticals?.CLIENTS?.id;
   const dataManagerId = verticals?.DATA_MANAGER?.id;
 
   const isHub    = activeVertical === hubId    || HUB_VIEWS.includes(activeVertical);
   const isEmp    = activeVertical === empId    || EMPLOYEE_VIEWS.includes(activeVertical);
+  const isBilling = activeVertical === billingId || BILLING_VIEWS.includes(activeVertical);
   const isClient = activeVertical === clientId || CLIENT_VIEWS.includes(activeVertical);
   const isDataManager = activeVertical === dataManagerId || activeVertical === 'model_verification_board';
 
-  if (isHub)    return { SidebarComponent: HubSubSidebar,      TaskFormComponent: HubTaskForm,      TaskTileComponent: HubTaskTile };
-  if (isEmp)    return { SidebarComponent: EmployeeSubSidebar, TaskFormComponent: EmployeeRemarkForm, TaskTileComponent: EmployeeTaskTile };
-  if (isClient) return { SidebarComponent: ClientSubSidebar,   TaskFormComponent: ClientTaskForm,   TaskTileComponent: ClientTaskTile };
+  if (isHub)     return { SidebarComponent: HubSubSidebar,      TaskFormComponent: HubTaskForm,      TaskTileComponent: HubTaskTile };
+  if (isEmp)     return { SidebarComponent: EmployeeSubSidebar, TaskFormComponent: EmployeeRemarkForm, TaskTileComponent: EmployeeTaskTile };
+  if (isBilling) return { SidebarComponent: BillingSubSidebar,  TaskFormComponent: null,             TaskTileComponent: null };
+  if (isClient)  return { SidebarComponent: ClientSubSidebar,   TaskFormComponent: ClientTaskForm,   TaskTileComponent: ClientTaskTile };
   if (isDataManager) return { SidebarComponent: DataManagerSubSidebar, TaskFormComponent: null, TaskTileComponent: null };
   return { SidebarComponent: null, TaskFormComponent: null, TaskTileComponent: null };
 }
@@ -74,12 +81,14 @@ export function resolveVerticalComponents(activeVertical, verticals = {}) {
 export function resolveVerticalRootId(activeVertical, verticals = {}) {
   const hubId    = verticals?.CHARGING_HUBS?.id;
   const empId    = verticals?.EMPLOYEES?.id;
+  const billingId = verticals?.BILLING?.id || 'BILLING';
   const clientId = verticals?.CLIENTS?.id;
   const dataManagerId = verticals?.DATA_MANAGER?.id;
 
-  if (activeVertical === hubId    || HUB_VIEWS.includes(activeVertical))    return hubId;
-  if (activeVertical === empId    || EMPLOYEE_VIEWS.includes(activeVertical)) return empId;
-  if (activeVertical === clientId || CLIENT_VIEWS.includes(activeVertical))  return clientId;
+  if (activeVertical === hubId     || HUB_VIEWS.includes(activeVertical))     return hubId;
+  if (activeVertical === empId     || EMPLOYEE_VIEWS.includes(activeVertical)) return empId;
+  if (activeVertical === billingId || BILLING_VIEWS.includes(activeVertical)) return billingId;
+  if (activeVertical === clientId  || CLIENT_VIEWS.includes(activeVertical))  return clientId;
   if (activeVertical === dataManagerId || activeVertical === 'model_verification_board') return dataManagerId || 'DATA_MANAGER';
   return (activeVertical || '').toUpperCase();
 }
@@ -91,6 +100,7 @@ export function resolveVerticalRootId(activeVertical, verticals = {}) {
 export function resolveVerticalLabels(activeVertical, verticals = {}) {
   const hubId    = verticals?.CHARGING_HUBS?.id;
   const empId    = verticals?.EMPLOYEES?.id;
+  const billingId = verticals?.BILLING?.id || 'BILLING';
   const clientId = verticals?.CLIENTS?.id;
 
   const map = {
@@ -103,12 +113,14 @@ export function resolveVerticalLabels(activeVertical, verticals = {}) {
     employee_attendance_board: { label: 'Employees', boardLabel: 'Attendance Board' },
     employee_leave_wallet:  { label: 'Employees', boardLabel: 'Leave Manager' },
     attendance_self_service:    { label: 'Employees', boardLabel: 'Current Attendance' },
+    zoho_invoicing:         { label: 'Billing',   boardLabel: 'Zoho Draft Invoicing' },
     client_tasks:           { label: 'Clients',   boardLabel: 'Client Task Board' },
     leads_funnel:           { label: 'Clients',   boardLabel: 'Client Task Board' },
   };
-  if (hubId)    map[hubId]    = { label: 'Hubs List', boardLabel: 'Hubs Task Board' };
-  if (empId)    map[empId]    = { label: 'Employees', boardLabel: 'Remarks Manager' };
-  if (clientId) map[clientId] = { label: 'Clients',   boardLabel: 'Client Task Board' };
+  if (hubId)     map[hubId]     = { label: 'Hubs List', boardLabel: 'Hubs Task Board' };
+  if (empId)     map[empId]     = { label: 'Employees', boardLabel: 'Remarks Manager' };
+  if (billingId) map[billingId] = { label: 'Billing',   boardLabel: 'Zoho Draft Invoicing' };
+  if (clientId)  map[clientId]  = { label: 'Clients',   boardLabel: 'Client Task Board' };
   const dataManagerId = verticals?.DATA_MANAGER?.id;
   if (dataManagerId) {
     map[dataManagerId] = { label: 'Data Manager', boardLabel: 'Data Sheet Board' };

@@ -4,9 +4,10 @@ import {
   REQUEST_TYPES,
   canReviewEmployeeRequests,
   approveBankUpdateRequest,
-  approveDeactivationRequest,
+  approveStatusChangeRequest,
   rejectEmployeeRequest,
 } from '../../services/employees/employeeRequestService';
+import { getStatusTransitionEffects } from '../../services/employees/employeeStatusService';
 import { isAttendanceClosureTask } from '../../services/employees/unmarkedAttendanceTaskService';
 import UnmarkedAttendanceActionPanel from './UnmarkedAttendanceActionPanel';
 import { useAuth } from '../../app/contexts/AuthContext';
@@ -183,21 +184,35 @@ const SubmissionHistory = ({ taskId, task, permissions = {}, currentUser = {}, o
     [filteredTimeline]
   );
 
-  // Parse structured employee approval requests (Bank Update / Deactivation)
-  const { bankUpdatePayload, deactivationPayload } = useMemo(() => {
+  // Parse structured employee approval requests (Bank Update / Deactivation / Status Change)
+  const { bankUpdatePayload, statusChangePayload } = useMemo(() => {
     let bank = null;
-    let deactivation = null;
+    let statusChange = null;
     const desc = task?.description;
-    if (desc && (desc.includes('"BANK_UPDATE"') || desc.includes('"EMPLOYEE_DEACTIVATION"'))) {
+    if (
+      desc &&
+      (desc.includes('"BANK_UPDATE"') ||
+        desc.includes('"EMPLOYEE_DEACTIVATION"') ||
+        desc.includes('"EMPLOYEE_STATUS_CHANGE"'))
+    ) {
       try {
         const parsed = JSON.parse(desc);
-        if (parsed.type === REQUEST_TYPES.BANK_UPDATE) bank = parsed;
-        else if (parsed.type === REQUEST_TYPES.DEACTIVATION) deactivation = parsed;
+        if (parsed.type === REQUEST_TYPES.BANK_UPDATE) {
+          bank = parsed;
+        } else if (parsed.type === REQUEST_TYPES.STATUS_CHANGE) {
+          statusChange = parsed;
+        } else if (parsed.type === REQUEST_TYPES.DEACTIVATION) {
+          statusChange = {
+            ...parsed,
+            fromStatus: parsed.fromStatus || 'Active',
+            targetStatus: 'Inactive',
+          };
+        }
       } catch {
         // Not valid JSON
       }
     }
-    return { bankUpdatePayload: bank, deactivationPayload: deactivation };
+    return { bankUpdatePayload: bank, statusChangePayload: statusChange };
   }, [task?.description]);
 
   // Master Admin, Master Editor, or Employees-vertical Editor/Admin can approve/reject employee requests.
@@ -207,7 +222,7 @@ const SubmissionHistory = ({ taskId, task, permissions = {}, currentUser = {}, o
     currentUser?.roleId === 'master_admin' ||
     (
       taskCreatorId !== currentUser?.id &&
-      (bankUpdatePayload?.requestedBy || deactivationPayload?.requestedBy) !== currentUser?.id
+      (bankUpdatePayload?.requestedBy || statusChangePayload?.requestedBy) !== currentUser?.id
     )
   );
 
@@ -273,20 +288,25 @@ const SubmissionHistory = ({ taskId, task, permissions = {}, currentUser = {}, o
     }
   };
 
-  const handleDeactivationApproval = async (status) => {
-    if (!deactivationPayload || inFlightRef.current) return;
+  const handleStatusChangeApproval = async (status) => {
+    if (!statusChangePayload || inFlightRef.current) return;
     inFlightRef.current = true;
-    setUpdating('deactivation');
+    setUpdating('status_change');
     try {
       if (status === 'approved') {
-        await approveDeactivationRequest(task.id);
+        await approveStatusChangeRequest(task.id);
       } else {
         // Reject does nothing to the employee record — only moves the request task out of REVIEW.
         await rejectEmployeeRequest(task.id);
       }
 
       await refreshActiveAuthProfile();
-      alert(`Deactivation Request ${status === 'approved' ? 'Approved & Employee Marked Inactive' : 'Rejected'}.`);
+      const targetLabel = statusChangePayload.targetStatus || 'Inactive';
+      alert(
+        `Status Change Request ${
+          status === 'approved' ? `Approved & Employee Marked ${targetLabel}` : 'Rejected'
+        }.`
+      );
       if (onStatusUpdate) await onStatusUpdate();
       if (isMountedRef.current) await fetchTimeline({ silent: true });
     } catch (err) {
@@ -301,7 +321,7 @@ const SubmissionHistory = ({ taskId, task, permissions = {}, currentUser = {}, o
   const isTaskResolved = task?.stageId === 'COMPLETED' || task?.stageId === 'DEPRIORITIZED';
   const showFilterBar = unifiedTimeline.length > 0 && !historyDegraded;
 
-  if (!loading && unifiedTimeline.length === 0 && !bankUpdatePayload && !deactivationPayload && !isAttendanceTask) {
+  if (!loading && unifiedTimeline.length === 0 && !bankUpdatePayload && !statusChangePayload && !isAttendanceTask) {
     return (
       <div className="submission-history">
         <div className="submission-history-header">
@@ -427,33 +447,61 @@ const SubmissionHistory = ({ taskId, task, permissions = {}, currentUser = {}, o
         </div>
       )}
 
-      {deactivationPayload && (
+      {statusChangePayload && (
         <div className="bank-update-review-card employee-request-review-card">
           <h4 className="employee-request-review-title">
-            👤 Employee Deactivation Request
+            👤 {statusChangePayload.type === REQUEST_TYPES.DEACTIVATION
+              ? 'Employee Deactivation Request'
+              : 'Employee Status Change Request'}
           </h4>
           <p className="employee-request-review-subtitle">
-            <strong>{deactivationPayload.requestedByName || 'An editor'}</strong> requested to mark{' '}
-            <strong>{deactivationPayload.employeeName}</strong> as <strong>Inactive</strong>.
+            <strong>{statusChangePayload.requestedByName || 'An editor'}</strong> requested to change{' '}
+            <strong>{statusChangePayload.employeeName}</strong>
+            {statusChangePayload.fromStatus ? (
+              <>
+                {' '}from <strong>{statusChangePayload.fromStatus}</strong>
+              </>
+            ) : null}{' '}
+            to <strong>{statusChangePayload.targetStatus || 'Inactive'}</strong>.
           </p>
+          {statusChangePayload.reason && (
+            <p className="employee-request-review-subtitle">
+              Reason: <em>{statusChangePayload.reason}</em>
+            </p>
+          )}
+          <ul className="employee-request-details-list employee-request-effects-list">
+            {getStatusTransitionEffects(
+              statusChangePayload.fromStatus || 'Active',
+              statusChangePayload.targetStatus || 'Inactive'
+            ).map((effect, idx) => (
+              <li key={idx}>{effect}</li>
+            ))}
+          </ul>
 
           {canReviewEmployeeReq && !isTaskResolved && (
             <div className="employee-request-actions">
               <button
                 type="button"
                 className="halo-button"
-                onClick={() => handleDeactivationApproval('approved')}
-                disabled={updating === 'deactivation'}
+                onClick={() => handleStatusChangeApproval('approved')}
+                disabled={updating === 'status_change'}
               >
-                {updating === 'deactivation' ? 'Processing...' : <><IconCheck size={14} className="u-mr-4" /> Approve &amp; Mark Inactive</>}
+                {updating === 'status_change'
+                  ? 'Processing...'
+                  : (
+                    <>
+                      <IconCheck size={14} className="u-mr-4" /> Approve &amp; Mark{' '}
+                      {statusChangePayload.targetStatus || 'Inactive'}
+                    </>
+                  )}
               </button>
               <button
                 type="button"
                 className="halo-button danger"
-                onClick={() => handleDeactivationApproval('rejected')}
-                disabled={updating === 'deactivation'}
+                onClick={() => handleStatusChangeApproval('rejected')}
+                disabled={updating === 'status_change'}
               >
-                {updating === 'deactivation' ? 'Processing...' : <><IconX size={14} className="u-mr-4" /> Reject</>}
+                {updating === 'status_change' ? 'Processing...' : <><IconX size={14} className="u-mr-4" /> Reject</>}
               </button>
             </div>
           )}

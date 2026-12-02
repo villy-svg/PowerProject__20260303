@@ -10,6 +10,7 @@ import EmployeeCard from './EmployeeCard';
 import EmployeeListRow from './EmployeeListRow';
 import EmployeeTree from './EmployeeTree';
 import EmployeeBulkUpdateModal from './EmployeeBulkUpdateModal';
+import EmployeeStatusChangeModal from './EmployeeStatusChangeModal';
 import { useEmployees } from '../../hooks/useEmployees';
 import { useManagementUI } from '../../hooks/useManagementUI';
 import { matchesCriteria } from '../../utils/matchingAlgorithms';
@@ -22,8 +23,10 @@ import { useIsMobile } from '../../hooks/useIsMobile';
 import { BoardViewToggle, BoardFilterPill, DataOperationsDropdown } from '../../components/ui/board-menu';
 import {
   createBankUpdateRequest,
-  createDeactivationRequest,
+  createStatusChangeRequest,
 } from '../../services/employees/employeeRequestService';
+import { statusIsDefaultVisible } from '../../services/employees/employeeStatusService';
+import { matchesMissingDocFilters } from '../../utils/employeeUtils';
 import { useTaskBoard } from '../../app/contexts/TaskBoardContext';
 
 // Bulk update is temporarily disabled. Flip to true to restore the bulk action bar.
@@ -36,15 +39,40 @@ const BULK_UPDATE_ENABLED = false;
  * Displays employee records, profiles, and administrative summaries.
  */
 const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertical, onShowBottomNav, isSubSidebarOpen, setIsSubSidebarOpen, SidebarComponent, onFilterChange, onReset, onBatchFilter, verticals, activeVertical }) => {
-  const { employees, hubs, loading, fetchEmployees, addEmployee, updateEmployee, updateEmployeeHub, toggleStatus, deleteEmployee, bulkUpdateEmployees } = useEmployees();
+  const {
+    employees,
+    hubs,
+    statuses,
+    statusMap,
+    loading,
+    fetchEmployees,
+    addEmployee,
+    updateEmployee,
+    updateEmployeeHub,
+    changeStatus,
+    deleteEmployee,
+    bulkUpdateEmployees,
+  } = useEmployees();
   const { fetchTasks } = useTaskBoard();
 
   const ui = useManagementUI({ storageKey: 'powerpod_employee_view' });
   const { isMobile } = useIsMobile();
   const actualViewMode = isMobile ? 'grid' : ui.viewMode;
   const [pendingConflict, setPendingConflict] = useState(null); // { formData, existingRecord }
+  const [statusModalEmployee, setStatusModalEmployee] = useState(null);
+  const [isStatusSubmitting, setIsStatusSubmitting] = useState(false);
   const [isActionsDropdownOpen, setIsActionsDropdownOpen] = useState(false);
   const [groupBy, setGroupBy] = useState('role');
+  // Compliance quick-filters for missing records (AND semantics when multiple active)
+  const [missingDocFilters, setMissingDocFilters] = useState({
+    decNa: false,
+    bankNa: false,
+    panNa: false,
+  });
+
+  const toggleMissingDocFilter = (key) => {
+    setMissingDocFilters(prev => ({ ...prev, [key]: !prev[key] }));
+  };
 
   // Bulk Context
   const [isBulkUpdateModalOpen, setIsBulkUpdateModalOpen] = useState(false);
@@ -213,37 +241,41 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
   };
 
   /**
-   * Status toggle gate.
-   * - Master Admin: immediate toggle (unchanged behaviour).
-   * - Reactivation by anyone: immediate toggle (unchanged behaviour).
-   * - Deactivation by a non-master: raises an approval request instead of changing the record.
+   * Opens the extensible any-to-any status change modal.
+   * - Master Admin (Decision 1B): can apply directly OR submit for Maker-Checker approval.
+   * - Non-master Editor/Admin: strictly submits a Maker-Checker approval request.
    */
-  const handleToggleStatus = async (id, currentStatus) => {
-    const isMaster = user?.roleId === 'master_admin';
-    if (isMaster || currentStatus !== 'Active') {
-      try {
-        await toggleStatus(id, currentStatus);
-      } catch (err) {
-        alert(`Status change failed: ${err.message}`);
-      }
-      return;
-    }
-
+  const handleToggleStatus = (id) => {
     const emp = employees.find(e => e.id === id);
     if (!emp) return;
-    if (!window.confirm(`Request deactivation of ${emp.full_name}? This will be sent for approval and the employee stays Active until approved.`)) return;
+    setStatusModalEmployee(emp);
+  };
 
+  const handleConfirmStatusChange = async ({ employee, targetStatus, reason, directApply }) => {
+    if (!employee || !targetStatus) return;
+    setIsStatusSubmitting(true);
     try {
-      const result = await createDeactivationRequest(emp, user);
+      const isMaster = user?.roleId === 'master_admin';
+      if (isMaster && directApply) {
+        await changeStatus(employee.id, targetStatus);
+        if (fetchTasks) fetchTasks(false);
+        setStatusModalEmployee(null);
+        return;
+      }
+
+      const result = await createStatusChangeRequest(employee.id, targetStatus, reason);
       if (fetchTasks) fetchTasks(false);
-      if (result.status === 'duplicate') {
-        alert(`A deactivation request for ${emp.full_name} is already pending approval.`);
+      setStatusModalEmployee(null);
+      if (result?.status === 'duplicate') {
+        alert(`A status change request for ${employee.full_name} is already pending approval.`);
       } else {
-        alert(`Deactivation request for ${emp.full_name} has been submitted for approval.`);
+        alert(`Status change request (${employee.status} → ${targetStatus}) for ${employee.full_name} has been submitted for approval.`);
       }
     } catch (err) {
-      console.error('EmployeeManagement: Deactivation request failed:', err);
-      alert(`Could not submit deactivation request: ${err.message}`);
+      console.error('EmployeeManagement: Status change failed:', err);
+      alert(`Could not change status: ${err.message}`);
+    } finally {
+      setIsStatusSubmitting(false);
     }
   };
 
@@ -277,7 +309,7 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
       if (emp.id !== user?.employeeId) return false;
     }
 
-    const matchesStatus = ui.showInactive || emp.status === 'Active';
+    const matchesStatus = ui.showInactive || statusIsDefaultVisible(emp.status, statusMap);
 
     const matchesRole = !filters?.role?.length || filters.role.some(r =>
       r?.trim().toUpperCase() === emp.role_code?.trim().toUpperCase()
@@ -296,6 +328,8 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
       });
       if (!hasHighRemarks(emp, empRemarks)) return false;
     }
+
+    if (!matchesMissingDocFilters(emp, missingDocFilters)) return false;
 
     return matchesStatus && matchesRole && matchesHub && matchesDept;
   });
@@ -320,7 +354,12 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
     return acc;
   }, {});
 
-  const inactiveEmps = filteredEmployees.filter(emp => emp.status === 'Inactive');
+  const otherVisibleEmps = filteredEmployees.filter(
+    emp => emp.status !== 'Active' && statusIsDefaultVisible(emp.status, statusMap)
+  );
+  const inactiveEmps = filteredEmployees.filter(
+    emp => !statusIsDefaultVisible(emp.status, statusMap)
+  );
 
   return (
     <div className="management-view-container">
@@ -390,6 +429,30 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
               icon={<IconChevronDown size={14} className="u-opacity-80" />}
             >
               INACTIVE
+            </BoardFilterPill>
+
+            <BoardFilterPill
+              active={missingDocFilters.decNa}
+              onClick={() => toggleMissingDocFilter('decNa')}
+              title="Filter employees missing Signed Declaration Form"
+            >
+              DEC NA
+            </BoardFilterPill>
+
+            <BoardFilterPill
+              active={missingDocFilters.bankNa}
+              onClick={() => toggleMissingDocFilter('bankNa')}
+              title="Filter employees missing Bank Details (Account Number, IFSC, or Account Name)"
+            >
+              BANK NA
+            </BoardFilterPill>
+
+            <BoardFilterPill
+              active={missingDocFilters.panNa}
+              onClick={() => toggleMissingDocFilter('panNa')}
+              title="Filter employees missing PAN Number"
+            >
+              PAN NA
             </BoardFilterPill>
           </>
         }
@@ -465,6 +528,7 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
                             <EmployeeCard
                               key={emp.id}
                               emp={emp}
+                              statusMap={statusMap}
                               onEdit={handleOpenEdit}
                               onView={handleOpenView}
                               onUpload={handleOpenUpload}
@@ -485,6 +549,7 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
                             <EmployeeListRow
                               key={emp.id}
                               emp={emp}
+                              statusMap={statusMap}
                               onEdit={handleOpenEdit}
                               onView={handleOpenView}
                               onUpload={handleOpenUpload}
@@ -513,6 +578,67 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
             )}
           </div>
 
+          {/* NON-ACTIVE DEFAULT-VISIBLE STATUSES (e.g., On Hold) */}
+          {otherVisibleEmps.length > 0 && (
+            <div className="status-section">
+              <div className="section-header-row">
+                <h4 className="section-title">On Hold / Paused ({otherVisibleEmps.length})</h4>
+                <div className="section-divider"></div>
+              </div>
+              <div className={actualViewMode === 'grid' ? 'employee-grid' : 'responsive-table-wrapper employee-list'}>
+                {otherVisibleEmps.map(emp => (
+                  actualViewMode === 'grid' ? (
+                    <EmployeeCard
+                      key={emp.id}
+                      emp={emp}
+                      statusMap={statusMap}
+                      onEdit={handleOpenEdit}
+                      onView={handleOpenView}
+                      onUpload={handleOpenUpload}
+                      onDelete={handleDelete}
+                      onToggleStatus={handleToggleStatus}
+                      permissions={rowPermissions}
+                      availableHubs={hubs}
+                      onUpdateHub={updateEmployeeHub}
+                      isSelected={ui.selectedIds.includes(emp.id)}
+                      onSelect={ui.handleSelectIndividual}
+                      remarks={(tasks || []).filter(t => {
+                        const isRemark = t.verticalId === 'EMPLOYEES' || t.verticalId === 'employee_tasks' || t.verticalId === verticals.EMPLOYEES?.id;
+                        if (!isRemark) return false;
+                        const assigned = Array.isArray(t.assigned_to) ? t.assigned_to : (t.assigned_to ? [t.assigned_to] : []);
+                        return assigned.includes(emp.id) || (emp.badge_id && assigned.includes(emp.badge_id));
+                      })}
+                    />
+                  ) : (
+                    <EmployeeListRow
+                      key={emp.id}
+                      emp={emp}
+                      statusMap={statusMap}
+                      onEdit={handleOpenEdit}
+                      onView={handleOpenView}
+                      onUpload={handleOpenUpload}
+                      onDelete={handleDelete}
+                      onToggleStatus={handleToggleStatus}
+                      permissions={rowPermissions}
+                      availableHubs={hubs}
+                      onUpdateHub={updateEmployeeHub}
+                      isSelected={ui.selectedIds.includes(emp.id)}
+                      onSelect={ui.handleSelectIndividual}
+                      isRowExpanded={ui.expandedId === emp.id}
+                      onToggleRowExpand={() => ui.setExpandedId(ui.expandedId === emp.id ? null : emp.id)}
+                      remarks={(tasks || []).filter(t => {
+                        const isRemark = t.verticalId === 'EMPLOYEES' || t.verticalId === 'employee_tasks' || t.verticalId === verticals.EMPLOYEES?.id;
+                        if (!isRemark) return false;
+                        const assigned = Array.isArray(t.assigned_to) ? t.assigned_to : (t.assigned_to ? [t.assigned_to] : []);
+                        return assigned.includes(emp.id) || (emp.badge_id && assigned.includes(emp.badge_id));
+                      })}
+                    />
+                  )
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* INACTIVE SECTION */}
           {ui.showInactive && (
             <div className="status-section inactive-section">
@@ -530,6 +656,7 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
                       <EmployeeCard
                         key={emp.id}
                         emp={emp}
+                        statusMap={statusMap}
                         onEdit={handleOpenEdit}
                         onView={handleOpenView}
                         onUpload={handleOpenUpload}
@@ -549,6 +676,7 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
                       <EmployeeListRow
                         key={emp.id}
                         emp={emp}
+                        statusMap={statusMap}
                         onEdit={handleOpenEdit}
                         onView={handleOpenView}
                         onUpload={handleOpenUpload}
@@ -631,7 +759,8 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
             panNumber: ui.editingItem.pan_number,
             emp_code: ui.editingItem.emp_code,
             badge_id: ui.editingItem.badge_id,
-            manager_id: ui.editingItem.manager_id
+            manager_id: ui.editingItem.manager_id,
+            attendance_exempt: Boolean(ui.editingItem.attendance_exempt)
           } : {}}
           loading={ui.isSaving}
         />
@@ -670,6 +799,17 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
           loading={isBulkUpdating}
         />
       </TaskModal>
+
+      <EmployeeStatusChangeModal
+        isOpen={Boolean(statusModalEmployee)}
+        employee={statusModalEmployee}
+        statuses={statuses}
+        statusMap={statusMap}
+        isMasterAdmin={user?.roleId === 'master_admin'}
+        submitting={isStatusSubmitting}
+        onClose={() => !isStatusSubmitting && setStatusModalEmployee(null)}
+        onConfirm={handleConfirmStatusChange}
+      />
     </div>
   );
 };

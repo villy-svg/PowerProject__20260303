@@ -1,6 +1,10 @@
 import React, { useState } from 'react';
 import { IconEdit, IconTrash, IconChevronDown, IconUpload } from '../../components/ui/Icons';
 import { resolvePriorityLabel } from '../../registry/verticalRegistry';
+import {
+  getStatusBadgeClass,
+  getStatusBadgeVariant,
+} from '../../services/employees/employeeStatusService';
 
 /**
  * EmployeeCard
@@ -13,6 +17,7 @@ const EmployeeCard = ({
   onUpload,
   onDelete,
   onToggleStatus,
+  statusMap,
   permissions = {},
   availableHubs,
   onUpdateHub,
@@ -23,6 +28,8 @@ const EmployeeCard = ({
 }) => {
   const [isEditingHub, setIsEditingHub] = useState(false);
   const [selectedHubId, setSelectedHubId] = useState(emp.hub_id || 'ALL');
+  const statusVariant = getStatusBadgeVariant(emp.status, statusMap);
+  const statusBadgeClass = getStatusBadgeClass(emp.status, statusMap);
   const [showRemarksDropdown, setShowRemarksDropdown] = useState(false);
 
   const handleHubDoubleClick = (e) => {
@@ -49,13 +56,9 @@ const EmployeeCard = ({
   return (
     <div
       id={`emp-card-${emp.id}`}
-      className={`task-card-master employee-card ${emp.status === 'Inactive' ? 'inactive' : ''} ${isSelected ? 'selected' : ''} ${className}`}
+      className={`task-card-master employee-card emp-status-tone--${statusVariant} ${emp.status === 'Inactive' ? 'inactive' : ''} ${isSelected ? 'selected' : ''} ${className}`}
       onDoubleClick={() => onView(emp)}
       title="Double-click to view"
-      style={{
-        borderLeft: `2px solid ${emp.status === 'Active' ? 'var(--brand-green)' : 'var(--priority-urgent)'}`,
-        '--stage-color': emp.status === 'Active' ? 'var(--brand-green)' : 'var(--priority-urgent)'
-      }}
     >
       {/* Row 0: Header (Selection) */}
       <div className="card-header-row">
@@ -68,7 +71,7 @@ const EmployeeCard = ({
 
       {/* Row 1: Metadata (Badges) */}
       <div className="card-row-1">
-        <span className={`card-priority ${emp.status === 'Active' ? 'priority-completed' : 'priority-urgent'}`}>
+        <span className={statusBadgeClass}>
           {emp.status}
         </span>
         <span className="dept-badge">{emp.dept_code || 'NO DEPT'}</span>
@@ -109,6 +112,9 @@ const EmployeeCard = ({
         {/* Signed declaration form not yet uploaded (flag maintained by DB trigger) */}
         {!emp.declaration_uploaded && (
           <span className="badge-base badge-danger u-text-xs" title="Signed declaration form not uploaded">DEC NA</span>
+        )}
+        {emp.attendance_exempt && (
+          <span className="badge-base badge-info u-text-xs" title="Excluded from daily Unmarked Attendance manager tasks">ATT EXEMPT</span>
         )}
       </div>
 
@@ -167,7 +173,7 @@ const EmployeeCard = ({
             <button
               className={`action-icon-btn ${emp.status !== 'Active' ? 'u-text-brand-green' : ''}`}
               onClick={(e) => { e.stopPropagation(); onToggleStatus(emp.id, emp.status); }}
-              title={emp.status === 'Active' ? 'Move to Inactive' : 'Move to Active'}
+              title="Change Employee Status"
             >
               <IconChevronDown size={14} className={emp.status !== 'Active' ? 'u-rotate-180' : ''} />
             </button>

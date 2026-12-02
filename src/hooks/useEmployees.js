@@ -1,5 +1,9 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { employeeService } from '../services/employees/employeeService';
+import {
+  DEFAULT_EMPLOYEE_STATUS_DEFINITIONS,
+  buildStatusMap,
+} from '../services/employees/employeeStatusService';
 import { masterErrorHandler } from '../services/core/masterErrorHandler';
 
 /**
@@ -10,7 +14,10 @@ import { masterErrorHandler } from '../services/core/masterErrorHandler';
 export const useEmployees = () => {
   const [employees, setEmployees] = useState([]);
   const [hubs, setHubs] = useState([]);
+  const [statuses, setStatuses] = useState(DEFAULT_EMPLOYEE_STATUS_DEFINITIONS);
   const [loading, setLoading] = useState(false);
+
+  const statusMap = useMemo(() => buildStatusMap(statuses), [statuses]);
 
   // ---------------------------------------------------------------------------
   // READ
@@ -19,7 +26,7 @@ export const useEmployees = () => {
   const fetchEmployees = useCallback(async (showLoading = true) => {
     if (showLoading) setLoading(true);
     try {
-      const { employees: resolved, hubs: hubList } = await employeeService.getEmployees();
+      const { employees: resolved, hubs: hubList, statuses: statusList } = await employeeService.getEmployees();
       
       // Fetch users to map App Access status
       const { data: usersData } = await (await import('../services/core/supabaseClient')).supabase
@@ -32,6 +39,9 @@ export const useEmployees = () => {
 
       setEmployees(finalEmployees);
       setHubs(hubList);
+      if (Array.isArray(statusList) && statusList.length > 0) {
+        setStatuses(statusList);
+      }
     } catch (error) {
       masterErrorHandler.handleDatabaseError(error, 'useEmployees.fetchEmployees');
       // Graceful fallback: refetch without joins on total failure
@@ -93,18 +103,23 @@ export const useEmployees = () => {
     }
   };
 
-  const toggleStatus = async (id, currentStatus) => {
+  const changeStatus = async (id, targetStatus) => {
     // Optimistic UI update
-    const optimisticStatus = currentStatus === 'Active' ? 'Inactive' : 'Active';
-    setEmployees(prev => prev.map(emp => emp.id === id ? { ...emp, status: optimisticStatus } : emp));
+    setEmployees(prev => prev.map(emp => emp.id === id ? { ...emp, status: targetStatus } : emp));
 
     try {
-      await employeeService.toggleStatus(id, currentStatus);
+      await employeeService.updateStatus(id, targetStatus, statusMap);
+      await fetchEmployees(false);
     } catch (error) {
-      masterErrorHandler.handleDatabaseError(error, 'useEmployees.toggleStatus');
+      masterErrorHandler.handleDatabaseError(error, 'useEmployees.changeStatus');
       await fetchEmployees(false); // Revert
       throw error;
     }
+  };
+
+  const toggleStatus = async (id, currentStatus) => {
+    const optimisticStatus = currentStatus === 'Active' ? 'Inactive' : 'Active';
+    return changeStatus(id, optimisticStatus);
   };
 
   // ---------------------------------------------------------------------------
@@ -139,11 +154,14 @@ export const useEmployees = () => {
   return {
     employees,
     hubs,
+    statuses,
+    statusMap,
     loading,
     fetchEmployees,
     addEmployee,
     updateEmployee,
     updateEmployeeHub,
+    changeStatus,
     toggleStatus,
     deleteEmployee,
     bulkUpdateEmployees,

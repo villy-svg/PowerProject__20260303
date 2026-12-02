@@ -1,10 +1,11 @@
 import { useState, useCallback, useEffect } from 'react';
 import { supabase } from '../services/core/supabaseClient';
+import { fetchEmployeeStatusDefinitions } from '../services/employees/employeeStatusService';
 
 /**
  * useAssignees Hook
- * Centralized hook to fetch active employees for assignment dropdowns.
- * Ensures consistent data fetching across all task forms and templates.
+ * Centralized hook to fetch task-assignable employees (per employee_status_definitions)
+ * for assignment dropdowns across all task forms and templates.
  */
 export const useAssignees = (autoFetch = false) => {
   const [assignees, setAssignees] = useState([]);
@@ -15,10 +16,15 @@ export const useAssignees = (autoFetch = false) => {
     setLoading(true);
     setError(null);
     try {
+      const statusDefs = await fetchEmployeeStatusDefinitions();
+      const assignableCodes = statusDefs
+        .filter(def => def.can_be_task_assignee)
+        .map(def => def.code);
+
       const { data, error: fetchError } = await supabase
         .from('employees')
-        .select('id, full_name, emp_code, email, badge_id, manager_id, employee_roles(seniority_level)')
-        .eq('status', 'Active')
+        .select('id, full_name, emp_code, email, badge_id, manager_id, status, employee_roles(seniority_level)')
+        .in('status', assignableCodes.length > 0 ? assignableCodes : ['Active'])
         .order('full_name');
 
       if (fetchError) throw fetchError;

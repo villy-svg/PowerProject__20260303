@@ -86,3 +86,28 @@ export const logEmployeeHistory = async (empId, empData, changeType, changedBy =
   const { error } = await supabase.from('employee_history').insert([historyData]);
   if (error) console.error('History logging failed:', error);
 };
+
+/**
+ * Pure compliance predicates for missing employee records (DEC NA, BANK NA, PAN NA).
+ * Used by Employee Records Manager filter pills and tests.
+ */
+export const isDecMissing = (emp) => !emp?.declaration_uploaded;
+
+export const isBankMissing = (emp) =>
+  !String(emp?.account_number || '').trim() ||
+  !String(emp?.ifsc_code || '').trim() ||
+  !String(emp?.account_name || '').trim();
+
+export const isPanMissing = (emp) => !String(emp?.pan_number || '').trim();
+
+/**
+ * Returns true if an employee matches all active missing-docs filter toggles (AND semantics).
+ * @param {Object} emp
+ * @param {{ decNa?: boolean, bankNa?: boolean, panNa?: boolean }} missingFilters
+ */
+export const matchesMissingDocFilters = (emp, missingFilters = {}) => {
+  if (missingFilters.decNa && !isDecMissing(emp)) return false;
+  if (missingFilters.bankNa && !isBankMissing(emp)) return false;
+  if (missingFilters.panNa && !isPanMissing(emp)) return false;
+  return true;
+};

@@ -18,6 +18,7 @@ export const VERTICALS = {
   CHARGING_HUBS: { id: 'CHARGING_HUBS', label: 'Hubs' },
   // Ordered above CLIENTS to match public.verticals."order" and prevent pre-hydration flicker
   EMPLOYEES: { id: 'EMPLOYEES', label: 'Employees' },
+  BILLING: { id: 'BILLING', label: 'Billing' },
   CLIENTS: { id: 'CLIENTS', label: 'Clients', locked: true },
   PARTNERS: { id: 'PARTNERS', label: 'Partners', locked: true },
   VENDORS: { id: 'VENDORS', label: 'Vendors', locked: true },

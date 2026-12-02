@@ -12,6 +12,7 @@
  */
 
 import { supabase } from '../core/supabaseClient';
+import { fetchEmployeeStatusDefinitions } from './employeeStatusService';
 
 // ---------------------------------------------------------------------------
 // Utility: Detect open (unchecked-out) session entry.
@@ -139,6 +140,12 @@ export async function fetchAllHubsLookup() {
 // MANAGER BOARD: Fetch all active employees (unpaginated) for board & search
 // ---------------------------------------------------------------------------
 export async function fetchAllEmployeesForAttendanceSearch(filters = {}) {
+  // Resolve attendance-tracked employee statuses dynamically from employee_status_definitions
+  const statusDefs = await fetchEmployeeStatusDefinitions();
+  const trackedCodes = statusDefs
+    .filter((def) => def.tracks_attendance)
+    .map((def) => def.code);
+
   let query = supabase
     .from('employees')
     .select(`
@@ -150,7 +157,7 @@ export async function fetchAllEmployeesForAttendanceSearch(filters = {}) {
       hubs ( id, name, hub_code ),
       departments ( id, name, dept_code )
     `)
-    .eq('status', 'Active')
+    .in('status', trackedCodes.length > 0 ? trackedCodes : ['Active'])
     .order('full_name', { ascending: true });
 
   if (filters.hubIds && filters.hubIds.length > 0) {

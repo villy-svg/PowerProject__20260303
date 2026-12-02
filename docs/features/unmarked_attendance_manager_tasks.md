@@ -1,8 +1,8 @@
 # Unmarked Attendance Manager Tasks (Maker-Checker) — PRD & TRD
 
-**Status:** `In Review`
+**Status:** `Implemented`
 **Date Created:** 2026-11-20
-**Last Updated:** 2026-11-20
+**Last Updated:** 2026-12-01
 **Author / AI Session:** Antigravity session, Nov 2026
 
 ---

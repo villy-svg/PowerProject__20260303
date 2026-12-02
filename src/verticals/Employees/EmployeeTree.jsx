@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { hierarchyUtils } from '../../utils/hierarchyUtils';
+import { statusIsDefaultVisible } from '../../services/employees/employeeStatusService';
 import EmployeeTreeCard from './EmployeeTreeCard';
 import './Employees.css';
 
@@ -25,7 +26,10 @@ const EmployeeTree = ({
   const [showOthersIds, setShowOthersIds] = useState(new Set());
   const hasInitializedRef = React.useRef(false);
 
-  const activeEmployees = useMemo(() => employees.filter(e => e.status !== 'Inactive'), [employees]);
+  const activeEmployees = useMemo(
+    () => employees.filter(e => statusIsDefaultVisible(e.status)),
+    [employees]
+  );
 
   // Build tree from flat data
   const treeData = useMemo(() => {

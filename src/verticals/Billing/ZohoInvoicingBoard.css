@@ -1,0 +1,550 @@
+/* ZohoInvoicingBoard.css
+ * Pure Vanilla CSS following PowerProject UI Design System tokens.
+ * Zero hardcoded theme hex colors; supports Light & Dark mode via CSS variables.
+ */
+
+.billing-board-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 0 1.25rem 2rem;
+  color: var(--text-color);
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.billing-sub-nav-wrapper {
+  padding: 0.25rem 0.5rem;
+}
+
+.billing-sub-nav-btn {
+  width: 100%;
+  justify-content: flex-start;
+  opacity: 0.8;
+}
+
+.billing-sub-nav-btn.active {
+  opacity: 1;
+  border-width: 2px;
+  border-color: var(--brand-green);
+}
+
+.billing-sub-rbac-footer {
+  margin-top: 1rem;
+  padding: 0.5rem;
+  border-top: 1px solid var(--border-color);
+}
+
+.billing-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.billing-cache-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+/* Neutral Premium Badge geometry */
+.billing-meta-badge,
+.billing-status-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  line-height: 1;
+  border: 1px solid var(--border-color);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-color);
+  opacity: 0.8;
+}
+
+.billing-status-badge {
+  border-color: color-mix(in srgb, var(--brand-green), transparent 55%);
+  background: var(--halo-bg);
+  color: var(--brand-green);
+  opacity: 1;
+}
+
+.billing-secondary-btn {
+  padding: 0.5rem 0.9rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-color);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.2s ease, opacity 0.2s ease;
+}
+
+.billing-secondary-btn:hover:not(:disabled) {
+  border-color: var(--brand-green);
+  color: var(--brand-green);
+}
+
+.billing-secondary-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.billing-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  border: 1px solid var(--border-color);
+}
+
+.billing-alert-error {
+  border-color: #ef4444;
+  background: rgba(239, 68, 68, 0.08);
+}
+
+.billing-alert-success {
+  border-color: var(--brand-green);
+  background: var(--halo-bg);
+}
+
+.billing-alert-dismiss {
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.9rem;
+  padding: 0.15rem 0.35rem;
+}
+
+.billing-onboarding-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: 12px;
+  border: 1px dashed var(--brand-green);
+  background: var(--halo-bg);
+  font-size: 0.85rem;
+}
+
+.billing-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.billing-search-input {
+  max-width: 420px;
+}
+
+.billing-input,
+.billing-select,
+.billing-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-color);
+  color: var(--text-color);
+  font-size: 0.85rem;
+  font-family: inherit;
+}
+
+.billing-input:focus,
+.billing-select:focus,
+.billing-textarea:focus {
+  outline: none;
+  border-color: var(--brand-green);
+}
+
+/* Desktop Table */
+.billing-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+}
+
+.billing-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.billing-table th,
+.billing-table td {
+  padding: 0.75rem 0.9rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border-color);
+  vertical-align: middle;
+}
+
+.billing-table th {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  opacity: 0.7;
+  font-weight: 700;
+}
+
+.billing-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.billing-col-right {
+  text-align: right;
+}
+
+.billing-invoice-num,
+.billing-mono-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+}
+
+.billing-cell-primary {
+  font-weight: 600;
+}
+
+.billing-cell-sub {
+  font-size: 0.75rem;
+  opacity: 0.65;
+  margin-top: 2px;
+}
+
+.billing-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.billing-row-actions-end {
+  justify-content: flex-end;
+}
+
+.billing-zoho-link {
+  color: var(--brand-green);
+  font-weight: 700;
+  font-size: 0.8rem;
+  text-decoration: none;
+}
+
+.billing-zoho-link:hover {
+  text-decoration: underline;
+}
+
+.billing-danger-link {
+  border: none;
+  background: transparent;
+  color: #ef4444;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+
+.billing-danger-link:hover {
+  text-decoration: underline;
+}
+
+/* Mobile Cards */
+.billing-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.billing-draft-card {
+  padding: 0.9rem 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-color);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.billing-draft-card-top,
+.billing-draft-card-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.billing-draft-customer {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.billing-draft-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  font-size: 0.78rem;
+  opacity: 0.7;
+}
+
+.billing-card-amount {
+  font-size: 0.95rem;
+}
+
+.billing-empty-state,
+.billing-no-access {
+  text-align: center;
+  padding: 2.5rem 1.25rem;
+  border: 1px dashed var(--border-color);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.billing-empty-title {
+  font-weight: 700;
+  font-size: 1rem;
+  margin: 0;
+}
+
+.billing-empty-desc {
+  font-size: 0.85rem;
+  opacity: 0.75;
+  margin: 0 0 0.5rem;
+  max-width: 440px;
+}
+
+/* Squircle Modal (UI Design System §5) */
+.billing-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.billing-modal-card {
+  width: 100%;
+  max-width: 780px;
+  max-height: 90vh;
+  overflow-y: auto;
+  border-radius: 24px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-color);
+  color: var(--text-color);
+  padding: 1.5rem;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.billing-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.billing-modal-title {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.billing-modal-subtitle {
+  margin: 0.25rem 0 0;
+  font-size: 0.82rem;
+  opacity: 0.75;
+}
+
+.billing-modal-close {
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-color);
+  border-radius: 8px;
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.billing-modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.billing-form-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.billing-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.billing-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.billing-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  opacity: 0.85;
+}
+
+.billing-sub-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  opacity: 0.7;
+}
+
+.billing-section-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.billing-lines-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.billing-line-card {
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.billing-line-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.billing-line-index {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  opacity: 0.7;
+}
+
+.billing-line-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.billing-field-wide {
+  grid-column: span 2;
+}
+
+.billing-line-amount {
+  justify-content: center;
+}
+
+.billing-line-desc {
+  font-size: 0.8rem;
+}
+
+.billing-modal-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border-color);
+}
+
+.billing-totals-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 220px;
+}
+
+.billing-total-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.85rem;
+}
+
+.billing-total-grand {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--brand-green);
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--border-color);
+}
+
+.billing-modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+@media (max-width: 768px) {
+  .billing-board-container {
+    padding: 0 0.75rem 2rem;
+  }
+
+  .billing-modal-overlay {
+    padding: 0.5rem;
+  }
+
+  .billing-modal-card {
+    padding: 1rem;
+    border-radius: 18px;
+    max-height: 94vh;
+  }
+
+  .billing-form-grid,
+  .billing-line-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .billing-field-wide {
+    grid-column: span 1;
+  }
+
+  .billing-modal-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .billing-modal-actions {
+    justify-content: flex-end;
+  }
+}

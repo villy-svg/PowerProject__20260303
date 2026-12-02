@@ -28,10 +28,18 @@ export const HUB_NAV_ITEMS = [
   { id: 'daily_task_templates', label: 'Daily Task Templates',  permissionKey: 'canAccessDailyTaskTemplates', locked: true },
 ];
 
+/**
+ * Ordered navigation items for the Billing vertical sub-sidebar and mobile board switcher.
+ */
+export const BILLING_NAV_ITEMS = [
+  { id: 'zoho_invoicing', label: 'Zoho Draft Invoicing', permissionKey: 'canAccessZohoInvoicing' },
+];
+
 /** Feature sub-views that are currently locked/disabled across Desktop, Mobile, and ContentRouter */
 export const LOCKED_FEATURE_VIEWS = [
   ...EMPLOYEE_NAV_ITEMS,
   ...HUB_NAV_ITEMS,
+  ...BILLING_NAV_ITEMS,
 ]
   .filter(item => item.locked)
   .map(item => item.id);
@@ -55,6 +63,9 @@ export const VERTICAL_FEATURES = {
     { id: 'canAccessDailyHubTasks', label: 'Daily Task Board', locked: true },
     { id: 'canAccessDailyTaskTemplates', label: 'Daily Task Template', locked: true },
     { id: 'canAccessEscalationTasks', label: 'Escalation Task Board' }
+  ],
+  BILLING: [
+    { id: 'canAccessZohoInvoicing', label: 'Zoho Draft Invoicing' }
   ],
   DATA_MANAGER: [
     { id: 'canAccessDataSheetBoard', label: 'Data Sheet Board', locked: true },

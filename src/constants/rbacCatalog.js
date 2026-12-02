@@ -88,12 +88,12 @@ export const LEVEL_CARD_ACCESS = {
   editor: {
     can: [
       'Allows verticals & features to be set up to Editor (Read + Create + Update)',
-      'Unlocks Approval / Checker rights on Employees (bank/PAN, deactivation, attendance edits & closure tasks)',
+      'Unlocks Approval / Checker rights on Employees (bank/PAN, any-to-any status changes, attendance edits & closure tasks)',
       'Allows upward-manager Maker action on Unmarked Attendance / Week-Off closure tasks',
     ],
     cannot: [
       'Cannot be granted Admin (no Delete rights, no System Configuration)',
-      'Cannot bypass Master Admin-only overrides (direct bank edits, immediate deactivation, Force Checkout)',
+      'Cannot bypass Master Admin-only overrides (direct bank edits, direct employee status changes, Force Checkout)',
     ],
     summary: 'Ceiling for HR managers, operations supervisors, and senior leads.',
   },
@@ -124,7 +124,7 @@ export const MASTER_ROLE_ACCESS = {
     ],
     cannot: [
       'Create, edit, or delete general records',
-      'Approve employee bank/deactivation requests or attendance edits',
+      'Approve employee bank/status-change requests or attendance edits',
       'Access System Configuration or User/Role Management',
     ],
     summary: 'Global read-only visibility across all verticals without modification or configuration rights.',
@@ -149,13 +149,13 @@ export const MASTER_ROLE_ACCESS = {
     can: [
       'Read + Create + Edit across all unlocked verticals & boards',
       'Bypasses Sphere of Influence across all boards',
-      'Approve/reject Employee Bank/PAN updates & Deactivation requests',
+      'Approve/reject Employee Bank/PAN updates & any-to-any Status Change requests (no self-approval)',
       'Approve/reject Attendance Edit Requests & Closure tasks (Checker — no self-approval)',
       'Act as upward-manager Maker on Unmarked Attendance / Week-Off closure tasks',
     ],
     cannot: [
       'Permanently delete records or employee documents',
-      'Deactivate employees immediately (must raise an approval request)',
+      'Change employee statuses directly (all transitions require Maker-Checker approval)',
       'Access System Configuration, User/Role Management, or Force Checkout',
     ],
     summary: 'Global operations & HR authority with approval rights, but no delete or system configuration access.',
@@ -166,7 +166,8 @@ export const MASTER_ROLE_ACCESS = {
       'Full CRUD across all verticals, boards, and System Configuration',
       'Manage Users, Roles, Presets, Mass Sync, and Board RBAC',
       'Bypasses all Sphere of Influence & Maker-Checker self-approval restrictions',
-      'Direct bank/PAN updates & immediate employee deactivation (no approval needed)',
+      'Direct bank/PAN updates & immediate employee status changes (or submit for Maker-Checker)',
+      'Toggle Unmarked Attendance task exemptions (attendance_exempt) per employee',
       'Permanently delete employee documents & Force Checkout on Live Attendance',
       'View & resolve Orphan Attendance tasks; access Sandbox Mode & Dev Tools',
     ],
@@ -257,31 +258,31 @@ export const RAW_CONTEXT = {
         'Read published Rules & Regulations',
       ],
       cannot: [
-        'Edit existing employee profiles, approve bank/deactivation/attendance requests, or delete records',
+        'Edit existing employee profiles, approve bank/status-change/attendance requests, or delete records',
       ],
       summary: 'For team leads who monitor their reportees\' attendance, log remarks, and onboard staff.',
     },
     editor: {
       can: [
-        'Create & update employee profiles (including bulk updates); submit deactivation & bank/PAN requests',
-        'Approve/reject pending Employee Bank/PAN updates & Deactivation requests',
+        'Create & update employee profiles (including bulk updates); submit any-to-any status change & bank/PAN requests',
+        'Approve/reject pending Employee Bank/PAN updates & Status Change requests (no self-approval)',
         'Org-wide Attendance Board: approve/reject edits & closure tasks (Checker), directly correct attendance, and act as upward-manager Maker on Unmarked Attendance / Week-Off closure tasks',
         'Create & edit Remarks (Sphere applies if Seniority ≤ 6); read Rules & Regulations',
       ],
       cannot: [
         'Delete employee/attendance/remark records or access Employee Configuration',
-        'Bypass approval for bank updates or deactivation (Master Admin only)',
+        'Bypass approval for bank updates or employee status changes (Master Admin only)',
       ],
       summary: 'For HR managers who maintain employee data and approve attendance & HR requests.',
     },
     admin: {
       can: [
         'Full CRUD over Employees List, Attendance Board, and Remarks Manager',
-        'Approve/reject bank/PAN & deactivation requests; act as Maker/Checker on attendance closure tasks',
+        'Approve/reject bank/PAN & any-to-any status change requests; act as Maker/Checker on attendance closure tasks',
         'Access Employee Configuration (Departments, Employee Roles, Rule Management)',
       ],
       cannot: [
-        'Direct bank edits without approval, immediate deactivation, document deletion, Force Checkout, and Orphan attendance tasks remain Master Admin only',
+        'Direct bank edits without approval, direct employee status changes, document deletion, Force Checkout, and Orphan attendance tasks remain Master Admin only',
       ],
       summary: 'Complete vertical authority over Employees and Employee Configuration.',
     },
@@ -300,7 +301,7 @@ export const RAW_CONTEXT = {
         'Submit self-only bank/PAN detail update requests (requires approval)',
       ],
       cannot: [
-        'Browse other employees, onboard staff, edit profiles, or deactivate/delete records',
+        'Browse other employees, onboard staff, edit profiles, or change status/delete records',
       ],
       summary: 'Self-only profile view for standard employees.',
     },
@@ -311,31 +312,32 @@ export const RAW_CONTEXT = {
         'Add initial bank/PAN details during onboarding',
       ],
       cannot: [
-        'Edit existing profiles, request deactivation, approve requests, or delete records',
+        'Edit existing profiles, request status changes, approve requests, or delete records',
       ],
       summary: 'For HR staff who onboard new employees without editing existing profiles.',
     },
     editor: {
       can: [
         'Browse, onboard, and update employee profiles (including bulk updates)',
-        'Submit bank/PAN update & employee deactivation requests (require approval; reactivation is immediate)',
-        'Approve/reject pending Bank/PAN & Deactivation requests (when Employees vertical is Editor+)',
+        'Submit bank/PAN update & any-to-any employee status change requests (all transitions require Maker-Checker approval)',
+        'Approve/reject pending Bank/PAN & Status Change requests (when Employees vertical is Editor+; no self-approval)',
       ],
       cannot: [
         'Permanently delete employee records or employee documents (Master Admin only)',
-        'Apply bank updates or deactivations without approval (Master Admin only)',
+        'Apply bank updates or employee status changes without approval (Master Admin only)',
       ],
       summary: 'For HR managers who maintain the directory and review employee change requests.',
     },
     admin: {
       can: [
         'Full CRUD — add, edit, bulk-update, and permanently remove employee records',
-        'Approve/reject pending Bank/PAN & Deactivation requests',
+        'Toggle Unmarked Attendance task exemptions (attendance_exempt) in Employee Form',
+        'Approve/reject pending Bank/PAN & any-to-any Status Change requests (no self-approval)',
       ],
       cannot: [
-        'Direct bank updates without approval, immediate deactivation, and deleting employee documents remain Master Admin only',
+        'Direct bank updates without approval, direct employee status changes, and deleting employee documents remain Master Admin only',
       ],
-      summary: 'Full directory authority (Master Admin still holds direct bank/deactivation/document-delete overrides).',
+      summary: 'Full directory authority (Master Admin still holds direct bank/status-change/document-delete overrides).',
     },
   },
 
@@ -613,6 +615,109 @@ export const RAW_CONTEXT = {
     },
   },
 
+  /* ── UNLOCKED BILLING VERTICAL & FEATURES ── */
+  'Billing': {
+    none: {
+      can: [],
+      cannot: ['Access the Billing vertical or Zoho Draft Invoicing'],
+      summary: 'Completely blocked from the Billing vertical.',
+    },
+    viewer: {
+      can: [
+        'View the Zoho Draft Invoicing board and history of drafts created from PowerProject',
+        'Open existing draft invoices in Zoho Books via direct link',
+      ],
+      cannot: [
+        'Create new draft invoices in Zoho Books',
+        'Sync the Zoho Books customer/item/tax catalog',
+        'Delete local draft invoice history entries',
+      ],
+      summary: 'Read-only visibility into Billing draft invoice history.',
+    },
+    contributor: {
+      can: [
+        'View draft invoice history and cached Zoho Books customers, items, and taxes',
+        'Create new Draft Invoices in Zoho Books (strictly Draft status — never auto-sent)',
+        'Trigger manual Zoho Books catalog sync when customers, items, or taxes change',
+      ],
+      cannot: [
+        'Delete local draft invoice history entries',
+        'Send or finalize invoices from PowerProject (finalization happens in Zoho Books)',
+      ],
+      summary: 'For operations and finance staff who prepare draft invoices in Zoho Books.',
+    },
+    editor: {
+      can: [
+        'View draft invoice history and cached Zoho Books customers, items, and taxes',
+        'Create new Draft Invoices in Zoho Books (strictly Draft status)',
+        'Trigger manual Zoho Books catalog sync',
+      ],
+      cannot: [
+        'Delete local draft invoice history entries',
+        'Send or finalize invoices from PowerProject',
+      ],
+      summary: 'Same draft creation and catalog sync access as Contributor.',
+    },
+    admin: {
+      can: [
+        'Full access to Billing — view, create Draft Invoices in Zoho Books, sync Zoho catalog, and delete local history entries',
+      ],
+      cannot: [
+        'Deleting a local history entry in PowerProject never deletes the draft inside Zoho Books',
+      ],
+      summary: 'Complete authority over the Billing vertical and Zoho Draft Invoicing.',
+    },
+  },
+
+  'Zoho Draft Invoicing': {
+    none: {
+      can: [],
+      cannot: ['View draft invoice history or create Zoho Books draft invoices'],
+      summary: 'Blocked from Zoho Draft Invoicing.',
+    },
+    viewer: {
+      can: [
+        'View draft invoices created from PowerProject and open them in Zoho Books',
+      ],
+      cannot: [
+        'Create new draft invoices in Zoho Books',
+        'Sync Zoho Books customers, items, or taxes',
+        'Delete local draft history entries',
+      ],
+      summary: 'Read-only access to the Zoho Draft Invoicing log.',
+    },
+    contributor: {
+      can: [
+        'View draft invoice history and search cached Zoho customers, items, and taxes',
+        'Create new Draft Invoices in Zoho Books (1 API call per draft; never auto-sent)',
+        'Run manual Zoho Books catalog sync',
+      ],
+      cannot: [
+        'Delete local draft history entries or finalize/send invoices from PowerProject',
+      ],
+      summary: 'Can create Draft Invoices in Zoho Books and refresh the cached Zoho catalog.',
+    },
+    editor: {
+      can: [
+        'View draft invoice history and create new Draft Invoices in Zoho Books',
+        'Run manual Zoho Books catalog sync',
+      ],
+      cannot: [
+        'Delete local draft history entries or finalize/send invoices from PowerProject',
+      ],
+      summary: 'Can create Draft Invoices in Zoho Books and refresh the cached Zoho catalog.',
+    },
+    admin: {
+      can: [
+        'View history, create Draft Invoices in Zoho Books, sync Zoho catalog, and remove local draft history entries',
+      ],
+      cannot: [
+        'Sending/finalizing or deleting invoices in Zoho Books itself must be done in Zoho Books',
+      ],
+      summary: 'Full control over Zoho Draft Invoicing inside PowerProject.',
+    },
+  },
+
   /* ── LOCKED VERTICALS & FEATURES (Retained for legacy compatibility — do not actively modify) ── */
   'Clients': {
     none:        { can: [], summary: 'Completely blocked from the Clients vertical.' },
@@ -723,6 +828,10 @@ const CONTEXT_ALIASES = {
   'escalation board': 'Escalation Task Board',
   'daily task templates': 'Daily Task Template',
   'employee list': 'Employees List',
+  'billing': 'Billing',
+  'zoho invoicing': 'Zoho Draft Invoicing',
+  'zoho_invoicing': 'Zoho Draft Invoicing',
+  'invoicing': 'Zoho Draft Invoicing',
 };
 
 const CANONICAL_LOWER_MAP = Object.keys(RAW_CONTEXT).reduce((acc, key) => {

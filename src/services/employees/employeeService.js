@@ -8,6 +8,10 @@
  */
 import { supabase } from '../core/supabaseClient';
 import { generateEmpCode, calculateBadgeId, logEmployeeHistory } from '../../utils/employeeUtils';
+import {
+  fetchEmployeeStatusDefinitions,
+  getStatusDefinition,
+} from './employeeStatusService';
 
 // ---------------------------------------------------------------------------
 // Internal Utilities
@@ -49,11 +53,13 @@ export const employeeService = {
       { data: hubsData },
       { data: roles },
       { data: depts },
+      statusDefs,
     ] = await Promise.all([
       supabase.from('employees').select('*, user_profiles(id)').order('full_name', { ascending: true }),
       supabase.from('hubs').select('id, hub_code').order('hub_code'),
       supabase.from('employee_roles').select('id, role_code, seniority_level'),
       supabase.from('departments').select('id, dept_code'),
+      fetchEmployeeStatusDefinitions(),
     ]);
 
     if (empErr) throw empErr;
@@ -71,6 +77,7 @@ export const employeeService = {
     return {
       employees: resolveEmployeeCodes(processedEmps, hubMap, roleMap, deptMap),
       hubs: hubsData || [],
+      statuses: statusDefs,
     };
   },
 
@@ -209,54 +216,69 @@ export const employeeService = {
   },
 
   /**
-   * Toggle an employee's active/inactive status.
+   * Direct status update (used by Master Admins; non-masters must use
+   * createStatusChangeRequest via Maker-Checker). Applies destination-state
+   * hierarchy repair when destination has reassigns_reportees = true.
    * @param {string} id
-   * @param {'Active'|'Inactive'} currentStatus
+   * @param {string} targetStatus
+   * @param {Record<string, Object>} [statusMap]
    */
-  async toggleStatus(id, currentStatus) {
-    const newStatus = currentStatus === 'Active' ? 'Inactive' : 'Active';
-    
-    // HIERARCHY REPAIR: If inactivating an employee, move their reportees up the tree
-    if (newStatus === 'Inactive') {
+  async updateStatus(id, targetStatus, statusMap) {
+    const destDef = getStatusDefinition(targetStatus, statusMap);
+
+    // HIERARCHY REPAIR: Only reassign reportees upward when destination state requires it
+    if (destDef.reassigns_reportees) {
       try {
-        // 1. Get the current manager of the person being inactivated
-        const { data: emp, error: fetchErr } = await supabase
+        const { data: emp } = await supabase
           .from('employees')
           .select('manager_id, full_name')
           .eq('id', id)
           .single();
-        
+
         if (emp) {
           const newManagerId = emp.manager_id || null;
-          
-          // 2. Identify and reassign all direct reportees
           const { data: reportees, error: repErr } = await supabase
             .from('employees')
             .update({ manager_id: newManagerId, updated_at: new Date().toISOString() })
             .eq('manager_id', id)
             .select('id, full_name');
-          
+
           if (repErr) {
             console.error(`[HierarchyRepair] Failed to reassign reportees for ${emp.full_name}:`, repErr);
           } else if (reportees && reportees.length > 0) {
             console.log(`[HierarchyRepair] Reassigned ${reportees.length} reportees of ${emp.full_name} to manager ${newManagerId || 'None (Root)'}`);
-            // Log history for each reassigned reportee
             for (const rep of reportees) {
               await logEmployeeHistory(rep.id, { ...rep, manager_id: newManagerId }, 'HIERARCHY_REPAIR_INACTIVATION');
             }
           }
         }
       } catch (err) {
-        console.error('[HierarchyRepair] Critical logical error during inactivation:', err);
+        console.error('[HierarchyRepair] Critical logical error during status transition:', err);
       }
     }
 
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('employees')
-      .update({ status: newStatus, updated_at: new Date().toISOString() })
-      .eq('id', id);
+      .update({ status: targetStatus, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select();
     if (error) throw error;
-    return newStatus;
+
+    if (data?.[0]) {
+      await logEmployeeHistory(id, data[0], 'STATUS_CHANGE');
+    }
+
+    return targetStatus;
+  },
+
+  /**
+   * Legacy toggle helper preserved for backward compatibility.
+   * @param {string} id
+   * @param {'Active'|'Inactive'|string} currentStatus
+   */
+  async toggleStatus(id, currentStatus) {
+    const newStatus = currentStatus === 'Active' ? 'Inactive' : 'Active';
+    return this.updateStatus(id, newStatus);
   },
 
   /**

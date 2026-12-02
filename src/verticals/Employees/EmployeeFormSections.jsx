@@ -1,4 +1,5 @@
 import CustomSelect from '../../components/ui/CustomSelect';
+import { statusCanBeManager } from '../../services/employees/employeeStatusService';
 
 export const BasicDetailsSection = ({ formData, onChange, isViewOnly = false }) => (
   <div className="form-section">
@@ -49,7 +50,20 @@ export const BasicDetailsSection = ({ formData, onChange, isViewOnly = false }) 
   </div>
 );
 
-export const CompanyDetailsSection = ({ formData, onChange, hubs, departments, roles, employees = [], isViewOnly = false }) => (
+export const CompanyDetailsSection = ({
+  formData,
+  onChange,
+  hubs,
+  departments,
+  roles,
+  employees = [],
+  isViewOnly = false,
+  canManageAttendanceExempt = false,
+  attendanceExempt = false,
+  isTogglingExempt = false,
+  exemptError = '',
+  onToggleAttendanceExempt,
+}) => (
   <div className="form-section u-mt-1p5rem">
     <h3 className="form-section-header">Company Details</h3>
     <div className="form-grid">
@@ -132,7 +146,7 @@ export const CompanyDetailsSection = ({ formData, onChange, hubs, departments, r
             options={[
               { label: 'Select Manager', value: '' },
               ...employees
-                .filter(e => e.id !== formData.id && e.status === 'Active')
+                .filter(e => e.id !== formData.id && statusCanBeManager(e.status))
                 .map(e => ({
                   label: `${e.full_name} (${e.role_code || 'No Role'})`,
                   value: e.id
@@ -142,6 +156,40 @@ export const CompanyDetailsSection = ({ formData, onChange, hubs, departments, r
           />
         </div>
       </div>
+
+      {(canManageAttendanceExempt || attendanceExempt) && (
+        <div className="form-group emp-exempt-group">
+          <div className="emp-exempt-toggle-row">
+            <div className="emp-exempt-copy">
+              <label htmlFor="emp-attendance-exempt-switch">
+                Exclude from Unmarked Attendance Tasks
+              </label>
+              <p className="emp-exempt-help">
+                When switched on, daily automated Unmarked Attendance manager tasks and self-service Week-Off prompts are disabled for this employee.
+              </p>
+            </div>
+            {canManageAttendanceExempt ? (
+              <button
+                id="emp-attendance-exempt-switch"
+                type="button"
+                role="switch"
+                aria-checked={attendanceExempt}
+                aria-label="Exclude from Unmarked Attendance Tasks"
+                className={`emp-exempt-switch ${attendanceExempt ? 'is-on' : ''}`}
+                onClick={onToggleAttendanceExempt}
+                disabled={isTogglingExempt}
+              >
+                <span className="emp-exempt-switch__thumb" />
+              </button>
+            ) : (
+              <span className="badge-base badge-info">EXEMPT</span>
+            )}
+          </div>
+          {exemptError && (
+            <p className="emp-exempt-error" role="alert">{exemptError}</p>
+          )}
+        </div>
+      )}
     </div>
   </div>
 );

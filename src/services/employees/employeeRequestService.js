@@ -12,6 +12,7 @@ import { supabase } from '../core/supabaseClient';
 export const REQUEST_TYPES = {
   BANK_UPDATE: 'BANK_UPDATE',
   DEACTIVATION: 'EMPLOYEE_DEACTIVATION',
+  STATUS_CHANGE: 'EMPLOYEE_STATUS_CHANGE',
 };
 
 /**
@@ -28,7 +29,8 @@ export const canReviewEmployeeRequests = (user) => {
 };
 
 /**
- * True when a task row is a BANK_UPDATE or EMPLOYEE_DEACTIVATION approval request.
+ * True when a task row is a BANK_UPDATE, EMPLOYEE_DEACTIVATION, or
+ * EMPLOYEE_STATUS_CHANGE approval request.
  * Used by Home / Track Requests so Master Admins and Employees Editors always see
  * pending employee approval requests even if the task has no linked employee_id assignee.
  * @param {Object} task
@@ -38,12 +40,14 @@ export const isEmployeeApprovalTask = (task) => {
   if (!desc || typeof desc !== 'string') return false;
   return (
     desc.includes(`"${REQUEST_TYPES.BANK_UPDATE}"`) ||
-    desc.includes(`"${REQUEST_TYPES.DEACTIVATION}"`)
+    desc.includes(`"${REQUEST_TYPES.DEACTIVATION}"`) ||
+    desc.includes(`"${REQUEST_TYPES.STATUS_CHANGE}"`)
   );
 };
 
 /**
- * Safely parses the JSON payload of an employee approval task (BANK_UPDATE or EMPLOYEE_DEACTIVATION).
+ * Safely parses the JSON payload of an employee approval task
+ * (BANK_UPDATE, EMPLOYEE_DEACTIVATION, or EMPLOYEE_STATUS_CHANGE).
  * Returns null if the task is not a valid employee approval request.
  * @param {Object} task
  * @returns {Object|null}
@@ -52,7 +56,12 @@ export const parseEmployeeApprovalPayload = (task) => {
   if (!isEmployeeApprovalTask(task)) return null;
   try {
     const parsed = JSON.parse(task.description);
-    if (parsed && (parsed.type === REQUEST_TYPES.BANK_UPDATE || parsed.type === REQUEST_TYPES.DEACTIVATION)) {
+    if (
+      parsed &&
+      (parsed.type === REQUEST_TYPES.BANK_UPDATE ||
+        parsed.type === REQUEST_TYPES.DEACTIVATION ||
+        parsed.type === REQUEST_TYPES.STATUS_CHANGE)
+    ) {
       return parsed;
     }
   } catch (e) {
@@ -70,6 +79,11 @@ export const parseEmployeeApprovalPayload = (task) => {
 export const formatEmployeeApprovalSummary = (task) => {
   const payload = parseEmployeeApprovalPayload(task);
   if (!payload) return task?.description || '';
+  if (payload.type === REQUEST_TYPES.STATUS_CHANGE) {
+    const fromPart = payload.fromStatus ? ` from ${payload.fromStatus}` : '';
+    const reasonPart = payload.reason ? ` Reason: "${payload.reason}".` : '';
+    return `${payload.requestedByName || 'An editor'} requested to change ${payload.employeeName || 'this employee'}'s status${fromPart} to ${payload.targetStatus || 'new status'}.${reasonPart} Open History to approve or reject.`;
+  }
   if (payload.type === REQUEST_TYPES.DEACTIVATION) {
     return `${payload.requestedByName || 'An editor'} requested to mark ${payload.employeeName || 'this employee'} as Inactive. Open History to approve or reject.`;
   }
@@ -79,6 +93,37 @@ export const formatEmployeeApprovalSummary = (task) => {
     return `${payload.employeeName || 'Employee'} requested a bank details update (A/C: ${payload.newDetails?.accountNumber || 'N/A'}, IFSC: ${payload.newDetails?.ifscCode || 'N/A'}${panPart}). Open History to approve or reject.`;
   }
   return task?.description || '';
+};
+
+/**
+ * Raise an any-to-any status change approval task for an employee via the
+ * server-side RPC (authorizes caller, deduplicates open status/deactivation
+ * requests, snapshots current status, and assigns all active approvers).
+ * @param {string} employeeId
+ * @param {string} targetStatus
+ * @param {string} [reason]
+ * @returns {Promise<{status: 'created'|'duplicate', task_id: string}>}
+ */
+export const createStatusChangeRequest = async (employeeId, targetStatus, reason = '') => {
+  const { data, error } = await supabase.rpc('create_employee_status_change_request', {
+    p_employee_id: employeeId,
+    p_target_status: targetStatus,
+    p_reason: reason?.trim() || null,
+  });
+  if (error) throw error;
+  return data;
+};
+
+/**
+ * Approve an employee status change (or legacy deactivation) request.
+ * Atomically applies destination-state rules (hierarchy repair, login/RBAC sync,
+ * open attendance task cleanup), completes task, and audits.
+ * @param {string} taskId
+ */
+export const approveStatusChangeRequest = async (taskId) => {
+  const { data, error } = await supabase.rpc('approve_employee_status_change', { p_task_id: taskId });
+  if (error) throw error;
+  return data;
 };
 
 /**

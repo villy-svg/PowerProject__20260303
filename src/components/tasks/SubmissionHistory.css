@@ -615,6 +615,15 @@
   overflow-wrap: anywhere;
 }
 
+.employee-request-effects-list {
+  margin: 8px 0 12px;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  opacity: 0.85;
+}
+
 .employee-request-actions {
   display: flex;
   flex-wrap: wrap;

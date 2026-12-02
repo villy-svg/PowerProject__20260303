@@ -1,6 +1,10 @@
 import React, { useState } from 'react';
 import { IconEdit, IconTrash, IconChevronDown, IconChevronRight, IconComment, IconUpload } from '../../components/ui/Icons';
 import { resolvePriorityLabel } from '../../registry/verticalRegistry';
+import {
+  getStatusBadgeClass,
+  getStatusBadgeVariant,
+} from '../../services/employees/employeeStatusService';
 
 /**
  * EmployeeListRow
@@ -13,6 +17,7 @@ const EmployeeListRow = ({
   onUpload,
   onDelete,
   onToggleStatus,
+  statusMap,
   permissions = {},
   availableHubs,
   onUpdateHub,
@@ -23,6 +28,8 @@ const EmployeeListRow = ({
   remarks = []
 }) => {
   const [isEditingHub, setIsEditingHub] = useState(false);
+  const statusVariant = getStatusBadgeVariant(emp.status, statusMap);
+  const statusBadgeClass = getStatusBadgeClass(emp.status, statusMap);
   const [selectedHubId, setSelectedHubId] = useState(emp.hub_id || 'ALL');
   const [showRemarks, setShowRemarks] = useState(false);
 
@@ -50,15 +57,12 @@ const EmployeeListRow = ({
   return (
     <div
       id={`emp-list-${emp.id}`}
-      className={`list-task-row employee-list-row ${emp.status === 'Inactive' ? 'inactive' : ''} ${isSelected ? 'selected' : ''} ${isRowExpanded ? 'is-expanded' : ''}`}
+      className={`list-task-row employee-list-row emp-status-tone--${statusVariant} ${emp.status === 'Inactive' ? 'inactive' : ''} ${isSelected ? 'selected' : ''} ${isRowExpanded ? 'is-expanded' : ''}`}
       onClick={(e) => {
         if (e.target.closest('button') || e.target.closest('.list-row-selection')) return;
         if (onToggleRowExpand) onToggleRowExpand();
       }}
       onDoubleClick={() => onView(emp)}
-      style={{
-        '--stage-color': emp.status === 'Active' ? 'var(--brand-green)' : 'var(--priority-urgent)'
-      }}
     >
       <div className="list-row-main">
         {/* 1. Selection Checkbox */}
@@ -70,7 +74,7 @@ const EmployeeListRow = ({
 
         {/* 2. Metadata (Badges) - Following ListViewRow North Star */}
         <div className="list-row-badges">
-          <span className={`card-priority u-w-70 u-text-center ${emp.status === 'Active' ? 'priority-completed' : 'priority-urgent'}`}>
+          <span className={`${statusBadgeClass} u-w-70 u-text-center`}>
             {emp.status}
           </span>
           <span className="dept-badge">{emp.dept_code || 'DEPT'}</span>
@@ -101,6 +105,9 @@ const EmployeeListRow = ({
           {!emp.declaration_uploaded && (
             <span className="badge-base badge-danger u-text-xs" title="Signed declaration form not uploaded">DEC NA</span>
           )}
+          {emp.attendance_exempt && (
+            <span className="badge-base badge-info u-text-xs" title="Excluded from daily Unmarked Attendance manager tasks">ATT EXEMPT</span>
+          )}
         </div>
 
         {/* 3. Content (Name + Details) */}
@@ -129,7 +136,7 @@ const EmployeeListRow = ({
           <button
             className={`card-deprio-button ${emp.status !== 'Active' ? 'u-text-brand-green' : ''}`}
             onClick={(e) => { e.stopPropagation(); onToggleStatus(emp.id, emp.status); }}
-            title={emp.status === 'Active' ? 'Deactivate Employee' : 'Activate Employee'}
+            title="Change Employee Status"
           >
             <IconChevronDown size={14} className={emp.status !== 'Active' ? 'u-rotate-180' : ''} />
           </button>

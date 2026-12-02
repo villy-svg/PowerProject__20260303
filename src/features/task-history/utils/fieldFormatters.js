@@ -76,8 +76,8 @@ const DELETED_ENTITY_FALLBACKS = {
 };
 
 /** Sensitive markers that indicate structured JSON payloads in `description`. */
-const SENSITIVE_DESCRIPTION_MARKERS = ['"BANK_UPDATE"', '"EMPLOYEE_DEACTIVATION"'];
-const SENSITIVE_JSON_TYPES = new Set(['BANK_UPDATE', 'EMPLOYEE_DEACTIVATION']);
+const SENSITIVE_DESCRIPTION_MARKERS = ['"BANK_UPDATE"', '"EMPLOYEE_DEACTIVATION"', '"EMPLOYEE_STATUS_CHANGE"'];
+const SENSITIVE_JSON_TYPES = new Set(['BANK_UPDATE', 'EMPLOYEE_DEACTIVATION', 'EMPLOYEE_STATUS_CHANGE']);
 
 // ---------------------------------------------------------------------------
 // Shared Primitives & Lookup Factory

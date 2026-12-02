@@ -1,0 +1,201 @@
+/* EmployeeStatusChangeModal.css
+ * Scoped modal styles for any-to-any employee status transitions.
+ * Reuses globalTheme.css (.badge-base, .badge-*, .halo-button) — zero duplicate badge rules.
+ */
+
+.emp-status-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(0.75rem, 3vw, 1.5rem);
+  background: color-mix(in srgb, var(--bg-color), transparent 35%);
+  backdrop-filter: blur(var(--glass-blur, 12px));
+}
+
+.emp-status-modal-card {
+  width: 100%;
+  max-width: 540px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: var(--bg-color);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-squircle, 24px);
+  box-shadow: var(--shadow-premium);
+  display: flex;
+  flex-direction: column;
+}
+
+.emp-status-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.emp-status-modal-title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--text-color);
+}
+
+.emp-status-modal-subtitle {
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+  color: var(--text-color);
+  opacity: 0.7;
+}
+
+.emp-status-modal-body {
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.emp-status-section-label {
+  display: block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--text-color);
+  opacity: 0.6;
+  margin-bottom: 6px;
+}
+
+.emp-status-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.emp-status-option,
+.emp-status-effects-box {
+  padding: 12px 14px;
+  border-radius: var(--radius-button, 12px);
+  border: 1px solid var(--border-color);
+  background: var(--halo-bg);
+}
+
+.emp-status-option {
+  width: 100%;
+  text-align: left;
+  color: var(--text-color);
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.emp-status-option:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--brand-green), transparent 40%);
+}
+
+.emp-status-option.is-selected {
+  border: 2px solid var(--brand-green);
+  background: color-mix(in srgb, var(--brand-green), transparent 88%);
+}
+
+.emp-status-option-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.emp-status-selected-tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--brand-green);
+}
+
+.emp-status-option-desc {
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--text-color);
+  opacity: 0.78;
+}
+
+.emp-status-effects-title {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-color);
+  margin-bottom: 6px;
+}
+
+.emp-status-effects-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--text-color);
+  opacity: 0.82;
+}
+
+.emp-status-reason-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--halo-bg);
+  color: var(--text-color);
+  font-family: inherit;
+  font-size: 0.875rem;
+  resize: vertical;
+}
+
+.emp-status-reason-input:focus {
+  outline: none;
+  border-color: var(--brand-green);
+}
+
+.emp-status-governance-note {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--status-warning), transparent 60%);
+  background: color-mix(in srgb, var(--status-warning), transparent 90%);
+  font-size: 0.8rem;
+  color: var(--text-color);
+  line-height: 1.4;
+}
+
+.emp-status-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: clamp(0.875rem, 2vw, 1.25rem) clamp(1rem, 2.5vw, 1.5rem);
+  border-top: 1px solid var(--border-color);
+}
+
+.emp-status-master-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media screen and (max-width: 768px) {
+  .emp-status-option,
+  .emp-status-modal-footer button {
+    min-height: 44px;
+  }
+
+  .emp-status-reason-input {
+    font-size: 16px;
+  }
+
+  .emp-status-modal-footer {
+    flex-wrap: wrap;
+  }
+}

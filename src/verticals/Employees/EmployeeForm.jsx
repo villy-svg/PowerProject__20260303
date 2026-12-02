@@ -5,6 +5,10 @@ import './EmployeeForm.css';
 import { BasicDetailsSection, CompanyDetailsSection, BankDetailsSection } from './EmployeeFormSections';
 import { hierarchyUtils } from '../../utils/hierarchyUtils';
 import EmployeeDocumentSection from './EmployeeDocumentSection';
+import {
+  canManageAttendanceExemptions,
+  setEmployeeAttendanceExempt,
+} from '../../services/employees/attendanceExemptionService';
 
 // Number of wizard steps (1 Basic, 2 Company, 3 Banking & PAN, 4 Documents, 5 Declaration Form)
 const TOTAL_STEPS = 5;
@@ -21,10 +25,39 @@ const EmployeeForm = ({ onSubmit, onCancel, loading, initialData = {}, isViewOnl
   const [departments, setDepartments] = useState([]);
   const [roles, setRoles] = useState([]);
   const [allEmployees, setAllEmployees] = useState([]);
+  const [attendanceExempt, setAttendanceExempt] = useState(Boolean(initialData.attendance_exempt));
+  const [isTogglingExempt, setIsTogglingExempt] = useState(false);
+  const [exemptError, setExemptError] = useState('');
 
   useEffect(() => {
     setCurrentPage(initialPage);
   }, [initialPage, initialData.id]);
+
+  useEffect(() => {
+    setAttendanceExempt(Boolean(initialData.attendance_exempt));
+    setExemptError('');
+  }, [initialData.id, initialData.attendance_exempt]);
+
+  const canManageAttendanceExempt =
+    Boolean(initialData.id) && !isViewOnly && canManageAttendanceExemptions(user);
+
+  const handleToggleAttendanceExempt = async () => {
+    if (!canManageAttendanceExempt || isTogglingExempt) return;
+    const prevValue = attendanceExempt;
+    const nextValue = !prevValue;
+    setAttendanceExempt(nextValue);
+    setExemptError('');
+    setIsTogglingExempt(true);
+    try {
+      await setEmployeeAttendanceExempt(initialData.id, nextValue);
+      if (onDocumentsChange) onDocumentsChange();
+    } catch (err) {
+      setAttendanceExempt(prevValue);
+      setExemptError(err?.message || 'Failed to update unmarked attendance exemption.');
+    } finally {
+      setIsTogglingExempt(false);
+    }
+  };
 
   // Fetch Hubs, Departments, Roles, and Employees for dropdowns
   useEffect(() => {
@@ -221,6 +254,11 @@ const EmployeeForm = ({ onSubmit, onCancel, loading, initialData = {}, isViewOnl
                 roles={roles} 
                 employees={allEmployees}
                 isViewOnly={isViewOnly}
+                canManageAttendanceExempt={canManageAttendanceExempt}
+                attendanceExempt={attendanceExempt}
+                isTogglingExempt={isTogglingExempt}
+                exemptError={exemptError}
+                onToggleAttendanceExempt={handleToggleAttendanceExempt}
               />
             </div>
           )}

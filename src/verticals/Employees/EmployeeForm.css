@@ -62,7 +62,7 @@
 .employee-form .form-group select:focus {
   border-color: var(--brand-green);
   background: var(--border-color);
-  box-shadow: 0 0 0 2px rgba(0, 184, 148, 0.2);
+  box-shadow: 0 0 0 2px var(--halo-glow);
 }
 .employee-form .form-footer {
   display: flex;
@@ -193,7 +193,7 @@
   cursor: not-allowed;
   background: color-mix(in srgb, var(--text-color), transparent 98%);
   border-color: color-mix(in srgb, var(--text-color), transparent 95%);
-  color: rgba(255, 255, 255, 0.6);
+  color: color-mix(in srgb, var(--text-color), transparent 40%);
 }
 .view-only-mode .optional {
   display: none;
@@ -260,14 +260,6 @@
 }
 
 /* Employee Documents Section */
-.task-form-tab.disabled-tab {
-  opacity: 0.25;
-  cursor: not-allowed;
-}
-.task-form-tab.disabled-tab:hover {
-  color: inherit;
-}
-
 .documents-section-container {
   display: flex;
   flex-direction: column;
@@ -286,7 +278,7 @@
 
 .upload-dropzone:hover {
   border-color: var(--brand-green);
-  background: rgba(0, 184, 148, 0.03);
+  background: var(--halo-bg);
 }
 
 .upload-label {
@@ -374,7 +366,7 @@
   background: color-mix(in srgb, var(--text-color), transparent 98%);
   border-radius: 12px;
   border: 1px solid color-mix(in srgb, var(--text-color), transparent 95%);
-  color: rgba(255, 255, 255, 0.4);
+  color: color-mix(in srgb, var(--text-color), transparent 60%);
 }
 
 .no-doc-icon {
@@ -402,7 +394,7 @@
 
 .doc-card:hover {
   background: color-mix(in srgb, var(--text-color), transparent 95%);
-  border-color: rgba(255, 255, 255, 0.12);
+  border-color: color-mix(in srgb, var(--text-color), transparent 88%);
   transform: translateY(-2px);
 }
 
@@ -514,12 +506,119 @@
   border-color: color-mix(in srgb, var(--status-success), transparent 70%);
 }
 
-/* Wizard steps that need a saved record (Documents, Declaration Form) */
+/* Wizard steps & tabs that need a saved record (Documents, Declaration Form) */
+.task-form-tab.disabled-tab,
 .employee-form .step.disabled-tab {
   opacity: 0.25;
   cursor: not-allowed;
 }
+.task-form-tab.disabled-tab:hover,
 .employee-form .step.disabled-tab:hover {
   opacity: 0.25;
   color: inherit;
+}
+
+/* Unmarked Attendance Exemption Toggle (Step 2: Company Details) */
+.emp-exempt-group {
+  padding: 14px;
+  border-radius: var(--radius-button, 12px);
+  border: 1px solid var(--border-color);
+  background: var(--halo-bg);
+}
+
+.emp-exempt-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.emp-exempt-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.emp-exempt-help {
+  margin: 4px 0 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--text-color);
+  opacity: 0.68;
+}
+
+.emp-exempt-switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 48px;
+  height: 26px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: color-mix(in srgb, var(--text-color), transparent 88%);
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.emp-exempt-switch.is-on {
+  border-color: var(--brand-green);
+  background: color-mix(in srgb, var(--brand-green), transparent 72%);
+}
+
+.emp-exempt-switch:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.emp-exempt-switch__thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--text-color);
+  opacity: 0.75;
+  transition: transform 0.2s ease, background-color 0.2s ease, opacity 0.2s ease;
+}
+
+.emp-exempt-switch.is-on .emp-exempt-switch__thumb {
+  transform: translateX(22px);
+  background: var(--brand-green);
+  opacity: 1;
+}
+
+.emp-exempt-error {
+  margin: 8px 0 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--status-danger);
+}
+
+@media screen and (max-width: 768px) {
+  .emp-exempt-switch {
+    min-width: 48px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    background: transparent;
+    border-color: transparent;
+  }
+
+  .emp-exempt-switch::before {
+    content: '';
+    position: absolute;
+    inset: 9px 0;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background: color-mix(in srgb, var(--text-color), transparent 88%);
+  }
+
+  .emp-exempt-switch.is-on::before {
+    border-color: var(--brand-green);
+    background: color-mix(in srgb, var(--brand-green), transparent 72%);
+  }
+
+  .emp-exempt-switch__thumb {
+    top: 12px;
+  }
 }
