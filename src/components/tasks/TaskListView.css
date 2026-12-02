@@ -115,7 +115,6 @@
 }
 .list-task-row .card-submit-proof-button:hover {
   background: var(--halo-bg);
-  opacity: 1;
 }
 /* Icon Visibility Consistency */
 .task-list-view .list-task-row .standard-icon {

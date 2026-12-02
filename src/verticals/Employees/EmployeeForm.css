@@ -64,13 +64,6 @@
   background: var(--border-color);
   box-shadow: 0 0 0 2px var(--halo-glow);
 }
-.employee-form .form-footer {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: auto; /* Push footer to bottom */
-  padding-top: 1.5rem;
-}
-
 /* Modal Scroll Container Hardening */
 .modal-content-area {
   flex: 1;
@@ -96,23 +89,20 @@
   background: color-mix(in srgb, var(--text-color), transparent 90%);
   border-radius: 10px;
 }
-.employee-form .form-footer.sticky {
+.employee-form .form-footer.sticky.page-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   position: sticky;
   bottom: 0; /* Keep footer flush inside flex modal body */
   flex-shrink: 0;
   background: var(--panel-bg); /* Match modal background */
+  padding-top: 1rem;
   padding-bottom: max(1rem, calc(0.75rem + env(safe-area-inset-bottom, 0px)));
+  border-top: 1px solid var(--border-color);
+  margin-top: 1rem;
   z-index: 10;
   box-shadow: 0 -10px 20px color-mix(in srgb, var(--bg-color), transparent 50%);
-}
-
-.employee-form .page-controls {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding-top: 1rem;
-  border-top: 1px solid var(--border-color, color-mix(in srgb, var(--text-color), transparent 90%));
-  margin-top: 1rem;
 }
 .button-group {
   display: flex;
@@ -151,43 +141,7 @@
   opacity: 1;
   background: color-mix(in srgb, var(--text-color), transparent 95%);
 }
-/* Wizard Steps */
-.step {
-  font-size: 0.85rem;
-  opacity: 0.5;
-  transition: all 0.3s ease;
-  position: relative;
-  padding-left: 1.5rem;
-  cursor: pointer;
-  user-select: none;
-}
-.step:hover {
-  opacity: 0.8;
-  color: var(--brand-green);
-}
-.step::before {
-  content: '○';
-  position: absolute;
-  left: 0;
-  color: var(--brand-green);
-}
-.step.active {
-  opacity: 1;
-  font-weight: 800;
-  color: var(--brand-green);
-}
-.step.active::before {
-  content: '●';
-}
-.step.completed {
-  opacity: 0.9;
-  color: var(--brand-green);
-}
-.step.completed::before {
-  content: '✓';
-  font-weight: 900;
-}
-/* View-Only Mode */
+/* View-Only Mode (Wizard tabs/steps & .form-page.fade-in are canonically styled in ManagementForms.css) */
 .employee-form.view-only-mode .form-group input,
 .employee-form.view-only-mode .form-group select {
   cursor: not-allowed;
@@ -198,24 +152,16 @@
 .view-only-mode .optional {
   display: none;
 }
-/* Page Transitions */
-.form-page {
+/* Page Layout */
+.employee-form .form-page {
   display: flex;
   flex-direction: column;
   gap: 2.5rem;
 }
-.form-page.fade-in {
-  animation: pageFadeIn 0.3s ease-out forwards;
-}
-
 
 /* Responsive Overrides */
 @media screen and (max-width: 768px) {
-  .modal-content-area {
-    max-height: none;
-  }
-
-  .step {
+  .employee-form .wizard-tabs .step {
     font-size: 0.75rem;
   }
 
@@ -506,13 +452,11 @@
   border-color: color-mix(in srgb, var(--status-success), transparent 70%);
 }
 
-/* Wizard steps & tabs that need a saved record (Documents, Declaration Form) */
-.task-form-tab.disabled-tab,
+/* Wizard steps that need a saved record (Documents, Declaration Form) */
 .employee-form .step.disabled-tab {
   opacity: 0.25;
   cursor: not-allowed;
 }
-.task-form-tab.disabled-tab:hover,
 .employee-form .step.disabled-tab:hover {
   opacity: 0.25;
   color: inherit;

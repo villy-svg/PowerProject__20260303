@@ -1,9 +1,31 @@
 import CustomSelect from '../../components/ui/CustomSelect';
 import { statusCanBeManager } from '../../services/employees/employeeStatusService';
+import ProfilePhotoPicker from '../../components/users/ProfilePhotoPicker';
+import { getUserInitials } from '../../services/employees/employeeIdCardService';
 
-export const BasicDetailsSection = ({ formData, onChange, isViewOnly = false }) => (
+export const BasicDetailsSection = ({
+  formData,
+  onChange,
+  isViewOnly = false,
+  isExistingEmployee = false,
+  currentAvatarUrl = '',
+  isPhotoApprovalPending = false,
+  onDirectAvatarFileChange,
+  onSubmitPhotoApproval,
+}) => (
   <div className="form-section">
     <h3 className="form-section-header">Basic Details</h3>
+    <div className="u-mb-12">
+      <ProfilePhotoPicker
+        currentAvatarUrl={currentAvatarUrl}
+        initials={getUserInitials(formData?.name)}
+        mode={isExistingEmployee ? 'approval' : 'direct'}
+        isPendingApproval={isPhotoApprovalPending}
+        disabled={isViewOnly}
+        onDirectFileChange={onDirectAvatarFileChange}
+        onSubmitApproval={onSubmitPhotoApproval}
+      />
+    </div>
     <div className="form-grid">
       <div className="form-group">
         <label>Name</label>

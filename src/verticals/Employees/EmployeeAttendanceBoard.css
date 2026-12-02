@@ -821,7 +821,7 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
-    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
   }
 
   /* Prevent orphaned 7th chip in 2-column grid */
@@ -829,12 +829,11 @@
     grid-column: 1 / -1;
   }
 
-  /* ui-design-system §4: Selected state MUST use 2px border + subtle tint (no solid fill) */
+  /* ui-design-system §4 & §15.B: Selected state uses 2px border + subtle tint (no competing glow) */
   .suggest-edit-chip--selected {
     border: 2px solid var(--brand-green);
     background: color-mix(in srgb, var(--brand-green), transparent 85%);
     color: var(--brand-green);
-    box-shadow: 0 0 12px var(--halo-glow);
   }
 }
 

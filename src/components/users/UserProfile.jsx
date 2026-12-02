@@ -1,11 +1,12 @@
 // @prod-critical
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { VERTICAL_LIST } from '../../constants/verticals';
 import { ROLE_LIST } from '../../constants/roles';
 import { APP_VERSION } from '../../constants/appVersion';
 import { otaUpdateService } from '../../services/core/otaUpdateService';
 import BankChangeRequestModal from './BankChangeRequestModal';
+import UserIdCardModal from './UserIdCardModal';
 import { useOTAContext } from '../../app/contexts/OTAContext';
 import { useBackButtonClose } from '../../app/contexts/AppNavigationContext';
 import { useTaskBoard } from '../../app/contexts/TaskBoardContext';
@@ -28,6 +29,7 @@ const UserProfile = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [showBankHint, setShowBankHint] = useState(false);
   const [showBankChangeModal, setShowBankChangeModal] = useState(false);
+  const [showIdCardModal, setShowIdCardModal] = useState(false);
   const [isBankUpdatePending, setIsBankUpdatePending] = useState(false);
   const dropdownRef = useRef(null);
 
@@ -85,7 +87,13 @@ const UserProfile = ({
     }, 200);
   };
 
+  const closeIdCardModal = useCallback(() => {
+    setShowIdCardModal(false);
+  }, []);
+
   useBackButtonClose(isOpen, closeMenu);
+  // Close the digital ID card modal on Android/mobile hardware back press
+  useBackButtonClose(showIdCardModal, closeIdCardModal);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -283,6 +291,36 @@ const UserProfile = ({
 
               <div className="dropdown-divider" />
 
+              {/* Digital Employee / User ID Card trigger — accessible to all users */}
+              <button
+                type="button"
+                className="dropdown-item view-id-item"
+                onClick={() => {
+                  closeMenu();
+                  setShowIdCardModal(true);
+                }}
+              >
+                <svg
+                  className="view-id-icon"
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="2" y="4" width="20" height="16" rx="2" />
+                  <circle cx="8" cy="10" r="2" />
+                  <path d="M5 16c.6-1.4 1.7-2 3-2s2.4.6 3 2" />
+                  <line x1="14" y1="9" x2="19" y2="9" />
+                  <line x1="14" y1="13" x2="19" y2="13" />
+                </svg>
+                <span>View ID</span>
+              </button>
+
               {showUpdateButton && (
                 <button
                   className={getUpdateButtonClass()}
@@ -385,6 +423,13 @@ const UserProfile = ({
             </>
           )}
         </div>
+      )}
+
+      {showIdCardModal && (
+        <UserIdCardModal
+          user={user}
+          onClose={closeIdCardModal}
+        />
       )}
 
       {showBankChangeModal && (

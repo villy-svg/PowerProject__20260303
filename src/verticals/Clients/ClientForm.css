@@ -22,11 +22,6 @@
   flex-shrink: 0;
   padding-bottom: max(1rem, calc(0.75rem + env(safe-area-inset-bottom, 0px)));
 }
-@media screen and (max-width: 480px) {
-  .client-form {
-    padding: 0 16px;
-  }
-}
 .client-form-container {
   display: flex;
   flex-direction: column;
@@ -50,11 +45,11 @@
 .client-form .form-group input,
 .client-form .form-group select,
 .client-form .form-group textarea {
-  background: var(--halo-bg, rgba(45, 212, 191, 0.05));
-  border: 1px solid var(--border-color, color-mix(in srgb, var(--text-color), transparent 90%));
+  background: var(--halo-bg);
+  border: 1px solid var(--border-color);
   padding: 0.75rem 1rem;
   border-radius: 8px;
-  color: var(--text-color, var(--text-color));
+  color: var(--text-color);
   font-size: 0.9rem;
   outline: none;
   transition: all 0.2s ease;
@@ -94,64 +89,18 @@
   border: 1px solid var(--border-color);
   overflow: hidden;
 }
-/* Page Transitions */
-.form-page {
+/* Page Layout (Wizard tabs/steps & .form-page.fade-in are canonically styled in ManagementForms.css) */
+.client-form .form-page {
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
 }
-.form-page.fade-in {
-  animation: pageFadeIn 0.3s ease-out forwards;
-}
-
-/* Wizard Header */
-.wizard-tabs {
-  display: flex;
-  gap: 1.5rem;
-  margin-bottom: 2rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--text-color), transparent 90%);
-  padding-bottom: 1rem;
-  justify-content: flex-start;
-  flex-shrink: 0;
-}
-.step {
-  font-size: 0.85rem;
-  opacity: 0.5;
-  transition: all 0.3s ease;
-  position: relative;
-  padding-left: 1.5rem;
-  cursor: pointer;
-  user-select: none;
-  font-weight: 600;
-}
-.step:hover {
-  opacity: 0.8;
-  color: var(--brand-green);
-}
-.step::before {
-  content: '○';
-  position: absolute;
-  left: 0;
-  color: var(--brand-green);
-}
-.step.active {
-  opacity: 1;
-  font-weight: 800;
-  color: var(--brand-green);
-}
-.step.active::before {
-  content: '●';
-}
-.step.completed {
-  opacity: 0.9;
-  color: var(--brand-green);
-}
-.step.completed::before {
-  content: '✓';
-  font-weight: 900;
-}
 
 @media screen and (max-width: 480px) {
+  .client-form {
+    padding: 0 16px;
+  }
+
   .client-form .form-group label {
     font-size: 0.72rem;
   }

@@ -22,6 +22,7 @@ import { resolvePriorityLabel } from '../../registry/verticalRegistry';
 import {
   canReviewEmployeeRequests,
   isEmployeeApprovalTask,
+  isProfilePhotoApprovalTask,
   formatEmployeeApprovalSummary,
 } from '../../services/employees/employeeRequestService';
 import {
@@ -151,6 +152,7 @@ const TaskCard = ({
 
   const isQRSubmission = task.description?.includes('Public cleaning report submitted via QR code');
   const isEmpApproval = isEmployeeApprovalTask(task);
+  const isPhotoApproval = isProfilePhotoApprovalTask(task);
   const canReviewEmpApproval = isEmpApproval && canReviewEmployeeRequests(currentUser);
   const canReviewSub = ['editor', 'admin'].includes(permissions.level) && task.latestSubmission && task.latestSubmission.status === 'pending';
 
@@ -462,12 +464,20 @@ const TaskCard = ({
             title={
               canReviewAttendance
                 ? 'Review Attendance Closure'
-                : isEmpApproval
-                  ? 'Review Approval Request'
-                  : 'Review Submissions'
+                : isPhotoApproval
+                  ? 'Review Profile Picture'
+                  : isEmpApproval
+                    ? 'Review Approval Request'
+                    : 'Review Submissions'
             }
           >
-            {canReviewAttendance ? 'Review Attendance' : isEmpApproval ? 'Review Request' : 'Check Submissions'}
+            {canReviewAttendance
+              ? 'Review Attendance'
+              : isPhotoApproval
+                ? 'Review Profile Picture'
+                : isEmpApproval
+                  ? 'Review Request'
+                  : 'Check Submissions'}
           </button>
         </div>
       )}

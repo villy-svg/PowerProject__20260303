@@ -26,6 +26,7 @@ export const BoardFilterGroup = ({
 
 const BoardFilterPill = ({
   active = false,
+  disabled = false,
   onClick,
   title,
   variant = 'default',
@@ -40,6 +41,7 @@ const BoardFilterPill = ({
   return (
     <button
       type="button"
+      disabled={disabled}
       aria-pressed={isActive}
       className={`halo-button board-filter-pill toggle-depri-btn ${variantClass} ${isActive ? 'active' : ''} ${className}`.trim()}
       onClick={onClick}

@@ -228,6 +228,11 @@
   flex-shrink: 0;
 }
 
+.view-id-icon {
+  flex-shrink: 0;
+  color: var(--brand-green);
+}
+
 .dropdown-item.update-item {
   color: var(--status-warning);
 }
@@ -347,16 +352,16 @@
   font-size: 0.8rem;
 }
 
-/* Tooltips */
-.bank-hint-glow {
+/* Tooltips — combined selector avoids !important while beating .user-avatar border-color */
+.user-avatar.bank-hint-glow {
   animation: pulse-glow-brand 2s infinite;
-  border-color: var(--brand-green, var(--status-success)) !important;
+  border-color: var(--brand-green, var(--status-success));
 }
 
 @keyframes pulse-glow-brand {
   0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--status-success), transparent 30%); }
-  70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+  70% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--status-success), transparent 100%); }
+  100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--status-success), transparent 100%); }
 }
 
 .bank-details-hint-dialog {
@@ -437,7 +442,8 @@
 }
 
 
-/* Manual OTA Update states in UserProfile dropdown */
+/* Icon-prefixed dropdown items (View ID + Manual OTA Update states) */
+.dropdown-item.view-id-item,
 .dropdown-item.update-item,
 .dropdown-item.update-item--idle,
 .dropdown-item.update-item--checking,

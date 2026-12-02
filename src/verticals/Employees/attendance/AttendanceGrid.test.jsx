@@ -1,0 +1,127 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import AttendanceGrid from './AttendanceGrid';
+import { formatCopyHeaderDate } from './utils/unmarkedAttendanceCopyUtils';
+
+describe('AttendanceGrid Copy Unmarked Button (Desktop)', () => {
+  const employees = [
+    { id: 'emp-1', full_name: 'Rahul Sharma', emp_code: 'EMP042', hubs: { id: 'h1', name: 'Koramangala', hub_code: 'BLR-H1' } },
+    { id: 'emp-2', full_name: 'Priya Nair', emp_code: 'EMP089', hubs: { id: 'h2', name: 'Andheri', hub_code: 'MUM-H1' } },
+  ];
+
+  // Today = 2026-12-02 (IST):
+  //   2026-11-29 (3 days old) -> eligible
+  //   2026-11-30 (2 days old) -> eligible
+  //   2026-12-01 (yesterday)  -> NOT eligible
+  //   2026-12-02 (today)      -> NOT eligible
+  const dateRange = ['2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02'];
+
+  const getCellData = (empId, date) => ({
+    employee_id: empId,
+    shift_date: date,
+    attendance_status: date === '2026-11-29' ? 'present' : 'null',
+    has_pending_edit: false,
+  });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-02T10:00:00+05:30'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('hides Copy buttons when canCopyUnmarked is false (Contributor / Viewer)', () => {
+    const html = renderToStaticMarkup(
+      <AttendanceGrid
+        employees={employees}
+        dateRange={dateRange}
+        getCellData={getCellData}
+        hubMap={new Map()}
+        isLoading={false}
+        onCellClick={vi.fn()}
+        canCopyUnmarked={false}
+        unmarkedCountsByDate={{ '2026-11-29': 0, '2026-11-30': 2 }}
+        onCopyUnmarked={vi.fn()}
+      />
+    );
+
+    expect(html).not.toContain('attendance-grid__copy-btn');
+  });
+
+  it('shows Copy buttons ONLY on 2+ days old dates for Editor+ users', () => {
+    const html = renderToStaticMarkup(
+      <AttendanceGrid
+        employees={employees}
+        dateRange={dateRange}
+        getCellData={getCellData}
+        hubMap={new Map()}
+        isLoading={false}
+        onCellClick={vi.fn()}
+        canCopyUnmarked={true}
+        unmarkedCountsByDate={{ '2026-11-29': 0, '2026-11-30': 2 }}
+        onCopyUnmarked={vi.fn()}
+      />
+    );
+
+    const copyBtnMatches = html.match(/attendance-grid__copy-btn/g) || [];
+    expect(copyBtnMatches).toHaveLength(2);
+
+    const nov29Label = formatCopyHeaderDate('2026-11-29');
+    const nov30Label = formatCopyHeaderDate('2026-11-30');
+    const dec01Label = formatCopyHeaderDate('2026-12-01');
+    const dec02Label = formatCopyHeaderDate('2026-12-02');
+
+    // 2026-11-29 has 0 unmarked -> disabled
+    expect(html).toContain(`No unmarked attendances for ${nov29Label}`);
+    expect(html).toContain('disabled=""');
+
+    // 2026-11-30 has 2 unmarked -> enabled
+    expect(html).toContain(`Copy 2 unmarked attendances for ${nov30Label}`);
+
+    // Yesterday & Today must NOT have copy buttons
+    expect(html).not.toContain(dec01Label);
+    expect(html).not.toContain(dec02Label);
+  });
+
+  it('shows copied feedback state when copiedDate matches a column', () => {
+    const html = renderToStaticMarkup(
+      <AttendanceGrid
+        employees={employees}
+        dateRange={dateRange}
+        getCellData={getCellData}
+        hubMap={new Map()}
+        isLoading={false}
+        onCellClick={vi.fn()}
+        canCopyUnmarked={true}
+        unmarkedCountsByDate={{ '2026-11-29': 0, '2026-11-30': 2 }}
+        copiedDate="2026-11-30"
+        onCopyUnmarked={vi.fn()}
+      />
+    );
+
+    expect(html).toContain('attendance-grid__copy-btn--copied');
+    expect(html).toContain('Copied 2 unmarked attendances');
+  });
+
+  it('hides Copy buttons while loading', () => {
+    const html = renderToStaticMarkup(
+      <AttendanceGrid
+        employees={employees}
+        dateRange={dateRange}
+        getCellData={getCellData}
+        hubMap={new Map()}
+        isLoading={true}
+        onCellClick={vi.fn()}
+        canCopyUnmarked={true}
+        unmarkedCountsByDate={{ '2026-11-30': 2 }}
+        onCopyUnmarked={vi.fn()}
+      />
+    );
+
+    expect(html).not.toContain('attendance-grid__copy-btn');
+  });
+});

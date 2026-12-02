@@ -5,6 +5,7 @@ import {
   canReviewEmployeeRequests,
   approveBankUpdateRequest,
   approveStatusChangeRequest,
+  approvePhotoUpdateRequest,
   rejectEmployeeRequest,
 } from '../../services/employees/employeeRequestService';
 import { getStatusTransitionEffects } from '../../services/employees/employeeStatusService';
@@ -184,16 +185,18 @@ const SubmissionHistory = ({ taskId, task, permissions = {}, currentUser = {}, o
     [filteredTimeline]
   );
 
-  // Parse structured employee approval requests (Bank Update / Deactivation / Status Change)
-  const { bankUpdatePayload, statusChangePayload } = useMemo(() => {
+  // Parse structured employee approval requests (Bank Update / Deactivation / Status Change / Profile Photo)
+  const { bankUpdatePayload, statusChangePayload, photoUpdatePayload } = useMemo(() => {
     let bank = null;
     let statusChange = null;
+    let photoUpdate = null;
     const desc = task?.description;
     if (
       desc &&
       (desc.includes('"BANK_UPDATE"') ||
         desc.includes('"EMPLOYEE_DEACTIVATION"') ||
-        desc.includes('"EMPLOYEE_STATUS_CHANGE"'))
+        desc.includes('"EMPLOYEE_STATUS_CHANGE"') ||
+        desc.includes('"PROFILE_PHOTO_UPDATE"'))
     ) {
       try {
         const parsed = JSON.parse(desc);
@@ -207,12 +210,18 @@ const SubmissionHistory = ({ taskId, task, permissions = {}, currentUser = {}, o
             fromStatus: parsed.fromStatus || 'Active',
             targetStatus: 'Inactive',
           };
+        } else if (parsed.type === REQUEST_TYPES.PROFILE_PHOTO_UPDATE) {
+          photoUpdate = parsed;
         }
       } catch {
         // Not valid JSON
       }
     }
-    return { bankUpdatePayload: bank, statusChangePayload: statusChange };
+    return {
+      bankUpdatePayload: bank,
+      statusChangePayload: statusChange,
+      photoUpdatePayload: photoUpdate,
+    };
   }, [task?.description]);
 
   // Master Admin, Master Editor, or Employees-vertical Editor/Admin can approve/reject employee requests.
@@ -222,7 +231,7 @@ const SubmissionHistory = ({ taskId, task, permissions = {}, currentUser = {}, o
     currentUser?.roleId === 'master_admin' ||
     (
       taskCreatorId !== currentUser?.id &&
-      (bankUpdatePayload?.requestedBy || statusChangePayload?.requestedBy) !== currentUser?.id
+      (bankUpdatePayload?.requestedBy || statusChangePayload?.requestedBy || photoUpdatePayload?.requestedBy) !== currentUser?.id
     )
   );
 
@@ -317,11 +326,34 @@ const SubmissionHistory = ({ taskId, task, permissions = {}, currentUser = {}, o
     }
   };
 
+  const handlePhotoUpdateApproval = async (status) => {
+    if (!photoUpdatePayload || inFlightRef.current) return;
+    inFlightRef.current = true;
+    setUpdating('photo_update');
+    try {
+      if (status === 'approved') {
+        await approvePhotoUpdateRequest(task.id);
+      } else {
+        await rejectEmployeeRequest(task.id);
+      }
+
+      await refreshActiveAuthProfile();
+      alert(`Profile Picture Update ${status === 'approved' ? 'Approved & Applied' : 'Rejected'}.`);
+      if (onStatusUpdate) await onStatusUpdate();
+      if (isMountedRef.current) await fetchTimeline({ silent: true });
+    } catch (err) {
+      alert(`Action failed: ${err.message}`);
+    } finally {
+      inFlightRef.current = false;
+      if (isMountedRef.current) setUpdating(null);
+    }
+  };
+
   const isAttendanceTask = isAttendanceClosureTask(task);
   const isTaskResolved = task?.stageId === 'COMPLETED' || task?.stageId === 'DEPRIORITIZED';
   const showFilterBar = unifiedTimeline.length > 0 && !historyDegraded;
 
-  if (!loading && unifiedTimeline.length === 0 && !bankUpdatePayload && !statusChangePayload && !isAttendanceTask) {
+  if (!loading && unifiedTimeline.length === 0 && !bankUpdatePayload && !statusChangePayload && !photoUpdatePayload && !isAttendanceTask) {
     return (
       <div className="submission-history">
         <div className="submission-history-header">
@@ -436,6 +468,78 @@ const SubmissionHistory = ({ taskId, task, permissions = {}, currentUser = {}, o
                 disabled={updating === 'bank_update'}
               >
                 {updating === 'bank_update' ? 'Processing...' : <><IconX size={14} className="u-mr-4" /> Reject</>}
+              </button>
+            </div>
+          )}
+          {isTaskResolved && (
+            <div className="status-message u-mt-8">
+              This request has been {task.stageId === 'COMPLETED' ? 'Approved' : 'Rejected'}.
+            </div>
+          )}
+        </div>
+      )}
+
+      {photoUpdatePayload && (
+        <div className="bank-update-review-card employee-request-review-card">
+          <h4 className="employee-request-review-title">
+            Review Profile Picture
+          </h4>
+          <p className="employee-request-review-subtitle">
+            <strong>{photoUpdatePayload.requestedByName || photoUpdatePayload.employeeName || 'User'}</strong> requested a profile picture update for{' '}
+            <strong>{photoUpdatePayload.employeeName}</strong>.
+          </p>
+
+          <div className="employee-request-details-grid">
+            <div className="employee-request-details-box">
+              <div className="employee-request-details-header">Previous Picture</div>
+              <div className="employee-photo-compare-frame">
+                {photoUpdatePayload.oldAvatarUrl ? (
+                  <img
+                    src={photoUpdatePayload.oldAvatarUrl}
+                    alt={`${photoUpdatePayload.employeeName} previous`}
+                    className="employee-photo-compare-img"
+                  />
+                ) : (
+                  <span className="employee-photo-compare-empty">No previous picture</span>
+                )}
+              </div>
+            </div>
+
+            <div className="employee-request-details-box employee-request-details-box--requested">
+              <div className="employee-request-details-header employee-request-details-header--requested">
+                New Picture
+              </div>
+              <div className="employee-photo-compare-frame">
+                {photoUpdatePayload.newAvatarUrl ? (
+                  <img
+                    src={photoUpdatePayload.newAvatarUrl}
+                    alt={`${photoUpdatePayload.employeeName} requested`}
+                    className="employee-photo-compare-img"
+                  />
+                ) : (
+                  <span className="employee-photo-compare-empty">Unavailable</span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {canReviewEmployeeReq && !isTaskResolved && (
+            <div className="employee-request-actions">
+              <button
+                type="button"
+                className="halo-button"
+                onClick={() => handlePhotoUpdateApproval('approved')}
+                disabled={updating === 'photo_update'}
+              >
+                {updating === 'photo_update' ? 'Processing...' : <><IconCheck size={14} className="u-mr-4" /> Approve</>}
+              </button>
+              <button
+                type="button"
+                className="halo-button danger"
+                onClick={() => handlePhotoUpdateApproval('rejected')}
+                disabled={updating === 'photo_update'}
+              >
+                {updating === 'photo_update' ? 'Processing...' : <><IconX size={14} className="u-mr-4" /> Reject</>}
               </button>
             </div>
           )}

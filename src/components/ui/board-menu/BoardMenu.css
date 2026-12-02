@@ -137,6 +137,13 @@
   }
 }
 
+.board-filter-pill:disabled,
+.halo-button.toggle-depri-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
 .board-filter-pill:focus-visible,
 .halo-button.toggle-depri-btn:focus-visible {
   outline: 2px solid var(--brand-mint);
@@ -246,10 +253,47 @@
 }
 
 .data-ops-trigger[aria-expanded="true"],
-.data-ops-trigger.is-open {
+.data-ops-trigger.is-open,
+.data-ops-trigger.has-active {
   background: color-mix(in srgb, var(--brand-mint), transparent 88%);
   border-color: transparent;
   color: var(--brand-mint);
+}
+
+.data-ops-trigger__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.8;
+}
+
+.data-ops-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--brand-mint), transparent 80%);
+  color: var(--brand-mint);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* Left-aligned dropdown variant on desktop (used for Filters dropdown on expandedLeft) */
+@media screen and (min-width: 1025px) {
+  .data-operations-wrapper--align-left,
+  .data-operations-wrapper--align-left .actions-dropdown-container {
+    align-items: flex-start;
+  }
+
+  .data-operations-wrapper--align-left .actions-dropdown-container .actions-dropdown-menu {
+    left: 0;
+    right: auto;
+  }
 }
 
 .data-ops-trigger:focus-visible {
@@ -286,6 +330,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  border: 1px solid var(--border-color);
   z-index: 1000;
 }
 
@@ -336,6 +381,71 @@
   border: none;
   box-shadow: none;
   transform: none;
+}
+
+/* Filter toggle & clear rows inside a Filters dropdown (shared flat-row base) */
+.actions-dropdown-menu .dropdown-filter-item,
+.actions-dropdown-menu .dropdown-filter-clear {
+  width: 100%;
+  background: none;
+  border: none;
+  border-radius: 0;
+  font-family: var(--font-main);
+  text-transform: uppercase;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.actions-dropdown-menu .dropdown-filter-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 16px;
+  color: var(--text-color);
+  font-size: var(--menu-control-font-size, 0.75rem);
+  font-weight: 600;
+  letter-spacing: var(--menu-control-letter-spacing, 0.5px);
+  white-space: nowrap;
+  opacity: 0.8;
+}
+
+.actions-dropdown-menu .dropdown-filter-item:hover {
+  background: var(--halo-bg);
+  color: var(--brand-mint);
+  opacity: 1;
+}
+
+.actions-dropdown-menu .dropdown-filter-item.is-active {
+  background: color-mix(in srgb, var(--brand-mint), transparent 90%);
+  color: var(--brand-mint);
+  font-weight: 700;
+  opacity: 1;
+}
+
+.dropdown-filter-item__check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  color: var(--brand-mint);
+  flex-shrink: 0;
+}
+
+.actions-dropdown-menu .dropdown-filter-clear {
+  padding: 10px 16px;
+  border-top: 1px solid var(--border-color);
+  color: color-mix(in srgb, var(--status-danger), transparent 20%);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.actions-dropdown-menu .dropdown-filter-clear:hover {
+  background: color-mix(in srgb, var(--status-danger), transparent 92%);
+  color: var(--status-danger);
 }
 
 /* Special semantic danger styling for Clear Board inside dropdown */

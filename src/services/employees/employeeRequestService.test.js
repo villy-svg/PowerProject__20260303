@@ -3,10 +3,13 @@ import {
   REQUEST_TYPES,
   canReviewEmployeeRequests,
   isEmployeeApprovalTask,
+  isProfilePhotoApprovalTask,
   parseEmployeeApprovalPayload,
   formatEmployeeApprovalSummary,
   createStatusChangeRequest,
   approveStatusChangeRequest,
+  createPhotoUpdateRequest,
+  approvePhotoUpdateRequest,
 } from './employeeRequestService';
 
 const mockRpc = vi.fn();
@@ -80,5 +83,36 @@ describe('employeeRequestService — extensible status change workflow', () => {
     expect(canReviewEmployeeRequests({ roleId: 'vertical_editor', verticalPermissions: { EMPLOYEES: { level: 'editor' } } })).toBe(true);
     expect(canReviewEmployeeRequests({ roleId: 'vertical_contributor', verticalPermissions: { EMPLOYEES: { level: 'contributor' } } })).toBe(false);
     expect(canReviewEmployeeRequests(null)).toBe(false);
+  });
+
+  it('handles PROFILE_PHOTO_UPDATE detection, summary, and Maker-Checker RPCs', async () => {
+    const photoTask = {
+      description: JSON.stringify({
+        type: REQUEST_TYPES.PROFILE_PHOTO_UPDATE,
+        employeeId: 'emp-7',
+        employeeName: 'Meera Nair',
+        oldAvatarUrl: '',
+        newAvatarUrl: 'https://example.com/new.jpg',
+        requestedByName: 'Meera Nair',
+      }),
+    };
+
+    expect(isEmployeeApprovalTask(photoTask)).toBe(true);
+    expect(isProfilePhotoApprovalTask(photoTask)).toBe(true);
+    expect(parseEmployeeApprovalPayload(photoTask)?.newAvatarUrl).toBe('https://example.com/new.jpg');
+    expect(formatEmployeeApprovalSummary(photoTask)).toContain('Review Profile Picture');
+
+    mockRpc.mockResolvedValueOnce({ data: { status: 'created', task_id: 't-photo' }, error: null });
+    const created = await createPhotoUpdateRequest('emp-7', 'https://example.com/new.jpg');
+    expect(mockRpc).toHaveBeenCalledWith('create_employee_photo_update_request', {
+      p_employee_id: 'emp-7',
+      p_new_avatar_url: 'https://example.com/new.jpg',
+    });
+    expect(created).toEqual({ status: 'created', task_id: 't-photo' });
+
+    mockRpc.mockResolvedValueOnce({ data: { ok: true }, error: null });
+    const approved = await approvePhotoUpdateRequest('t-photo');
+    expect(mockRpc).toHaveBeenCalledWith('approve_employee_photo_update', { p_task_id: 't-photo' });
+    expect(approved.ok).toBe(true);
   });
 });

@@ -19,8 +19,9 @@
  *   development-best-practices §4 (Strict modularity)
  */
 
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import { useAttendanceBoard } from '../../hooks/useAttendanceBoard';
+import { hasAttendanceBoardEditorAccess } from '../../services/employees/unmarkedAttendanceTaskService';
 import AttendanceGrid from './attendance/AttendanceGrid';
 import AttendanceMobileList from './attendance/AttendanceMobileList';
 import AttendanceApprovalDrawer from './attendance/AttendanceApprovalDrawer';
@@ -33,6 +34,12 @@ import {
   shiftDateString,
   getPresetDateRange,
 } from './attendance/utils/attendanceDateUtils';
+import {
+  isDateEligibleForUnmarkedCopy,
+  getUnmarkedEmployeesForDate,
+  formatUnmarkedAttendanceClipboardText,
+  copyTextToClipboard,
+} from './attendance/utils/unmarkedAttendanceCopyUtils';
 import './EmployeeAttendanceBoard.css';
 import './attendance/AttendanceMobileList.css';
 import { useLayoutShell } from '../../app/shells/useLayoutShell';
@@ -59,6 +66,9 @@ const EmployeeAttendanceBoard = ({
 
   const canApprove = permissions?.canUpdate || permissions?.canUpdateEmployeeAttendanceBoard;
   const canSuggestEdit = permissions?.canCreate || permissions?.canCreateEmployeeAttendanceBoard;
+  // Strict Editor+ on BOTH Employees vertical & Attendance Board feature (intersection)
+  const canCopyUnmarked = useMemo(() => hasAttendanceBoardEditorAccess(user), [user]);
+  const todayStr = useMemo(() => toISTDateString(new Date()), []);
 
   // --- UI View Mode State ---
   // 'attendance' | 'pending-requests'
@@ -170,6 +180,57 @@ const EmployeeAttendanceBoard = ({
     setSearchedEmployee(null);
     setPage(updater);
   }, [setPage]);
+
+  // --- Desktop Copy Unmarked Attendances (2+ days old, Editor+ on feature & vertical) ---
+  const [copiedDate, setCopiedDate] = useState(null);
+  const copyTimeoutRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimeoutRef.current) {
+        clearTimeout(copyTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const copySourceEmployees = useMemo(() => {
+    if (searchedEmployee) return [searchedEmployee];
+    return desktopOrderedPool;
+  }, [searchedEmployee, desktopOrderedPool]);
+
+  const unmarkedCountsByDate = useMemo(() => {
+    if (shellType === 'mobile' || !canCopyUnmarked || !Array.isArray(dateRange)) {
+      return {};
+    }
+    const counts = {};
+    dateRange.forEach((date) => {
+      if (isDateEligibleForUnmarkedCopy(date, todayStr)) {
+        counts[date] = getUnmarkedEmployeesForDate(copySourceEmployees, date, getCellData).length;
+      }
+    });
+    return counts;
+  }, [shellType, canCopyUnmarked, dateRange, todayStr, copySourceEmployees, getCellData]);
+
+  const handleCopyUnmarked = useCallback(async (dateStr) => {
+    if (!canCopyUnmarked || !dateStr || !isDateEligibleForUnmarkedCopy(dateStr, todayStr)) {
+      return;
+    }
+    try {
+      const unmarked = getUnmarkedEmployeesForDate(copySourceEmployees, dateStr, getCellData);
+      if (unmarked.length === 0) return;
+      const text = formatUnmarkedAttendanceClipboardText(dateStr, unmarked);
+      const copied = await copyTextToClipboard(text);
+      if (copied) {
+        setCopiedDate(dateStr);
+        if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
+        copyTimeoutRef.current = setTimeout(() => {
+          setCopiedDate(null);
+        }, 2000);
+      }
+    } catch (err) {
+      console.error('[EmployeeAttendanceBoard] handleCopyUnmarked error:', err);
+    }
+  }, [canCopyUnmarked, todayStr, copySourceEmployees, getCellData]);
 
   // --- Modals & Cell Selection ---
   const [selectedCell, setSelectedCell] = useState(null);
@@ -371,6 +432,10 @@ const EmployeeAttendanceBoard = ({
           isLoading={isBoardLoading}
           onCellClick={handleCellClick}
           groupByHub={groupByHub && !searchedEmployee}
+          canCopyUnmarked={canCopyUnmarked}
+          unmarkedCountsByDate={unmarkedCountsByDate}
+          copiedDate={copiedDate}
+          onCopyUnmarked={handleCopyUnmarked}
         />
       )}
 

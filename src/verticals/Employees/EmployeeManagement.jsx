@@ -1,5 +1,5 @@
 // @prod-critical
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import './Employees.css';
 import EmployeeCSVDownload from './EmployeeCSVDownload';
 import EmployeeCSVImport from './EmployeeCSVImport';
@@ -15,7 +15,7 @@ import { useEmployees } from '../../hooks/useEmployees';
 import { useManagementUI } from '../../hooks/useManagementUI';
 import { matchesCriteria } from '../../utils/matchingAlgorithms';
 import ConflictModal from '../../components/modals/ConflictModal';
-import { IconEdit, IconTrash, IconX, IconChevronDown } from '../../components/ui/Icons';
+import { IconEdit, IconTrash, IconX, IconCopy, IconCheck, IconFilter } from '../../components/ui/Icons';
 import { hasHighRemarks } from './remarkRules';
 import RBACManageButton from '../../components/ui/RBACManageButton';
 import { taskService } from '../../services/tasks/taskService';
@@ -25,8 +25,9 @@ import {
   createBankUpdateRequest,
   createStatusChangeRequest,
 } from '../../services/employees/employeeRequestService';
+import { uploadEmployeeProfilePhoto } from '../../services/employees/profilePhotoService';
 import { statusIsDefaultVisible } from '../../services/employees/employeeStatusService';
-import { matchesMissingDocFilters } from '../../utils/employeeUtils';
+import { matchesMissingDocFilters, formatEmployeeNamesForCopy } from '../../utils/employeeUtils';
 import { useTaskBoard } from '../../app/contexts/TaskBoardContext';
 
 // Bulk update is temporarily disabled. Flip to true to restore the bulk action bar.
@@ -62,17 +63,37 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
   const [statusModalEmployee, setStatusModalEmployee] = useState(null);
   const [isStatusSubmitting, setIsStatusSubmitting] = useState(false);
   const [isActionsDropdownOpen, setIsActionsDropdownOpen] = useState(false);
+  const [isFiltersDropdownOpen, setIsFiltersDropdownOpen] = useState(false);
+  const [copiedNamesCount, setCopiedNamesCount] = useState(null);
+  const copyResetTimerRef = useRef(null);
   const [groupBy, setGroupBy] = useState('role');
   // Compliance quick-filters for missing records (AND semantics when multiple active)
   const [missingDocFilters, setMissingDocFilters] = useState({
     decNa: false,
     bankNa: false,
     panNa: false,
+    proNa: false,
   });
+
+  useEffect(() => () => {
+    if (copyResetTimerRef.current) clearTimeout(copyResetTimerRef.current);
+  }, []);
 
   const toggleMissingDocFilter = (key) => {
     setMissingDocFilters(prev => ({ ...prev, [key]: !prev[key] }));
   };
+
+  const handleClearQuickFilters = () => {
+    ui.setShowInactive(false);
+    setMissingDocFilters({ decNa: false, bankNa: false, panNa: false, proNa: false });
+  };
+
+  const activeQuickFilterCount =
+    (ui.showInactive ? 1 : 0) +
+    (missingDocFilters.decNa ? 1 : 0) +
+    (missingDocFilters.bankNa ? 1 : 0) +
+    (missingDocFilters.panNa ? 1 : 0) +
+    (missingDocFilters.proNa ? 1 : 0);
 
   // Bulk Context
   const [isBulkUpdateModalOpen, setIsBulkUpdateModalOpen] = useState(false);
@@ -229,7 +250,13 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
           }
         }
       } else {
-        await addEmployee(formData);
+        // Upload initial profile picture if one was chosen during new employee onboarding
+        let payloadToCreate = formData;
+        if (formData.pendingAvatarFile) {
+          const { url } = await uploadEmployeeProfilePhoto(null, formData.pendingAvatarFile);
+          payloadToCreate = { ...formData, avatarUrl: url };
+        }
+        await addEmployee(payloadToCreate);
       }
       ui.closeModal();
     } catch (err) {
@@ -361,6 +388,35 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
     emp => !statusIsDefaultVisible(emp.status, statusMap)
   );
 
+  const visibleNamesPayload = formatEmployeeNamesForCopy(filteredEmployees, {
+    viewMode: actualViewMode,
+    statusMap,
+  });
+
+  const handleCopyVisibleNames = async () => {
+    if (visibleNamesPayload.count === 0) return;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(visibleNamesPayload.text);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = visibleNamesPayload.text;
+        textarea.setAttribute('readonly', '');
+        textarea.className = 'u-sr-only';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+      }
+      setCopiedNamesCount(visibleNamesPayload.count);
+      if (copyResetTimerRef.current) clearTimeout(copyResetTimerRef.current);
+      copyResetTimerRef.current = setTimeout(() => setCopiedNamesCount(null), 2000);
+    } catch (err) {
+      console.error('EmployeeManagement: Copy names failed:', err);
+      alert('Could not copy names to clipboard.');
+    }
+  };
+
   return (
     <div className="management-view-container">
       <MasterPageHeader
@@ -387,6 +443,115 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
         onSearchSelect={handleOpenView}
         onSearchEdit={handleOpenEdit}
         onSearchGoTo={handleOpenGoTo}
+        leftActions={
+          <>
+            <DataOperationsDropdown
+              label="Filters"
+              align="left"
+              icon={<IconFilter size={13} />}
+              activeCount={activeQuickFilterCount}
+              isOpen={isFiltersDropdownOpen}
+              onToggle={setIsFiltersDropdownOpen}
+            >
+              <button
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={ui.showInactive}
+                className={`dropdown-filter-item ${ui.showInactive ? 'is-active' : ''}`}
+                onClick={() => ui.setShowInactive(!ui.showInactive)}
+                title={ui.showInactive ? 'Hide Inactive Employees' : 'Show Inactive Employees'}
+              >
+                <span>Inactive</span>
+                <span className="dropdown-filter-item__check" aria-hidden="true">
+                  {ui.showInactive && <IconCheck size={14} />}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={missingDocFilters.decNa}
+                className={`dropdown-filter-item ${missingDocFilters.decNa ? 'is-active' : ''}`}
+                onClick={() => toggleMissingDocFilter('decNa')}
+                title="Filter employees missing Signed Declaration Form"
+              >
+                <span>DEC NA</span>
+                <span className="dropdown-filter-item__check" aria-hidden="true">
+                  {missingDocFilters.decNa && <IconCheck size={14} />}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={missingDocFilters.bankNa}
+                className={`dropdown-filter-item ${missingDocFilters.bankNa ? 'is-active' : ''}`}
+                onClick={() => toggleMissingDocFilter('bankNa')}
+                title="Filter employees missing Bank Details (Account Number, IFSC, or Account Name)"
+              >
+                <span>BANK NA</span>
+                <span className="dropdown-filter-item__check" aria-hidden="true">
+                  {missingDocFilters.bankNa && <IconCheck size={14} />}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={missingDocFilters.panNa}
+                className={`dropdown-filter-item ${missingDocFilters.panNa ? 'is-active' : ''}`}
+                onClick={() => toggleMissingDocFilter('panNa')}
+                title="Filter employees missing PAN Number"
+              >
+                <span>PAN NA</span>
+                <span className="dropdown-filter-item__check" aria-hidden="true">
+                  {missingDocFilters.panNa && <IconCheck size={14} />}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={missingDocFilters.proNa}
+                className={`dropdown-filter-item ${missingDocFilters.proNa ? 'is-active' : ''}`}
+                onClick={() => toggleMissingDocFilter('proNa')}
+                title="Filter employees missing Profile Picture"
+              >
+                <span>PRO NA</span>
+                <span className="dropdown-filter-item__check" aria-hidden="true">
+                  {missingDocFilters.proNa && <IconCheck size={14} />}
+                </span>
+              </button>
+
+              {activeQuickFilterCount > 0 && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="dropdown-filter-clear"
+                  onClick={handleClearQuickFilters}
+                >
+                  Clear Filters
+                </button>
+              )}
+            </DataOperationsDropdown>
+
+            <BoardFilterPill
+              active={copiedNamesCount !== null}
+              disabled={visibleNamesPayload.count === 0}
+              onClick={handleCopyVisibleNames}
+              title={
+                visibleNamesPayload.count === 0
+                  ? 'No visible members to copy'
+                  : `Copy ${visibleNamesPayload.count} shown member ${visibleNamesPayload.count === 1 ? 'name' : 'names'} to clipboard`
+              }
+              icon={copiedNamesCount !== null ? <IconCheck size={14} /> : <IconCopy size={14} />}
+            >
+              {copiedNamesCount !== null
+                ? `COPIED (${copiedNamesCount})`
+                : `COPY NAMES (${visibleNamesPayload.count})`}
+            </BoardFilterPill>
+          </>
+        }
         rightActions={
           <>
             {permissions.canCreateEmployees && (
@@ -420,40 +585,6 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
                 onChange={ui.setViewMode}
               />
             )}
-
-            <BoardFilterPill
-              active={ui.showInactive}
-              className={`secondary toggle-inactive-btn ${ui.showInactive ? '' : 'hidden'}`}
-              onClick={() => ui.setShowInactive(!ui.showInactive)}
-              title={ui.showInactive ? "Hide Inactive" : "Show Inactive"}
-              icon={<IconChevronDown size={14} className="u-opacity-80" />}
-            >
-              INACTIVE
-            </BoardFilterPill>
-
-            <BoardFilterPill
-              active={missingDocFilters.decNa}
-              onClick={() => toggleMissingDocFilter('decNa')}
-              title="Filter employees missing Signed Declaration Form"
-            >
-              DEC NA
-            </BoardFilterPill>
-
-            <BoardFilterPill
-              active={missingDocFilters.bankNa}
-              onClick={() => toggleMissingDocFilter('bankNa')}
-              title="Filter employees missing Bank Details (Account Number, IFSC, or Account Name)"
-            >
-              BANK NA
-            </BoardFilterPill>
-
-            <BoardFilterPill
-              active={missingDocFilters.panNa}
-              onClick={() => toggleMissingDocFilter('panNa')}
-              title="Filter employees missing PAN Number"
-            >
-              PAN NA
-            </BoardFilterPill>
           </>
         }
         expandedRight={
@@ -740,6 +871,7 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
           allowDocumentUpload={!!(canCreateEmployeesEffective || canUpdateEmployeesEffective)}
           // Refresh the list silently so the DEC NA badge reflects uploads/deletes immediately
           onDocumentsChange={() => fetchEmployees(false)}
+          onPhotoRequestSubmitted={() => { if (fetchTasks) fetchTasks(false); }}
           disableBankDetails={!permissions?.canUpdate && !!ui.editingItem}
           user={user}
           initialData={ui.editingItem ? {
@@ -760,7 +892,8 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
             emp_code: ui.editingItem.emp_code,
             badge_id: ui.editingItem.badge_id,
             manager_id: ui.editingItem.manager_id,
-            attendance_exempt: Boolean(ui.editingItem.attendance_exempt)
+            attendance_exempt: Boolean(ui.editingItem.attendance_exempt),
+            avatar_url: ui.editingItem.avatar_url || ''
           } : {}}
           loading={ui.isSaving}
         />

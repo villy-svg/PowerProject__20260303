@@ -16,6 +16,9 @@ const DataOperationsDropdown = ({
   label = 'Data Operations',
   isOpen: controlledIsOpen,
   onToggle: controlledOnToggle,
+  align = 'right',
+  activeCount = 0,
+  icon = null,
   className = '',
   children,
 }) => {
@@ -64,18 +67,26 @@ const DataOperationsDropdown = ({
     };
   }, [isOpen, setOpenState]);
 
+  const alignClass = align === 'left' ? 'data-operations-wrapper--align-left' : '';
+
   return (
-    <div className={`data-operations-wrapper ${className}`.trim()} ref={containerRef}>
+    <div className={`data-operations-wrapper ${alignClass} ${className}`.trim()} ref={containerRef}>
       <div className="actions-dropdown-container">
         <button
           ref={triggerRef}
           type="button"
-          className={`data-ops-trigger filters-row-toggle ${isOpen ? 'is-open' : ''}`.trim()}
+          className={`data-ops-trigger filters-row-toggle ${isOpen ? 'is-open' : ''} ${activeCount > 0 ? 'has-active' : ''}`.trim()}
           aria-haspopup="menu"
           aria-expanded={isOpen}
           onClick={() => setOpenState(!isOpen)}
         >
+          {icon && <span className="data-ops-trigger__icon" aria-hidden="true">{icon}</span>}
           <span className="data-ops-trigger__label u-uppercase">{label}</span>
+          {activeCount > 0 && (
+            <span className="data-ops-badge" aria-label={`${activeCount} active`}>
+              {activeCount}
+            </span>
+          )}
           <span
             className={`data-ops-chevron dropdown-chevron-icon ${isOpen ? 'is-open' : ''}`.trim()}
             aria-hidden="true"

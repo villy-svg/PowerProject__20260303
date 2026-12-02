@@ -14,17 +14,17 @@ import './Employees.css';
  * - Defaults to showing current user's upstream path.
  */
 const EmployeeTree = ({ 
-  employees, 
+  employees = [], 
   user, 
   onEdit,
   onDelete,
-  permissions,
-  selectedIds,
+  permissions = {},
+  selectedIds = [],
   onSelect
 }) => {
   const [expandedIds, setExpandedIds] = useState(new Set());
   const [showOthersIds, setShowOthersIds] = useState(new Set());
-  const hasInitializedRef = React.useRef(false);
+  const hasInitializedRef = useRef(false);
 
   const activeEmployees = useMemo(
     () => employees.filter(e => statusIsDefaultVisible(e.status)),
@@ -35,6 +35,21 @@ const EmployeeTree = ({
   const treeData = useMemo(() => {
     return hierarchyUtils.buildTree(activeEmployees, 'id', 'manager_id');
   }, [activeEmployees]);
+
+  // All nodes that have at least one child (used for Expand All / Collapse All)
+  const expandableIds = useMemo(() => {
+    const ids = [];
+    const walk = (nodes) => {
+      for (const n of nodes) {
+        if (n.children && n.children.length > 0) {
+          ids.push(n.id);
+          walk(n.children);
+        }
+      }
+    };
+    walk(treeData);
+    return ids;
+  }, [treeData]);
 
   // Identify the "Management Line" (Path from Roots to Current User)
   const pathIds = useMemo(() => {
@@ -73,25 +88,36 @@ const EmployeeTree = ({
     });
   };
 
+  const handleExpandAll = () => {
+    setExpandedIds(new Set(expandableIds));
+    setShowOthersIds(new Set(expandableIds));
+  };
+
+  const handleCollapseAll = () => {
+    setExpandedIds(new Set());
+    setShowOthersIds(new Set());
+  };
+
   const renderNode = (node) => {
-    const hasChildren = node.children && node.children.length > 0;
+    const children = node.children || [];
+    const hasChildren = children.length > 0;
     const isExpanded = expandedIds.has(node.id);
     const isOnPath = pathIds.has(node.id);
     const isShowingOthers = showOthersIds.has(node.id);
 
-    // Focused View Logic: On the management line, only show the next child on the path by default
-    let visibleChildren = node.children || [];
-    let hiddenCount = 0;
+    // Focused View Logic: On the management line, separate the direct path child from sibling reportees
+    let primaryChildren = children;
+    let otherChildren = [];
 
-    if (isOnPath && !isShowingOthers) {
-      const pathChild = (node.children || []).find(c => pathIds.has(c.id));
+    if (isOnPath) {
+      const pathChild = children.find(c => pathIds.has(c.id));
       if (pathChild) {
-        visibleChildren = [pathChild];
-        hiddenCount = (node.children || []).length - 1;
+        primaryChildren = [pathChild];
+        otherChildren = children.filter(c => c.id !== pathChild.id);
       } else {
-        // This node is the User (terminal point of path); hide all reportees by default
-        visibleChildren = [];
-        hiddenCount = (node.children || []).length;
+        // Terminal point of current user's path: treat all reportees as collapsible siblings
+        primaryChildren = [];
+        otherChildren = children;
       }
     }
 
@@ -114,31 +140,31 @@ const EmployeeTree = ({
         
         {hasChildren && isExpanded && (
           <div className="tree-children">
-            {/* Render direct line or current visible children */}
-            {visibleChildren.map(child => renderNode(child))}
+            {/* Render direct management line child (or all children if not on focused path) */}
+            {primaryChildren.map(child => renderNode(child))}
             
-            {/* Show "Show Others" button if siblings are hidden */}
-            {hiddenCount > 0 && !isShowingOthers && (
+            {/* Show "+N other reportees" trigger when sibling reportees are collapsed */}
+            {otherChildren.length > 0 && !isShowingOthers && (
               <div className="show-others-item">
                 <button 
+                  type="button"
                   className="show-others-btn" 
                   onClick={() => toggleShowOthers(node.id)}
                 >
-                  <span className="others-count">+{hiddenCount}</span> other reportees
+                  <span className="others-count">+{otherChildren.length}</span>
+                  <span>other {otherChildren.length === 1 ? 'reportee' : 'reportees'}</span>
                 </button>
               </div>
             )}
 
-            {/* Render others if toggled */}
-            {isShowingOthers && (
+            {/* Render sibling reportees when expanded */}
+            {otherChildren.length > 0 && isShowingOthers && (
               <>
                 <div className="others-header">
-                  <span className="others-label">Other Reportees</span>
-                  <button className="hide-others-link" onClick={() => toggleShowOthers(node.id)}>Collapse</button>
+                  <span className="others-label">Other Reportees ({otherChildren.length})</span>
+                  <button type="button" className="hide-others-link" onClick={() => toggleShowOthers(node.id)}>Hide</button>
                 </div>
-                {(node.children || [])
-                  .filter(c => !visibleChildren.includes(c))
-                  .map(child => renderNode(child))}
+                {otherChildren.map(child => renderNode(child))}
               </>
             )}
           </div>
@@ -151,6 +177,22 @@ const EmployeeTree = ({
 
   return (
     <div className="employee-tree-container">
+      <div className="employee-tree-toolbar">
+        <span className="employee-tree-summary">
+          {activeEmployees.length} active · {treeData.length} top-level
+        </span>
+        {expandableIds.length > 0 && (
+          <div className="employee-tree-toolbar-actions">
+            <button type="button" className="halo-button tree-toolbar-btn" onClick={handleExpandAll}>
+              Expand All
+            </button>
+            <button type="button" className="halo-button tree-toolbar-btn" onClick={handleCollapseAll}>
+              Collapse All
+            </button>
+          </div>
+        )}
+      </div>
+
       <div className="tree-root-group">
         {treeData.map(rootNode => (
           <div key={rootNode.id} className="tree-root">

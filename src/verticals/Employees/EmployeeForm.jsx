@@ -9,6 +9,11 @@ import {
   canManageAttendanceExemptions,
   setEmployeeAttendanceExempt,
 } from '../../services/employees/attendanceExemptionService';
+import {
+  uploadEmployeeProfilePhoto,
+  hasPendingPhotoUpdateRequest,
+} from '../../services/employees/profilePhotoService';
+import { createPhotoUpdateRequest } from '../../services/employees/employeeRequestService';
 
 // Number of wizard steps (1 Basic, 2 Company, 3 Banking & PAN, 4 Documents, 5 Declaration Form)
 const TOTAL_STEPS = 5;
@@ -19,7 +24,7 @@ const TOTAL_STEPS = 5;
  * Form for adding or editing employee records.
  * Features a 5-page wizard flow with View-Only support.
  */
-const EmployeeForm = ({ onSubmit, onCancel, loading, initialData = {}, isViewOnly = false, requiresBankApproval = false, allowDocumentUpload = false, disableBankDetails = false, initialPage = 1, user, onDocumentsChange }) => {
+const EmployeeForm = ({ onSubmit, onCancel, loading, initialData = {}, isViewOnly = false, requiresBankApproval = false, allowDocumentUpload = false, disableBankDetails = false, initialPage = 1, user, onDocumentsChange, onPhotoRequestSubmitted }) => {
   const [currentPage, setCurrentPage] = useState(initialPage);
   const [hubs, setHubs] = useState([]);
   const [departments, setDepartments] = useState([]);
@@ -28,10 +33,39 @@ const EmployeeForm = ({ onSubmit, onCancel, loading, initialData = {}, isViewOnl
   const [attendanceExempt, setAttendanceExempt] = useState(Boolean(initialData.attendance_exempt));
   const [isTogglingExempt, setIsTogglingExempt] = useState(false);
   const [exemptError, setExemptError] = useState('');
+  const [pendingAvatarFile, setPendingAvatarFile] = useState(null);
+  const [isPhotoApprovalPending, setIsPhotoApprovalPending] = useState(false);
 
   useEffect(() => {
     setCurrentPage(initialPage);
+    setPendingAvatarFile(null);
   }, [initialPage, initialData.id]);
+
+  // Check if an existing employee already has a pending Maker-Checker profile photo request
+  useEffect(() => {
+    let cancelled = false;
+    if (!initialData.id) {
+      setIsPhotoApprovalPending(false);
+      return;
+    }
+    hasPendingPhotoUpdateRequest(initialData.id).then((pending) => {
+      if (!cancelled) setIsPhotoApprovalPending(pending);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialData.id]);
+
+  const handleSubmitPhotoApproval = async (file) => {
+    if (!initialData.id) {
+      throw new Error('Employee must be created before requesting a photo change.');
+    }
+    const { url } = await uploadEmployeeProfilePhoto(initialData.id, file);
+    const res = await createPhotoUpdateRequest(initialData.id, url);
+    setIsPhotoApprovalPending(true);
+    if (onPhotoRequestSubmitted) onPhotoRequestSubmitted();
+    return res;
+  };
 
   useEffect(() => {
     setAttendanceExempt(Boolean(initialData.attendance_exempt));
@@ -161,14 +195,14 @@ const EmployeeForm = ({ onSubmit, onCancel, loading, initialData = {}, isViewOnl
   const handleSubmit = (e) => {
     if (e) e.preventDefault();
     if (isViewOnly) return;
-    onSubmit(formData);
+    onSubmit({ ...formData, pendingAvatarFile });
   };
 
   const handleSaveAndExit = (e) => {
     e.preventDefault();
     if (isViewOnly) return;
     if (validatePage(currentPage)) {
-      onSubmit(formData);
+      onSubmit({ ...formData, pendingAvatarFile });
     }
   };
 
@@ -240,7 +274,16 @@ const EmployeeForm = ({ onSubmit, onCancel, loading, initialData = {}, isViewOnl
         <div className="form-content-area">
           {currentPage === 1 && (
             <div className="form-page fade-in">
-              <BasicDetailsSection formData={formData} onChange={handleChange} isViewOnly={isViewOnly} />
+              <BasicDetailsSection
+                formData={formData}
+                onChange={handleChange}
+                isViewOnly={isViewOnly}
+                isExistingEmployee={Boolean(initialData.id)}
+                currentAvatarUrl={initialData.avatar_url || ''}
+                isPhotoApprovalPending={isPhotoApprovalPending}
+                onDirectAvatarFileChange={setPendingAvatarFile}
+                onSubmitPhotoApproval={handleSubmitPhotoApproval}
+              />
             </div>
           )}
 

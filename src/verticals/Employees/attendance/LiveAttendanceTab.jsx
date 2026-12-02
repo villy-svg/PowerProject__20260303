@@ -17,6 +17,18 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLiveAttendance } from '../../../hooks/useLiveAttendance';
 import { adminForceCheckout } from '../../../services/employees/attendanceService';
+// Standardized monochrome SF-style SVG icons (avoids color emoji rendering on mobile browsers/WebViews)
+import {
+  IconPhone,
+  IconSun,
+  IconMoon,
+  IconCheck,
+  IconX,
+  IconBan,
+  IconWarning,
+  IconRefresh,
+  IconBuilding,
+} from '../../../components/ui/Icons';
 import './LiveAttendanceTab.css';
 
 // ---------------------------------------------------------------------------
@@ -100,20 +112,20 @@ const UserRow = ({ session, standardShiftHours, isMasterAdmin, onForceCheckout, 
       </div>
       <div className="live-attendance__user-meta">
         {session.phone ? (
-          <a href={`tel:${session.phone}`} className="live-attendance__contact-btn" title={session.phone}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
-            </svg>
+          <a href={`tel:${session.phone}`} className="live-attendance__contact-btn" title={session.phone} aria-label={`Call ${session.fullName}`}>
+            <IconPhone size={13} />
           </a>
         ) : (
           <span className="live-attendance__contact-btn live-attendance__contact-btn--disabled" aria-hidden="true" title="No phone number">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
-            </svg>
+            <IconPhone size={13} />
           </span>
         )}
-        <span className="live-attendance__shift-badge">
-          {session.shiftType === 'day' ? '☀' : '🌙'}
+        <span
+          className="live-attendance__shift-badge"
+          title={session.shiftType === 'day' ? 'Day Shift' : 'Night Shift'}
+          aria-label={session.shiftType === 'day' ? 'Day Shift' : 'Night Shift'}
+        >
+          {session.shiftType === 'day' ? <IconSun size={14} /> : <IconMoon size={14} />}
         </span>
         {isOvertime && (
           <span className="live-attendance__overtime-badge">OVERTIME</span>
@@ -127,15 +139,17 @@ const UserRow = ({ session, standardShiftHours, isMasterAdmin, onForceCheckout, 
                 className="halo-button live-attendance__force-confirm-btn"
                 onClick={handleConfirm}
                 title="Confirm end shift"
+                aria-label="Confirm end shift"
               >
-                ✓
+                <IconCheck size={12} />
               </button>
               <button
                 className="halo-button live-attendance__force-cancel-btn"
                 onClick={handleCancel}
                 title="Cancel"
+                aria-label="Cancel"
               >
-                ✕
+                <IconX size={12} />
               </button>
             </span>
           ) : (
@@ -144,8 +158,9 @@ const UserRow = ({ session, standardShiftHours, isMasterAdmin, onForceCheckout, 
               onClick={handleEndShift}
               disabled={isEnding}
               title="Force End Shift"
+              aria-label="Force End Shift"
             >
-              {isEnding ? 'Ending...' : '🚫'}
+              {isEnding ? 'Ending...' : <IconBan size={14} />}
             </button>
           )
         )}
@@ -244,7 +259,10 @@ const LiveAttendanceTab = ({ user }) => {
   if (error) {
     return (
       <div className="live-attendance__error">
-        <p>⚠ {error}</p>
+        <p className="live-attendance__error-message">
+          <IconWarning size={16} className="live-attendance__error-icon" />
+          <span>{error}</span>
+        </p>
         <button className="halo-button" onClick={refresh}>Retry</button>
       </div>
     );
@@ -271,8 +289,9 @@ const LiveAttendanceTab = ({ user }) => {
           className="live-attendance__refresh-btn halo-button"
           onClick={refresh}
           title="Refresh live data"
+          aria-label="Refresh live data"
         >
-          ↺
+          <IconRefresh size={14} />
         </button>
       </div>
       <p className="live-attendance__last-refresh">Last updated {lastRefreshLabel}</p>
@@ -280,7 +299,9 @@ const LiveAttendanceTab = ({ user }) => {
       {/* Hub cards */}
       {hubGroups.length === 0 ? (
         <div className="live-attendance__empty">
-          <p className="live-attendance__empty-icon">🏢</p>
+          <div className="live-attendance__empty-icon" aria-hidden="true">
+            <IconBuilding size={36} />
+          </div>
           <p className="live-attendance__empty-text">No active sessions right now.</p>
         </div>
       ) : (

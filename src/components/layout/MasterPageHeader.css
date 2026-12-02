@@ -35,6 +35,9 @@
   gap: 16px;
   flex-wrap: nowrap;
   width: 100%;
+  position: relative;
+  /* Keep Row 3 dropdowns (e.g. Filters) stacked above Row 4 .expanded-menu-row */
+  z-index: calc(var(--z-sticky, 200) + 10);
 }
 
 /* Consolidated single declaration for Row 4 expanded menu — tonal surface + satin hairline, no heavy shadow */

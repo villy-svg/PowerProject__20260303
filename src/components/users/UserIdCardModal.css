@@ -1,0 +1,436 @@
+/* UserIdCardModal.css — Digital PowerPod User ID Card
+ * Strict adherence to PowerProject UI Design System:
+ * - CSS variables only (zero hardcoded hex colors)
+ * - Squircle curvature, tonal layering, fluid clamp() spacing
+ * - Mobile touch target compliance (min 44px on <= 768px)
+ */
+
+.id-card-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(0.75rem, 3vw, 1.5rem);
+  background: color-mix(in srgb, var(--bg-color), transparent 25%);
+  backdrop-filter: blur(8px);
+  animation: id-card-fade-in 0.2s ease-out;
+}
+
+.id-card-shell {
+  position: relative;
+  width: 100%;
+  max-width: 380px;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.75rem, 2vw, 1rem);
+  padding: clamp(1rem, 3vw, 1.5rem);
+  background: var(--surface-card, var(--bg-color));
+  color: var(--text-color);
+  border: 1px solid color-mix(in srgb, var(--border-color), transparent 55%);
+  border-radius: var(--radius-squircle, 24px);
+  box-shadow: var(--shadow-premium);
+}
+
+/* Subtle lanyard cutout motif at top of the badge */
+.id-card-lanyard-slot {
+  width: 48px;
+  height: 6px;
+  margin: -0.25rem auto 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-color), transparent 86%);
+}
+
+/* Top Brand Header */
+.id-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.id-card-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.id-card-brand-logo {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+.id-card-brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.id-card-brand-name {
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-color);
+}
+
+/* Shared technical micro-label typography (Design System §6A) */
+.id-card-brand-tag,
+.id-card-field-label,
+.id-card-qr-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.id-card-brand-tag {
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  color: var(--brand-green);
+}
+
+.id-card-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.id-card-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.id-card-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.id-card-status--success {
+  color: var(--status-success);
+  background: color-mix(in srgb, var(--status-success), transparent 86%);
+}
+
+.id-card-status--warning {
+  color: var(--status-warning);
+  background: color-mix(in srgb, var(--status-warning), transparent 86%);
+}
+
+.id-card-status--danger {
+  color: var(--status-danger);
+  background: color-mix(in srgb, var(--status-danger), transparent 86%);
+}
+
+.id-card-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-button, 12px);
+  background: transparent;
+  color: color-mix(in srgb, var(--text-color), transparent 40%);
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.id-card-close-btn:hover {
+  background: color-mix(in srgb, var(--text-color), transparent 92%);
+  color: var(--text-color);
+}
+
+/* Identity Hero */
+.id-card-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 0.35rem 0 0.25rem;
+}
+
+.id-card-avatar {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.65rem;
+  background: var(--halo-bg);
+  color: var(--brand-green);
+  border: 2px solid color-mix(in srgb, var(--brand-green), transparent 55%);
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.id-card-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.id-card-photo-action-row {
+  margin-top: 0.55rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.id-card-photo-toggle-btn {
+  padding: 0.3rem 0.7rem;
+  border-radius: var(--radius-button, 12px);
+  background: var(--halo-bg);
+  color: var(--brand-green);
+  border: 1px solid color-mix(in srgb, var(--brand-green), transparent 58%);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.id-card-photo-toggle-btn:hover {
+  background: color-mix(in srgb, var(--brand-green), transparent 85%);
+  border-color: var(--brand-green);
+}
+
+.id-card-name {
+  margin: 0;
+  font-size: clamp(1.15rem, 2.5vw, 1.35rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-color);
+  line-height: 1.25;
+}
+
+.id-card-role-subtitle {
+  margin: 0.2rem 0 0;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: color-mix(in srgb, var(--text-color), transparent 35%);
+}
+
+.id-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+  margin-top: 0.65rem;
+}
+
+/* Loading / Error Feedback */
+.id-card-feedback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-button, 12px);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.id-card-feedback--loading {
+  justify-content: center;
+  background: var(--halo-bg);
+  color: var(--brand-green);
+}
+
+.id-card-feedback--error {
+  background: color-mix(in srgb, var(--status-warning), transparent 88%);
+  color: var(--status-warning);
+}
+
+.id-card-retry-btn {
+  flex-shrink: 0;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--status-warning), transparent 55%);
+  border-radius: var(--radius-button, 12px);
+  background: transparent;
+  color: var(--status-warning);
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Primary Identifiers (Badge ID & Emp Code) */
+.id-card-identifiers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.id-card-id-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: var(--radius-button, 12px);
+  background: var(--halo-bg);
+  border: 1px solid color-mix(in srgb, var(--brand-green), transparent 78%);
+}
+
+.id-card-id-value {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--brand-green);
+  word-break: break-all;
+}
+
+/* Shared subtle tonal surface for inner card panels (Design System §15A) */
+.id-card-details-grid,
+.id-card-qr-section {
+  border-radius: var(--radius-button, 12px);
+  background: color-mix(in srgb, var(--text-color), transparent 96%);
+}
+
+/* Secondary Details Grid */
+.id-card-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem 0.75rem;
+  padding: 0.75rem;
+}
+
+.id-card-detail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.id-card-detail-item--full {
+  grid-column: 1 / -1;
+}
+
+.id-card-field-label {
+  font-size: 0.6rem;
+  color: color-mix(in srgb, var(--text-color), transparent 52%);
+}
+
+.id-card-field-value {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-color);
+  word-break: break-word;
+}
+
+.id-card-field-value--mono {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.76rem;
+}
+
+.id-card-field-value--email {
+  font-size: 0.76rem;
+  color: color-mix(in srgb, var(--text-color), transparent 20%);
+}
+
+/* QR Verification Footer */
+.id-card-qr-section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.75rem;
+}
+
+.id-card-qr-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.id-card-qr-title {
+  font-size: 0.65rem;
+  color: var(--brand-green);
+}
+
+.id-card-qr-caption {
+  font-size: 0.72rem;
+  color: color-mix(in srgb, var(--text-color), transparent 45%);
+  line-height: 1.35;
+}
+
+.id-card-qr-frame {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.35rem;
+  border-radius: 8px;
+  background: var(--bg-color);
+  color: var(--text-color);
+  border: 1px solid color-mix(in srgb, var(--border-color), transparent 30%);
+}
+
+/* Footer Action */
+.id-card-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 0.15rem;
+}
+
+.id-card-done-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+@keyframes id-card-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Mobile Viewport Adaptations — strictly isolated inside @media */
+@media screen and (max-width: 768px) {
+  .id-card-close-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .id-card-done-btn,
+  .id-card-retry-btn,
+  .id-card-photo-toggle-btn {
+    min-height: 44px;
+  }
+}
+
+@media screen and (max-width: 480px) {
+  .id-card-overlay {
+    padding: max(0.75rem, env(safe-area-inset-top)) 0.75rem max(0.75rem, env(safe-area-inset-bottom));
+  }
+
+  .id-card-shell {
+    max-width: 100%;
+  }
+
+  .id-card-avatar {
+    width: 64px;
+    height: 64px;
+    font-size: 1.35rem;
+  }
+}

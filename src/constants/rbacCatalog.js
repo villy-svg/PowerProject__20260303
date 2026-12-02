@@ -151,6 +151,7 @@ export const MASTER_ROLE_ACCESS = {
       'Bypasses Sphere of Influence across all boards',
       'Approve/reject Employee Bank/PAN updates & any-to-any Status Change requests (no self-approval)',
       'Approve/reject Attendance Edit Requests & Closure tasks (Checker — no self-approval)',
+      'Copy unmarked attendances for 2+ day old dates on Desktop Attendance Board',
       'Act as upward-manager Maker on Unmarked Attendance / Week-Off closure tasks',
     ],
     cannot: [
@@ -266,7 +267,7 @@ export const RAW_CONTEXT = {
       can: [
         'Create & update employee profiles (including bulk updates); submit any-to-any status change & bank/PAN requests',
         'Approve/reject pending Employee Bank/PAN updates & Status Change requests (no self-approval)',
-        'Org-wide Attendance Board: approve/reject edits & closure tasks (Checker), directly correct attendance, and act as upward-manager Maker on Unmarked Attendance / Week-Off closure tasks',
+        'Org-wide Attendance Board: approve/reject edits & closure tasks (Checker), directly correct attendance, copy unmarked attendances on 2+ day old dates (Desktop), and act as upward-manager Maker on Unmarked Attendance / Week-Off closure tasks',
         'Create & edit Remarks (Sphere applies if Seniority ≤ 6); read Rules & Regulations',
       ],
       cannot: [
@@ -277,7 +278,7 @@ export const RAW_CONTEXT = {
     },
     admin: {
       can: [
-        'Full CRUD over Employees List, Attendance Board, and Remarks Manager',
+        'Full CRUD over Employees List, Attendance Board, and Remarks Manager (including copying unmarked attendances on 2+ day old dates on Desktop)',
         'Approve/reject bank/PAN & any-to-any status change requests; act as Maker/Checker on attendance closure tasks',
         'Access Employee Configuration (Departments, Employee Roles, Rule Management)',
       ],
@@ -412,7 +413,7 @@ export const RAW_CONTEXT = {
         'Suggest edits to attendance records for your team (Maker — requires Checker approval)',
       ],
       cannot: [
-        'View employees outside your reporting tree, approve edits (Checker), or act as upward-manager Maker on closure tasks',
+        'View employees outside your reporting tree, approve edits (Checker), copy unmarked attendances, or act as upward-manager Maker on closure tasks',
       ],
       summary: 'For team leads viewing their own downward team and suggesting attendance corrections.',
     },
@@ -421,6 +422,7 @@ export const RAW_CONTEXT = {
         'View attendance records ORG-WIDE (all active employees)',
         'Review & approve/reject pending attendance edits & closure tasks (Checker — no self-approval)',
         'Directly correct attendance records',
+        'Copy unmarked attendances for 2+ day old dates on Desktop (requires Editor+ on both Employees vertical & Attendance Board)',
         'Act as upward reporting manager Maker on Unmarked Attendance / Week-Off closure tasks',
       ],
       cannot: [
@@ -431,6 +433,7 @@ export const RAW_CONTEXT = {
     admin: {
       can: [
         'Full CRUD org-wide — view, directly correct, approve/reject, and delete attendance entries',
+        'Copy unmarked attendances for 2+ day old dates on Desktop (when Employees vertical is Editor+)',
         'Act as Maker or Checker on Unmarked Attendance / Week-Off closure tasks',
       ],
       cannot: [

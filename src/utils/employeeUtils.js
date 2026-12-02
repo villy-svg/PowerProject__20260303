@@ -1,4 +1,5 @@
 import { supabase } from '../services/core/supabaseClient';
+import { statusIsDefaultVisible } from '../services/employees/employeeStatusService';
 
 /**
  * Generates a unique 6-character permanent employee code.
@@ -100,14 +101,40 @@ export const isBankMissing = (emp) =>
 
 export const isPanMissing = (emp) => !String(emp?.pan_number || '').trim();
 
+export const isProMissing = (emp) => !String(emp?.avatar_url || '').trim();
+
 /**
  * Returns true if an employee matches all active missing-docs filter toggles (AND semantics).
  * @param {Object} emp
- * @param {{ decNa?: boolean, bankNa?: boolean, panNa?: boolean }} missingFilters
+ * @param {{ decNa?: boolean, bankNa?: boolean, panNa?: boolean, proNa?: boolean }} missingFilters
  */
 export const matchesMissingDocFilters = (emp, missingFilters = {}) => {
   if (missingFilters.decNa && !isDecMissing(emp)) return false;
   if (missingFilters.bankNa && !isBankMissing(emp)) return false;
   if (missingFilters.panNa && !isPanMissing(emp)) return false;
+  if (missingFilters.proNa && !isProMissing(emp)) return false;
   return true;
+};
+
+/**
+ * Formats the names of currently visible post-filter employees (one per line) for clipboard copy.
+ * In tree view, mirrors EmployeeTree's default-visible status filter so copied names match what is shown.
+ *
+ * @param {Array<Object>} filteredEmployees
+ * @param {{ viewMode?: string, statusMap?: Object }} [options]
+ * @returns {{ text: string, count: number }}
+ */
+export const formatEmployeeNamesForCopy = (filteredEmployees = [], { viewMode = 'grid', statusMap } = {}) => {
+  const visible = viewMode === 'tree'
+    ? filteredEmployees.filter((emp) => statusIsDefaultVisible(emp?.status, statusMap))
+    : filteredEmployees;
+
+  const names = visible
+    .map((emp) => String(emp?.full_name || '').trim())
+    .filter(Boolean);
+
+  return {
+    text: names.join('\n'),
+    count: names.length,
+  };
 };

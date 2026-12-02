@@ -397,3 +397,35 @@ export const IconRefresh = (props) => (
     <path d="M16 16h5v5" />
   </IconBase>
 );
+
+// Standardized attendance & contact icons (replaces raw inline SVGs and mobile-unsafe emojis)
+export const IconPhone = (props) => (
+  <IconBase {...props}>
+    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+  </IconBase>
+);
+
+export const IconBan = (props) => (
+  <IconBase {...props}>
+    <circle cx="12" cy="12" r="10" />
+    <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
+  </IconBase>
+);
+
+export const IconBuilding = (props) => (
+  <IconBase {...props}>
+    <rect x="4" y="2" width="16" height="20" rx="2" ry="2" />
+    <line x1="9" y1="22" x2="9" y2="18" />
+    <line x1="15" y1="22" x2="15" y2="18" />
+    <line x1="9" y1="18" x2="15" y2="18" />
+    <line x1="8" y1="6" x2="8.01" y2="6" />
+    <line x1="12" y1="6" x2="12.01" y2="6" />
+    <line x1="16" y1="6" x2="16.01" y2="6" />
+    <line x1="8" y1="10" x2="8.01" y2="10" />
+    <line x1="12" y1="10" x2="12.01" y2="10" />
+    <line x1="16" y1="10" x2="16.01" y2="10" />
+    <line x1="8" y1="14" x2="8.01" y2="14" />
+    <line x1="12" y1="14" x2="12.01" y2="14" />
+    <line x1="16" y1="14" x2="16.01" y2="14" />
+  </IconBase>
+);

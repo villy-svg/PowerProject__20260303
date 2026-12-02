@@ -108,6 +108,7 @@ export const employeeService = {
       status: 'Active',
       emp_code: empCode,
       badge_id: badgeId,
+      avatar_url: formData.avatarUrl || null,
       updated_at: new Date().toISOString(),
     };
 

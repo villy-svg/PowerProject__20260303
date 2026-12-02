@@ -1,9 +1,10 @@
 import React from 'react';
+import { IconChevronDown, IconChevronRight, IconEdit, IconTrash } from '../../components/ui/Icons';
 
 /**
  * EmployeeTreeCard
  * A simplified card for the hierarchy tree view.
- * Displays only Name, Role Code, and Hub Code.
+ * Displays Name, Role Code, Dept Code, and Hub Code with aligned toggle and actions.
  */
 const EmployeeTreeCard = ({ 
   emp, 
@@ -18,42 +19,49 @@ const EmployeeTreeCard = ({
   isExpanded,
   onToggle
 }) => {
-  const isCurrentUser = emp.email === user?.email || emp.user_id === user?.id;
-  const isAccessibleReportee = user?.reporteeUserIds?.includes(emp.user_id);
+  const isCurrentUser = Boolean(user && (emp.email === user.email || emp.user_id === user.id));
+  const isAccessibleReportee = Boolean(user?.reporteeUserIds?.includes(emp.user_id));
 
   return (
     <div 
       className={`employee-tree-card ${emp.status === 'Inactive' ? 'inactive' : ''} ${isSelected ? 'selected' : ''} ${isCurrentUser ? 'is-current-user' : ''} ${isAccessibleReportee ? 'is-accessible-reportee' : ''} ${className}`}
-      onDoubleClick={() => onEdit(emp)}
+      onDoubleClick={() => onEdit && onEdit(emp)}
     >
-      {/* Tree Toggle */}
+      {/* Tree Expand/Collapse Toggle */}
       <div className="tree-toggle-container">
         {hasChildren ? (
           <button 
+            type="button"
             className="tree-toggle-btn" 
             onClick={(e) => { e.stopPropagation(); onToggle(); }}
-            title={isExpanded ? 'Collapse' : 'Expand'}
+            title={isExpanded ? 'Collapse branch' : 'Expand branch'}
+            aria-label={isExpanded ? `Collapse ${emp.full_name}` : `Expand ${emp.full_name}`}
+            aria-expanded={isExpanded}
           >
-            <span className="toggle-icon">{isExpanded ? '−' : '+'}</span>
+            {isExpanded ? <IconChevronDown size={13} /> : <IconChevronRight size={13} />}
           </button>
         ) : (
-          <div className="tree-toggle-spacer" />
+          <span className="tree-toggle-spacer" aria-hidden="true" />
         )}
       </div>
 
-      <div className="selection-area" onClick={(e) => { e.stopPropagation(); onSelect(emp.id); }}>
-        <div className={`selection-checkbox ${isSelected ? 'checked' : ''}`}>
-          {isSelected && '✓'}
+      {/* Selection Checkbox */}
+      {onSelect && (
+        <div className="selection-area tree-card-selection" onClick={(e) => { e.stopPropagation(); onSelect(emp.id); }}>
+          <div className={`selection-checkbox ${isSelected ? 'checked' : ''}`}>
+            {isSelected && '✓'}
+          </div>
         </div>
-      </div>
+      )}
 
+      {/* Main Content */}
       <div className="tree-card-content">
         <div className="tree-card-header">
-          <h3 className="tree-card-name">
+          <h3 className="tree-card-name" title={emp.full_name}>
             {emp.full_name}
           </h3>
           {hasChildren && (
-            <span className="reportee-count-badge" title={`${emp.children?.length || 0} Direct Reportees`}>
+            <span className="reportee-count-badge" title={`${emp.children?.length || 0} direct reportees`}>
               {emp.children?.length || 0}
             </span>
           )}
@@ -61,28 +69,34 @@ const EmployeeTreeCard = ({
         </div>
         
         <div className="tree-card-details">
+          {emp.dept_code && <span className="dept-badge">{emp.dept_code}</span>}
           <span className="role-badge">{emp.role_code || 'NO ROLE'}</span>
           <span className="hub-badge">{emp.hub_code || 'NO HUB'}</span>
         </div>
       </div>
 
+      {/* Hover Actions */}
       <div className="tree-card-actions">
         {(permissions.canUpdate || permissions.canCreate) && (
           <button 
-            className="action-icon-btn edit-pencil" 
-            onClick={(e) => { e.stopPropagation(); onEdit(emp); }} 
+            type="button"
+            className="card-edit-button" 
+            onClick={(e) => { e.stopPropagation(); if (onEdit) onEdit(emp); }} 
             title="Edit Employee"
+            aria-label={`Edit ${emp.full_name}`}
           >
-            ✎
+            <IconEdit size={14} />
           </button>
         )}
         {permissions.canDelete && (
           <button 
-            className="action-icon-btn delete" 
-            onClick={(e) => { e.stopPropagation(); onDelete(emp.id); }} 
-            title="Delete"
+            type="button"
+            className="card-delete-button" 
+            onClick={(e) => { e.stopPropagation(); if (onDelete) onDelete(emp.id); }} 
+            title="Delete Employee"
+            aria-label={`Delete ${emp.full_name}`}
           >
-            ×
+            <IconTrash size={14} />
           </button>
         )}
       </div>

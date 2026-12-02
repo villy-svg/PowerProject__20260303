@@ -13,6 +13,7 @@ export const REQUEST_TYPES = {
   BANK_UPDATE: 'BANK_UPDATE',
   DEACTIVATION: 'EMPLOYEE_DEACTIVATION',
   STATUS_CHANGE: 'EMPLOYEE_STATUS_CHANGE',
+  PROFILE_PHOTO_UPDATE: 'PROFILE_PHOTO_UPDATE',
 };
 
 /**
@@ -35,19 +36,26 @@ export const canReviewEmployeeRequests = (user) => {
  * pending employee approval requests even if the task has no linked employee_id assignee.
  * @param {Object} task
  */
+export const isProfilePhotoApprovalTask = (task) => {
+  const desc = task?.description;
+  if (!desc || typeof desc !== 'string') return false;
+  return desc.includes(`"${REQUEST_TYPES.PROFILE_PHOTO_UPDATE}"`);
+};
+
 export const isEmployeeApprovalTask = (task) => {
   const desc = task?.description;
   if (!desc || typeof desc !== 'string') return false;
   return (
     desc.includes(`"${REQUEST_TYPES.BANK_UPDATE}"`) ||
     desc.includes(`"${REQUEST_TYPES.DEACTIVATION}"`) ||
-    desc.includes(`"${REQUEST_TYPES.STATUS_CHANGE}"`)
+    desc.includes(`"${REQUEST_TYPES.STATUS_CHANGE}"`) ||
+    desc.includes(`"${REQUEST_TYPES.PROFILE_PHOTO_UPDATE}"`)
   );
 };
 
 /**
  * Safely parses the JSON payload of an employee approval task
- * (BANK_UPDATE, EMPLOYEE_DEACTIVATION, or EMPLOYEE_STATUS_CHANGE).
+ * (BANK_UPDATE, EMPLOYEE_DEACTIVATION, EMPLOYEE_STATUS_CHANGE, or PROFILE_PHOTO_UPDATE).
  * Returns null if the task is not a valid employee approval request.
  * @param {Object} task
  * @returns {Object|null}
@@ -60,7 +68,8 @@ export const parseEmployeeApprovalPayload = (task) => {
       parsed &&
       (parsed.type === REQUEST_TYPES.BANK_UPDATE ||
         parsed.type === REQUEST_TYPES.DEACTIVATION ||
-        parsed.type === REQUEST_TYPES.STATUS_CHANGE)
+        parsed.type === REQUEST_TYPES.STATUS_CHANGE ||
+        parsed.type === REQUEST_TYPES.PROFILE_PHOTO_UPDATE)
     ) {
       return parsed;
     }
@@ -91,6 +100,9 @@ export const formatEmployeeApprovalSummary = (task) => {
     // Include PAN in mobile task summaries when present so PAN-only updates are clear to approvers
     const panPart = payload.newDetails?.panNumber ? `, PAN: ${payload.newDetails.panNumber}` : '';
     return `${payload.employeeName || 'Employee'} requested a bank details update (A/C: ${payload.newDetails?.accountNumber || 'N/A'}, IFSC: ${payload.newDetails?.ifscCode || 'N/A'}${panPart}). Open History to approve or reject.`;
+  }
+  if (payload.type === REQUEST_TYPES.PROFILE_PHOTO_UPDATE) {
+    return `${payload.requestedByName || payload.employeeName || 'Employee'} requested a profile picture update for ${payload.employeeName || 'this employee'}. Tap "Review Profile Picture" to compare and approve or reject.`;
   }
   return task?.description || '';
 };
@@ -177,6 +189,32 @@ export const approveDeactivationRequest = async (taskId) => {
  */
 export const approveBankUpdateRequest = async (taskId) => {
   const { data, error } = await supabase.rpc('approve_employee_bank_update', { p_task_id: taskId });
+  if (error) throw error;
+  return data;
+};
+
+/**
+ * Raise a Maker-Checker profile picture update request for an existing employee.
+ * @param {string} employeeId
+ * @param {string} newAvatarUrl
+ * @returns {Promise<{status: 'created'|'duplicate', task_id: string}>}
+ */
+export const createPhotoUpdateRequest = async (employeeId, newAvatarUrl) => {
+  const { data, error } = await supabase.rpc('create_employee_photo_update_request', {
+    p_employee_id: employeeId,
+    p_new_avatar_url: newAvatarUrl,
+  });
+  if (error) throw error;
+  return data;
+};
+
+/**
+ * Approve a profile picture update request (SECURITY DEFINER RPC).
+ * Atomically updates employees.avatar_url and linked user_profiles.avatar_url.
+ * @param {string} taskId
+ */
+export const approvePhotoUpdateRequest = async (taskId) => {
+  const { data, error } = await supabase.rpc('approve_employee_photo_update', { p_task_id: taskId });
   if (error) throw error;
   return data;
 };

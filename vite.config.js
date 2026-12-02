@@ -130,6 +130,11 @@ export default defineConfig(({ mode }) => {
       }),
     ],
     server: { open: true },
+    test: {
+      environment: 'happy-dom',
+      setupFiles: ['./src/test/setup.js'],
+      clearMocks: true,
+    },
     build: {
       // Android 8 WebView fix: target ES2015 so Vite/Rollup transpiles modern
       // syntax (numeric separators, optional chaining, etc.) that Chrome 64

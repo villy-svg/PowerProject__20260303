@@ -18,12 +18,16 @@
  */
 
 import React, { useMemo } from 'react';
-import { IconSun, IconMoon, IconCoffee, IconFile } from '../../../components/ui/Icons';
+import { IconSun, IconMoon, IconCoffee, IconFile, IconCopy, IconCheck } from '../../../components/ui/Icons';
 import {
   ATTENDANCE_STATUS_META,
   formatAttendanceStatusLabel,
 } from './utils/attendanceStatusMeta';
 import { toISTDateString } from './utils/attendanceDateUtils';
+import {
+  isDateEligibleForUnmarkedCopy,
+  formatCopyHeaderDate,
+} from './utils/unmarkedAttendanceCopyUtils';
 import { resolveNonNativeShiftHub } from './utils/attendanceHubUtils';
 import './AttendanceGrid.css';
 
@@ -171,7 +175,19 @@ const SkeletonRow = ({ colCount }) => (
 // ---------------------------------------------------------------------------
 // AttendanceGrid — main export
 // ---------------------------------------------------------------------------
-const AttendanceGrid = ({ employees, dateRange, getCellData, hubMap, isLoading, onCellClick, groupByHub = false }) => {
+const AttendanceGrid = ({
+  employees,
+  dateRange,
+  getCellData,
+  hubMap,
+  isLoading,
+  onCellClick,
+  groupByHub = false,
+  canCopyUnmarked = false,
+  unmarkedCountsByDate = {},
+  copiedDate = null,
+  onCopyUnmarked = null,
+}) => {
   const todayStr = useMemo(() => toISTDateString(new Date()), []);
   const groupedEmployees = useMemo(() => {
     if (!groupByHub || !employees) return { 'All Employees': employees || [] };
@@ -229,14 +245,48 @@ const AttendanceGrid = ({ employees, dateRange, getCellData, hubMap, isLoading, 
             <th className="attendance-grid__corner-cell">Employee</th>
             <th className="attendance-grid__meta-header attendance-grid__meta-header--code">Code</th>
             <th className="attendance-grid__meta-header attendance-grid__meta-header--hub">Hub</th>
-            {dateRange.map(date => (
-              <th
-                key={date}
-                className={`attendance-grid__date-header ${date === todayStr ? 'attendance-grid__date-header--today' : ''}`}
-              >
-                {formatDateHeader(date)}
-              </th>
-            ))}
+            {dateRange.map(date => {
+              const showCopyBtn =
+                canCopyUnmarked &&
+                !isLoading &&
+                typeof onCopyUnmarked === 'function' &&
+                isDateEligibleForUnmarkedCopy(date, todayStr);
+              const unmarkedCount = unmarkedCountsByDate?.[date] ?? 0;
+              const isCopied = copiedDate === date;
+              const dateLabel = formatCopyHeaderDate(date);
+              const copyTitle = isCopied
+                ? `Copied ${unmarkedCount} unmarked ${unmarkedCount === 1 ? 'attendance' : 'attendances'}`
+                : unmarkedCount > 0
+                  ? `Copy ${unmarkedCount} unmarked ${unmarkedCount === 1 ? 'attendance' : 'attendances'} for ${dateLabel}`
+                  : `No unmarked attendances for ${dateLabel}`;
+
+              return (
+                <th
+                  key={date}
+                  className={`attendance-grid__date-header ${date === todayStr ? 'attendance-grid__date-header--today' : ''}`}
+                >
+                  <div className="attendance-grid__date-header-content">
+                    <span>{formatDateHeader(date)}</span>
+                    {showCopyBtn && (
+                      <button
+                        type="button"
+                        className={`attendance-grid__copy-btn${isCopied ? ' attendance-grid__copy-btn--copied' : ''}`}
+                        onClick={() => onCopyUnmarked(date)}
+                        disabled={unmarkedCount === 0}
+                        title={copyTitle}
+                        aria-label={copyTitle}
+                      >
+                        {isCopied ? (
+                          <IconCheck size={12} strokeWidth={2.2} />
+                        ) : (
+                          <IconCopy size={12} strokeWidth={1.8} />
+                        )}
+                      </button>
+                    )}
+                  </div>
+                </th>
+              );
+            })}
           </tr>
         </thead>
 

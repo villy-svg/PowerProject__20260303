@@ -56,10 +56,6 @@
 .employee-list-row {
   min-height: unset;
 }
-.actions-row {
-  justify-content: flex-end;
-  width: 100%;
-}
 
 /* Role Group Headers & Select Button */
 .role-group-section {
@@ -164,225 +160,379 @@
   background: var(--brand-amber);
   color: var(--color-white);
 }
-/* Hierarchy (Tree) Styles */
+/* Hierarchy (Tree) Styles — scoped under .employee-tree-container to prevent collision with TaskTreeView */
 .employee-tree-container {
-  padding: 2rem 1rem;
+  padding: 1rem 0 2.5rem;
   overflow-x: auto;
-  min-height: 500px;
+  min-height: 400px;
 }
-.tree-root-group {
+
+.employee-tree-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
+}
+
+.employee-tree-summary {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-color);
+  opacity: 0.55;
+}
+
+.employee-tree-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.employee-tree-toolbar .tree-toolbar-btn.halo-button {
+  padding: 4px 12px;
+  font-size: 0.68rem;
+  min-height: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+
+.employee-tree-container .tree-root-group {
   display: flex;
   flex-direction: column;
-  gap: 2rem;
+  gap: 1.5rem;
 }
-.card-container {
+
+.employee-tree-container .card-container {
   position: relative;
+  width: min(100%, 420px);
 }
-.tree-node-wrapper {
+
+.employee-tree-container .tree-node-wrapper {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   position: relative;
-  padding-left: 2rem;
-  animation: fadeInTree 0.4s ease-out forwards;
+  padding-left: 24px;
+  animation: fadeInTree 0.25s ease-out forwards;
 }
-.tree-node-wrapper::before, .tree-node-wrapper::after {
+
+.employee-tree-container .tree-node-wrapper::before,
+.employee-tree-container .tree-node-wrapper::after,
+.employee-tree-container .show-others-item::before,
+.employee-tree-container .show-others-item::after {
   content: '';
   position: absolute;
   left: 0;
-  background: color-mix(in srgb, var(--text-color), transparent 90%);
+  background: color-mix(in srgb, var(--text-color), transparent 85%);
 }
-.tree-node-wrapper::before {
-  top: 0;
+
+.employee-tree-container .tree-node-wrapper::before {
+  top: -8px;
   bottom: 0;
-  width: 2px;
+  width: 1.5px;
 }
-.tree-node-wrapper::after {
-  top: 35px;
-  width: 20px;
-  height: 2px;
+
+.employee-tree-container .tree-node-wrapper::after {
+  top: 30px;
+  width: 24px;
+  height: 1.5px;
 }
-.tree-node-wrapper:last-child::before {
-  height: 35px;
+
+.employee-tree-container .tree-node-wrapper:last-child::before {
+  bottom: auto;
+  height: 38px;
 }
-.tree-root > .tree-node-wrapper::before,
-.tree-root > .tree-node-wrapper::after {
+
+.employee-tree-container .tree-root > .tree-node-wrapper {
+  padding-left: 0;
+}
+
+.employee-tree-container .tree-root > .tree-node-wrapper::before,
+.employee-tree-container .tree-root > .tree-node-wrapper::after {
   display: none;
 }
-.tree-children {
-  margin-left: 3rem;
-  margin-top: 1rem;
+
+.employee-tree-container .tree-children {
+  margin-left: 27px;
+  margin-top: 8px;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 8px;
   position: relative;
+  width: calc(100% - 27px);
 }
-.tree-toggle-btn {
-  width: 20px;
-  height: 20px;
-  border-radius: 4px;
-  background: var(--halo-bg);
-  border: 1px solid var(--border-color);
-  color: var(--brand-green);
+
+/* Tree Toggle & Leaf Alignment */
+.tree-toggle-container {
   display: flex;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
-  transition: all 0.2s;
+  flex-shrink: 0;
 }
-.tree-toggle-btn:hover {
-  background: color-mix(in srgb, var(--brand-green), transparent 85%);
-  border-color: var(--brand-green);
-  box-shadow: 0 0 8px var(--halo-glow);
+
+.tree-toggle-btn,
+.tree-toggle-spacer {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
 }
-.employee-tree-card {
-  background: var(--halo-bg);
+
+.tree-toggle-btn {
+  border-radius: 6px;
+  background: transparent;
   border: 1px solid var(--border-color);
-  border-radius: 8px;
-  padding: 8px 12px;
+  color: var(--text-color);
+  opacity: 0.7;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: all 0.18s ease;
+}
+
+.tree-toggle-btn:hover {
+  background: var(--halo-bg);
+  border-color: var(--brand-green);
+  color: var(--brand-green);
+  opacity: 1;
+}
+
+/* Tree Node Card — aligned with EmployeeListRow & Depth-Layering standards */
+.employee-tree-card {
+  background: var(--panel-bg);
+  border: 1px solid var(--border-color);
+  border-left: 2px solid color-mix(in srgb, var(--brand-green), transparent 45%);
+  border-radius: 12px;
+  padding: 10px 14px;
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-width: 320px;
-  transition: all 0.2s;
+  gap: 10px;
+  width: 100%;
+  min-width: 300px;
+  min-height: 60px;
+  box-sizing: border-box;
+  transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
   position: relative;
-  overflow: hidden;
 }
+
 .employee-tree-card:hover {
-  background: color-mix(in srgb, var(--text-color), transparent 95%);
-  border-color: color-mix(in srgb, var(--text-color), transparent 80%);
+  background: color-mix(in srgb, var(--panel-bg), var(--text-color) 2.5%);
+  border-color: color-mix(in srgb, var(--text-color), transparent 78%);
+  border-left-color: var(--brand-green);
 }
+
+.employee-tree-card.selected {
+  background: color-mix(in srgb, var(--brand-green), transparent 94%);
+  border-color: color-mix(in srgb, var(--brand-green), transparent 60%);
+}
+
+.employee-tree-card.is-accessible-reportee {
+  border-left-color: var(--brand-green);
+}
+
 .employee-tree-card.is-current-user {
-  border: 1px solid transparent;
+  border-color: color-mix(in srgb, var(--brand-green), transparent 45%);
+  border-left-color: var(--brand-green);
   background: var(--halo-bg);
-  box-shadow: 0 0 15px var(--halo-glow);
 }
-.tree-card-name {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--color-white);
+
+.tree-card-selection {
+  flex-shrink: 0;
+  opacity: 0.35;
+  transition: opacity 0.18s ease;
+}
+
+.employee-tree-card:hover .tree-card-selection,
+.employee-tree-card.selected .tree-card-selection {
+  opacity: 1;
+}
+
+.tree-card-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.tree-card-header {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
 }
-.employee-tree-card.is-accessible-reportee {
-  border-color: color-mix(in srgb, var(--brand-emerald), transparent 60%);
-  box-shadow: 0 0 15px var(--halo-glow);
-  background: var(--halo-bg);
+
+.tree-card-name {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-color);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.25;
 }
+
 .reportee-count-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: color-mix(in srgb, var(--text-color), transparent 95%);
+  background: color-mix(in srgb, var(--text-color), transparent 93%);
   border: 1px solid var(--border-color);
   color: var(--text-color);
+  font-family: 'JetBrains Mono', monospace;
   font-size: 0.65rem;
   font-weight: 800;
-  padding: 1px 6px;
-  border-radius: 10px;
-  min-width: 18px;
+  padding: 0 6px;
+  border-radius: 4px;
+  min-width: 20px;
   height: 18px;
-  text-align: center;
-  opacity: 0.5;
+  opacity: 0.65;
   line-height: 1;
+  flex-shrink: 0;
 }
+
 .current-user-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--brand-green);
-  color: var(--text-color);
-  font-size: 0.65rem;
-  font-weight: 900;
-  padding: 2px 8px;
+  background: color-mix(in srgb, var(--brand-green), transparent 84%);
+  border: 1px solid color-mix(in srgb, var(--brand-green), transparent 55%);
+  color: var(--brand-green);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  padding: 0 6px;
   border-radius: 4px;
   height: 18px;
   line-height: 1;
+  flex-shrink: 0;
 }
+
 .tree-card-details {
   display: flex;
-  gap: 8px;
-  margin-top: 4px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
 }
+
 .tree-card-actions {
   display: flex;
+  align-items: center;
   gap: 4px;
+  margin-left: auto;
+  flex-shrink: 0;
   opacity: 0;
-  transition: opacity 0.2s;
+  transition: opacity 0.18s ease;
 }
-.employee-tree-card:hover .tree-card-actions {
+
+.employee-tree-card:hover .tree-card-actions,
+.employee-tree-card:focus-within .tree-card-actions {
   opacity: 1;
 }
+
+/* Focused-Path Sibling Controls */
+.employee-tree-container .show-others-item {
+  position: relative;
+  padding-left: 24px;
+}
+
+.employee-tree-container .show-others-item::before {
+  top: -8px;
+  height: 24px;
+  width: 1.5px;
+}
+
+.employee-tree-container .show-others-item::after {
+  top: 16px;
+  width: 24px;
+  height: 1.5px;
+}
+
 .show-others-btn {
-  background: color-mix(in srgb, var(--text-color), transparent 98%);
+  background: var(--panel-bg);
   border: 1px dashed var(--border-color);
-  color: var(--brand-green);
-  padding: 6px 14px;
-  border-radius: 6px;
+  color: var(--text-color);
+  padding: 6px 12px;
+  border-radius: 8px;
   cursor: pointer;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 600;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  transition: all 0.2s;
+  transition: all 0.18s ease;
 }
+
 .show-others-btn:hover {
   background: var(--halo-bg);
   border-color: var(--brand-green);
   border-style: solid;
+  color: var(--brand-green);
 }
+
 .others-count {
-  background: var(--brand-green);
-  color: var(--text-color);
-  padding: 1px 5px;
+  background: color-mix(in srgb, var(--brand-green), transparent 84%);
+  color: var(--brand-green);
+  padding: 1px 6px;
   border-radius: 4px;
-  font-size: 0.65rem;
-  font-weight: 900;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.68rem;
+  font-weight: 800;
 }
+
 .others-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 8px 12px;
-  margin-top: 1rem;
+  padding: 6px 4px 6px 24px;
+  margin-top: 4px;
   border-bottom: 1px dashed var(--border-color);
-  width: 100%;
-  max-width: 320px;
+  width: min(100%, 444px);
+  box-sizing: border-box;
 }
+
 .others-label {
-  font-size: 0.75rem;
+  font-size: 0.7rem;
   font-weight: 800;
-  color: color-mix(in srgb, var(--text-color), transparent 60%);
+  color: var(--text-color);
+  opacity: 0.5;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.6px;
 }
+
 .hide-others-link {
   background: var(--halo-bg);
-  border: 1px solid transparent;
+  border: 1px solid color-mix(in srgb, var(--brand-green), transparent 65%);
   color: var(--brand-green);
   font-size: 0.65rem;
   font-weight: 800;
   cursor: pointer;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  padding: 4px 10px;
+  padding: 3px 10px;
   border-radius: 4px;
-  transition: all 0.2s;
-  box-shadow: 0 0 3px var(--halo-glow);
-  backdrop-filter: blur(4px);
+  transition: all 0.18s ease;
 }
+
 .hide-others-link:hover {
   background: color-mix(in srgb, var(--brand-green), transparent 85%);
   border-color: var(--brand-green);
-  box-shadow: 0 0 10px var(--halo-glow);
-  transform: translateY(-1px);
 }
+
 @keyframes fadeInTree {
-  from { opacity: 0; transform: translateX(-10px); }
+  from { opacity: 0; transform: translateX(-6px); }
   to { opacity: 1; transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .employee-tree-container .tree-node-wrapper {
+    animation: none;
+  }
 }
 /* Responsive Adjustments */
 @media screen and (max-width: 1400px) {
@@ -400,7 +550,7 @@
   .employee-grid {
     grid-template-columns: 1fr;
   }
-  .employee-card {
+  .employee-card.task-card-master {
     min-height: auto;
     padding: 1rem;
   }

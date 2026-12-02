@@ -49,19 +49,26 @@
   opacity: 0.7;
 }
 
-.halo-button.live-attendance__refresh-btn {
-  width: calc(1.8rem + 2px);
-  height: calc(1.8rem + 2px);
-  min-width: calc(1.8rem + 2px);
-  min-height: calc(1.8rem + 2px);
+/* Shared circular icon-button base (eliminates repeated flex/radius boilerplate) */
+.halo-button.live-attendance__refresh-btn,
+.halo-button.live-attendance__force-end-btn,
+.halo-button.live-attendance__force-confirm-btn,
+.halo-button.live-attendance__force-cancel-btn,
+.live-attendance__contact-btn {
   border-radius: 50%;
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 1rem;
   line-height: 1;
   flex-shrink: 0;
+}
+
+.halo-button.live-attendance__refresh-btn {
+  width: calc(1.8rem + 2px);
+  height: calc(1.8rem + 2px);
+  min-width: calc(1.8rem + 2px);
+  min-height: calc(1.8rem + 2px);
 }
 
 /* Animated green pulse dot for "live" indicator */
@@ -163,17 +170,19 @@
   min-height: 18px;
 }
 
-.live-attendance__hub-code {
-  background: color-mix(in srgb, var(--text-color), transparent 95%);
-  border: 1px solid var(--border-color);
-  color: var(--text-color);
-  opacity: 0.7;
-}
-
+/* Neutral metadata badges (ui-design-system §3B) */
+.live-attendance__hub-code,
 .live-attendance__emp-code {
   background: color-mix(in srgb, var(--text-color), transparent 95%);
   border: 1px solid var(--border-color);
   color: var(--text-color);
+}
+
+.live-attendance__hub-code {
+  opacity: 0.7;
+}
+
+.live-attendance__emp-code {
   opacity: 0.6;
 }
 
@@ -249,7 +258,10 @@
 }
 
 .live-attendance__shift-badge {
-  font-size: 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-color);
   flex-shrink: 0;
 }
 
@@ -295,6 +307,14 @@
   font-size: 0.875rem;
 }
 
+.live-attendance__error-message {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  margin: 0;
+}
+
 .live-attendance__empty {
   display: flex;
   flex-direction: column;
@@ -306,9 +326,9 @@
 }
 
 .live-attendance__empty-icon {
-  font-size: 2.5rem;
-  line-height: 1;
-  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .live-attendance__empty-text {
@@ -322,18 +342,11 @@
   height: calc(1.4rem + 2px);
   min-width: calc(1.4rem + 2px);
   min-height: calc(1.4rem + 2px);
-  border-radius: 50%;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   font-size: 0.7rem;
   background: transparent;
   color: var(--status-warning);
   border: none;
   margin-left: 0.5rem;
-  line-height: 1;
-  flex-shrink: 0;
 }
 
 .halo-button.live-attendance__force-end-btn:hover {
@@ -361,15 +374,6 @@
   height: 1.6rem;
   min-width: 1.6rem;
   min-height: 1.6rem;
-  border-radius: 50%;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.65rem;
-  font-weight: 800;
-  line-height: 1;
-  flex-shrink: 0;
   transition: background 0.15s ease;
 }
 
@@ -397,25 +401,26 @@
 .live-attendance__contact-btn {
   text-decoration: none;
   color: inherit;
-  line-height: 1;
   width: calc(1.4rem + 2px);
   height: calc(1.4rem + 2px);
   min-width: calc(1.4rem + 2px);
   min-height: calc(1.4rem + 2px);
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   opacity: 0.25;
   transition: all 0.2s ease;
-  flex-shrink: 0;
   border: none;
   background: transparent;
 }
 
-.live-attendance__contact-btn svg {
-  width: 12px;
-  height: 12px;
+/* Override global .standard-icon { opacity: 0.6 } so standalone/button icons inherit parent opacity crisply */
+.live-attendance__refresh-btn .standard-icon,
+.live-attendance__force-end-btn .standard-icon,
+.live-attendance__force-confirm-btn .standard-icon,
+.live-attendance__force-cancel-btn .standard-icon,
+.live-attendance__contact-btn .standard-icon,
+.live-attendance__error-message .standard-icon,
+.live-attendance__empty-icon .standard-icon {
+  opacity: 1;
+  flex-shrink: 0;
 }
 
 .live-attendance__user-row:hover .live-attendance__contact-btn {
