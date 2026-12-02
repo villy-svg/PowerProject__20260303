@@ -281,7 +281,10 @@ serve(async (req: Request) => {
       );
     }
 
-    // 3. Verify Zoho Books secrets
+    // 3. Hard kill-switch: guaranteed 0 Zoho API calls until explicitly enabled via Supabase Secret
+    const isZohoEnabled = Deno.env.get("ZOHO_INTEGRATION_ENABLED")?.trim().toLowerCase() === "true";
+
+    // 4. Verify Zoho Books secrets
     const config = getZohoConfig();
     const payload = await req.json().catch(() => ({}));
     const action = String(payload?.action ?? "");
@@ -289,11 +292,24 @@ serve(async (req: Request) => {
     if (action === "healthCheck") {
       return jsonResponse({
         success: true,
+        enabled: isZohoEnabled,
         configured: Boolean(config),
         dc: config?.dc ?? "in",
         organizationIdMasked: config ? `***${config.orgId.slice(-4)}` : null,
         apiCallsUsed: 0,
       });
+    }
+
+    if (!isZohoEnabled) {
+      return jsonResponse(
+        {
+          success: false,
+          error:
+            "Zoho Books integration is currently paused (plugged out). Set ZOHO_INTEGRATION_ENABLED=true in Supabase Secrets when ready to activate.",
+          apiCallsUsed: 0,
+        },
+        503
+      );
     }
 
     if (!config) {

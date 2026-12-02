@@ -295,3 +295,18 @@ Custom feature permission flag: `canAccessZohoInvoicing` (with CRUD derivatives 
 
 **Follow-up items / future iterations:**
 - Push migration to Staging → verify → deploy `zoho-books-service` Edge Function → push to Production.
+
+---
+
+## Amendment: 2026-12-02 — Plugged Out for Phased Rollout (Zero BAU Impact & Zero Zoho API Calls)
+**Type:** Minor (Feature-flag / lock-out only — no rollback)
+**Requested Change:** Keep all Billing / Zoho Books code and schema intact in the repo, but "plug out" the vertical, feature, and Zoho API calls so BAU is completely unimpacted and **0 Zoho Books API credits** are consumed until ready to plug in phase-by-phase.
+**Plugged-Out Safeguards Applied:**
+1. **UI & Navigation Lock:** Added `'BILLING'` to `LOCKED_VERTICAL_OVERRIDES` and `locked: true` on `VERTICALS.BILLING`, `BILLING_NAV_ITEMS`, and `VERTICAL_FEATURES.BILLING` — hides Billing from Desktop/Mobile sidebars, User Management, and redirects any direct/stale route to Home.
+2. **Frontend Kill-Switch:** Set `ZOHO_INTEGRATION_ENABLED = false` in `src/services/core/zohoBooksService.js` — prevents any Edge Function invocation from the client.
+3. **Backend Kill-Switch (Hard Zero-Credit Guarantee):** Added `ZOHO_INTEGRATION_ENABLED === "true"` check in `supabase/functions/zoho-books-service/index.ts` — defaults to `false`, returning `503` before any call to `accounts.zoho.in` or `www.zohoapis.in`.
+**How to Plug Back In (When Ready):**
+1. Remove `'BILLING'` from `LOCKED_VERTICAL_OVERRIDES` and remove `locked: true` in `verticals.js` & `verticalFeatures.js`.
+2. Flip `ZOHO_INTEGRATION_ENABLED = true` in `zohoBooksService.js`.
+3. Set `ZOHO_INTEGRATION_ENABLED=true` in Supabase Edge Function Secrets and deploy `zoho-books-service`.
+**Approved:** Yes (User requested 2026-12-02)

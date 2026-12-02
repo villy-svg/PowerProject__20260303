@@ -9,8 +9,19 @@
  */
 import { supabase } from './supabaseClient';
 
+/**
+ * Master frontend plug-in flag for Zoho Books.
+ * Keep `false` while Billing / Zoho Books is plugged out so 0 Edge Function
+ * and 0 Zoho Books API calls can ever be triggered from the client.
+ */
+export const ZOHO_INTEGRATION_ENABLED = false;
+
 export const zohoBooksService = {
   async _invoke(payload) {
+    if (!ZOHO_INTEGRATION_ENABLED) {
+      throw new Error('Zoho Books integration is currently plugged out (paused).');
+    }
+
     const { data: { session } } = await supabase.auth.getSession();
     const token = session?.access_token;
 

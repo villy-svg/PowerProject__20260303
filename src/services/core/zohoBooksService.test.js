@@ -16,11 +16,39 @@ vi.mock('./supabaseClient', () => ({
   },
 }));
 
-import { zohoBooksService } from './zohoBooksService';
+import { zohoBooksService, ZOHO_INTEGRATION_ENABLED } from './zohoBooksService';
+import { VERTICALS, isVerticalForceLocked } from '../../constants/verticals';
+import { isFeatureLocked, LOCKED_FEATURE_VIEWS } from '../../constants/verticalFeatures';
 
-describe('zohoBooksService', () => {
+describe('zohoBooksService (plugged-out kill-switch & zero Zoho API calls)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('keeps BILLING vertical and Zoho Draft Invoicing locked out of BAU UI', () => {
+    expect(ZOHO_INTEGRATION_ENABLED).toBe(false);
+    expect(isVerticalForceLocked('BILLING')).toBe(true);
+    expect(VERTICALS.BILLING.locked).toBe(true);
+    expect(isFeatureLocked('canAccessZohoInvoicing')).toBe(true);
+    expect(LOCKED_FEATURE_VIEWS).toContain('zoho_invoicing');
+  });
+
+  it('blocks syncCatalog and createDraftInvoice with 0 Edge Function / Zoho API calls while plugged out', async () => {
+    mockGetSession.mockResolvedValue({
+      data: { session: { access_token: 'test-jwt-123' } },
+    });
+
+    await expect(zohoBooksService.syncCatalog()).rejects.toThrow(/plugged out/i);
+    await expect(
+      zohoBooksService.createDraftInvoice({
+        customer_id: 'c1',
+        date: '2026-12-01',
+        line_items: [{ item_id: 'i1', name: 'Plan', quantity: 1, rate: 500 }],
+      })
+    ).rejects.toThrow(/plugged out/i);
+    await expect(zohoBooksService.healthCheck()).rejects.toThrow(/plugged out/i);
+
+    expect(mockInvoke).not.toHaveBeenCalled();
   });
 
   it('reads cached catalog from Supabase without invoking the Edge Function', async () => {
@@ -42,54 +70,5 @@ describe('zohoBooksService', () => {
     expect(catalog.items).toHaveLength(1);
     expect(catalog.taxes).toHaveLength(1);
     expect(catalog.syncedAt.customers).toBe('2026-12-01T00:00:00Z');
-  });
-
-  it('throws when calling Edge Function without an authenticated session', async () => {
-    mockGetSession.mockResolvedValue({ data: { session: null } });
-
-    await expect(zohoBooksService.syncCatalog()).rejects.toThrow(/signed in/i);
-    expect(mockInvoke).not.toHaveBeenCalled();
-  });
-
-  it('invokes zoho-books-service with Bearer JWT for createDraftInvoice', async () => {
-    mockGetSession.mockResolvedValue({
-      data: { session: { access_token: 'test-jwt-123' } },
-    });
-    mockInvoke.mockResolvedValue({
-      data: {
-        success: true,
-        zohoInvoiceNumber: 'INV-0001',
-        zohoInvoiceUrl: 'https://books.zoho.in/app/123#/invoices/999',
-        apiCallsUsed: 1,
-      },
-      error: null,
-    });
-
-    const res = await zohoBooksService.createDraftInvoice({
-      customer_id: 'c1',
-      date: '2026-12-01',
-      line_items: [{ item_id: 'i1', name: 'Plan', quantity: 1, rate: 500 }],
-    });
-
-    expect(mockInvoke).toHaveBeenCalledWith('zoho-books-service', {
-      headers: { Authorization: 'Bearer test-jwt-123' },
-      body: expect.objectContaining({
-        action: 'createDraftInvoice',
-        customer_id: 'c1',
-      }),
-    });
-    expect(res.zohoInvoiceNumber).toBe('INV-0001');
-  });
-
-  it('surfaces backend error message when Edge Function returns success: false', async () => {
-    mockGetSession.mockResolvedValue({
-      data: { session: { access_token: 'test-jwt-123' } },
-    });
-    mockInvoke.mockResolvedValue({
-      data: { success: false, error: 'Forbidden: Contributor or higher permission required' },
-      error: null,
-    });
-
-    await expect(zohoBooksService.syncCatalog()).rejects.toThrow(/Forbidden/i);
   });
 });

@@ -2,7 +2,7 @@
  * Frontend-only vertical lock overrides (UI lock without DB migration).
  * Remove a vertical ID from this set and set locked: false below to unlock it.
  */
-export const LOCKED_VERTICAL_OVERRIDES = new Set(['CLIENTS', 'DATA_MANAGER']);
+export const LOCKED_VERTICAL_OVERRIDES = new Set(['CLIENTS', 'DATA_MANAGER', 'BILLING']);
 
 /**
  * Returns true if the given vertical ID is force-locked at the frontend layer.
@@ -18,7 +18,7 @@ export const VERTICALS = {
   CHARGING_HUBS: { id: 'CHARGING_HUBS', label: 'Hubs' },
   // Ordered above CLIENTS to match public.verticals."order" and prevent pre-hydration flicker
   EMPLOYEES: { id: 'EMPLOYEES', label: 'Employees' },
-  BILLING: { id: 'BILLING', label: 'Billing' },
+  BILLING: { id: 'BILLING', label: 'Billing', locked: true },
   CLIENTS: { id: 'CLIENTS', label: 'Clients', locked: true },
   PARTNERS: { id: 'PARTNERS', label: 'Partners', locked: true },
   VENDORS: { id: 'VENDORS', label: 'Vendors', locked: true },
