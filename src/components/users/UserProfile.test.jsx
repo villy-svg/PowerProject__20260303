@@ -1,0 +1,268 @@
+import React from 'react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+// Mock external boundaries so tests stay fast and deterministic
+let mockIsMobile = true;
+const mockCheckForUpdate = vi.fn();
+const mockFetchTasks = vi.fn();
+const mockBankQueryLimit = vi.fn();
+
+vi.mock('@capacitor/core', () => ({
+  Capacitor: { isNativePlatform: () => false },
+}));
+
+vi.mock('../../hooks/useIsMobile', () => ({
+  useIsMobile: () => ({ isMobile: mockIsMobile }),
+}));
+
+vi.mock('../../app/contexts/OTAContext', () => ({
+  useOTAContext: () => ({
+    updateAvailable: false,
+    updateVersion: null,
+    downloadComplete: false,
+    isChecking: false,
+    isApplying: false,
+    manualCheckStatus: null,
+    checkForUpdate: mockCheckForUpdate,
+  }),
+}));
+
+vi.mock('../../app/contexts/AppNavigationContext', () => ({
+  useBackButtonClose: vi.fn(),
+}));
+
+vi.mock('../../app/contexts/TaskBoardContext', () => ({
+  useTaskBoard: () => ({ fetchTasks: mockFetchTasks }),
+}));
+
+vi.mock('../../services/core/supabaseClient', () => ({
+  supabase: {
+    from: () => ({
+      select: () => ({
+        not: () => ({
+          ilike: () => ({
+            ilike: () => ({
+              limit: mockBankQueryLimit,
+            }),
+          }),
+        }),
+      }),
+    }),
+  },
+}));
+
+vi.mock('./UserIdCardModal', () => ({
+  default: ({ onClose }) => (
+    <div data-testid="mock-id-card-modal">
+      <button onClick={onClose}>Close ID</button>
+    </div>
+  ),
+}));
+
+vi.mock('./BankChangeRequestModal', () => ({
+  default: ({ onClose }) => (
+    <div data-testid="mock-bank-modal">
+      <button onClick={onClose}>Close Bank</button>
+    </div>
+  ),
+}));
+
+import UserProfile from './UserProfile';
+
+const baseUser = {
+  id: 'u-1',
+  name: 'Asha Rao',
+  email: 'asha@powerpod.in',
+  role: 'vertical_editor',
+  roleId: 'vertical_editor',
+  employeeId: 'emp-1',
+  department: 'Operations',
+  employeeRole: 'hub_manager',
+  bankDetails: {
+    accountName: 'Asha Rao',
+    accountNumber: '1234567890',
+    ifscCode: 'HDFC0001234',
+    panNumber: 'ABCDE1234F',
+  },
+};
+
+const masterAdmin = { ...baseUser, id: 'u-admin', name: 'Vikram Admin', roleId: 'master_admin' };
+
+const impersonationUsers = [
+  { id: 'u-2', name: 'Kiran Nair', role_id: 'vertical_viewer' },
+  { id: 'u-3', name: 'Meera Das', role_id: 'vertical_editor' },
+];
+
+describe('UserProfile & MobileProfileSheet', () => {
+  beforeEach(() => {
+    mockIsMobile = true;
+    vi.clearAllMocks();
+    mockBankQueryLimit.mockResolvedValue({ data: [], error: null });
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('opens the portaled mobile bottom sheet on phone and renders profile, bank details, and actions', async () => {
+    const user = userEvent.setup();
+    const onConfigClick = vi.fn();
+    const onLogout = vi.fn();
+
+    render(
+      <UserProfile
+        user={baseUser}
+        realUser={baseUser}
+        onConfigClick={onConfigClick}
+        onLogout={onLogout}
+        onImpersonate={vi.fn()}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /Asha Rao/i }));
+
+    const dialog = screen.getByRole('dialog', { name: /Account menu/i });
+    expect(dialog).toBeInTheDocument();
+    expect(document.querySelector('.user-dropdown-menu')).not.toBeInTheDocument();
+
+    expect(screen.getByText('asha@powerpod.in')).toBeInTheDocument();
+    expect(screen.getByText('VERTICAL EDITOR')).toBeInTheDocument();
+    expect(screen.getByText('Operations • HUB MANAGER')).toBeInTheDocument();
+    expect(screen.getByText('1234567890')).toBeInTheDocument();
+    expect(screen.getByText('HDFC0001234')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /View ID/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Update App/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Simulate User/i })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Configuration/i }));
+    expect(onConfigClick).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('dismisses the mobile sheet on backdrop tap, close button, Escape key, and swipe-down', async () => {
+    const user = userEvent.setup();
+    render(
+      <UserProfile
+        user={baseUser}
+        realUser={baseUser}
+        onConfigClick={vi.fn()}
+        onLogout={vi.fn()}
+        onImpersonate={vi.fn()}
+      />
+    );
+
+    const toggle = screen.getByRole('button', { name: /Asha Rao/i });
+
+    // Close via close button
+    await user.click(toggle);
+    await user.click(screen.getByRole('button', { name: /Close profile menu/i }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    // Close via backdrop click
+    await user.click(toggle);
+    fireEvent.click(screen.getByRole('dialog'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    // Close via Escape key
+    await user.click(toggle);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    // Close via swipe-down on handle zone
+    await user.click(toggle);
+    const handleZone = document.querySelector('.mps-handle-zone');
+    fireEvent.touchStart(handleZone, { touches: [{ clientY: 100 }] });
+    fireEvent.touchMove(handleZone, { touches: [{ clientY: 200 }] });
+    fireEvent.touchEnd(handleZone);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('supports Master Admin user simulation search and selection in the mobile sheet', async () => {
+    const user = userEvent.setup();
+    const onImpersonate = vi.fn();
+
+    render(
+      <UserProfile
+        user={masterAdmin}
+        realUser={masterAdmin}
+        impersonationUsers={impersonationUsers}
+        onConfigClick={vi.fn()}
+        onLogout={vi.fn()}
+        onImpersonate={onImpersonate}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /Vikram Admin/i }));
+    await user.click(screen.getByRole('button', { name: /Simulate User/i }));
+
+    const searchInput = screen.getByPlaceholderText(/Search users/i);
+    await user.type(searchInput, 'Kiran');
+    expect(screen.getByText('Kiran Nair')).toBeInTheDocument();
+    expect(screen.queryByText('Meera Das')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Kiran Nair/i }));
+    expect(onImpersonate).toHaveBeenCalledWith('u-2');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('handles empty bank details, pending bank status, View ID, and Log Out on mobile', async () => {
+    const user = userEvent.setup();
+    const onLogout = vi.fn();
+    mockBankQueryLimit.mockResolvedValue({ data: [{ id: 'task-1' }], error: null });
+
+    const { rerender } = render(
+      <UserProfile
+        user={{ ...baseUser, bankDetails: null }}
+        realUser={baseUser}
+        onConfigClick={vi.fn()}
+        onLogout={onLogout}
+        onImpersonate={vi.fn()}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /Asha Rao/i }));
+    expect(screen.getByText(/No linked bank account/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /^Update$/i })).toBeDisabled();
+    });
+
+    // Open ID card modal
+    await user.click(screen.getByRole('button', { name: /View ID/i }));
+    expect(screen.getByTestId('mock-id-card-modal')).toBeInTheDocument();
+
+    // Reopen and Log Out
+    rerender(
+      <UserProfile
+        user={baseUser}
+        realUser={baseUser}
+        onConfigClick={vi.fn()}
+        onLogout={onLogout}
+        onImpersonate={vi.fn()}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: /Asha Rao/i }));
+    await user.click(screen.getByRole('button', { name: /Log Out/i }));
+    expect(onLogout).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the desktop dropdown intact when isMobile is false', async () => {
+    mockIsMobile = false;
+    const user = userEvent.setup();
+
+    render(
+      <UserProfile
+        user={baseUser}
+        realUser={baseUser}
+        onConfigClick={vi.fn()}
+        onLogout={vi.fn()}
+        onImpersonate={vi.fn()}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /Asha Rao/i }));
+    expect(document.querySelector('.user-dropdown-menu')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});

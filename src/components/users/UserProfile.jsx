@@ -1,23 +1,27 @@
 // @prod-critical
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { VERTICAL_LIST } from '../../constants/verticals';
-import { ROLE_LIST } from '../../constants/roles';
 import { APP_VERSION } from '../../constants/appVersion';
 import { otaUpdateService } from '../../services/core/otaUpdateService';
 import BankChangeRequestModal from './BankChangeRequestModal';
 import UserIdCardModal from './UserIdCardModal';
+import MobileProfileSheet from './MobileProfileSheet';
 import { useOTAContext } from '../../app/contexts/OTAContext';
 import { useBackButtonClose } from '../../app/contexts/AppNavigationContext';
 import { useTaskBoard } from '../../app/contexts/TaskBoardContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { supabase } from '../../services/core/supabaseClient';
+import {
+  IconIdCard,
+  IconRefresh,
+  IconArrowLeft,
+  IconChevronRightSingle,
+} from '../ui/Icons';
 import './UserProfile.css';
 
-const UserProfile = ({ 
-  user, 
-  onRoleChange, 
-  onConfigClick, 
+const UserProfile = ({
+  user,
+  onConfigClick,
   onLogout,
   realUser,
   impersonatedUser,
@@ -44,7 +48,7 @@ const UserProfile = ({
   } = useOTAContext() || {};
 
   const { isMobile } = useIsMobile();
-  const { tasks, fetchTasks } = useTaskBoard() || {};
+  const { fetchTasks } = useTaskBoard() || {};
 
   // Always show "Update App" for phone/mobile users (native APK + mobile viewport in browser/dev) or if an update was detected
   const showUpdateButton = Boolean(Capacitor.isNativePlatform() || isMobile || updateAvailable);
@@ -81,14 +85,14 @@ const UserProfile = ({
 
   const closeMenuTimerRef = useRef(null);
 
-  const closeMenu = () => {
+  const closeMenu = useCallback(() => {
     setIsOpen(false);
     if (closeMenuTimerRef.current) clearTimeout(closeMenuTimerRef.current);
     closeMenuTimerRef.current = setTimeout(() => {
       setMenuView('main');
       setSearchQuery('');
     }, 200);
-  };
+  }, []);
 
   useEffect(() => () => {
     if (closeMenuTimerRef.current) clearTimeout(closeMenuTimerRef.current);
@@ -102,7 +106,9 @@ const UserProfile = ({
   // Close the digital ID card modal on Android/mobile hardware back press
   useBackButtonClose(showIdCardModal, closeIdCardModal);
 
+  // Desktop-only click-outside dismissal (mobile sheet handles its own backdrop light-dismiss)
   useEffect(() => {
+    if (!isOpen || isMobile) return;
     const handleClickOutside = (event) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         closeMenu();
@@ -110,7 +116,7 @@ const UserProfile = ({
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+  }, [isOpen, isMobile, closeMenu]);
 
   useEffect(() => {
     // Only query pending bank task when menu is open and the bank request modal is closed
@@ -154,7 +160,14 @@ const UserProfile = ({
     .filter(Boolean)
     .map(n => n[0])
     .join('')
-    .toUpperCase();
+    .toUpperCase()
+    .slice(0, 2);
+
+  const roleLabel = user?.roleId ? user.roleId.replace(/_/g, ' ').toUpperCase() : 'GUEST';
+  const employeeRoleLabel = [
+    user?.department,
+    user?.employeeRole ? user.employeeRole.replace(/_/g, ' ').toUpperCase() : null,
+  ].filter(Boolean).join(' • ');
 
   const handleToggleClick = () => {
     if (!isOpen) {
@@ -165,12 +178,39 @@ const UserProfile = ({
     }
   };
 
+  const handleOpenIdCard = useCallback(() => {
+    closeMenu();
+    setShowIdCardModal(true);
+  }, [closeMenu]);
+
+  const handleUpdateClick = useCallback(() => {
+    // If bundle already downloaded → close menu and restart immediately into new version
+    if (downloadComplete) {
+      closeMenu();
+      otaUpdateService.restartNow();
+    } else if (!isChecking && !isApplying && typeof checkForUpdate === 'function') {
+      // Force an immediate check (bypasses 1-hour throttle); keep menu open for inline status
+      checkForUpdate({ force: true });
+    }
+  }, [downloadComplete, isChecking, isApplying, checkForUpdate, closeMenu]);
+
+  const handleHardRefresh = useCallback(async () => {
+    closeMenu();
+    if ('caches' in window) {
+      try {
+        const keys = await caches.keys();
+        await Promise.all(keys.map(key => caches.delete(key)));
+      } catch (e) { console.error(e); }
+    }
+    window.location.reload(true);
+  }, [closeMenu]);
+
   const filteredImpersonationUsers = useMemo(() => {
     if (!impersonationUsers) return [];
     if (!searchQuery) return impersonationUsers;
     const q = searchQuery.toLowerCase();
-    return impersonationUsers.filter(u => 
-      (u.name || '').toLowerCase().includes(q) || 
+    return impersonationUsers.filter(u =>
+      (u.name || '').toLowerCase().includes(q) ||
       (u.role_id || '').toLowerCase().includes(q)
     );
   }, [impersonationUsers, searchQuery]);
@@ -183,14 +223,14 @@ const UserProfile = ({
           <span className="user-role">{user?.role}</span>
         </div>
         <div className={`user-avatar ${showBankHint ? 'bank-hint-glow' : ''}`}>
-          <svg 
-            width="16" 
-            height="16" 
-            viewBox="0 0 24 24" 
-            fill="none" 
-            stroke="currentColor" 
-            strokeWidth="2.5" 
-            strokeLinecap="round" 
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
             strokeLinejoin="round"
           >
             <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
@@ -207,23 +247,48 @@ const UserProfile = ({
         </div>
       )}
 
-      {isOpen && (
+      {isOpen && isMobile && (
+        <MobileProfileSheet
+          user={user}
+          displayName={displayName}
+          initials={initials}
+          roleLabel={roleLabel}
+          employeeRoleLabel={employeeRoleLabel}
+          isBankUpdatePending={isBankUpdatePending}
+          realUser={realUser}
+          impersonatedUser={impersonatedUser}
+          menuView={menuView}
+          setMenuView={setMenuView}
+          searchQuery={searchQuery}
+          setSearchQuery={setSearchQuery}
+          filteredImpersonationUsers={filteredImpersonationUsers}
+          showUpdateButton={showUpdateButton}
+          updateAvailable={updateAvailable}
+          isChecking={isChecking}
+          isApplying={isApplying}
+          manualCheckStatus={manualCheckStatus}
+          updateButtonLabel={getUpdateButtonLabel()}
+          onClose={closeMenu}
+          onOpenBankModal={() => setShowBankChangeModal(true)}
+          onOpenIdCard={handleOpenIdCard}
+          onUpdateClick={handleUpdateClick}
+          onConfigClick={onConfigClick}
+          onHardRefresh={handleHardRefresh}
+          onLogout={onLogout}
+          onImpersonate={onImpersonate}
+        />
+      )}
+
+      {isOpen && !isMobile && (
         <div className="user-dropdown-menu">
           {menuView === 'main' ? (
             <>
               <div className="dropdown-user-info">
                 <div className="dropdown-user-details">
                   <span className="dropdown-user-name">{displayName}</span>
-                  <span className="dropdown-user-role">
-                    {user?.roleId ? user.roleId.replace('_', ' ').toUpperCase() : 'GUEST'}
-                  </span>
-                  {(user?.department || user?.employeeRole) && (
-                    <span className="dropdown-user-employee-role">
-                      {[
-                        user?.department, 
-                        user?.employeeRole ? user.employeeRole.replace('_', ' ').toUpperCase() : null
-                      ].filter(Boolean).join(' • ')}
-                    </span>
+                  <span className="dropdown-user-role">{roleLabel}</span>
+                  {employeeRoleLabel && (
+                    <span className="dropdown-user-employee-role">{employeeRoleLabel}</span>
                   )}
                 </div>
               </div>
@@ -241,8 +306,8 @@ const UserProfile = ({
                     )}
                   </div>
                   {(user?.employeeId || user?.bankDetails) && (
-                    <button 
-                      className="dropdown-action-btn" 
+                    <button
+                      className="dropdown-action-btn"
                       onClick={() => setShowBankChangeModal(true)}
                       disabled={isBankUpdatePending}
                     >
@@ -280,14 +345,14 @@ const UserProfile = ({
                   <div className="dropdown-section">
                     <div className="dropdown-section-header">Admin Tools</div>
                     {impersonatedUser ? (
-                      <button 
+                      <button
                         className="dropdown-item destructive"
                         onClick={() => { onImpersonate(null); closeMenu(); }}
                       >
                         Stop Simulating {impersonatedUser.name}
                       </button>
                     ) : (
-                      <button 
+                      <button
                         className="dropdown-item nav-item"
                         onClick={(e) => {
                           e.stopPropagation();
@@ -295,7 +360,7 @@ const UserProfile = ({
                         }}
                       >
                         <span>Simulate User</span>
-                        <svg className="chevron-right" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+                        <IconChevronRightSingle size={16} className="chevron-right" />
                       </button>
                     )}
                   </div>
@@ -308,29 +373,9 @@ const UserProfile = ({
               <button
                 type="button"
                 className="dropdown-item view-id-item"
-                onClick={() => {
-                  closeMenu();
-                  setShowIdCardModal(true);
-                }}
+                onClick={handleOpenIdCard}
               >
-                <svg
-                  className="view-id-icon"
-                  width="15"
-                  height="15"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <rect x="2" y="4" width="20" height="16" rx="2" />
-                  <circle cx="8" cy="10" r="2" />
-                  <path d="M5 16c.6-1.4 1.7-2 3-2s2.4.6 3 2" />
-                  <line x1="14" y1="9" x2="19" y2="9" />
-                  <line x1="14" y1="13" x2="19" y2="13" />
-                </svg>
+                <IconIdCard size={15} className="view-id-icon" />
                 <span>View ID</span>
               </button>
 
@@ -338,34 +383,15 @@ const UserProfile = ({
                 <button
                   className={getUpdateButtonClass()}
                   disabled={Boolean(isChecking || isApplying)}
-                  onClick={() => {
-                    // If bundle already downloaded → close menu and restart immediately into new version
-                    if (downloadComplete) {
-                      closeMenu();
-                      otaUpdateService.restartNow();
-                    } else if (!isChecking && !isApplying && typeof checkForUpdate === 'function') {
-                      // Force an immediate check (bypasses 1-hour throttle); keep menu open for inline status
-                      checkForUpdate({ force: true });
-                    }
-                  }}
+                  onClick={handleUpdateClick}
                 >
                   {updateAvailable ? (
                     <span className="update-dot" />
                   ) : (
-                    <svg
+                    <IconRefresh
+                      size={14}
                       className={`update-icon ${isChecking ? 'update-icon--spinning' : ''}`}
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.3" />
-                    </svg>
+                    />
                   )}
                   <span>{getUpdateButtonLabel()}</span>
                 </button>
@@ -375,19 +401,7 @@ const UserProfile = ({
                 Configuration
               </button>
 
-              <button 
-                className="dropdown-item" 
-                onClick={async () => { 
-                  closeMenu();
-                  if ('caches' in window) {
-                    try {
-                      const keys = await caches.keys();
-                      await Promise.all(keys.map(key => caches.delete(key)));
-                    } catch (e) { console.error(e); }
-                  }
-                  window.location.reload(true); 
-                }}
-              >
+              <button className="dropdown-item" onClick={handleHardRefresh}>
                 Hard Refresh
               </button>
 
@@ -402,15 +416,15 @@ const UserProfile = ({
             <>
               <div className="dropdown-header-nav">
                 <button className="back-btn" onClick={() => setMenuView('main')}>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+                  <IconArrowLeft size={16} />
                   Back
                 </button>
                 <span className="title">Simulate User</span>
               </div>
               <div className="dropdown-search-box">
-                <input 
-                  type="text" 
-                  placeholder="Search users..." 
+                <input
+                  type="text"
+                  placeholder="Search users..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   autoFocus
@@ -418,7 +432,7 @@ const UserProfile = ({
               </div>
               <div className="dropdown-scroll-list">
                 {filteredImpersonationUsers.map(u => (
-                  <button 
+                  <button
                     key={u.id}
                     className="dropdown-item user-select-item"
                     onClick={() => { onImpersonate(u.id); closeMenu(); }}

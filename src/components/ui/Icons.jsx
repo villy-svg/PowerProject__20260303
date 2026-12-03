@@ -429,3 +429,21 @@ export const IconBuilding = (props) => (
     <line x1="16" y1="14" x2="16.01" y2="14" />
   </IconBase>
 );
+
+export const IconIdCard = (props) => (
+  <IconBase {...props}>
+    <rect x="2" y="4" width="20" height="16" rx="2" />
+    <circle cx="8" cy="10" r="2" />
+    <path d="M5 16c.6-1.4 1.7-2 3-2s2.4.6 3 2" />
+    <line x1="14" y1="9" x2="19" y2="9" />
+    <line x1="14" y1="13" x2="19" y2="13" />
+  </IconBase>
+);
+
+export const IconLogOut = (props) => (
+  <IconBase {...props}>
+    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+    <polyline points="16 17 21 12 16 7" />
+    <line x1="21" y1="12" x2="9" y2="12" />
+  </IconBase>
+);
