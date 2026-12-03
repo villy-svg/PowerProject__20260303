@@ -44,7 +44,7 @@
 }
 .rejection-textarea:focus {
   border-color: var(--brand-red, var(--status-danger));
-  background: rgba(239, 68, 68, 0.05);
+  background: color-mix(in srgb, var(--status-danger), transparent 95%);
   box-shadow: var(--shadow-halo);
 }
 .rejection-actions {
@@ -56,6 +56,11 @@
   border-top: 1px solid var(--border-color);
   background: var(--surface-card);
   flex-shrink: 0;
+}
+@media screen and (max-width: 768px) {
+  .rejection-textarea {
+    font-size: max(1rem, 1em);
+  }
 }
 @media screen and (max-width: 480px) {
   .rejection-actions {
@@ -71,10 +76,10 @@
   opacity: 1;
   background: color-mix(in srgb, var(--text-color), transparent 95%);
 }
-.rejection-actions .confirm-reject-btn {
-  background: var(--brand-red, var(--status-danger)) !important;
-  border-color: var(--brand-red, var(--status-danger)) !important;
-  color: white !important;
+.rejection-actions .halo-button.confirm-reject-btn {
+  background: var(--brand-red, var(--status-danger));
+  border-color: var(--brand-red, var(--status-danger));
+  color: var(--color-white);
   box-shadow: var(--shadow-halo);
 }
 .rejection-actions .confirm-reject-btn:hover {

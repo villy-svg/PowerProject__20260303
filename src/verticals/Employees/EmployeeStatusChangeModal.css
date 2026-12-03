@@ -18,7 +18,7 @@
 .emp-status-modal-card {
   width: 100%;
   max-width: 540px;
-  max-height: 90vh;
+  max-height: 90dvh;
   overflow-y: auto;
   background: var(--bg-color);
   border: 1px solid var(--border-color);
@@ -225,16 +225,28 @@
 }
 
 @media screen and (max-width: 768px) {
+  .emp-status-modal-overlay {
+    overscroll-behavior: contain;
+  }
+
+  .emp-status-modal-card {
+    max-height: min(92dvh, calc(var(--visual-viewport-height, 100dvh) - env(safe-area-inset-top, 0px) - 24px));
+    overscroll-behavior: contain;
+    scroll-padding-bottom: 84px;
+  }
+
   .emp-status-option,
   .emp-status-modal-footer button {
     min-height: 44px;
   }
 
-  .emp-status-reason-input {
-    font-size: 16px;
+  .emp-status-reason-input,
+  .emp-status-date-input {
+    font-size: max(1rem, 1em);
   }
 
   .emp-status-modal-footer {
     flex-wrap: wrap;
+    padding-bottom: max(0.875rem, calc(0.75rem + env(safe-area-inset-bottom, 0px)));
   }
 }

@@ -11,6 +11,7 @@
   z-index: 9999;
   animation: modalFadeIn 0.3s ease-out;
   overflow: hidden;
+  overscroll-behavior: contain;
   /* Overlay itself doesn't scroll, content does */
 }
 
@@ -124,6 +125,7 @@
     border-bottom: none;
     border-left: none;
     border-right: none;
+    animation: taskSheetSlideUp 0.2s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .task-modal-header {
@@ -135,16 +137,16 @@
   }
 
   .task-modal-header h2 {
-    font-size: 0.9rem;
+    font-size: var(--font-sm);
     letter-spacing: 0.5px;
   }
 
   .close-modal-btn {
     font-size: 1.5rem;
-    width: 36px;
-    height: 36px;
-    min-width: 36px;
-    min-height: 36px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 
@@ -186,6 +188,18 @@
   }
 
   to {
+    opacity: 1;
+  }
+}
+
+@keyframes taskSheetSlideUp {
+  from {
+    transform: translate3d(0, 20px, 0);
+    opacity: 0.85;
+  }
+
+  to {
+    transform: translate3d(0, 0, 0);
     opacity: 1;
   }
 }

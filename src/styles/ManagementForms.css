@@ -134,16 +134,11 @@
   background: color-mix(in srgb, var(--text-color), transparent 95%);
 }
 
-/* Shared inner-control reset inside .form-input-container (merged duplicate select/input rules, Phase 6C) */
+/* Shared inner-control reset inside .form-input-container */
 .form-input-container input,
 .form-input-container textarea,
 .form-input-container select,
-.form-input-container .master-dropdown,
-.form-input-container .assignee-selector-trigger,
-.form-input-container .hub-selector-trigger,
-.form-input-container .task-hierarchy-trigger,
-.form-input-container .assignee-selector-container,
-.form-input-container .hub-selector-container {
+.form-input-container .master-dropdown {
   border: none;
   background-color: transparent;
   box-shadow: none;
@@ -157,12 +152,7 @@
 }
 
 .form-input-container input,
-.form-input-container textarea,
-.form-input-container .assignee-selector-trigger,
-.form-input-container .hub-selector-trigger,
-.form-input-container .task-hierarchy-trigger,
-.form-input-container .assignee-selector-container,
-.form-input-container .hub-selector-container {
+.form-input-container textarea {
   padding: 0;
 }
 
@@ -227,6 +217,8 @@ select:-webkit-autofill:focus {
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scroll-padding-bottom: 84px;
   padding: 24px 32px;
   position: relative;
   z-index: 10; /* Keep content (and dropdowns) above prediction box */
@@ -254,17 +246,19 @@ select:-webkit-autofill:focus {
     padding: 12px 16px max(12px, calc(10px + env(safe-area-inset-bottom, 0px)));
   }
 
+  /* 16px floor across all mobile editable form controls prevents iOS WebKit auto-zoom */
   .form-input-container input,
   .form-input-container textarea,
   .form-input-container select,
   .form-input-container .master-dropdown,
-  .form-input-container .assignee-selector-trigger,
-  .form-input-container .hub-selector-trigger,
-  .form-input-container .task-hierarchy-trigger,
-  .form-input-container .custom-select-trigger,
-  .form-input-container .bd-trigger,
-  .form-input-container .custom-select-search-input {
-    font-size: 16px !important; /* Prevents iOS WebKit auto-zoom on focus */
+  .form-input-container .custom-select-search-input,
+  .vertical-task-form input,
+  .vertical-task-form select,
+  .vertical-task-form textarea,
+  .hub-modal input,
+  .hub-modal select,
+  .hub-modal textarea {
+    font-size: max(1rem, 1em);
   }
 }
 
@@ -288,12 +282,12 @@ select:-webkit-autofill:focus {
   }
 
   .vertical-task-form {
-    gap: 22px;
+    gap: 10px;
     padding: 0;
   }
 
   .modal-content-area {
-    padding: 12px 14px;
+    padding: 12px 16px;
   }
 
   .modal-header {
@@ -302,35 +296,37 @@ select:-webkit-autofill:focus {
 
   .form-row-grid {
     grid-template-columns: 1fr;
-    gap: 22px;
+    gap: 10px;
   }
 
+  /* Compact vertical rhythm on phones: drop desktop 14px card padding so fields
+     sit ~12px apart instead of ~50px apart, while keeping 44px+ input targets */
   .form-group {
-    gap: 4px;
+    padding: 2px 0;
+    gap: 5px;
+    border: none;
+    border-radius: 0;
+  }
+
+  .form-group:focus-within {
+    background: transparent;
+    border-color: transparent;
   }
 
   .form-group label {
-    font-size: 0.75rem; /* Readable 10.5px floor on mobile instead of 5.6px-7.3px */
+    font-size: var(--font-xs);
     letter-spacing: 0.2px;
     margin-bottom: 0;
     opacity: 0.85;
   }
 
-  /* Keep all input types uniform on phones; font-size 16px prevents iOS WebKit auto-zoom */
-  .vertical-task-form input[type="text"],
-  .vertical-task-form input[type="url"],
-  .vertical-task-form input[type="date"],
-  .vertical-task-form input[type="number"],
-  .vertical-task-form select,
-  .vertical-task-form textarea,
-  .hub-modal input[type="text"],
-  .hub-modal input[type="url"],
-  .hub-modal input[type="date"],
-  .hub-modal input[type="number"],
-  .hub-modal select,
-  .hub-modal textarea {
-    padding: 8px 12px;
-    font-size: 16px !important; /* Prevents iOS WebKit (Chrome/Safari) auto-zoom on focus */
+  .form-input-container {
+    padding: 6px 12px;
+    border-radius: var(--radius-button);
+  }
+
+  .form-input-container textarea {
+    min-height: 72px;
   }
 
   .form-footer,
@@ -341,7 +337,7 @@ select:-webkit-autofill:focus {
   .form-footer .halo-button,
   .modal-footer .halo-button {
     padding: 10px;
-    font-size: 0.8rem;
+    font-size: var(--font-sm);
   }
 }
 

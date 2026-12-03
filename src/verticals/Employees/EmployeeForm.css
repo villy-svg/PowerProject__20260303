@@ -64,13 +64,9 @@
   background: var(--border-color);
   box-shadow: 0 0 0 2px var(--halo-glow);
 }
-/* Modal Scroll Container Hardening */
-.modal-content-area {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  padding-right: 8px; /* Room for scrollbar */
+/* Scroll container base rules live canonically in ManagementForms.css */
+.employee-form .modal-content-area {
+  padding-right: 8px;
   margin-bottom: 0;
 }
 
@@ -644,4 +640,27 @@
 .emp-lifecycle-hint--warning {
   border: 1px solid color-mix(in srgb, var(--status-warning), transparent 55%);
   background: color-mix(in srgb, var(--status-warning), transparent 90%);
+}
+
+@media screen and (max-width: 480px) {
+  .employee-form {
+    padding: 0 12px;
+  }
+
+  .employee-form .form-page {
+    gap: 1.1rem;
+  }
+
+  .employee-form .form-grid {
+    gap: 0.75rem;
+  }
+
+  .form-section-header {
+    margin-bottom: 0.75rem;
+    font-size: 0.98rem;
+  }
+
+  .form-content-area {
+    padding-bottom: 24px;
+  }
 }

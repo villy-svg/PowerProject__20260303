@@ -32,13 +32,13 @@
 }
 
 /* ─── Standardized Internal Layouts ─── */
-.master-modal-body {
+.master-modal-content .master-modal-body {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-height: 0; /* Allow body to shrink and enable internal scroll */
   overflow: hidden;
-  padding: 0 !important;
+  padding: 0;
 }
 
 .master-modal-scroll-area {
@@ -46,6 +46,8 @@
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scroll-padding-bottom: 84px;
   padding: 1.5rem clamp(1.5rem, 5vw, 2.5rem); /* Reduced top/bottom padding */
   display: flex;
   flex-direction: column;
@@ -96,16 +98,22 @@
     border-right: none;
   }
 
+  .master-modal-scroll-area {
+    padding: 12px 16px;
+    gap: 12px;
+  }
+
   .master-modal-footer {
     flex-direction: column;
     align-items: stretch;
-    padding: 1rem 1.5rem max(1rem, calc(0.75rem + env(safe-area-inset-bottom, 0px)));
-    gap: 10px;
+    padding: 10px 16px max(12px, calc(10px + env(safe-area-inset-bottom, 0px)));
+    gap: 8px;
   }
 
+  .master-modal-footer button.halo-button,
   .master-modal-footer button {
     width: 100%;
-    margin: 0 !important;
+    margin: 0;
   }
 }
 

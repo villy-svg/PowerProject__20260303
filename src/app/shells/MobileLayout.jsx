@@ -18,7 +18,6 @@ import MobileSidebar from './MobileSidebar';
 import MobileBottomNav from './MobileBottomNav';
 import { useAppNavigation } from '../contexts/AppNavigationContext';
 import { useTheme } from '../../theme/useTheme';
-import { useVisualViewport } from '../../hooks/useVisualViewport';
 import ExitAppModal from '../../components/modals/ExitAppModal';
 import SandboxManagerModal from '../../components/modals/SandboxManagerModal';
 import './MobileLayout.css';
@@ -46,10 +45,7 @@ const MobileLayout = ({
 
   const [isSandboxOpen, setIsSandboxOpen] = useState(false);
 
-  // ── Soft Keyboard & Viewport Tracking ─────────────────────────────────
-  // Syncs --visual-viewport-height / --keyboard-height CSS vars and
-  // body[data-keyboard] attribute so CSS can adapt when the soft keyboard opens.
-  useVisualViewport();
+  // Soft keyboard & visual viewport tracking is mounted once globally in App.jsx.
 
   // ── Double-Tap to Reveal Bottom Nav ────────────────────────────────────
   // Detects two touchend events on the main content area within 300ms.

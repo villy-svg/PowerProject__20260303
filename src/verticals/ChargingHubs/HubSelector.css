@@ -1,56 +1,7 @@
-.hub-selector-container {
-  position: relative;
-  width: 100%;
-  user-select: none;
-}
-
-.selector-backdrop {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: transparent;
-  z-index: 998; /* Just below the dropdown menu */
-}
-
-.hub-selector-container .hub-selector-trigger {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-  background: transparent;
-  border: none;
-  padding: 0;
-  color: var(--brand-green);
-  font-weight: 600;
-  font-size: 0.95rem;
-  cursor: pointer;
-  min-height: unset;
-}
-
-.hub-selector-trigger.disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.selected-count {
-  font-size: 0.9rem;
-  font-weight: 500;
-  color: var(--brand-green, var(--brand-green));
-}
-
-/* .dropdown-arrow is canonically defined in DropdownSystem.css (globally imported via globalTheme.css) */
-
-.hub-selector-container.open .dropdown-arrow {
-  transform: rotate(180deg);
-}
-
-/* .hub-dropdown-menu inherits from .custom-dropdown-menu via class applied in JSX */
-/* Add scoped overrides below if needed */
-.hub-dropdown-menu {
-  /* Placeholder for hub-specific dropdown overrides */
-}
+/* HubSelector.css
+ * Scoped item styles for HubSelector (wrapper around BaseDropdown).
+ * Shared dropdown, backdrop, and mobile sheet styles live canonically in DropdownSystem.css.
+ */
 
 .hub-info {
   display: flex;
@@ -71,12 +22,4 @@
 .hub-name {
   font-size: 0.9rem;
   color: var(--text-color);
-}
-
-.no-hubs {
-  padding: 15px;
-  text-align: center;
-  opacity: 0.5;
-  font-style: italic;
-  font-size: 0.85rem;
 }

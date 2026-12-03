@@ -280,8 +280,8 @@
   transition: filter 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.mobile-layout .mobile-hidden {
-  display: none !important;
+.mobile-layout .mobile-hidden.mobile-hidden {
+  display: none;
 }
 
 .mobile-top-header-bar {
@@ -446,16 +446,24 @@
  * --visual-viewport-height: the actual visible viewport height (set via JS hook)
  */
 
-/* Align overlays to top so the modal stays in the visible upper viewport */
+/* Align overlays to the exact visual viewport slice (top + height) so modals
+   never drift off-screen on iOS Safari or get buried under Android keyboards */
 body[data-keyboard="open"] .modal-overlay,
 body[data-keyboard="open"] .task-modal-overlay,
 body[data-keyboard="open"] .master-modal-overlay,
 body[data-keyboard="open"] .edit-modal-overlay,
 body[data-keyboard="open"] .leave-modal-overlay,
 body[data-keyboard="open"] .board-rbac-overlay,
-body[data-keyboard="open"] .sandbox-modal-overlay {
+body[data-keyboard="open"] .sandbox-modal-overlay,
+body[data-keyboard="open"] .billing-modal-overlay,
+body[data-keyboard="open"] .emp-status-modal-overlay,
+body[data-keyboard="open"] .drawer-overlay {
+  top: var(--visual-viewport-top, 0px);
+  bottom: auto;
+  height: var(--visual-viewport-height, 100dvh);
   align-items: flex-start;
-  padding-top: max(8px, env(safe-area-inset-top, 0px));
+  padding: max(6px, env(safe-area-inset-top, 0px)) 0 0;
+  overscroll-behavior: contain;
 }
 
 /* Cap outer modal containers to the visual viewport height so the modal
@@ -467,19 +475,54 @@ body[data-keyboard="open"] .edit-modal,
 body[data-keyboard="open"] .leave-modal-body,
 body[data-keyboard="open"] .board-rbac-modal,
 body[data-keyboard="open"] .sandbox-modal-card,
-body[data-keyboard="open"] .suggest-edit-modal {
-  max-height: calc(var(--visual-viewport-height, 100dvh) - max(16px, env(safe-area-inset-top, 0px))) !important;
-  transition: max-height 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+body[data-keyboard="open"] .suggest-edit-modal,
+body[data-keyboard="open"] .billing-modal-card,
+body[data-keyboard="open"] .emp-status-modal-card,
+body[data-keyboard="open"] .drawer {
+  max-height: calc(var(--visual-viewport-height, 100dvh) - max(12px, env(safe-area-inset-top, 0px)));
+  height: auto;
+  transition: max-height 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Let inner scroll areas flex within the capped modal so the footer remains visible */
+/* Let inner scroll areas flex within the capped modal with generous bottom
+   scroll-padding so focused inputs stay well clear of sticky footers */
 body[data-keyboard="open"] .modal-content-area,
-body[data-keyboard="open"] .master-modal-scroll-area {
-  flex: 1 1 auto !important;
-  min-height: 0 !important;
-  max-height: none !important;
-  overflow-y: auto !important;
+body[data-keyboard="open"] .master-modal-scroll-area,
+body[data-keyboard="open"] .emp-status-modal-body,
+body[data-keyboard="open"] .billing-modal-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scroll-padding-bottom: 96px;
+}
+
+/* Keep modal footers single-row and compact while keyboard is open */
+body[data-keyboard="open"] .form-footer,
+body[data-keyboard="open"] .modal-footer,
+body[data-keyboard="open"] .master-modal-footer,
+body[data-keyboard="open"] .rejection-actions,
+body[data-keyboard="open"] .emp-status-modal-footer {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  padding: 8px 14px;
+  gap: 8px;
+}
+
+/* Landscape phone compaction (short visible height even before keyboard opens) */
+@media screen and (max-height: 500px) and (max-width: 900px) {
+  .task-modal-header,
+  .modal-header {
+    padding: 6px 14px;
+  }
+
+  .form-footer,
+  .modal-footer,
+  .master-modal-footer {
+    flex-direction: row;
+    padding: 8px 14px;
+  }
 }
 
 /* Hide fixed bottom action tray when soft keyboard is open so it doesn't cover content */
@@ -495,7 +538,7 @@ body[data-keyboard="open"] .mobile-layout .mobile-action-tray {
    (which would double-subtract the keyboard height and crush 100%-height boards to 0px). */
 body[data-keyboard="open"] .mobile-layout .workspace-content,
 body[data-keyboard="open"] .mobile-layout[data-has-search="true"] .workspace-content {
-  padding-bottom: 12px !important;
+  padding-bottom: 12px;
   transition: padding-bottom 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 

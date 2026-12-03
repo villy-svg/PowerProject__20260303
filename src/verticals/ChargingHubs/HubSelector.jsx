@@ -1,7 +1,6 @@
 import React from 'react';
 import BaseDropdown from '../../components/ui/BaseDropdown';
 import './HubSelector.css';
-import '../../styles/DropdownSystem.css';
 
 const HubSelector = ({
   hubs = [],
@@ -10,6 +9,8 @@ const HubSelector = ({
   id = '',
   disabled = false,
   placeholder = 'Select Hubs...',
+  emptyLabel = 'N/A (No Hub)',
+  groupByCity = false,
 }) => {
   const options = hubs
     .filter(hub => hub.name !== 'MULTI')
@@ -17,10 +18,11 @@ const HubSelector = ({
       label: hub.hub_code || hub.name,
       value: hub.id,
       sublabel: hub.name,
+      city: hub.city || 'Other',
     }));
 
   const getLabel = (selectedValues, options) => {
-    if (selectedValues.length === 0) return 'N/A (No Hub)';
+    if (selectedValues.length === 0) return emptyLabel;
 
     const firstOpt = options.find(o => o.value === selectedValues[0]);
     if (!firstOpt) return `Selected (${selectedValues.length})`;
@@ -53,11 +55,13 @@ const HubSelector = ({
       disabled={disabled}
       searchable={true}
       fuzzySearch={true}
-      searchKeys={['label', 'sublabel']}
+      searchKeys={['label', 'sublabel', 'city']}
+      groupBy={groupByCity ? 'city' : null}
       getLabel={getLabel}
       renderItem={renderItem}
       showCheckbox={true}
       displayMode="compact"
+      mobileLayout="grid"
     />
   );
 };

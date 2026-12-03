@@ -98,10 +98,37 @@ For complete details, see:
 - [Phased Refactoring Roadmap](file:///c:/Users/villy/OneDrive/Documents/PowerPod%20New/Coding%20Practice/PowerProject/.agent/skills/phased-refactoring-roadmap/SKILL.md) — tracks Phase 1/2/3 progress
 - `runbooks_phase2/` — verbatim implementation runbooks
 
-## 9. Verification Checklist
+## 9. Mobile Modals, Virtual Keyboards & Pickers (2025–2026 Standards)
+
+All modals, drawers, forms, and option pickers rendered on phone browsers (iOS Safari, iOS Chrome, Android Chrome) and Capacitor WebViews MUST follow these rules:
+
+### A. Visual Viewport & Virtual Keyboard Avoidance
+- **Viewport Meta Tag (`index.html`)**: Always include `interactive-widget=resizes-content` alongside `viewport-fit=cover` so Android Chrome natively shrinks `position: fixed` and `dvh` containers above the software keyboard.
+- **Single Global Viewport Sync (`useVisualViewport`)**: Mount `useVisualViewport()` ONCE at the root (`App.jsx`), never duplicated in child shells. It exposes `--visual-viewport-height`, `--visual-viewport-top` (`vv.offsetTop`), `--keyboard-height`, and `body[data-keyboard="open"]` strictly for viewports `<= 768px`.
+- **Never Rely on `position: fixed; bottom: 0` Alone When Keyboard Opens**: On `body[data-keyboard="open"]`, pin every modal/drawer overlay to `top: var(--visual-viewport-top, 0px); height: var(--visual-viewport-height, 100dvh); bottom: auto;` so iOS Safari vertical panning never strands modals off-screen or underneath the keyboard.
+- **iOS Safari Stuck-`offsetTop` Reset**: On `focusout` (when no other editable control takes focus), reset `--visual-viewport-top` to `0px` and `window.scrollTo(0, 0)` so iOS never leaves a lingering top gap after keyboard dismissal.
+- **Focused Input Always Visible**: Every modal scroll area MUST declare `scroll-padding-bottom` (at least `84px` / sticky footer height + buffer) and `useVisualViewport` scrolls focused inputs/textareas into the visible center (`scrollIntoView({ block: 'center', behavior: 'smooth' })`) when the keyboard opens.
+- **Keyboard-Open & Landscape Compaction**: When `body[data-keyboard="open"]` or `@media (max-height: 500px) and (max-width: 900px)`, keep modal headers slim and footers single-row (never stacked vertically) to maximize typing space.
+- **Scroll Containment**: Use `overscroll-behavior: contain` on modal scroll containers and `overflow: hidden; overscroll-behavior: contain` on modal backdrops instead of `body { position: fixed }` scroll-lock hacks.
+
+### B. Mobile Pickers & Dropdowns (`BaseDropdown`)
+- **Bottom-Sheet Picker on Mobile (`isMobile`)**: Never render inline `position: absolute` dropdown menus inside scrolling modals on phones. Portal the picker as a dedicated **Bottom Sheet** to `document.body` with a `48px`-target drag handle (supporting swipe-down-to-dismiss), backdrop tap dismiss, and `useBackButtonClose` integration.
+- **Aggressive Keyboard Dismissal**: Opening any mobile picker MUST blur `document.activeElement` first and MUST NEVER auto-focus the search input. For lists with `<= 6` options, omit the search bar completely; for `> 6` options, show an optional tap-to-search bar that only opens the keyboard when tapped.
+- **Multi-Select Stay-Open Pattern**: On mobile `mode="multi"`, keep the bottom sheet open across taps and provide a thumb-zone sticky **"Done"** button. Single-select (`mode="single"`) closes immediately on tap.
+- **Small Fixed Option Sets (2–5 Mutually Exclusive Choices)**: Prefer visible inline segmented tap chips (zero-click scanning) or a compact no-search bottom sheet over searchable dropdowns.
+
+### C. Mobile Form Ergonomics
+- **16px Input Floor**: All mobile `<input>`, `<textarea>`, and `<select>` controls (`<= 768px`) MUST compute to at least `16px` (`font-size: max(1rem, 1em)`) to prevent iOS WebKit auto-zoom.
+- **44px–48px Touch Targets**: All modal close buttons, picker option rows, checkboxes, and drag handles MUST meet `>= 44px` (`48px` preferred for picker rows and drag handles).
+- **Smart Keyboard Hints**: Set `enterkeyhint` (`next`, `done`, `search`) and `inputmode` (`numeric`, `tel`, `email`) on form inputs to minimize keyboard layout switching.
+
+## 10. Verification Checklist
 - [ ] Does the UI work at `360px` (Small Phone)?
 - [ ] Does the UI work at `1024px` (Small Laptop)?
-- [ ] Are all touch targets at least `44px`?
+- [ ] Are all touch targets at least `44px` (`48px` for picker rows/drag handles)?
+- [ ] Are all mobile inputs `>= 16px` font-size (no iOS auto-zoom)?
+- [ ] Does focusing an input inside a modal keep the typed text visible above the virtual keyboard?
+- [ ] Does opening a mobile picker dismiss any open keyboard and avoid auto-focusing search?
 - [ ] Did you swap components for complex views (Adaptive) rather than just resizing (Responsive)?
 - [ ] Is there **ZERO** impact on desktop layout when adding mobile styles?
 - [ ] Are shell-specific styles in the correct CSS file (DesktopLayout.css vs MobileLayout.css)?

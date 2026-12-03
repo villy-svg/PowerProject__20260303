@@ -516,12 +516,28 @@
 
   .billing-modal-overlay {
     padding: 0.5rem;
+    overscroll-behavior: contain;
   }
 
   .billing-modal-card {
     padding: 1rem;
     border-radius: 18px;
-    max-height: 94vh;
+    max-height: min(92dvh, calc(var(--visual-viewport-height, 100dvh) - env(safe-area-inset-top, 0px) - 16px));
+    overscroll-behavior: contain;
+    scroll-padding-bottom: 84px;
+  }
+
+  .billing-modal-close {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .billing-modal-card input,
+  .billing-modal-card textarea,
+  .billing-modal-card select {
+    font-size: max(1rem, 1em);
   }
 
   .billing-form-grid,

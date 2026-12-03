@@ -12,6 +12,8 @@ import { orchestrationService } from '../../services/tasks/orchestrationService'
 import { isEmployeeApprovalTask } from '../../services/employees/employeeRequestService';
 import CustomSelect from '../../components/ui/CustomSelect';
 import AnonToggle from '../../components/ui/AnonToggle';
+import { useLayoutShell } from '../../app/shells/useLayoutShell';
+import HubTaskMobileComposer from './HubTaskMobileComposer';
 import './HubTaskForm.css';
 
 /** Fixed missing import */
@@ -21,6 +23,7 @@ import './HubTaskForm.css';
  * Refactored: Now uses useTaskForm hook and orchestrationService for clean separation.
  */
 const HubTaskForm = ({ onSubmit, onCancel, loading, initialData = {}, availableTasks = [], permissions = {}, currentUser = {}, onSubmissionStatusUpdate, onUploadProof, activeVertical }) => {
+  const { isMobile } = useLayoutShell();
   const {
     formData,
     updateField,
@@ -204,8 +207,9 @@ const HubTaskForm = ({ onSubmit, onCancel, loading, initialData = {}, availableT
   const handleHubChange = (val) => {
     updateField('hub_ids', val);
     
-    // AUTO-DEDUCE CITY: If no city is selected but a hub is picked, deduce city from hub
-    if (!formData.city && val.length > 0) {
+    // AUTO-DEDUCE CITY: Always sync city from the selected hub on mobile (where
+    // City selector is hidden) or whenever city is unset on desktop.
+    if (val.length > 0 && (!formData.city || isMobile)) {
       const selectedHub = hubs.find(h => h.id === val[0]);
       if (selectedHub && selectedHub.city) {
         updateField('city', selectedHub.city);
@@ -331,6 +335,24 @@ const HubTaskForm = ({ onSubmit, onCancel, loading, initialData = {}, availableT
         {activeTab === 'details' ? (
           <div className="tab-pane fade-in">
             {step === 1 ? (
+              isMobile ? (
+                <HubTaskMobileComposer
+                  formData={formData}
+                  updateField={updateField}
+                  initialData={initialData}
+                  activeVertical={activeVertical}
+                  permissions={permissions}
+                  currentUser={currentUser}
+                  allHubs={hubs}
+                  functions={functions}
+                  availableTasks={availableTasks}
+                  handleHubChange={handleHubChange}
+                  files={files}
+                  handleFiles={handleFiles}
+                  removeFile={removeFile}
+                  fileInputRef={fileInputRef}
+                />
+              ) : (
               <>
                 <div className="form-group">
                   <label htmlFor="task-summary">{activeVertical === 'escalation_tasks' ? 'Support Request Summary' : 'Task Summary'}</label>
@@ -339,6 +361,7 @@ const HubTaskForm = ({ onSubmit, onCancel, loading, initialData = {}, availableT
                       id="task-summary"
                       name="taskText"
                       type="text"
+                      enterKeyHint="next"
                       value={formData.text}
                       onChange={(e) => updateField('text', e.target.value)}
                       placeholder="e.g. Inspect Station 4"
@@ -501,6 +524,7 @@ const HubTaskForm = ({ onSubmit, onCancel, loading, initialData = {}, availableT
                     <textarea
                       id="detailed-description"
                       name="description"
+                      enterKeyHint="done"
                       value={formData.description}
                       onChange={(e) => updateField('description', e.target.value)}
                       placeholder="Enter task details..."
@@ -565,6 +589,7 @@ const HubTaskForm = ({ onSubmit, onCancel, loading, initialData = {}, availableT
                   </div>
                 )}
               </>
+              )
             ) : (
               <div className="orchestration-page fade-in">
                 <div className="orchestration-header"><h3>Task Orchestration</h3><p>Assign specific team members to each hub execution.</p></div>

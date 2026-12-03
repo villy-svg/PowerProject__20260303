@@ -14,6 +14,7 @@ const AssigneeSelector = ({
   disabled = false,
   required = false,
   placeholder = 'Select Assignees...',
+  emptyLabel = 'N/A (Unassigned)',
   filter = null,
 }) => {
   const { assignees, loading } = useAssignees(true);
@@ -41,7 +42,7 @@ const AssigneeSelector = ({
 
   const getLabel = (selectedValues, options) => {
     if (loading) return 'Loading...';
-    if (selectedValues.length === 0) return 'N/A (Unassigned)';
+    if (selectedValues.length === 0) return emptyLabel;
 
     if (selectedValues.length === 1) {
       const emp = assignees.find(e => e.id === selectedValues[0]);

@@ -3,7 +3,7 @@
    Consistent styling for all select elements across PowerProject.
    ========================================================================== */
 .master-dropdown {
-  background: var(--halo-bg, rgba(45, 212, 191, 0.05));
+  background: var(--halo-bg);
   border: 1px solid var(--border-color);
   border-radius: 14px;
   color: var(--brand-green);
@@ -42,6 +42,34 @@
    CUSTOM DROPDOWN POPUP SYSTEM
    Used by AssigneeSelector, HubSelector, and other technical multi-selects.
 */
+.selector-backdrop {
+  position: fixed;
+  inset: 0;
+  background: transparent;
+  z-index: 998; /* Just below the dropdown menu */
+}
+
+.load-others-btn {
+  width: 100%;
+  padding: 10px;
+  background: color-mix(in srgb, var(--text-color), transparent 95%);
+  border: none;
+  border-top: 1px solid color-mix(in srgb, var(--text-color), transparent 95%);
+  border-bottom: 1px solid color-mix(in srgb, var(--text-color), transparent 95%);
+  color: var(--brand-green);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  transition: background-color 0.2s ease, letter-spacing 0.2s ease;
+}
+
+.load-others-btn:hover {
+  background: rgba(var(--brand-green-rgb), 0.05);
+  letter-spacing: 1px;
+}
+
 .custom-dropdown-menu,
 .actions-dropdown-menu,
 .user-dropdown-menu {
@@ -49,7 +77,7 @@
   top: calc(100% + 5px);
   left: 0;
   right: 0;
-  background: var(--bg-color) !important; /* Truly solid dark background to prevent bleed-through */
+  background: var(--bg-color); /* Truly solid dark background to prevent bleed-through */
   border: none;
   border-radius: 16px;
   box-shadow: 0 10px 40px color-mix(in srgb, var(--bg-color), transparent 50%);
@@ -140,19 +168,19 @@
   width: 100%;
 }
 
-.custom-select-trigger {
+.custom-select-container .custom-select-trigger {
   display: flex;
   justify-content: space-between;
   align-items: center;
   width: 100%;
-  background: transparent !important;
-  border: none !important;
-  padding: 0 !important;
+  background: transparent;
+  border: none;
+  padding: 0;
   color: var(--brand-green);
   font-weight: 600;
   font-size: 0.95rem;
   cursor: pointer;
-  min-height: unset !important;
+  min-height: unset;
 }
 
 .custom-select-trigger.disabled {
@@ -186,16 +214,15 @@
   position: relative;
 }
 
-.custom-select-search-input {
+.custom-select-search-wrapper .custom-select-search-input {
   width: 100%;
-  background: transparent !important;
-  border: none !important;
-  padding: 0 !important;
-  padding-right: 24px !important;
-  color: var(--brand-green) !important;
+  background: transparent;
+  border: none;
+  padding: 0 24px 0 0;
+  color: var(--brand-green);
   font-weight: 600;
   font-size: 0.95rem;
-  outline: none !important;
+  outline: none;
 }
 
 .custom-select-clear-btn {
@@ -253,8 +280,8 @@
 }
 
 .bd-clear-btn:hover {
-  background: rgba(239, 68, 68, 0.1);
-  border-color: rgba(239, 68, 68, 0.2);
+  background: color-mix(in srgb, var(--status-danger), transparent 90%);
+  border-color: color-mix(in srgb, var(--status-danger), transparent 80%);
   color: var(--status-danger);
   transform: scale(1.1) rotate(90deg);
 }
@@ -391,7 +418,7 @@
 
 .bd-pill-remove:hover {
   opacity: 1;
-  background: rgba(239, 68, 68, 0.2);
+  background: color-mix(in srgb, var(--status-danger), transparent 80%);
   color: var(--status-danger);
 }
 
@@ -425,7 +452,7 @@
 }
 
 /* ── BaseDropdown: Close Dropdown Button ── */
-.bd-close-dropdown-btn {
+.custom-dropdown-menu .bd-close-dropdown-btn {
   width: calc(100% - 16px);
   margin: 8px;
   padding: 8px 12px;
@@ -433,7 +460,7 @@
   background: var(--brand-green);
   border: 1px solid var(--brand-green);
   border-radius: 8px;
-  color: var(--bg-color) !important; /* Force high contrast black text on green button */
+  color: var(--bg-color);
   font-weight: 700;
   font-size: 0.75rem;
   letter-spacing: 0.05em;
@@ -460,16 +487,321 @@
 
 /* ── Mobile & Soft-Keyboard Adaptations ── */
 @media screen and (max-width: 768px) {
+  /* 16px floor on native selects & search inputs prevents iOS WebKit auto-zoom
+     (button triggers never trigger iOS auto-zoom, so they stay free to scale) */
   .master-dropdown,
-  .custom-select-trigger,
-  .bd-trigger,
   .custom-select-search-input {
-    font-size: 16px !important; /* Prevents iOS WebKit auto-zoom when tapping/searching dropdowns */
+    font-size: max(1rem, 1em);
   }
 
   body[data-keyboard="open"] .custom-dropdown-menu,
   body[data-keyboard="open"] .actions-dropdown-menu,
   body[data-keyboard="open"] .user-dropdown-menu {
-    max-height: min(200px, calc(var(--visual-viewport-height, 100dvh) - 140px)) !important;
+    max-height: min(200px, calc(var(--visual-viewport-height, 100dvh) - 140px));
   }
+}
+
+/* ── Mobile Portaled Bottom-Sheet Picker (BaseDropdown on isMobile) ── */
+.bd-mobile-sheet-overlay {
+  position: fixed;
+  top: var(--visual-viewport-top, 0px);
+  left: 0;
+  right: 0;
+  height: var(--visual-viewport-height, 100dvh);
+  z-index: 10050;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: color-mix(in srgb, var(--bg-color), transparent 40%);
+  backdrop-filter: blur(6px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  animation: bdFadeIn 0.18s ease-out;
+}
+
+@keyframes bdFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.bd-mobile-sheet {
+  width: 100%;
+  max-width: 640px;
+  max-height: min(76dvh, calc(var(--visual-viewport-height, 100dvh) - max(16px, env(safe-area-inset-top, 0px))));
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-card, var(--bg-color));
+  border-top: 1px solid var(--border-color);
+  border-radius: var(--radius-squircle, 20px) var(--radius-squircle, 20px) 0 0;
+  box-shadow: var(--shadow-premium);
+  overflow: hidden;
+  animation: bdSheetSlideUp 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes bdSheetSlideUp {
+  from {
+    transform: translate3d(0, 28px, 0);
+    opacity: 0.8;
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+.bd-mobile-sheet-drag-zone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 10px 0 4px;
+  flex-shrink: 0;
+  touch-action: pan-y;
+}
+
+.bd-mobile-sheet-handle {
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-color), transparent 72%);
+}
+
+.bd-mobile-sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 16px 12px;
+  border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
+}
+
+.bd-mobile-sheet-title {
+  margin: 0;
+  font-size: var(--font-sm);
+  font-weight: 800;
+  color: var(--brand-green);
+  letter-spacing: 0.3px;
+  line-height: 1.25;
+}
+
+.bd-mobile-sheet-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bd-mobile-clear-btn {
+  background: transparent;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-button);
+  color: var(--text-color);
+  opacity: 0.75;
+  font-size: var(--font-xs);
+  font-weight: 700;
+  min-height: 36px;
+  padding: 0 12px;
+  cursor: pointer;
+}
+
+.bd-mobile-close-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  margin-right: -8px;
+  background: transparent;
+  border: none;
+  color: var(--text-color);
+  opacity: 0.7;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.bd-mobile-search-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
+}
+
+.bd-mobile-search-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 38px 10px 12px;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--border-color);
+  background: var(--halo-bg);
+  color: var(--text-color);
+  font-size: var(--font-base);
+  font-weight: 500;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.bd-mobile-search-input:focus {
+  border-color: var(--brand-green);
+}
+
+.bd-mobile-search-clear {
+  position: absolute;
+  right: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  background: transparent;
+  border: none;
+  color: var(--text-color);
+  opacity: 0.65;
+  font-size: var(--font-lg);
+  cursor: pointer;
+}
+
+.bd-mobile-sheet-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 6px 0 max(12px, env(safe-area-inset-bottom, 0px));
+}
+
+.bd-mobile-sheet-list .custom-dropdown-option {
+  min-height: 48px;
+  padding: 10px 16px;
+  gap: 12px;
+}
+
+.bd-mobile-sheet-list .custom-dropdown-text {
+  font-size: var(--font-sm);
+}
+
+.bd-mobile-sheet-list .custom-dropdown-checkbox {
+  width: 18px;
+  height: 18px;
+  font-size: var(--font-xs);
+}
+
+.bd-mobile-sheet-list .custom-dropdown-option:active {
+  background: color-mix(in srgb, var(--brand-green), transparent 86%);
+}
+
+.bd-mobile-sheet-list .no-options {
+  padding: 24px 16px;
+  text-align: center;
+  opacity: 0.55;
+  font-size: var(--font-sm);
+}
+
+/* ── Mobile Matrix / Grid Picker Mode (e.g., Charging Hubs 3-col tile grid) ── */
+.bd-mobile-sheet-list--grid {
+  padding: 12px 16px max(14px, env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bd-mobile-sheet-list--grid .bd-option-group {
+  gap: 8px;
+}
+
+.bd-mobile-sheet-list--grid .bd-option-group-header {
+  padding: 2px 2px 0;
+  border-top: none;
+  font-size: var(--font-xs);
+  letter-spacing: 0.08em;
+}
+
+.bd-mobile-sheet-list--grid .bd-option-group-items,
+.bd-mobile-sheet-list--grid:not(:has(.bd-option-group)) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media screen and (max-width: 350px) {
+  .bd-mobile-sheet-list--grid .bd-option-group-items,
+  .bd-mobile-sheet-list--grid:not(:has(.bd-option-group)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Single-layer selectable tile: no redundant inner checkbox box or nested badge pill */
+.bd-mobile-sheet-list--grid .custom-dropdown-option {
+  min-height: 44px;
+  padding: 8px 6px;
+  gap: 0;
+  justify-content: center;
+  border-radius: var(--radius-button);
+  border: 1px solid color-mix(in srgb, var(--border-color), transparent 20%);
+  background: color-mix(in srgb, var(--text-color), transparent 97%);
+  text-align: center;
+}
+
+.bd-mobile-sheet-list--grid .custom-dropdown-option.selected {
+  border-width: 1.5px;
+  border-color: var(--brand-green);
+  background: var(--halo-bg);
+}
+
+.bd-mobile-sheet-list--grid .custom-dropdown-checkbox {
+  display: none;
+}
+
+.bd-mobile-sheet-list--grid .hub-info,
+.bd-mobile-sheet-list--grid .bd-option-content {
+  min-width: 0;
+  align-items: center;
+}
+
+.bd-mobile-sheet-list--grid .hub-code,
+.bd-mobile-sheet-list--grid .custom-dropdown-text {
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  color: var(--text-color);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: var(--font-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bd-mobile-sheet-list--grid .custom-dropdown-option.selected .hub-code,
+.bd-mobile-sheet-list--grid .custom-dropdown-option.selected .custom-dropdown-text {
+  color: var(--brand-green);
+}
+
+.bd-mobile-sheet-footer {
+  flex-shrink: 0;
+  padding: 10px 16px max(12px, calc(10px + env(safe-area-inset-bottom, 0px)));
+  background: var(--surface-card, var(--bg-color));
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bd-mobile-done-btn {
+  width: 100%;
+  min-height: 44px;
+}
+
+body[data-keyboard="open"] .bd-mobile-sheet {
+  max-height: calc(var(--visual-viewport-height, 100dvh) - max(12px, env(safe-area-inset-top, 0px)));
+}
+
+body[data-keyboard="open"] .bd-mobile-sheet-footer {
+  padding-bottom: 10px;
 }

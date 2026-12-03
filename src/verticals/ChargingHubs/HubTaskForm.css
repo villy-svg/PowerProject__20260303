@@ -1,14 +1,7 @@
 /* ManagementForms.css is canonically imported once in globalTheme.css */
 
 /* Component-specific overrides or additions for HubTaskForm */
-.vertical-task-form .form-group label {
-  font-size: 1.05rem;
-  font-weight: 600;
-  text-transform: none;
-  letter-spacing: normal;
-  opacity: 0.8;
-}
-
+.vertical-task-form .form-group label,
 .vertical-task-form .form-group label.anon-toggle-label {
   font-size: 1.05rem;
   font-weight: 600;
@@ -18,29 +11,23 @@
 }
 
 @media screen and (max-width: 480px) {
-  .vertical-task-form .form-group label {
-    font-size: 0.98rem;
-  }
+  .vertical-task-form .form-group label,
   .vertical-task-form .form-group label.anon-toggle-label {
-    font-size: 0.98rem;
+    font-size: 0.85rem;
   }
 }
 
 @media screen and (max-width: 380px) {
-  .vertical-task-form .form-group label {
-    font-size: 0.92rem;
-  }
+  .vertical-task-form .form-group label,
   .vertical-task-form .form-group label.anon-toggle-label {
-    font-size: 0.92rem;
+    font-size: 0.82rem;
   }
 }
 
 @media screen and (max-width: 320px) {
-  .vertical-task-form .form-group label {
-    font-size: 0.85rem;
-  }
+  .vertical-task-form .form-group label,
   .vertical-task-form .form-group label.anon-toggle-label {
-    font-size: 0.85rem;
+    font-size: 0.78rem;
   }
 }
 
@@ -143,18 +130,7 @@
   line-height: 1;
 }
 
-.form-footer.sticky {
-  position: sticky;
-  bottom: 0;
-  background: var(--surface-card);
-  border-top: 1px solid var(--border-color);
-  padding: 16px 24px;
-  margin: 0;
-  z-index: 10;
-  flex-shrink: 0;
-  backdrop-filter: blur(10px);
-}
-
+/* .form-footer.sticky base rules live canonically in ManagementForms.css */
 .history-tab-content {
   animation: tabFadeIn 0.3s ease-out;
 }
@@ -224,18 +200,6 @@
 }
 
 /* Animations */
-@keyframes scaleIn {
-  from {
-    transform: scale(0.8);
-    opacity: 0;
-  }
-
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
 @keyframes slideUp {
   from {
     transform: translateY(20px);
@@ -248,10 +212,6 @@
   }
 }
 
-.anim-scale-in {
-  animation: scaleIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
-}
-
 .anim-slide-up {
   animation: slideUp 0.4s ease-out forwards;
 }
@@ -260,20 +220,18 @@
 @media screen and (max-width: 480px) {
   .task-form-tabs {
     top: -10px;
-    margin: -10px -14px 1.25rem -14px;
-    padding: 10px 14px 0 14px;
-    margin-bottom: 1.25rem;
+    margin: -10px -16px 0.85rem -16px;
+    padding: 8px 16px 0 16px;
   }
 
   .task-form-tab {
     padding: 8px 12px;
-    font-size: 0.7rem;
+    font-size: 0.72rem;
     gap: 4px;
   }
 
   .vertical-task-form .proof-btn-inline {
     background: transparent;
-    background-color: transparent;
     border-color: transparent;
     box-shadow: none;
     backdrop-filter: none;
@@ -284,24 +242,22 @@
     font-size: 0.55rem;
   }
 
-  .form-footer.sticky {
-    padding: 12px 16px;
-  }
-
   .tab-pane,
   .history-tab-content {
-    gap: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
   }
 
   .fanout-prediction-box {
-    padding: 8px;
-    margin: 10px 0;
+    padding: 8px 10px;
+    margin: 8px 0;
     border-radius: 8px;
   }
 
   .prediction-header {
     gap: 6px;
-    margin-bottom: 6px;
+    margin-bottom: 4px;
   }
 
   .prediction-header h4 {
@@ -320,26 +276,22 @@
   .orchestration-page .orchestration-list .form-group {
     flex-direction: column;
     align-items: stretch;
-    padding: 12px 0;
-    gap: 8px;
+    padding: 6px 0;
+    gap: 6px;
   }
 
   .form-footer.sticky {
+    padding: 10px 16px max(12px, calc(10px + env(safe-area-inset-bottom, 0px)));
     flex-wrap: wrap;
     gap: 8px;
     justify-content: flex-end;
   }
 
   .form-footer.sticky .halo-button {
-    font-size: 0.75rem;
+    font-size: 0.78rem;
     padding: 0 12px;
-    height: 36px;
+    min-height: 44px;
     min-width: 80px;
-  }
-
-  .form-footer.sticky button[key="back-btn"] {
-    margin-right: auto;
-    width: auto;
   }
 }
 

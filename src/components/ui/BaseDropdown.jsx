@@ -1,6 +1,12 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import ReactDOM from 'react-dom';
 import { useLayoutShell } from '../../app/shells/useLayoutShell';
+import { useBackButtonClose } from '../../app/contexts/AppNavigationContext';
 import '../../styles/DropdownSystem.css';
+
+// Threshold above which the mobile bottom-sheet picker displays an optional
+// tap-to-search bar (never auto-focused). Lists <= 6 items render pure tap rows.
+const MOBILE_SEARCH_OPTION_THRESHOLD = 6;
 
 /**
  * BaseDropdown
@@ -75,10 +81,14 @@ const BaseDropdown = ({
   footerSlot = null,
 
   // ── CLOSE ON SELECT (Mobile UX) ──────────────────────────────────────
-  // When true + we are on a mobile viewport, the multi-select dropdown closes
-  // after each pick — matching users' expectation that one tap = one action.
-  // Defaults to false to preserve desktop multi-select behaviour.
+  // When true + we are on a mobile viewport, the multi-select sheet closes
+  // after each pick. Defaults to false so multi-select pickers (Charging Hubs,
+  // Assignees) stay open until the user taps "Done".
   closeOnSelectMobile = false,
+
+  // ── MOBILE SHEET OPTIONS ─────────────────────────────────────────────
+  sheetTitle = '',
+  mobileLayout = 'list', // 'list' | 'grid' (3-column tile matrix for short codes like hubs)
 
   // ── STATE
   disabled = false,
@@ -97,6 +107,27 @@ const BaseDropdown = ({
     }
   }, [controlledIsOpen, onOpenChange]);
 
+  const closeDropdown = useCallback(() => {
+    setIsOpen(false);
+  }, [setIsOpen]);
+
+  // Register open mobile picker sheet with Android hardware Back button stack
+  // so pressing Back closes the picker before closing any parent modal.
+  useBackButtonClose(isMobile && isOpen, closeDropdown);
+
+  const openDropdown = useCallback(() => {
+    if (disabled) return;
+    // Aggressively dismiss any open software keyboard (e.g. from a prior text
+    // input in the same form) before sliding up the mobile picker sheet.
+    if (isMobile && typeof document !== 'undefined') {
+      const active = document.activeElement;
+      if (active && active !== document.body && typeof active.blur === 'function') {
+        active.blur();
+      }
+    }
+    setIsOpen(true);
+  }, [disabled, isMobile, setIsOpen]);
+
   const [searchTerm, setSearchTerm] = useState('');
   const [showAll, setShowAll] = useState(!limitToIds);
   const [focusedIndex, setFocusedIndex] = useState(-1);
@@ -111,20 +142,20 @@ const BaseDropdown = ({
   const containerRef = useRef(null);
   const inputRef = useRef(null);
   const dropdownRef = useRef(null);
+  const swipeStartYRef = useRef(null);
 
   const selectedValues = mode === 'single'
     ? (value && value !== '' ? [value] : [])
     : (Array.isArray(value) ? value : (value ? [value] : []));
 
   useEffect(() => {
-    if (isOpen && searchable && inputRef.current) {
-      // On mobile, avoid auto-popping the software keyboard for small option lists (<= 5 items),
-      // and pass preventScroll: true so iOS WebKit does not pan the layout viewport on focus.
-      if (!isMobile || options.length > 5) {
-        inputRef.current.focus({ preventScroll: true });
-      }
+    // Only auto-focus search input on desktop. On mobile, NEVER auto-pop the
+    // software keyboard when opening a fixed-option picker — users tap the
+    // search bar explicitly only when they want to filter long lists.
+    if (!isMobile && isOpen && searchable && inputRef.current) {
+      inputRef.current.focus({ preventScroll: true });
     }
-  }, [isOpen, searchable, isMobile, options.length]);
+  }, [isOpen, searchable, isMobile]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -135,7 +166,7 @@ const BaseDropdown = ({
   }, [isOpen, limitToIds]);
 
   useEffect(() => {
-    if (isOpen && fullWidthDropdown && containerRef.current && dropdownRef.current) {
+    if (!isMobile && isOpen && fullWidthDropdown && containerRef.current && dropdownRef.current) {
       const modalContent = containerRef.current.closest('.modal-content-area') || containerRef.current.closest('.modal-content');
       if (modalContent) {
         const modalRect = modalContent.getBoundingClientRect();
@@ -145,7 +176,7 @@ const BaseDropdown = ({
         dropdownRef.current.style.right = 'auto';
       }
     }
-  }, [isOpen, fullWidthDropdown]);
+  }, [isMobile, isOpen, fullWidthDropdown]);
 
   useEffect(() => {
     setShowAll(!limitToIds);
@@ -224,16 +255,15 @@ const BaseDropdown = ({
     onChange(newSelection);
 
     // Auto-close logic:
-    // On mobile: closes if closeOnSelectMobile is true, or by default.
-    // On desktop: closes on first selection (openCount <= 1), but stays open on subsequent reopenings.
+    // On mobile: multi-select stays open by default with a sticky "Done" footer
+    // (unless closeOnSelectMobile is explicitly true).
+    // On desktop: closes on first selection (openCount <= 1), stays open on reopen.
     if (!isMobile) {
       if (openCount <= 1 && !selectedValues.includes(val)) {
         setIsOpen(false);
       }
-    } else {
-      if ((closeOnSelectMobile || isMobile) && !selectedValues.includes(val)) {
-        setIsOpen(false);
-      }
+    } else if (closeOnSelectMobile && !selectedValues.includes(val)) {
+      setIsOpen(false);
     }
   };
 
@@ -310,10 +340,12 @@ const BaseDropdown = ({
     return Object.entries(groups).map(([groupName, groupOpts]) => (
       <div className="bd-option-group" key={groupName}>
         <div className="bd-option-group-header">{groupName}</div>
-        {groupOpts.map(opt => {
-          const idx = globalIdx++;
-          return renderOptionItem(opt, idx);
-        })}
+        <div className="bd-option-group-items">
+          {groupOpts.map(opt => {
+            const idx = globalIdx++;
+            return renderOptionItem(opt, idx);
+          })}
+        </div>
       </div>
     ));
   };
@@ -398,6 +430,161 @@ const BaseDropdown = ({
     return <span className="selected-label">{computeLabel()}</span>;
   };
 
+  const resolvedSheetTitle =
+    sheetTitle ||
+    (placeholder ? placeholder.replace(/\.{2,}$/, '').trim() : '') ||
+    'Select Option';
+
+  const showMobileSearch = searchable && (options.length > MOBILE_SEARCH_OPTION_THRESHOLD || searchTerm.length > 0);
+
+  const handleSheetTouchStart = (e) => {
+    swipeStartYRef.current = e.touches?.[0]?.clientY ?? null;
+  };
+
+  const handleSheetTouchEnd = (e) => {
+    if (swipeStartYRef.current === null) return;
+    const endY = e.changedTouches?.[0]?.clientY ?? swipeStartYRef.current;
+    const deltaY = endY - swipeStartYRef.current;
+    swipeStartYRef.current = null;
+    if (deltaY > 65) {
+      closeDropdown();
+    }
+  };
+
+  const renderMobileBottomSheet = () => {
+    if (!isOpen || disabled || typeof document === 'undefined') return null;
+
+    return ReactDOM.createPortal(
+      <div
+        className="bd-mobile-sheet-overlay"
+        onClick={(e) => {
+          e.stopPropagation();
+          if (e.target === e.currentTarget) closeDropdown();
+        }}
+      >
+        <div
+          className="bd-mobile-sheet"
+          role="dialog"
+          aria-modal="true"
+          aria-label={resolvedSheetTitle}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div
+            className="bd-mobile-sheet-drag-zone"
+            onTouchStart={handleSheetTouchStart}
+            onTouchEnd={handleSheetTouchEnd}
+          >
+            <span className="bd-mobile-sheet-handle" aria-hidden="true" />
+          </div>
+
+          <header
+            className="bd-mobile-sheet-header"
+            onTouchStart={handleSheetTouchStart}
+            onTouchEnd={handleSheetTouchEnd}
+          >
+            <h3 className="bd-mobile-sheet-title">{resolvedSheetTitle}</h3>
+            <div className="bd-mobile-sheet-header-actions">
+              {clearable && selectedValues.length > 0 && (
+                <button
+                  type="button"
+                  className="bd-mobile-clear-btn"
+                  onClick={handleClear}
+                >
+                  Clear
+                </button>
+              )}
+              <button
+                type="button"
+                className="bd-mobile-close-btn"
+                onClick={closeDropdown}
+                aria-label={`Close ${resolvedSheetTitle}`}
+              >
+                ×
+              </button>
+            </div>
+          </header>
+
+          {showMobileSearch && (
+            <div className="bd-mobile-search-bar">
+              <input
+                type="search"
+                className="bd-mobile-search-input"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder={searchPlaceholder}
+                enterKeyHint="search"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  className="bd-mobile-search-clear"
+                  onClick={() => setSearchTerm('')}
+                  aria-label="Clear search"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          )}
+
+          <div
+            className={`bd-mobile-sheet-list ${mobileLayout === 'grid' ? 'bd-mobile-sheet-list--grid' : ''}`}
+            role="listbox"
+            aria-multiselectable={mode === 'multi'}
+          >
+            {selectAll && mode === 'multi' && displayedOptions.length > 0 && (
+              <button type="button" className="bd-select-all-btn" onClick={handleSelectAll}>
+                {allFilteredSelected ? 'Deselect All' : 'Select All'}
+              </button>
+            )}
+
+            {displayedOptions.length === 0 ? (
+              emptyState
+                ? <div className="bd-empty-state">{emptyState}</div>
+                : <div className="no-options">No options available</div>
+            ) : (
+              renderGroupedOptions(displayedOptions)
+            )}
+
+            {limitToIds && !showAll && hiddenOptions.length > 0 && (
+              <button
+                type="button"
+                className="load-others-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowAll(true);
+                }}
+              >
+                {loadMoreLabel} ({hiddenOptions.length})
+              </button>
+            )}
+          </div>
+
+          {(mode === 'multi' || footerSlot) && (
+            <footer className="bd-mobile-sheet-footer">
+              {footerSlot && <div className="bd-mobile-footer-slot">{footerSlot}</div>}
+              {mode === 'multi' && (
+                <button
+                  type="button"
+                  className="halo-button bd-mobile-done-btn"
+                  onClick={closeDropdown}
+                >
+                  {selectedValues.length > 0
+                    ? `Done (${selectedValues.length} selected)`
+                    : 'Done'}
+                </button>
+              )}
+            </footer>
+          )}
+        </div>
+      </div>,
+      document.body
+    );
+  };
+
   return (
     <div 
       className={`bd-container custom-select-container ${isOpen ? 'open' : ''} ${className}`} 
@@ -405,8 +592,8 @@ const BaseDropdown = ({
       ref={containerRef}
       onKeyDown={handleKeyDown}
     >
-      {/* TRIGGER OR SEARCH INPUT */}
-      {isOpen && searchable ? (
+      {/* TRIGGER OR DESKTOP SEARCH INPUT */}
+      {!isMobile && isOpen && searchable ? (
         <div className="custom-select-search-wrapper">
           <input 
             ref={inputRef}
@@ -435,7 +622,7 @@ const BaseDropdown = ({
           className={`bd-trigger custom-select-trigger ${disabled ? 'disabled' : ''} ${loading ? 'loading' : ''}`}
           onClick={(e) => {
             e.stopPropagation();
-            if (!disabled) setIsOpen(true);
+            openDropdown();
           }}
           aria-expanded={isOpen}
           aria-haspopup="listbox"
@@ -445,7 +632,18 @@ const BaseDropdown = ({
           {renderTriggerLabel()}
           <div className="bd-trigger-actions">
             {clearable && selectedValues.length > 0 && !disabled && (
-              <button type="button" className="bd-clear-btn" onClick={handleClear}>×</button>
+              <span
+                role="button"
+                tabIndex={0}
+                className="bd-clear-btn"
+                aria-label="Clear selection"
+                onClick={handleClear}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') handleClear(e);
+                }}
+              >
+                ×
+              </span>
             )}
             <span className="dropdown-arrow">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
@@ -456,8 +654,11 @@ const BaseDropdown = ({
         </button>
       )}
 
-      {/* DROPDOWN PANEL */}
-      {isOpen && !disabled && (
+      {/* MOBILE PORTALED BOTTOM-SHEET PICKER */}
+      {isMobile && renderMobileBottomSheet()}
+
+      {/* DESKTOP DROPDOWN PANEL */}
+      {!isMobile && isOpen && !disabled && (
         <>
           <div 
             className="selector-backdrop" 
@@ -505,7 +706,7 @@ const BaseDropdown = ({
             )}
 
             {/* CLOSE BUTTON — only on desktop (reopened multi-select) */}
-            {!isMobile && mode === 'multi' && openCount > 1 && (
+            {mode === 'multi' && openCount > 1 && (
               <button
                 type="button"
                 className="bd-close-dropdown-btn"
