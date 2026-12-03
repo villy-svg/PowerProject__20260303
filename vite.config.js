@@ -12,7 +12,9 @@ export default defineConfig(({ mode }) => {
       react(),
       VitePWA({
         registerType: 'autoUpdate',
-        injectRegister: 'auto',
+        // Registered manually in src/services/core/serviceWorkerService.js so it can be
+        // skipped inside the Capacitor native app (stale-bundle risk with OTA updates).
+        injectRegister: false,
         // Only precache the core app icon; avoid precaching large store screenshots
         // that are only read by the browser's install prompt.
         includeAssets: ['logos/powerpod-logo-512.png'],
@@ -63,7 +65,6 @@ export default defineConfig(({ mode }) => {
           // Lazy route chunks under /assets/ are cached on-demand via runtimeCaching below.
           globPatterns: [
             'index.html',
-            'registerSW.js',
             'assets/index-*.{js,css}',
             'assets/vendor-react-*.js',
             'assets/vendor-supabase-*.js',

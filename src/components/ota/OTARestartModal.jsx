@@ -17,10 +17,19 @@
  * - Hybrid Mobile: caller is responsible for platform guard
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import './OTARestartModal.css';
 
 const OTARestartModal = ({ currentVersion, newVersion, onRestartNow, onRestartLater }) => {
+  // Prevent double-taps from triggering two reloads at once
+  const [isRestarting, setIsRestarting] = useState(false);
+
+  const handleRestartNow = () => {
+    if (isRestarting) return;
+    setIsRestarting(true);
+    onRestartNow?.();
+  };
+
   return (
     <div className="ota-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="ota-modal-title">
       <div className="ota-modal">
@@ -62,9 +71,10 @@ const OTARestartModal = ({ currentVersion, newVersion, onRestartNow, onRestartLa
           <button
             id="ota-restart-now-btn"
             className="halo-button ota-modal__btn-primary"
-            onClick={onRestartNow}
+            onClick={handleRestartNow}
+            disabled={isRestarting}
           >
-            Restart Now
+            {isRestarting ? 'Restarting…' : 'Restart Now'}
           </button>
           <button
             id="ota-restart-later-btn"
