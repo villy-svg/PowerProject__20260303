@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/web-BNLn0sN8.js","assets/index-BCFE1aDO.js","assets/vendor-react-BKlGzLU6.js","assets/vendor-supabase-BexM5LD-.js","assets/index-wOdeemhF.css"])))=>i.map(i=>d[i]);
+import{r as i,_ as r}from"./index-BCFE1aDO.js";import"./vendor-react-BKlGzLU6.js";import"./vendor-supabase-BexM5LD-.js";const m=i("Device",{web:()=>r(()=>import("./web-BNLn0sN8.js"),__vite__mapDeps([0,1,2,3,4])).then(e=>new e.DeviceWeb)});export{m as Device};
