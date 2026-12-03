@@ -78,6 +78,12 @@
 .loading-screen-layout .halo-button {
   margin-top: 1rem;
 }
+.loading-screen-actions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
 
 /* RB-10 Utility Classes */
 .error-message-text {

@@ -76,6 +76,26 @@ import { Capacitor } from '@capacitor/core';
 // Assets — use 31KB PNG instead of 273KB auto-traced SVG on the critical boot path
 import powerLogo from './assets/powerpod-logo.png';
 
+// Bounded boot timeouts prevent the splash screen from hanging indefinitely on stalled
+// Supabase token refreshes, Web Lock contention, or flaky mobile/WebView networks.
+export const BOOT_SESSION_TIMEOUT_MS = 8000;
+export const BOOT_PROFILE_TIMEOUT_MS = 10000;
+
+function withTimeout(promise, ms, errorMessage) {
+  let timerId;
+  const timeoutPromise = new Promise((_, reject) => {
+    timerId = setTimeout(() => {
+      const err = new Error(errorMessage);
+      err.code = 'BOOT_TIMEOUT';
+      reject(err);
+    }, ms);
+  });
+
+  return Promise.race([promise, timeoutPromise]).finally(() => {
+    clearTimeout(timerId);
+  });
+}
+
 /**
  * AppShell handles the main authenticated UI layout.
  * It consumes context from Auth, Navigation, and TaskBoard providers.
@@ -87,8 +107,10 @@ function AppShell({ verticals, verticalList }) {
   } = useAppNavigation();
 
   const {
+    session,
     user, realUser, impersonatedUser, impersonationUsers,
     profileError,
+    fetchUserProfile,
     handleImpersonate,
     handleLogout,
   } = useAuth();
@@ -369,9 +391,19 @@ function AppShell({ verticals, verticalList }) {
             <>
               <h2 className="error-heading">Profile Error</h2>
               <p className="error-message-text">{profileError}</p>
-              <button onClick={handleLogout} className="halo-button error-logout-btn">
-                Sign Out & Try Again
-              </button>
+              <div className="loading-screen-actions">
+                {session?.user?.id && (
+                  <button
+                    onClick={() => fetchUserProfile(session.user.id)}
+                    className="halo-button"
+                  >
+                    Retry
+                  </button>
+                )}
+                <button onClick={handleLogout} className="halo-button error-logout-btn">
+                  Sign Out & Try Again
+                </button>
+              </div>
             </>
           ) : (
             <>
@@ -472,8 +504,19 @@ function App() {
     isAppInitializing, setIsAppInitializing,
     session, setSession,
     user,
+    hydrateCachedUserProfile,
     fetchUserProfile,
+    setProfileError,
   } = useAuth();
+  const [bootError, setBootError] = useState(null);
+  const [bootAttempt, setBootAttempt] = useState(0);
+
+  const handleRetryBoot = () => {
+    setBootError(null);
+    setProfileError(null);
+    setIsAppInitializing(true);
+    setBootAttempt((prev) => prev + 1);
+  };
   
   // Seed verticals from localStorage cache (or static defaults) so boot never blocks on verticals fetch
   const [verticalState, setVerticalState] = useState(() => {
@@ -492,7 +535,8 @@ function App() {
     }
   }, [verticalList]);
 
-  // Unified Initial Data Load (auth + profile block boot; verticals refresh in background)
+  // Unified Initial Data Load (auth blocks boot with a bounded timeout;
+  // cache cleanup, verticals, and stale-while-revalidate profile refresh run in background)
   useEffect(() => {
     let cancelled = false;
 
@@ -500,29 +544,29 @@ function App() {
       const bootStart = performance.now();
       let getSessionMs = null;
       let fetchProfileMs = null;
+      let usedCachedProfile = false;
 
       try {
-        // --- Cache Auto-Clean Logic ---
+        // --- Cache Auto-Clean Logic (non-blocking) ---
         // Only clear non-Workbox legacy caches on an actual version upgrade.
-        // Never wipe Workbox precaches on first visit (cachedVersion === null), which
-        // races with SW install and forces redundant re-downloads of the app shell.
+        // Never await CacheStorage on the critical boot path so a stalled WebView
+        // CacheStorage API can never trap the app on the splash screen.
         const cachedVersion = localStorage.getItem('last_app_version');
         if (cachedVersion !== APP_VERSION) {
-          if (cachedVersion !== null) {
-            console.log(`[Cache] Version upgrade: ${cachedVersion} -> ${APP_VERSION}. Clearing legacy caches...`);
-            try {
-              if (window.caches) {
-                const keys = await window.caches.keys();
-                const legacyKeys = keys.filter((key) => !key.startsWith('workbox-precache'));
-                await Promise.all(legacyKeys.map(key => window.caches.delete(key)));
-              }
-            } catch (e) {
-              console.warn('[Cache] Failed to clear legacy caches:', e);
-            }
-          }
           localStorage.setItem('last_app_version', APP_VERSION);
+          if (cachedVersion !== null && window.caches) {
+            console.log(`[Cache] Version upgrade: ${cachedVersion} -> ${APP_VERSION}. Clearing legacy caches in background...`);
+            window.caches.keys()
+              .then((keys) => {
+                const legacyKeys = keys.filter((key) => !key.startsWith('workbox-precache'));
+                return Promise.all(legacyKeys.map((key) => window.caches.delete(key)));
+              })
+              .catch((e) => {
+                console.warn('[Cache] Failed to clear legacy caches:', e);
+              });
+          }
         }
-        // ------------------------------
+        // ---------------------------------------------
 
         // Refresh verticals in the background without blocking splash screen exit
         const verticalsStart = performance.now();
@@ -540,25 +584,65 @@ function App() {
           });
 
         const sessionStart = performance.now();
-        const sessionData = await authService.getSession();
+        const sessionData = await withTimeout(
+          authService.getSession(),
+          BOOT_SESSION_TIMEOUT_MS,
+          'Connection to cloud database timed out. Please check your internet connection and try again.'
+        );
         getSessionMs = Math.round(performance.now() - sessionStart);
 
         if (cancelled) return;
+        setBootError(null);
         setSession(sessionData);
 
         if (sessionData) {
           const profileStart = performance.now();
-          await fetchUserProfile(sessionData.user.id);
-          fetchProfileMs = Math.round(performance.now() - profileStart);
+          // Option C (Stale-While-Revalidate): hydrate cached user profile immediately
+          // for returning users so boot exits the splash screen without waiting on 2-4
+          // sequential Supabase round-trips, while refreshing RBAC/active status in background.
+          const cachedProfile = hydrateCachedUserProfile(sessionData.user.id);
+          if (cachedProfile) {
+            usedCachedProfile = true;
+            withTimeout(
+              fetchUserProfile(sessionData.user.id),
+              BOOT_PROFILE_TIMEOUT_MS,
+              'Background profile refresh timed out.'
+            )
+              .then(() => {
+                const bgMs = Math.round(performance.now() - profileStart);
+                console.info(`[Perf:Boot] fetchUserProfile (background SWR): ${bgMs}ms`);
+              })
+              .catch((err) => {
+                console.warn('[App] Background profile refresh failed:', err);
+              });
+          } else {
+            try {
+              await withTimeout(
+                fetchUserProfile(sessionData.user.id),
+                BOOT_PROFILE_TIMEOUT_MS,
+                'Timed out while loading your profile. Please check your connection and try again.'
+              );
+              fetchProfileMs = Math.round(performance.now() - profileStart);
+            } catch (profileErr) {
+              console.error('App Profile Initialization Error:', profileErr);
+              if (!cancelled) {
+                setProfileError(profileErr.message || 'Failed to load profile.');
+              }
+            }
+          }
         }
       } catch (err) {
         console.error('App Initialization Error:', err);
+        if (!cancelled && err?.code === 'BOOT_TIMEOUT') {
+          setBootError(err.message);
+        }
       } finally {
         if (!cancelled) {
           const totalBlockingInitMs = Math.round(performance.now() - bootStart);
           console.info('[Perf:Boot] Startup timings:', {
             getSessionMs,
             fetchProfileMs,
+            usedCachedProfile,
             totalBlockingInitMs,
           });
           setIsAppInitializing(false);
@@ -570,7 +654,7 @@ function App() {
     return () => {
       cancelled = true;
     };
-  }, [fetchUserProfile, setIsAppInitializing, setSession]);
+  }, [bootAttempt, fetchUserProfile, hydrateCachedUserProfile, setIsAppInitializing, setProfileError, setSession]);
 
   useEffect(() => {
     // Platform guard (hybrid-mobile-deployment §4): only pre-request native geolocation
@@ -608,6 +692,23 @@ function App() {
         <div className="loading-screen-layout">
           <img src={powerLogo} className="loading-logo" alt="logo" />
           <h2>Connecting to Cloud Database...</h2>
+        </div>
+      </div>
+    );
+  }
+
+  if (bootError) {
+    return (
+      <div className="app-container" data-theme={darkMode ? 'dark' : 'light'}>
+        <div className="loading-screen-layout">
+          <img src={powerLogo} className="loading-logo" alt="logo" />
+          <h2 className="error-heading">Connection Timed Out</h2>
+          <p className="error-message-text">{bootError}</p>
+          <div className="loading-screen-actions">
+            <button onClick={handleRetryBoot} className="halo-button">
+              Retry Connection
+            </button>
+          </div>
         </div>
       </div>
     );

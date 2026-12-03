@@ -48,6 +48,28 @@ export function AuthProvider({ children }) {
   // ── Actions ───────────────────────────────────────────────────────────────
 
   /**
+   * hydrateCachedUserProfile — Synchronously hydrate realUser from localStorage
+   * when a matching cached profile exists for userId (stale-while-revalidate boot).
+   * Always followed by a background fetchUserProfile() to enforce fresh RBAC/active status.
+   */
+  const hydrateCachedUserProfile = useCallback((userId) => {
+    if (!userId) return null;
+    try {
+      const raw = localStorage.getItem('power_project_user');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.id === userId && parsed.roleId) {
+        setRealUser(parsed);
+        setProfileError(null);
+        return parsed;
+      }
+    } catch (err) {
+      console.warn('[AuthContext] Failed to parse cached user profile:', err);
+    }
+    return null;
+  }, []);
+
+  /**
    * fetchUserProfile — Load profile from Supabase by userId.
    * Called by: initAppData() in App.jsx, and the auth state listener below.
    * EXPOSED in context so App.jsx can call it during app initialization.
@@ -182,7 +204,9 @@ export function AuthProvider({ children }) {
     impersonatedUser,
     impersonationUsers,
     profileError,
+    setProfileError,
     // Actions
+    hydrateCachedUserProfile,
     fetchUserProfile,
     handleImpersonate,
     handleLogout,
@@ -191,8 +215,8 @@ export function AuthProvider({ children }) {
     session, setSession,
     user, realUser,
     impersonatedUser, impersonationUsers,
-    profileError,
-    fetchUserProfile, handleImpersonate, handleLogout,
+    profileError, setProfileError,
+    hydrateCachedUserProfile, fetchUserProfile, handleImpersonate, handleLogout,
   ]);
 
   return (
