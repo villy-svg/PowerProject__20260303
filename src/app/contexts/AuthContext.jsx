@@ -16,6 +16,7 @@ import React, { createContext, useContext, useState, useEffect, useRef, useCallb
 import { authService } from '../../services/auth/authService';
 import { profileService } from '../../services/auth/profileService';
 import { userService } from '../../services/auth/userService';
+import { pushNotificationService } from '../../services/core/pushNotificationService';
 
 // Create context with null default — consumers must be inside AuthProvider
 const AuthContext = createContext(null);
@@ -114,6 +115,7 @@ export function AuthProvider({ children }) {
       localStorage.removeItem('power_project_user');
       localStorage.removeItem('powerpod_tasks_v5');
       localStorage.removeItem('power_project_react_query_cache');
+      pushNotificationService.clearSyncedFCMTokenCache();
     } catch (err) {
       console.warn('[AuthContext] Failed to clear local caches on logout:', err);
     }

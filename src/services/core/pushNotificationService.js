@@ -22,28 +22,86 @@
 import { supabase } from './supabaseClient';
 
 // ── FCM Token Operations ──────────────────────────────────────────────────────
+// Client-side deduplication cache prevents redundant fcm_tokens upserts (WAL + Disk IO)
+// on every app launch/remount when the same (userId, token) was recently synced.
+const FCM_SYNC_CACHE_KEY = 'power_project_fcm_synced_v1';
+const FCM_SYNC_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days (plain arithmetic for Android 8 WebView)
+
+function readSyncedFCMCache() {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(FCM_SYNC_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.userId || !parsed.token || !parsed.syncedAt) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeSyncedFCMCache(userId, token) {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(
+      FCM_SYNC_CACHE_KEY,
+      JSON.stringify({ userId, token, syncedAt: Date.now() })
+    );
+  } catch {
+    // Non-fatal: storage quota or private browsing
+  }
+}
+
+function clearSyncedFCMTokenCache() {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.removeItem(FCM_SYNC_CACHE_KEY);
+  } catch {
+    // Non-fatal
+  }
+}
 
 /**
  * Saves (upserts) an FCM token for the currently authenticated user.
  * Uses onConflict on the `token` column to avoid duplicate rows if the
  * same device re-registers after an app restart.
+ * Skips the DB write if the exact (userId, token) pair was synced within 7 days.
  *
  * @param {string} token - The FCM registration token from the Capacitor plugin.
  * @param {string} [platform='android'] - The device platform.
- * @returns {Promise<boolean>} - true if successful.
+ * @param {string|null} [knownUserId=null] - Optional authenticated user ID to avoid extra auth.getUser() calls.
+ * @returns {Promise<boolean>} - true if saved or already synced.
  */
-async function saveFCMToken(token, platform = 'android') {
+async function saveFCMToken(token, platform = 'android', knownUserId = null) {
   try {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
+    if (!token) return false;
+
+    let userId = knownUserId;
+    if (!userId) {
+      const { data: { user } } = await supabase.auth.getUser();
+      userId = user?.id ?? null;
+    }
+
+    if (!userId) {
       console.warn('[pushNotificationService] saveFCMToken called without authenticated user.');
       return false;
+    }
+
+    // Skip redundant DB upsert if this exact user + token was synced recently
+    const cached = readSyncedFCMCache();
+    if (
+      cached &&
+      cached.userId === userId &&
+      cached.token === token &&
+      (Date.now() - cached.syncedAt) < FCM_SYNC_TTL_MS
+    ) {
+      return true;
     }
 
     const { error } = await supabase
       .from('fcm_tokens')
       .upsert(
-        { user_id: user.id, token, platform, updated_at: new Date().toISOString() },
+        { user_id: userId, token, platform, updated_at: new Date().toISOString() },
         { onConflict: 'token' }
       );
 
@@ -52,6 +110,7 @@ async function saveFCMToken(token, platform = 'android') {
       return false;
     }
 
+    writeSyncedFCMCache(userId, token);
     console.log('[pushNotificationService] FCM token saved successfully.');
     return true;
   } catch (err) {
@@ -68,6 +127,7 @@ async function saveFCMToken(token, platform = 'android') {
  * @returns {Promise<boolean>} - true if successful.
  */
 async function deleteFCMToken(token) {
+  clearSyncedFCMTokenCache();
   try {
     const { error } = await supabase
       .from('fcm_tokens')
@@ -97,16 +157,13 @@ async function deleteFCMToken(token) {
  */
 async function fetchNotifications(limit = 30) {
   try {
-    const { data: authData } = await supabase.auth.getUser();
-    console.log('[pushNotificationService] fetchNotifications called for Auth ID:', authData?.user?.id);
-
+    // RLS on public.notifications automatically scopes rows to auth.uid();
+    // no extra supabase.auth.getUser() round-trip needed.
     const { data, error } = await supabase
       .from('notifications')
       .select('id, title, body, type, entity_id, entity_type, read, created_at')
       .order('created_at', { ascending: false })
       .limit(limit);
-
-    console.log('[pushNotificationService] Raw Database Response:', { data, error });
 
     if (error) {
       console.error('[pushNotificationService] Failed to fetch notifications:', error);
@@ -224,6 +281,7 @@ export const pushNotificationService = {
   // FCM token management
   saveFCMToken,
   deleteFCMToken,
+  clearSyncedFCMTokenCache,
   // In-app notification data
   fetchNotifications,
   fetchUnreadCount,

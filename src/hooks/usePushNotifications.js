@@ -26,16 +26,23 @@ import { Capacitor } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { pushNotificationService } from '../services/core/pushNotificationService';
 
-export function usePushNotifications({ user, onNotificationTap } = {}) {
+export function usePushNotifications({
+  user,
+  onNotificationTap,
+  enableNativeRegistration = true,
+  enableInAppFeed = true,
+} = {}) {
   // ── State ─────────────────────────────────────────────────────────────────
   const [permissionStatus, setPermissionStatus] = useState('prompt'); // 'granted' | 'denied' | 'prompt'
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount]     = useState(0);
   const [isLoading, setIsLoading]         = useState(false);
 
-  // Store the current FCM token in a ref so the logout cleanup function can access it
-  // without needing to add it to the useEffect dependency array (avoids re-registering).
+  // Store the current FCM token & latest userId in refs so registration listeners
+  // and logout cleanup always see the latest values without re-registering native listeners.
   const currentTokenRef = useRef(null);
+  const latestUserIdRef = useRef(user?.id ?? null);
+  latestUserIdRef.current = user?.id ?? null;
 
   // ── Fetch in-app notifications (called on mount and after realtime push) ──
   const loadNotifications = useCallback(async () => {
@@ -76,11 +83,16 @@ export function usePushNotifications({ user, onNotificationTap } = {}) {
 
   // ── Native Push Registration (Android / iOS) ──────────────────────────────
   useEffect(() => {
+    // Opt-out guard: NotificationBell mounts/unmounts independently of App root,
+    // so only the root App instance registers native Capacitor listeners.
+    if (!enableNativeRegistration) return;
+
     // Platform guard — mandatory per Hybrid Mobile Deployment skill.
     // PushNotifications plugin does not exist on web. Calling it would throw.
     if (!Capacitor.isNativePlatform()) return;
 
-    let cleanupFunctions = [];
+    let isActive = true;
+    const cleanupFunctions = [];
 
     const registerForPush = async () => {
       try {
@@ -92,6 +104,7 @@ export function usePushNotifications({ user, onNotificationTap } = {}) {
           permResult = await PushNotifications.requestPermissions();
         }
 
+        if (!isActive) return;
         setPermissionStatus(permResult.receive);
 
         if (permResult.receive !== 'granted') {
@@ -106,28 +119,44 @@ export function usePushNotifications({ user, onNotificationTap } = {}) {
       }
     };
 
+    // Helper: attach listener safely even if unmounted before Promise resolves
+    const addNativeListener = (eventName, handler) => {
+      PushNotifications.addListener(eventName, handler).then((handle) => {
+        if (!isActive) {
+          try { handle.remove(); } catch (e) { /* ignore cleanup errors */ }
+          return;
+        }
+        cleanupFunctions.push(() => handle.remove());
+      });
+    };
+
     // ── Event: Registration success — FCM token received ───────────────────
-    PushNotifications.addListener('registration', async (token) => {
+    addNativeListener('registration', async (token) => {
       console.log('[usePushNotifications] FCM token received:', token.value);
       currentTokenRef.current = token.value;
+      const activeUserId = latestUserIdRef.current;
+      // Wait for user?.id effect below if app booted logged-out
+      if (!activeUserId) return;
       try {
-        await pushNotificationService.saveFCMToken(token.value, 'android');
+        await pushNotificationService.saveFCMToken(token.value, 'android', activeUserId);
       } catch (err) {
         console.error('[usePushNotifications] Failed to save FCM token:', err);
       }
-    }).then((handle) => cleanupFunctions.push(() => handle.remove()));
+    });
 
     // ── Event: Registration error ───────────────────────────────────────────
-    PushNotifications.addListener('registrationError', (err) => {
+    addNativeListener('registrationError', (err) => {
       console.error('[usePushNotifications] Push registration error:', err);
-    }).then((handle) => cleanupFunctions.push(() => handle.remove()));
+    });
 
     // ── Event: Push received while app is in foreground ────────────────────
     // The native tray will NOT show automatically on Android when the app is
     // in the foreground. We handle it here by reloading the in-app notifications.
-    PushNotifications.addListener('pushNotificationReceived', (notification) => {
+    addNativeListener('pushNotificationReceived', (notification) => {
       console.log('[usePushNotifications] Push received (foreground):', notification);
-      // Immediately add this notification to state for the bell
+      // Skip local state updates when this hook instance does not own the in-app bell feed
+      // (avoids unnecessary AppShell re-renders on foreground push).
+      if (!enableInAppFeed) return;
       const inAppNotif = {
         id:          notification.id ?? `local-${Date.now()}`,
         title:       notification.title ?? '',
@@ -140,32 +169,48 @@ export function usePushNotifications({ user, onNotificationTap } = {}) {
       };
       setNotifications((prev) => [inAppNotif, ...prev]);
       setUnreadCount((prev) => prev + 1);
-    }).then((handle) => cleanupFunctions.push(() => handle.remove()));
+    });
 
     // ── Event: User tapped a notification in the system tray ───────────────
-    PushNotifications.addListener('pushNotificationActionPerformed', (action) => {
+    addNativeListener('pushNotificationActionPerformed', (action) => {
       console.log('[usePushNotifications] Notification tapped:', action);
       const { entity_id, entity_type, type } = action.notification?.data ?? {};
       if (typeof onNotificationTap === 'function') {
         onNotificationTap({ entity_id, entity_type, type });
       }
-    }).then((handle) => cleanupFunctions.push(() => handle.remove()));
+    });
 
     // Kick off registration
     registerForPush();
 
     // Cleanup: remove all listeners on unmount
     return () => {
+      isActive = false;
       cleanupFunctions.forEach((fn) => {
         try { fn(); } catch (e) { /* ignore cleanup errors */ }
       });
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // Only run on mount — registration is a one-time setup
+  }, [enableNativeRegistration]); // Only run on mount — registration is a one-time setup
+
+  // ── Sync cached FCM token when user logs in or switches accounts ──────────
+  // Handles cold-start logged-out boot → login and shared-device user switches.
+  // Dedup cache in saveFCMToken prevents redundant DB writes for the same user+token.
+  useEffect(() => {
+    if (!enableNativeRegistration) return;
+    if (!Capacitor.isNativePlatform()) return;
+    if (!user?.id || !currentTokenRef.current) return;
+
+    pushNotificationService.saveFCMToken(currentTokenRef.current, 'android', user.id)
+      .catch((err) => {
+        console.error('[usePushNotifications] Failed to sync FCM token for user:', err);
+      });
+  }, [enableNativeRegistration, user?.id]);
 
   // ── Supabase Realtime subscription (runs on both native AND web) ──────────
   // This allows the in-app bell to update in real-time on desktop browser too.
   useEffect(() => {
+    if (!enableInAppFeed) return;
     if (!user?.id) return;
 
     // Load initial notifications
@@ -188,7 +233,7 @@ export function usePushNotifications({ user, onNotificationTap } = {}) {
         console.warn('[usePushNotifications] Channel cleanup error:', e);
       }
     };
-  }, [user?.id, loadNotifications]);
+  }, [enableInAppFeed, user?.id, loadNotifications]);
 
   // ── Logout cleanup: remove FCM token from DB ──────────────────────────────
   const onLogout = useCallback(async () => {

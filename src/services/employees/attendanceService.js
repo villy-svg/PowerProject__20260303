@@ -387,13 +387,8 @@ export async function fetchLiveAttendance() {
   // overtime cases (or sessions left open by mistake) which will be flagged
   // on the frontend. The JS-side filter ensures we only show records with an
   // open session.
-  // Trigger cleanup of ghost sessions older than 3 days
-  try {
-    await supabase.rpc('rpc_auto_checkout_stale_sessions');
-  } catch (e) {
-    console.warn('[attendanceService] non-fatal: failed to clean up stale sessions', e);
-  }
-
+  // NOTE: Stale session cleanup (>3 days old) is handled by pg_cron
+  // (`auto_checkout_stale_sessions_cron`) instead of per-client polling.
   const today = new Date();
   const threeDaysAgoMs = today.getTime() - (3 * 24 * 60 * 60 * 1000);
   // toISTDateString() is locale-independent — safe on Android 8 Chrome 64 WebView.
@@ -413,8 +408,7 @@ export async function fetchLiveAttendance() {
           full_name,
           emp_code,
           phone,
-          hub_id,
-          hubs ( id, name, hub_code )
+          hub_id
         )
       `)
       // Include the last 3 days to safely catch old unclosed sessions

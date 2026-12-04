@@ -116,7 +116,7 @@
 }
 
 .notification-item.unread {
-  background-color: var(--bg-highlight, rgba(33, 150, 243, 0.05));
+  background-color: var(--bg-highlight, color-mix(in srgb, var(--brand-blue, var(--status-neutral)), transparent 95%));
   border-left: 3px solid var(--brand-blue, var(--status-neutral));
   padding-left: 13px;
 }

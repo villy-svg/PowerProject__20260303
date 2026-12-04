@@ -149,9 +149,9 @@ function AppShell({ verticals, verticalList }) {
     dismissRestartModal,
   } = otaState;
 
-  // Push notification registration + in-app bell state.
-  // Mounted here so it is active for the entire authenticated session.
-  usePushNotifications({ user });
+  // Native push notification registration (Android / iOS).
+  // In-app bell feed & Realtime channel are owned by NotificationBell to avoid duplicate fetches/channels.
+  usePushNotifications({ user, enableNativeRegistration: true, enableInAppFeed: false });
 
   // Onboarding Slideshow Autoplay State (Queue-based sequential player)
   const [tutorialQueue, setTutorialQueue] = useState([]);

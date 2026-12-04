@@ -2,7 +2,7 @@
  * useLiveAttendance.js
  *
  * State management hook for the Live Attendance tab.
- * Polls for active sessions every 60 seconds, groups them by hub,
+ * Polls for active sessions every 10 minutes, groups them by hub,
  * and computes live hours worked + overtime flag for each employee.
  *
  * Skill compliance:
@@ -20,11 +20,11 @@ import { fetchLiveAttendance, isOpenSessionEntry } from '../services/employees/a
 const STANDARD_SHIFT_HOURS = 11;
 
 // ---------------------------------------------------------------------------
-// Poll interval: 60 seconds
+// Poll interval: 10 minutes (600000 ms)
 // Android 8 (Chrome 64 WebView) fix: use plain integer — numeric separators
-// (60_000) are ES2021 and unsupported on Android 8 WebView, causing a crash.
+// (600_000) are ES2021 and unsupported on Android 8 WebView, causing a crash.
 // ---------------------------------------------------------------------------
-const POLL_INTERVAL_MS = 60000;
+const POLL_INTERVAL_MS = 600000;
 
 // ---------------------------------------------------------------------------
 // Utility: Compute hours worked from a login_time ISO string to now.
@@ -106,6 +106,8 @@ export function useLiveAttendance() {
   const [lastRefresh, setLastRefresh] = useState(null);
   const pollTimerRef = useRef(null);
   const isMountedRef = useRef(true);
+  // Cache static hubs lookup map across polls to avoid redundant hubs queries
+  const hubsMapRef = useRef(null);
 
   // ---------------------------------------------------------------------------
   // Fetch and process live attendance data
@@ -114,21 +116,31 @@ export function useLiveAttendance() {
     if (!isMountedRef.current) return;
     setError(null);
     try {
-      // Import supabase to fetch hubs dict
-      const { supabase } = await import('../services/core/supabaseClient');
-      const [attendanceRes, hubsRes] = await Promise.all([
-        fetchLiveAttendance(),
-        supabase.from('hubs').select('id, name, hub_code')
-      ]);
+      const needsHubs = !hubsMapRef.current;
+      let attendanceRes;
+      let hubsRes = null;
+
+      if (needsHubs) {
+        const { supabase } = await import('../services/core/supabaseClient');
+        [attendanceRes, hubsRes] = await Promise.all([
+          fetchLiveAttendance(),
+          supabase.from('hubs').select('id, name, hub_code'),
+        ]);
+      } else {
+        attendanceRes = await fetchLiveAttendance();
+      }
 
       if (!isMountedRef.current) return;
       if (attendanceRes.error) throw attendanceRes.error;
-      if (hubsRes.error) throw hubsRes.error;
+      if (hubsRes?.error) throw hubsRes.error;
 
-      const allHubsMap = new Map();
-      (hubsRes.data || []).forEach(h => allHubsMap.set(h.id, h));
+      if (needsHubs) {
+        const loadedMap = new Map();
+        (hubsRes?.data || []).forEach(h => loadedMap.set(h.id, h));
+        hubsMapRef.current = loadedMap;
+      }
 
-      const grouped = groupByHub(attendanceRes.data || [], allHubsMap);
+      const grouped = groupByHub(attendanceRes.data || [], hubsMapRef.current || new Map());
       setHubGroups(grouped);
       setLastRefresh(new Date());
     } catch (err) {
@@ -141,7 +153,7 @@ export function useLiveAttendance() {
   }, []);
 
   // ---------------------------------------------------------------------------
-  // On mount: initial fetch + set up poll every 60s (paused when tab is hidden)
+  // On mount: initial fetch + set up poll every 10 minutes (paused when tab is hidden)
   // ---------------------------------------------------------------------------
   useEffect(() => {
     isMountedRef.current = true;

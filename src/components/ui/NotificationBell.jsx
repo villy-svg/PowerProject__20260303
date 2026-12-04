@@ -1,10 +1,15 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { usePushNotifications } from '../../hooks/usePushNotifications';
-import { IconBell, IconCheck } from './Icons';
+import { IconBell } from './Icons';
 import './NotificationBell.css';
 
 const NotificationBell = ({ user }) => {
-  const { notifications, unreadCount, markAsRead, markAllAsRead } = usePushNotifications({ user });
+  // In-app bell feed & Realtime only — native FCM registration is owned once at App root.
+  const { notifications, unreadCount, markAsRead, markAllAsRead } = usePushNotifications({
+    user,
+    enableNativeRegistration: false,
+    enableInAppFeed: true,
+  });
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef(null);
 
@@ -20,7 +25,8 @@ const NotificationBell = ({ user }) => {
   }, []);
 
   const handleNotificationClick = async (notification) => {
-    if (!notification.is_read) {
+    // DB column is `read` (not `is_read`) — avoids redundant UPDATE writes on already-read items
+    if (!notification.read) {
       await markAsRead(notification.id);
     }
     // In the future, we could deep-link here based on notification.entity_id
@@ -79,7 +85,7 @@ const NotificationBell = ({ user }) => {
               notifications.map((notif) => (
                 <li 
                   key={notif.id} 
-                  className={`notification-item ${!notif.is_read ? 'unread' : ''}`}
+                  className={`notification-item ${!notif.read ? 'unread' : ''}`}
                   onClick={() => handleNotificationClick(notif)}
                 >
                   <p className="notification-title">{notif.title}</p>
