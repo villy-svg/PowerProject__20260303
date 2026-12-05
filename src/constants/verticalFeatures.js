@@ -30,8 +30,10 @@ export const HUB_NAV_ITEMS = [
 
 /**
  * Ordered navigation items for the Billing vertical sub-sidebar and mobile board switcher.
+ * Sub-Runbook 1A: Meter Readings is active; Zoho Draft Invoicing remains locked (0 Zoho API calls).
  */
 export const BILLING_NAV_ITEMS = [
+  { id: 'meter_readings', label: 'Meter Readings', permissionKey: 'canAccessMeterReadings' },
   { id: 'zoho_invoicing', label: 'Zoho Draft Invoicing', permissionKey: 'canAccessZohoInvoicing', locked: true },
 ];
 
@@ -65,6 +67,7 @@ export const VERTICAL_FEATURES = {
     { id: 'canAccessEscalationTasks', label: 'Escalation Task Board' }
   ],
   BILLING: [
+    { id: 'canAccessMeterReadings', label: 'Meter Readings' },
     { id: 'canAccessZohoInvoicing', label: 'Zoho Draft Invoicing', locked: true }
   ],
   DATA_MANAGER: [

@@ -7,7 +7,8 @@
 .search-bar-root {
   position: relative;
   width: 100%;
-  z-index: 200;
+  /* Elevate above MasterPageHeader Row 3 (.master-header-actions-row: z-sticky + 10) and Row 4 (.expanded-menu-row: z-sticky) */
+  z-index: calc(var(--z-sticky, 200) + 20);
 }
 
 /* Dashboard context: centred, max-width capped */
@@ -116,7 +117,6 @@
   border: 1px solid var(--border-color);
   border-radius: var(--radius-button, 12px);
   box-shadow: var(--shadow-premium, 0 12px 40px color-mix(in srgb, var(--bg-color), transparent 50%));
-  backdrop-filter: blur(var(--glass-blur, 20px));
   overflow: hidden;
   animation: sb-slide-in 0.15s ease;
 }

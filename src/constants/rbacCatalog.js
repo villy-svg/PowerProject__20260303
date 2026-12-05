@@ -622,53 +622,107 @@ export const RAW_CONTEXT = {
   'Billing': {
     none: {
       can: [],
-      cannot: ['Access the Billing vertical or Zoho Draft Invoicing'],
+      cannot: ['Access the Billing vertical or Meter Readings'],
       summary: 'Completely blocked from the Billing vertical.',
     },
     viewer: {
       can: [
-        'View the Zoho Draft Invoicing board and history of drafts created from PowerProject',
-        'Open existing draft invoices in Zoho Books via direct link',
+        'View Billing → Meter Readings, hub meters, tentative partners, and reading history (read-only)',
       ],
       cannot: [
-        'Create new draft invoices in Zoho Books',
-        'Sync the Zoho Books customer/item/tax catalog',
-        'Delete local draft invoice history entries',
+        'Capture or submit meter readings',
+        'Approve, correct, or reject meter readings',
+        'Add, move, or retire hub meters or tentative partners',
       ],
-      summary: 'Read-only visibility into Billing draft invoice history.',
+      summary: 'Read-only visibility into Billing Meter Readings.',
     },
     contributor: {
       can: [
-        'View draft invoice history and cached Zoho Books customers, items, and taxes',
-        'Create new Draft Invoices in Zoho Books (strictly Draft status — never auto-sent)',
-        'Trigger manual Zoho Books catalog sync when customers, items, or taxes change',
+        'View Meter Readings and hub meter checklists',
+        'Capture meter photos, submit readings, share to WhatsApp, and resubmit revision-requested entries (Maker)',
       ],
       cannot: [
-        'Delete local draft invoice history entries',
-        'Send or finalize invoices from PowerProject (finalization happens in Zoho Books)',
+        'Approve, correct, or reject any meter reading',
+        'Manage hub meters or tentative partners',
       ],
-      summary: 'For operations and finance staff who prepare draft invoices in Zoho Books.',
+      summary: 'For field operators (Makers) who capture and submit meter readings.',
     },
     editor: {
       can: [
-        'View draft invoice history and cached Zoho Books customers, items, and taxes',
-        'Create new Draft Invoices in Zoho Books (strictly Draft status)',
-        'Trigger manual Zoho Books catalog sync',
+        'Everything Contributor can do',
+        'Verify, approve, correct (with reason), or reject other users’ meter readings (Checker — no self-approval)',
+        'Add, reorder, move, or retire hub meters',
       ],
       cannot: [
-        'Delete local draft invoice history entries',
-        'Send or finalize invoices from PowerProject',
+        'Self-approve own submitted readings',
+        'Manage Tentative Partners or re-open already approved readings',
       ],
-      summary: 'Same draft creation and catalog sync access as Contributor.',
+      summary: 'For hub/ops reviewers (Checkers) who verify readings and manage hub meters.',
     },
     admin: {
       can: [
-        'Full access to Billing — view, create Draft Invoices in Zoho Books, sync Zoho catalog, and delete local history entries',
+        'Full access to Billing → Meter Readings across all hubs',
+        'Manage Tentative Partners and Hub Meters (including moves and permanent spoilt retirement)',
+        'Submit Master Admin manual repair/backfill entries and re-open approved readings with audit reason',
       ],
       cannot: [
-        'Deleting a local history entry in PowerProject never deletes the draft inside Zoho Books',
+        'Reactivate or relocate a meter once permanently marked spoilt_retired',
       ],
-      summary: 'Complete authority over the Billing vertical and Zoho Draft Invoicing.',
+      summary: 'Complete authority over the Billing vertical and Meter Readings.',
+    },
+  },
+
+  'Meter Readings': {
+    none: {
+      can: [],
+      cannot: ['View, capture, or verify Meter Readings'],
+      summary: 'Blocked from Meter Readings.',
+    },
+    viewer: {
+      can: [
+        'View Meter Readings ledger, hub meters, tentative partners, and reading photos (read-only)',
+      ],
+      cannot: [
+        'Submit new meter readings or upload meter photos',
+        'Approve, correct, or reject readings',
+        'Manage hub meters or tentative partners',
+      ],
+      summary: 'Read-only access to Meter Readings.',
+    },
+    contributor: {
+      can: [
+        'Capture meter photos (primary + optional 2nd photo), submit readings, and share to WhatsApp',
+        'Flag unlisted meters on site or mark faulty/unreadable meters with photo + remarks',
+        'Resubmit readings flagged as Revision Requested',
+      ],
+      cannot: [
+        'Approve, correct, or reject any meter reading',
+        'Add, move, or retire hub meters or tentative partners',
+      ],
+      summary: 'Field operator (Maker) access to capture and submit meter readings.',
+    },
+    editor: {
+      can: [
+        'Everything Contributor can do',
+        'Review, approve, inline-correct (with reason), request revision, or reject other users’ submissions (Checker)',
+        'Add, bulk-import, reorder, move, or retire hub meters',
+      ],
+      cannot: [
+        'Self-approve own submitted readings (Maker-Checker enforced server-side)',
+        'Create/edit Tentative Partners or re-open approved readings',
+      ],
+      summary: 'Checker access to verify other users’ readings and manage hub meters.',
+    },
+    admin: {
+      can: [
+        'Full access across all hubs — manage Tentative Partners, Hub Meters, and Meter Readings',
+        'Submit Master Admin repair/baseline/backfill entries and re-open approved readings (logged in audit trail)',
+        'Delete local meter records when required (spoilt_retired meters remain permanently locked)',
+      ],
+      cannot: [
+        'Reactivate or relocate a meter once marked spoilt_retired',
+      ],
+      summary: 'Complete administrative authority over Meter Readings.',
     },
   },
 
@@ -832,6 +886,8 @@ const CONTEXT_ALIASES = {
   'daily task templates': 'Daily Task Template',
   'employee list': 'Employees List',
   'billing': 'Billing',
+  'meter readings': 'Meter Readings',
+  'meter_readings': 'Meter Readings',
   'zoho invoicing': 'Zoho Draft Invoicing',
   'zoho_invoicing': 'Zoho Draft Invoicing',
   'invoicing': 'Zoho Draft Invoicing',

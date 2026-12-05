@@ -38,60 +38,80 @@ Admin-maintained list of partner names operators pick during capture; designed t
 - `partner_name` (`TEXT`, NOT NULL — display name e.g. `BluSmart Mobility`)
 - `whatsapp_tag` (`TEXT`, NOT NULL — clean alphanumeric hashtag without spaces/punctuation e.g. `#BluSmart` for WhatsApp Desktop search)
 - `mapped_partner_id` (`UUID`, nullable — **reserved FK slot** for future mapping to the `PARTNERS` vertical without migrating historical readings)
+- `extra_data` (`JSONB`, NOT NULL, default `'{}'::jsonb` — extensible metadata for future attributes like billing model, Zoho customer hints, etc.)
 - `is_active` (`BOOLEAN`, NOT NULL, default `true`)
 - `created_by` (`UUID`, FK → `auth.users.id`)
 - `created_at`, `updated_at` (`TIMESTAMPTZ`)
 
 ### 3b. `billing_hub_meters`
-Registry supporting **20–30+ meters per hub** in steady state.
+Physical meter asset registry supporting **20–30+ meters per hub** in steady state, plus safe relocation across hubs/partners and permanent retirement when spoilt.
 - `id` (`UUID`, PK, default `gen_random_uuid()`)
-- `hub_id` (`TEXT` / `UUID`, NOT NULL — references PowerProject hub)
+- `hub_id` (`TEXT` / `UUID`, nullable — references PowerProject hub; `NULL` only when `status = 'spare'` or unassigned)
 - `meter_code` (`TEXT`, NOT NULL — short code e.g. `MTR01`, `CHG14`)
+- `serial_number` (`TEXT`, nullable — physical meter serial number; globally unique when provided)
 - `meter_label` (`TEXT`, NOT NULL — human label e.g. `Bay 14 Fast Charger Submeter`)
 - `meter_group` (`TEXT`, nullable — optional grouping e.g. `Main LT`, `Zone A`, `Zone B`, `DG` for navigating 30 meters easily)
 - `default_tentative_partner_id` (`UUID`, nullable, FK → `billing_tentative_partners.id` — pre-fills partner for operators when a meter is dedicated to one partner)
 - `unit` (`TEXT`, NOT NULL, default `'kWh'`)
 - `multiplier` (`NUMERIC(10,4)`, NOT NULL, default `1`)
 - `display_order` (`INTEGER`, default `0` — matches physical walking order at the hub!)
-- `is_active` (`BOOLEAN`, NOT NULL, default `true`)
+- `status` (`TEXT`, NOT NULL, default `'active'` — `CHECK (status IN ('active', 'spare', 'spoilt_retired'))`; `spoilt_retired` is a **terminal state** — a spoilt meter can NEVER be reactivated or moved to another hub)
+- `retired_at` (`TIMESTAMPTZ`, nullable)
+- `retired_reason` (`TEXT`, nullable)
+- `extra_data` (`JSONB`, NOT NULL, default `'{}'::jsonb` — extensible metadata for future attributes like tariff/billing model, charger ID, etc.)
 - `created_by`, `created_at`, `updated_at`
-- **Unique Constraint:** `(hub_id, meter_code)`
-- **Index:** `idx_billing_hub_meters_hub_active` on `(hub_id, is_active, display_order)`
+- **Partial Unique Constraints:**
+  - `uq_billing_hub_meters_active_code` on `(hub_id, meter_code) WHERE status = 'active' AND hub_id IS NOT NULL` — allows installing a brand-new replacement meter with the same bay code (e.g. `MTR04`) after the old one is marked `spoilt_retired`.
+  - `uq_billing_hub_meters_serial` on `(serial_number) WHERE serial_number IS NOT NULL` — prevents accidental duplicate entry of the same physical meter.
+- **Index:** `idx_billing_hub_meters_hub_status` on `(hub_id, status, display_order)`
+
+### 3b-ii. `billing_meter_assignment_history`
+Immutable audit log tracking every relocation of a physical meter between Hubs or Partners (`meter_id`, `from_hub_id`, `to_hub_id`, `from_tentative_partner_id`, `to_tentative_partner_id`, `handoff_reading`, `reason`, `extra_data JSONB NOT NULL DEFAULT '{}'::jsonb`, `moved_by`, `moved_at`). Preserves full physical kWh continuity while keeping old hub/partner histories untouched.
 
 ### 3c. `billing_meter_readings`
-Core ledger of every captured meter photo & reading (forward-compatible for Maker-Checker in 1D, Google Sheets in Phase 3, and Zoho Drafts in Phase 4).
+Core ledger of every captured meter photo & reading (forward-compatible for Maker-Checker in 1D, **media-only** Hot-Cold photo archival, Google Sheets in Phase 3, and Zoho Drafts in Phase 4). **All table rows stay live in Postgres permanently and are NEVER archived out of the table.**
 - `id` (`UUID`, PK)
 - `hub_id` (`TEXT` / `UUID`, NOT NULL)
-- `meter_id` (`UUID`, FK → `billing_hub_meters.id`, NOT NULL)
-- `tentative_partner_id` (`UUID`, FK → `billing_tentative_partners.id`, NOT NULL)
-- `reading_date` (`DATE`, NOT NULL)
-- `submitted_reading` (`NUMERIC(14,3)`, NOT NULL)
-- `previous_reading` (`NUMERIC(14,3)`, nullable — snapshot of last approved reading)
+- `meter_id` (`UUID`, FK → `billing_hub_meters.id`, nullable — **required** for all normal entries; nullable ONLY when `entry_type = 'unlisted_meter_flag'` via DB `CHECK` constraint so field operators can flag a newly installed meter on site for Admin triage)
+- `tentative_partner_id` (`UUID`, FK → `billing_tentative_partners.id`, nullable — required for standard entries; nullable ONLY when `entry_type = 'unlisted_meter_flag'` if the partner is also new/unlisted)
+- `reading_date` (`DATE`, NOT NULL — defaults to `Asia/Kolkata` IST date, never UTC)
+- `entry_type` (`TEXT`, NOT NULL, default `'standard'` — `CHECK (entry_type IN ('standard', 'baseline', 'admin_backfill', 'unable_to_read', 'unlisted_meter_flag'))`)
+- `submitted_reading` (`NUMERIC(14,3)`, nullable — required for all types except `unable_to_read` and `unlisted_meter_flag`, enforced by DB `CHECK` constraint)
+- `previous_reading` (`NUMERIC(14,3)`, nullable — snapshot of latest approved reading strictly before `reading_date`)
 - `units_consumed` (`NUMERIC(14,3)`, nullable — `(effective_reading - previous_reading) * multiplier`)
 - `is_meter_reset` (`BOOLEAN`, NOT NULL, default `false`)
 - `anomaly_flags` (`JSONB`, NOT NULL, default `'[]'`)
-- `photo_storage_path` (`TEXT`, NOT NULL)
-- `notes` (`TEXT`, nullable)
-- `status` (`TEXT`, NOT NULL, default `'pending_approval'` — `CHECK (status IN ('pending_approval', 'approved', 'rejected', 'revision_requested'))`)
+- `links` (`JSONB`, NOT NULL, default `'[]'::jsonb` — **matches `entity-archive` / `submissionService` contract**: array of `{ file_name, url, provider: 'supabase' | cold_provider, tier: 'hot' | 'cold', mime_type, role: 'primary' | 'secondary' }`. Supports 1 primary photo + optional 2nd reference photo natively; non-empty required for normal field submissions via DB `CHECK`, optional ONLY when `entry_type IN ('baseline', 'admin_backfill')`)
+- `notes` (`TEXT`, nullable — operator remarks or mandatory Master Admin repair reason)
+- `extra_data` (`JSONB`, NOT NULL, default `'{}'::jsonb` — extensible payload for future fields: meter reset opening/closing values, `capture_source`, unlisted meter/partner hints, billing model overrides, etc.)
+- `status` (`TEXT`, NOT NULL, default `'pending_approval'` — `CHECK (status IN ('pending_approval', 'approved', 'rejected', 'revision_requested', 'superseded'))`)
+- `superseded_by` (`UUID`, nullable, FK → `billing_meter_readings.id` — links a replaced pending submission to its newer replacement without losing audit history)
+- `client_submission_id` (`UUID`, nullable, UNIQUE — idempotency key generated on the client to prevent duplicate rows on double-tap or flaky mobile network retries)
 - `submitted_by` (`UUID`, FK → `auth.users.id`, NOT NULL)
 - `submitted_at` (`TIMESTAMPTZ`, NOT NULL, default `now()`)
 - `shared_to_whatsapp_at` (`TIMESTAMPTZ`, nullable)
 - `whatsapp_caption_snapshot` (`TEXT`, nullable — exact text generated for audit/re-share)
 - **Maker-Checker columns (activated in 1D):** `approved_reading`, `approved_tentative_partner_id`, `approved_by`, `approved_at`, `correction_reason`, `rejection_reason`
 - **Phase 3 reserved columns (nullable):** `sheet_sync_status`, `sheet_spreadsheet_id`, `sheet_tab_name`, `sheet_row_number`, `sheet_synced_at`, `sheet_sync_error`
-- **Indexes:**
+- **Constraints & Indexes:**
+  - **Partial Unique Index (1 Approved Reading per Meter per Date):** `uq_billing_meter_readings_approved_meter_date` on `(meter_id, reading_date) WHERE status = 'approved'` — guarantees no two approved readings can ever exist for the same meter on the same date.
   - `idx_billing_meter_readings_hub_date` on `(hub_id, reading_date DESC)`
   - `idx_billing_meter_readings_meter_date` on `(meter_id, reading_date DESC)`
   - `idx_billing_meter_readings_status` on `(status, submitted_at DESC)`
   - `idx_billing_meter_readings_partner` on `(tentative_partner_id, reading_date DESC)`
 
 ### 3d. `billing_meter_reading_events`
-Immutable append-only audit log for every submit, approve, edit, revision request, rejection, and Master Admin reopen (used in 1D & 1E).
+Immutable append-only audit log for every submit, approve, edit, revision request, rejection, and Master Admin reopen/repair (used in 1D & 1E). Includes `extra_data` (`JSONB`, NOT NULL, default `'{}'::jsonb`) for extensible event payload/diff snapshots.
 
-### 3e. Private Storage Bucket: `billing-meter-photos`
-- `public = false` (private; served via 1-hour signed URLs).
-- Path format: `{hub_id}/{meter_id}/{YYYY-MM}/{reading_id}.jpg`.
-- Max file size: `5 MB`; MIME types: `image/jpeg`, `image/png`, `image/webp`.
+### 3e. Media-Only Hot-Cold Photo Storage (`billing-meter-photos` → Cold Storage)
+- **Hot Bucket:** `billing-meter-photos` (`public = false`, private; served via 1-hour signed URLs while `tier = 'hot'`).
+- **Path format (stored in `links[].url`):** `{hub_id}/{meter_id}/{YYYY-MM}/{reading_id}_{idx}.jpg`.
+- **Limits:** Max file size `5 MB`; MIME types `image/jpeg`, `image/png`, `image/webp`.
+- **Strict Media-Only Cold Archival Policy:**
+  - **Table rows NEVER archive:** Every row in `billing_meter_readings`, `billing_hub_meters`, `billing_tentative_partners`, `billing_meter_assignment_history`, and `billing_meter_reading_events` stays live in Postgres permanently (no JSON-blob row archival, no `entities` table migration).
+  - **Photos ONLY offload to cold storage:** Only the binary image files in `links[]` (where `provider = 'supabase'` and `tier = 'hot'`) on **terminal** readings (`approved`, `rejected`, `superseded`) older than `archive_after_days` (e.g., 90 days) are offloaded via the shared cold storage adapter (`_shared/storage/adapter.ts`), updating `billing_meter_readings.links` in place (`tier = 'cold'`, `url = coldPointer`) and purging the hot copy from Supabase Storage.
+  - `pending_approval` and `revision_requested` photos are **never** purged before Checker verification.
+  - Service Worker already enforces `NetworkOnly` on `/storage/v1/object` per `.agent/skills/hot-cold-archival/SKILL.md`.
 
 ---
 

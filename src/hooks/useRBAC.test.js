@@ -59,4 +59,39 @@ describe('useRBAC', () => {
     expect(result.current.canUpdate).toBe(true);
     expect(result.current.level).toBe('editor');
   });
+
+  it('computes Meter Readings RBAC for BILLING vertical and respects explicit feature caps', () => {
+    const billingEditorWithContributorMeter = {
+      roleId: 'vertical_editor',
+      verticalPermissions: {
+        BILLING: {
+          level: 'editor',
+          features: {
+            canAccessMeterReadings: 'contributor',
+            canAccessZohoInvoicing: 'none',
+          },
+        },
+      },
+    };
+
+    const { result } = renderHook(() => useRBAC(billingEditorWithContributorMeter, 'meter_readings', VERTICALS));
+    expect(result.current.canAccessMeterReadings).toBe(true);
+    expect(result.current.canCreateMeterReadings).toBe(true);
+    expect(result.current.canUpdateMeterReadings).toBe(false);
+    expect(result.current.canAccessZohoInvoicing).toBe(false);
+    expect(result.current.level).toBe('contributor');
+  });
+
+  it('grants master_admin full Meter Readings CRUD flags', () => {
+    const masterAdmin = {
+      roleId: 'master_admin',
+      baseCapabilities: DEFAULT_ROLE_PERMISSIONS.master_admin,
+    };
+
+    const { result } = renderHook(() => useRBAC(masterAdmin, 'BILLING', VERTICALS));
+    expect(result.current.canAccessMeterReadings).toBe(true);
+    expect(result.current.canCreateMeterReadings).toBe(true);
+    expect(result.current.canUpdateMeterReadings).toBe(true);
+    expect(result.current.canDeleteMeterReadings).toBe(true);
+  });
 });

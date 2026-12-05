@@ -1,9 +1,9 @@
 # Sub-Runbook 1C — Field Operator Capture (20–30 Meters/Hub) & Search-Proof WhatsApp Share
 
 **Parent:** [Phase 1 Runbook](../phase-1-meter-capture-and-whatsapp-share.md) | [Master Roadmap](../README.md)  
-**Prerequisites:** [Sub-Runbook 1A](./1A-billing-vertical-unlock-and-schema-foundation.md) & [Sub-Runbook 1B](./1B-master-data-meters-and-tentative-partners.md)  
+**Prerequisites:** [Sub-Runbook 1A](./1A-billing-vertical-unlock-and-schema-foundation.md), [Sub-Runbook 1B](./1B-master-data-meters-and-tentative-partners.md) & [Sub-Runbook 1E](./1E-master-admin-navigator-and-analytics-view.md)  
 **Status:** `Planned — Do NOT Implement Yet`  
-**Build Order:** **3rd** (First live operator-facing feature)
+**Build Order:** **4th** (First live field operator capture & WhatsApp share flow)
 
 ---
 
@@ -25,10 +25,12 @@ With 20–30 meters at one hub, a plain dropdown is slow and error-prone (operat
 
 ### Screen 2 — Ultra-Fast Capture Sheet (3 Taps Per Meter)
 Tapping a meter from the checklist opens a focused mobile capture sheet with **Hub, Meter, Date, and Previous Reading already filled**:
-1. **Tap 1 — Take Meter Photo:**
+1. **Tap 1 — Take Meter Photo (plus optional 2nd reference photo):**
    - Large **"📷 Take Meter Photo"** button opens the rear camera immediately.
    - Photo compresses silently in the background via `browser-image-compression` (≤ 350–400 KB, crisp digits, ~1s upload).
+   - Optional **"+ Add 2nd Photo"** link (appended into `links[]` with `role: 'secondary'` so both primary and secondary photos automatically follow Hot-Cold archival) when the serial/bay sticker or spoilt meter needs a second angle.
 2. **Tap 2 — Enter Reading & Confirm Tentative Partner:**
+   - **Expected Unit Reminder Badge:** Prominently displays **`Enter kWh only`** (or the meter's configured `unit`, e.g., `kVAh`) directly above the numeric input so operators don't read the wrong screen on auto-cycling digital meters.
    - **Current Reading:** Numeric keypad (`inputMode="decimal"`) with live `Prev: 14250` and live `Units: +421 kWh` right underneath.
    - **Instant Sanity Warnings:**
      - `Current < Previous` (without *Meter Reset/Replaced* toggle) → red warning requiring confirmation + note.
@@ -79,8 +81,28 @@ By: Rahul
 
 ---
 
-## 4. Verification Checklist (When Executed)
+## 4. Repeat Submissions & Corner-Case Handling
+
+Field data capture is messy. Every submission flows through explicit server + UI guards so bad or duplicate data never silently enters the ledger:
+
+| Corner Case | Policy & System Behavior |
+|---|---|
+| **Repeat submission on the same `(meter_id, reading_date)` while `pending_approval`** | UI warns: *"A pending reading (`14,671 kWh`) already exists for this meter today."* Operator can either **Cancel** or explicitly choose **"Replace Pending Reading"** — which inserts the new row, marks the old pending row `status = 'superseded'` (`superseded_by = new_id`), preserves the old photo & audit event, and shows only the latest submission in the Checker queue. |
+| **Repeat submission on the same `(meter_id, reading_date)` when already `approved`** | **Hard Blocked** (both UI and DB partial unique index `uq_billing_meter_readings_approved_meter_date`). Operator sees *"Already approved for this date — contact Master Admin to re-open if a correction is needed."* |
+| **Resubmission after Checker clicks `Request Revision`** | Any authorized operator at that hub (not only the original submitter, in case the original operator is on leave) can tap the `Revision Needed` meter → capture fresh photo/reading → supersede the `revision_requested` row cleanly back to `pending_approval` with full lineage in `billing_meter_reading_events`. |
+| **Double-tap or flaky mobile 4G retry** | Client generates a `client_submission_id` (UUID) per capture attempt. If the same request hits Supabase twice, the `UNIQUE` constraint returns the existing row cleanly — **0 duplicate rows, 0 lost photos**. |
+| **Future-dated, backdated, or midnight IST readings** | `reading_date` defaults to **IST (`Asia/Kolkata`)** (never UTC). Future dates (`reading_date > today IST`) are **blocked** in UI & DB. Backdating beyond **7 days** is allowed with mandatory remarks and auto-tags `backdated_entry` in `anomaly_flags` for Checker review. |
+| **Meter reset / replacement** | Toggling *"Meter Reset / Replaced"* unlocks `Current < Previous`, requires remarks, and stores optional closing/opening meter numbers in `extra_data` (`{ "reset_closing_reading": ..., "new_meter_opening": ... }`) so Checker can verify accurately. |
+| **Unlisted meter or new partner on site** | Footer action **"Flag Unlisted Meter"** lets operators capture photo + optional reading + hub + remarks (`entry_type = 'unlisted_meter_flag'`) without being blocked on site; Admin sees it for quick triage and can also quick-add the meter/partner directly from mobile. |
+| **Faulty / blank / inaccessible meter** | Operator can select **"Unable to Read / Faulty"** (`entry_type = 'unable_to_read'`), attach a photo of the blank/locked meter + mandatory remark, and clear it from `Remaining` without entering a fake `0` reading. |
+| **Shared meter or partner swap mid-cycle** | Pre-filled `default_tentative_partner_id` can be overridden by the operator per reading; overrides are flagged visually for the Checker to confirm. |
+| **10x decimal-point typos** | Live `Units: +X kWh` preview highlights extreme spikes (`> 2x` recent average or `> 10x`) in red so operators immediately catch missed decimal points (e.g., `146710` vs `14671.0`). |
+| **Photo uploaded, DB insert fails (or low-signal basement hubs)** | Photo uploads first to `billing-meter-photos`; if DB insert fails, UI keeps form + photo state in memory for 1-tap retry. Gallery upload is allowed as fallback and tagged `capture_source: 'gallery'` in `extra_data` for audit visibility. |
+
+---
+
+## 5. Verification Checklist (When Executed)
 - [ ] Real Android device test: capture 3 meters in a row from a 25-meter test hub — verify total time per meter is ~15–20 seconds.
 - [ ] Send shared photo + caption to a test WhatsApp group, then open **WhatsApp Desktop / Web on laptop** and verify search hits for: `#PartnerTag`, `#HubCode`, `#MeterCode`, `#MonthYear`, exact reading number, and operator name.
-- [ ] Confirm `Remaining` checklist counter decrements automatically and prevents accidental duplicate same-day capture without explicit confirmation.
-- [ ] Confirm offline/slow-network retry does not lose the captured photo or create duplicate rows.
+- [ ] Confirm `Remaining` checklist counter decrements automatically; test replacing a `pending_approval` reading (old row becomes `superseded`) and confirm attempting to resubmit over an `approved` same-day reading is blocked.
+- [ ] Confirm double-tap / offline retry with same `client_submission_id` does not create duplicate rows or lose the captured photo.

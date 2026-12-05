@@ -1,9 +1,9 @@
 # Sub-Runbook 1E — Master Admin All-Hubs Meter Readings Navigator & Value Explorer
 
 **Parent:** [Phase 1 Runbook](../phase-1-meter-capture-and-whatsapp-share.md) | [Master Roadmap](../README.md)  
-**Prerequisites:** [Sub-Runbook 1C](./1C-operator-capture-and-whatsapp-share.md) & [Sub-Runbook 1D](./1D-maker-checker-approval-and-controls.md)  
+**Prerequisites:** [Sub-Runbook 1A](./1A-billing-vertical-unlock-and-schema-foundation.md) & [Sub-Runbook 1B](./1B-master-data-meters-and-tentative-partners.md)  
 **Status:** `Planned — Do NOT Implement Yet`  
-**Build Order:** **5th** (Gives Master Admin effortless command-center navigation across all hubs, meters, partners, photos, and values)
+**Build Order:** **3rd** (Built right after Partner + Hub + Meter mapping so PowerProject visualization is live before operator capture & approval roll out; starts cleanly with empty states and populates automatically once 1C & 1D go live)
 
 ---
 
@@ -42,7 +42,7 @@ Right below the KPI strip, Master Admin can toggle between **3 views** depending
      - **Tentative Partner** (All / specific partner)
      - **Status** (`All`, `Pending`, `Approved`, `Revision Requested`, `Rejected`)
      - **Date Range / Billing Month**
-     - **Toggles:** `Anomalies Only` | `Edited by Checker Only` | `Not Shared on WhatsApp`
+     - **Toggles:** `Anomalies Only` | `Edited by Checker Only` | `Not Shared on WhatsApp` | `Include Superseded` *(off by default so repeat-submission history never inflates totals)*
 
 ### Deep Layer — Meter History & Value Drill-Down Drawer
 Clicking any meter from any of the 3 lenses opens a **Meter Detail Drawer** showing:
@@ -50,6 +50,7 @@ Clicking any meter from any of the 3 lenses opens a **Meter Detail Drawer** show
 - **Chronological Value Timeline:** Month-by-month (or reading-by-reading) table of **Date | Previous | Submitted | Approved | Units | Partner | Photo | Maker | Checker**.
 - **Audit Trail:** Full `billing_meter_reading_events` log for any selected reading (including any Checker typo corrections or Master Admin re-opens).
 - **Master Admin Actions:**
+  - **+ Manual / Repair Submission:** Direct entry to fix broken history, seed Day-1 opening/baseline readings, or backfill missed dates (optional photo, mandatory reason, optional direct-approve, fully audited).
   - **Re-open Approved Reading** (with mandatory reason — unlocks for correction).
   - **Re-Share to WhatsApp / Copy Searchable Text** (exact same laptop-searchable format).
   - **Export Filtered View to CSV** (clean bridge for Finance until Phase 3 auto-populates Google Sheets).
@@ -58,7 +59,7 @@ Clicking any meter from any of the 3 lenses opens a **Meter Detail Drawer** show
 
 ## 3. Performance & Scalability Guardrails (For 300+ Meters / Thousands of Readings)
 - **Server-Side Filtering & Pagination:** Query Supabase with indexed filters (`hub_id`, `tentative_partner_id`, `status`, `reading_date`) rather than loading all historical readings into browser memory.
-- **Lazy Signed Photo URLs:** Only generate signed URLs from `billing-meter-photos` for visible rows or when a user clicks a thumbnail/drawer (prevents slow page loads).
+- **Lazy Photo Loading (Table Always Hot; Media Hot → Cold):** All reading rows always query directly from Postgres (never archived). Photos load lazily on demand — signed URL from `billing-meter-photos` when `links[].tier === 'hot'`, or fetched from the cold storage pointer when `links[].tier === 'cold'`.
 - **Zero Zoho / Zero Google Sheets Calls:** Everything in 1E reads purely from Supabase (`billing_*` tables).
 
 ---

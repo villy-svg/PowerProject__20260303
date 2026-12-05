@@ -25,12 +25,14 @@ describe('zohoBooksService (plugged-out kill-switch & zero Zoho API calls)', () 
     vi.clearAllMocks();
   });
 
-  it('keeps BILLING vertical and Zoho Draft Invoicing locked out of BAU UI', () => {
+  it('keeps Zoho Draft Invoicing locked and plugged out while BILLING is unlocked strictly for Meter Readings', () => {
     expect(ZOHO_INTEGRATION_ENABLED).toBe(false);
-    expect(isVerticalForceLocked('BILLING')).toBe(true);
-    expect(VERTICALS.BILLING.locked).toBe(true);
+    expect(isVerticalForceLocked('BILLING')).toBe(false);
+    expect(Boolean(VERTICALS.BILLING.locked)).toBe(false);
+    expect(isFeatureLocked('canAccessMeterReadings')).toBe(false);
     expect(isFeatureLocked('canAccessZohoInvoicing')).toBe(true);
     expect(LOCKED_FEATURE_VIEWS).toContain('zoho_invoicing');
+    expect(LOCKED_FEATURE_VIEWS).not.toContain('meter_readings');
   });
 
   it('blocks syncCatalog and createDraftInvoice with 0 Edge Function / Zoho API calls while plugged out', async () => {

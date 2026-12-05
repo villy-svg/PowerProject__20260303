@@ -8,8 +8,12 @@ const BillingSubSidebar = ({ activeVertical, setActiveVertical, permissions, ver
   return (
     <div className="sub-sidebar-body">
       {BILLING_NAV_ITEMS.map((item) => {
+        // Respect locked features (keeps Zoho Draft Invoicing hidden while Meter Readings is active)
+        if (item.locked) return null;
         if (permissions?.[item.permissionKey] === false) return null;
-        const isActive = activeVertical === item.id || activeVertical === billingId;
+        const isActive =
+          activeVertical === item.id ||
+          (activeVertical === billingId && item.id === 'meter_readings');
 
         return (
           <div key={item.id} className="billing-sub-nav-wrapper">
@@ -29,8 +33,8 @@ const BillingSubSidebar = ({ activeVertical, setActiveVertical, permissions, ver
           <RBACManageButton
             user={user}
             verticalId={billingId}
-            featureId="canAccessZohoInvoicing"
-            label="Zoho Draft Invoicing"
+            featureId="canAccessMeterReadings"
+            label="Meter Readings"
           />
         </div>
       )}

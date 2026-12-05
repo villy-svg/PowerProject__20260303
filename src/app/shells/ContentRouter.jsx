@@ -47,6 +47,7 @@ const ClientServiceManagement = lazy(() => import('../../verticals/Clients/Clien
 
 const DataManagerWorkspace = lazy(() => import('../../verticals/DataManager/DataManagerWorkspace'));
 const ZohoInvoicingBoard = lazy(() => import('../../verticals/Billing/ZohoInvoicingBoard'));
+const MeterReadingsBoard = lazy(() => import('../../verticals/Billing/MeterReadingsBoard'));
 const LeaveDashboard = lazy(() =>
   import('../../features/LeaveManagement/components/LeaveDashboard').then((m) => ({
     default: m.LeaveDashboard,
@@ -435,7 +436,16 @@ const ContentRouter = ({
       {(activeVertical === verticals.DATA_MANAGER?.id || activeVertical === 'model_verification_board') && (
         <DataManagerWorkspace key={activeVertical} user={user} permissions={permissions} activeVertical={activeVertical} />
       )}
-      {(activeVertical === verticals.BILLING?.id || activeVertical === 'BILLING' || activeVertical === 'zoho_invoicing') && (
+      {(activeVertical === verticals.BILLING?.id || activeVertical === 'BILLING' || activeVertical === 'meter_readings') && (
+        <MeterReadingsBoard
+          user={user}
+          permissions={permissions}
+          setActiveVertical={setActiveVertical}
+          verticals={verticals}
+          activeVertical={activeVertical}
+        />
+      )}
+      {activeVertical === 'zoho_invoicing' && (
         <ZohoInvoicingBoard
           user={user}
           permissions={permissions}

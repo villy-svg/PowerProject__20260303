@@ -113,13 +113,14 @@ export function resolveVerticalLabels(activeVertical, verticals = {}) {
     employee_attendance_board: { label: 'Employees', boardLabel: 'Attendance Board' },
     employee_leave_wallet:  { label: 'Employees', boardLabel: 'Leave Manager' },
     attendance_self_service:    { label: 'Employees', boardLabel: 'Current Attendance' },
+    meter_readings:         { label: 'Billing',   boardLabel: 'Meter Readings' },
     zoho_invoicing:         { label: 'Billing',   boardLabel: 'Zoho Draft Invoicing' },
     client_tasks:           { label: 'Clients',   boardLabel: 'Client Task Board' },
     leads_funnel:           { label: 'Clients',   boardLabel: 'Client Task Board' },
   };
   if (hubId)     map[hubId]     = { label: 'Hubs List', boardLabel: 'Hubs Task Board' };
   if (empId)     map[empId]     = { label: 'Employees', boardLabel: 'Remarks Manager' };
-  if (billingId) map[billingId] = { label: 'Billing',   boardLabel: 'Zoho Draft Invoicing' };
+  if (billingId) map[billingId] = { label: 'Billing',   boardLabel: 'Meter Readings' };
   if (clientId)  map[clientId]  = { label: 'Clients',   boardLabel: 'Client Task Board' };
   const dataManagerId = verticals?.DATA_MANAGER?.id;
   if (dataManagerId) {

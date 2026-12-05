@@ -29,15 +29,15 @@ Phase 1: Meter Capture + WhatsApp Share          [ACTIVE PLAN — Build First]
 
 ## 2a. Phase 1 Implementation Sub-Runbooks (Detailed Breakdown)
 
-Phase 1 (with Maker-Checker & Master Admin Navigation inside `BILLING`) is broken into **5 bite-sized implementation sub-runbooks**:
+Phase 1 (streamlining **data capture, visualization & Maker-Checker verification** inside `BILLING` — billing models & Zoho drafts stay out of scope for now) is broken into **5 bite-sized implementation sub-runbooks**, ordered to lock the **Partner + Hub + Meter** mapping and PowerProject visualization first, then capture & verification:
 
-| Order | Sub-Runbook | Focus |
+| Build Order | Sub-Runbook | Focus |
 |---|---|---|
-| **1A** | [1A-billing-vertical-unlock-and-schema-foundation.md](./phase-1-sub-runbooks/1A-billing-vertical-unlock-and-schema-foundation.md) | Unlock `BILLING` for Meter Readings only (Zoho stays locked), create `billing_tentative_partners`, `billing_hub_meters`, `billing_meter_readings`, `billing_meter_reading_events`, private photo bucket, and RBAC |
-| **1B** | [1B-master-data-meters-and-tentative-partners.md](./phase-1-sub-runbooks/1B-master-data-meters-and-tentative-partners.md) | Admin setup for Tentative Partner list (future `PARTNERS` vertical mapping) & fast bulk management of 20–30 meters/hub |
-| **1C** | [1C-operator-capture-and-whatsapp-share.md](./phase-1-sub-runbooks/1C-operator-capture-and-whatsapp-share.md) | Field operator Hub Checklist + 3-tap capture + Tentative Partner picker + laptop-searchable WhatsApp Share |
-| **1D** | [1D-maker-checker-approval-and-controls.md](./phase-1-sub-runbooks/1D-maker-checker-approval-and-controls.md) | Maker-Checker verification workbench, no self-approval RPC, inline correction with reason, and audit trail |
-| **1E** | [1E-master-admin-navigator-and-analytics-view.md](./phase-1-sub-runbooks/1E-master-admin-navigator-and-analytics-view.md) | Master Admin all-hubs command center (By Hub / By Partner / All Readings Ledger), KPI strip, meter history drill-down & CSV export |
+| **1st (1A)** | [1A-billing-vertical-unlock-and-schema-foundation.md](./phase-1-sub-runbooks/1A-billing-vertical-unlock-and-schema-foundation.md) | Unlock `BILLING` for Meter Readings only (Zoho stays locked), create `billing_tentative_partners`, `billing_hub_meters`, `billing_meter_readings` (including `extra_data JSONB`, `superseded` repeat-submission support & idempotency), `billing_meter_reading_events`, private photo bucket, and RBAC |
+| **2nd (1B)** | [1B-master-data-meters-and-tentative-partners.md](./phase-1-sub-runbooks/1B-master-data-meters-and-tentative-partners.md) | Admin setup for **Partner + Hub + Meter** primary mapping (Tentative Partner list + fast bulk management of 20–30 meters/hub) |
+| **3rd (1E)** | [1E-master-admin-navigator-and-analytics-view.md](./phase-1-sub-runbooks/1E-master-admin-navigator-and-analytics-view.md) | **PowerProject Visualization** — All-hubs command center (By Hub / By Partner / All Readings Ledger), KPI strip, meter history drill-down & CSV export |
+| **4th (1C)** | [1C-operator-capture-and-whatsapp-share.md](./phase-1-sub-runbooks/1C-operator-capture-and-whatsapp-share.md) | **Capture & Share Workflow** — Field operator Hub Checklist, 3-tap photo capture, repeat-submission & corner-case handling, and laptop-searchable WhatsApp Share |
+| **5th (1D)** | [1D-maker-checker-approval-and-controls.md](./phase-1-sub-runbooks/1D-maker-checker-approval-and-controls.md) | **Verify & Accept Final Reading** — Maker-Checker verification workbench, no self-approval RPC, inline correction with reason, and audit trail |
 
 ---
 
