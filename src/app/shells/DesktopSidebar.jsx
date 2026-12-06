@@ -121,7 +121,7 @@ const DesktopSidebar = ({
                           <div className="v-actions-wrapper">
                             {isLocked && <IconLock className="lock-icon" size={14} />}
                             {!isLocked && canManage && verticalList.length > 0 && 
-                              (vertical.id === 'CHARGING_HUBS' || vertical.id === 'CLIENTS' || vertical.id === 'EMPLOYEES') && (
+                              (vertical.id === 'CHARGING_HUBS' || vertical.id === 'CLIENTS' || vertical.id === 'EMPLOYEES' || vertical.id === 'BILLING') && (
                               <button
                                 type="button"
                                 className={`v-toggle-btn ${isExpanded ? 'active' : ''}`}
@@ -142,7 +142,7 @@ const DesktopSidebar = ({
                               <li className={activeVertical === 'hub_management' ? 'active sub-active' : ''} onClick={() => setActiveVertical('hub_management')}>Hub Administration</li>
                               <li className={activeVertical === 'hub_function_management' ? 'active sub-active' : ''} onClick={() => setActiveVertical('hub_function_management')}>Function Manager</li>
                               {user?.roleId === 'master_admin' && (
-                                <li className="sub-active" onClick={() => setRbacModalVertical(vertical)}>
+                                <li onClick={() => setRbacModalVertical(vertical)}>
                                   <span className="u-flex-center-gap-6">
                                     <IconShield size={14} /> Manage Access
                                   </span>
@@ -156,7 +156,7 @@ const DesktopSidebar = ({
                               <li className={activeVertical === 'client_service_management' ? 'active sub-active' : ''} onClick={() => setActiveVertical('client_service_management')}>Service Manager</li>
                               <li className={activeVertical === 'client_billing_model_management' ? 'active sub-active' : ''} onClick={() => setActiveVertical('client_billing_model_management')}>Billing Model Manager</li>
                               {user?.roleId === 'master_admin' && (
-                                <li className="sub-active" onClick={() => setRbacModalVertical(vertical)}>
+                                <li onClick={() => setRbacModalVertical(vertical)}>
                                   <span className="u-flex-center-gap-6">
                                     <IconShield size={14} /> Manage Access
                                   </span>
@@ -169,7 +169,19 @@ const DesktopSidebar = ({
                               <li className={activeVertical === 'department_management' ? 'active sub-active' : ''} onClick={() => setActiveVertical('department_management')}>Department Manager</li>
                               <li className={activeVertical === 'employee_role_management' ? 'active sub-active' : ''} onClick={() => setActiveVertical('employee_role_management')}>Role Manager</li>
                               {user?.roleId === 'master_admin' && (
-                                <li className="sub-active" onClick={() => setRbacModalVertical(vertical)}>
+                                <li onClick={() => setRbacModalVertical(vertical)}>
+                                  <span className="u-flex-center-gap-6">
+                                    <IconShield size={14} /> Manage Access
+                                  </span>
+                                </li>
+                              )}
+                            </>
+                          )}
+                          {vertical.id === 'BILLING' && (
+                            <>
+                              <li className={activeVertical === 'billing_partner_management' ? 'active sub-active' : ''} onClick={() => setActiveVertical('billing_partner_management')}>Partner Manager</li>
+                              {user?.roleId === 'master_admin' && (
+                                <li onClick={() => setRbacModalVertical(vertical)}>
                                   <span className="u-flex-center-gap-6">
                                     <IconShield size={14} /> Manage Access
                                   </span>

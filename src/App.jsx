@@ -358,7 +358,7 @@ function AppShell({ verticals, verticalList }) {
       return;
     }
 
-    if (activeVertical === 'hub_management' && !isMasterAdmin && !currentUserPermissions.canAccessConfig) {
+    if ((activeVertical === 'hub_management' || activeVertical === 'billing_partner_management') && !isMasterAdmin && !currentUserPermissions.canAccessConfig) {
       setActiveVertical(null, 'rbac_guard');
       return;
     }

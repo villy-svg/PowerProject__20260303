@@ -1,34 +1,78 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import MeterReadingsBoard from './MeterReadingsBoard';
+import BillingAccountsOverview from './BillingAccountsOverview';
 import BillingSubSidebar from './BillingSubSidebar';
+import WorkspaceSubSidebar from '../../app/shells/WorkspaceSubSidebar';
+import VerticalWorkspace from '../../components/workspaces/VerticalWorkspace';
 import { normalizeContextName } from '../../constants/rbacCatalog';
 import { isFeatureLocked } from '../../constants/verticalFeatures';
 import { isVerticalForceLocked } from '../../constants/verticals';
+import { resolveVerticalLabels, resolveHeaderClickTarget } from '../../registry/verticalRegistry';
+import { suggestPartnerCode, suggestWhatsappTag } from '../../services/billing/billingPartnerService';
+
+const mockSetActiveVertical = vi.fn();
+
+vi.mock('../../app/contexts/AppNavigationContext', () => ({
+  useAppNavigation: () => ({
+    setActiveVertical: mockSetActiveVertical,
+    activeVertical: 'meter_readings',
+  }),
+}));
+
+vi.mock('../../app/shells/useLayoutShell', () => ({
+  useLayoutShell: () => ({
+    isDesktop: true,
+    isMobile: false,
+  }),
+}));
+
+vi.mock('../../app/contexts/WorkspaceFilterContext', () => ({
+  useWorkspaceFilter: () => ({
+    filters: {},
+    setFilters: vi.fn(),
+    handleFilterChange: vi.fn(),
+    resetFilters: vi.fn(),
+  }),
+}));
 
 vi.mock('../../components/layout/MasterPageHeader', () => ({
-  default: ({ title, description }) => (
+  default: ({ title, description, rightActions }) => (
     <header data-testid="master-page-header">
       <h1>{title}</h1>
       <p>{description}</p>
+      {rightActions}
     </header>
   ),
 }));
 
 vi.mock('../../components/ui/RBACManageButton', () => ({
   default: ({ label, featureId }) => (
-    <button type="button" data-testid="rbac-manage-btn" data-feature-id={featureId}>
+    <button type="button" data-testid="rbac-manage-btn" data-feature-id={featureId || ''}>
       Manage Access: {label}
     </button>
   ),
 }));
 
-describe('Sub-Runbook 1A — Meter Readings Foundation & Zoho Lockout', () => {
+describe('Billing Accounts, Meter Readings & Sub-Sidebar Alignment', () => {
   it('unlocks BILLING vertical while keeping Zoho Draft Invoicing locked', () => {
     expect(isVerticalForceLocked('BILLING')).toBe(false);
     expect(isFeatureLocked('canAccessMeterReadings')).toBe(false);
     expect(isFeatureLocked('canAccessZohoInvoicing')).toBe(true);
+  });
+
+  it('uses "Accounts" as the Billing sub-sidebar header label and returns to root BILLING on header click', () => {
+    const verticals = { BILLING: { id: 'BILLING', label: 'Billing' } };
+    expect(resolveVerticalLabels('BILLING', verticals)).toEqual({
+      label: 'Accounts',
+      boardLabel: 'Accounts Overview',
+    });
+    expect(resolveVerticalLabels('meter_readings', verticals)).toEqual({
+      label: 'Accounts',
+      boardLabel: 'Meter Readings',
+    });
+    expect(resolveHeaderClickTarget('meter_readings', verticals, {})).toBe('BILLING');
   });
 
   it('resolves Meter Readings and Billing in rbacCatalog without generic fallback', () => {
@@ -37,14 +81,31 @@ describe('Sub-Runbook 1A — Meter Readings Foundation & Zoho Lockout', () => {
     expect(normalizeContextName('Billing')).toBe('Billing');
   });
 
+  it('renders BillingAccountsOverview as default root page with Master Admin RBAC button', () => {
+    render(
+      <BillingAccountsOverview
+        user={{ roleId: 'master_admin' }}
+        permissions={{ canAccessMeterReadings: true, canRead: true, canAccessConfig: true }}
+        setActiveVertical={vi.fn()}
+        verticals={{ BILLING: { id: 'BILLING' } }}
+      />
+    );
+    expect(screen.getByText('Accounts')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open Meter Readings' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Manage Partners' })).toBeInTheDocument();
+    expect(screen.getByTestId('rbac-manage-btn')).toBeInTheDocument();
+  });
+
   it('blocks unauthorized users on MeterReadingsBoard', () => {
     render(<MeterReadingsBoard permissions={{ canAccessMeterReadings: false, canRead: false }} />);
     expect(screen.getByText('Access Restricted')).toBeInTheDocument();
   });
 
-  it('renders MeterReadingsBoard for authorized users with role summary', () => {
+  it('renders MeterReadingsBoard with role summary and Master Admin RBAC button inside the page header', () => {
     render(
       <MeterReadingsBoard
+        user={{ roleId: 'master_admin' }}
+        verticals={{ BILLING: { id: 'BILLING' } }}
         permissions={{
           canAccessMeterReadings: true,
           canRead: true,
@@ -56,22 +117,106 @@ describe('Sub-Runbook 1A — Meter Readings Foundation & Zoho Lockout', () => {
     );
     expect(screen.getByText('Meter Readings')).toBeInTheDocument();
     expect(screen.getByText(/Contributor \/ Maker/i)).toBeInTheDocument();
+    expect(screen.getByTestId('rbac-manage-btn')).toHaveAttribute('data-feature-id', 'canAccessMeterReadings');
   });
 
-  it('renders only Meter Readings in BillingSubSidebar and keeps locked Zoho Draft Invoicing hidden', () => {
+  it('aligns BillingSubSidebar with shared .sub-sidebar-nav-list, disables locked Zoho, and removes footer RBAC button', () => {
     const setActiveVertical = vi.fn();
     render(
       <BillingSubSidebar
-        activeVertical="BILLING"
+        activeVertical="meter_readings"
         setActiveVertical={setActiveVertical}
         permissions={{ canAccessMeterReadings: true, canAccessZohoInvoicing: true }}
-        verticals={{ BILLING: { id: 'BILLING', label: 'Billing' } }}
-        user={{ roleId: 'master_admin' }}
       />
     );
 
-    expect(screen.getByRole('button', { name: 'Meter Readings' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Zoho Draft Invoicing' })).not.toBeInTheDocument();
-    expect(screen.getByTestId('rbac-manage-btn')).toHaveAttribute('data-feature-id', 'canAccessMeterReadings');
+    const meterBtn = screen.getByRole('button', { name: 'Meter Readings' });
+    const zohoBtn = screen.getByRole('button', { name: 'Zoho Draft Invoicing' });
+
+    expect(meterBtn).toBeEnabled();
+    expect(meterBtn).toHaveClass('sub-sidebar-nav-btn', 'active');
+    expect(zohoBtn).toBeDisabled();
+    expect(zohoBtn).toHaveClass('sub-sidebar-nav-btn', 'locked');
+    expect(screen.queryByTestId('rbac-manage-btn')).not.toBeInTheDocument();
+  });
+
+  it('generates clean uppercase partner codes and WhatsApp-searchable hashtags', () => {
+    expect(suggestPartnerCode('BluSmart Mobility Pvt. Ltd.')).toBe('BLUSMART_MOBILITY_PVT_LT');
+    expect(suggestWhatsappTag('BluSmart Mobility')).toBe('#BluSmartMobility');
+  });
+
+  it('navigates back to BILLING Accounts when clicking the "Accounts" header button from Meter Readings', () => {
+    const setActiveVertical = vi.fn();
+    const verticals = { BILLING: { id: 'BILLING', label: 'Billing' } };
+    const target = resolveHeaderClickTarget('meter_readings', verticals, {});
+
+    render(
+      <WorkspaceSubSidebar
+        label="Accounts"
+        isSubSidebarOpen={true}
+        setIsSubSidebarOpen={vi.fn()}
+        isTrayVisible={true}
+        onHeaderClick={target ? () => setActiveVertical(target) : null}
+        SidebarComponent={BillingSubSidebar}
+        permissions={{ canAccessMeterReadings: true, canAccessZohoInvoicing: true }}
+        activeVertical="meter_readings"
+        setActiveVertical={setActiveVertical}
+      />
+    );
+
+    const accountsBtn = screen.getByRole('button', { name: 'Accounts' });
+    expect(accountsBtn).toHaveClass('navigable-header');
+    fireEvent.click(accountsBtn);
+    expect(setActiveVertical).toHaveBeenCalledWith('BILLING');
+  });
+
+  it('switches from MeterReadingsBoard back to BillingAccountsOverview when clicking Accounts inside VerticalWorkspace', () => {
+    const verticals = { BILLING: { id: 'BILLING', label: 'Billing' } };
+    const permissions = { scope: 'global', canAccessMeterReadings: true, canRead: true };
+
+    const Harness = () => {
+      const [active, setActive] = React.useState('BILLING');
+      mockSetActiveVertical.mockImplementation((next) => setActive(next));
+      const target = resolveHeaderClickTarget(active, verticals, permissions);
+      const { label } = resolveVerticalLabels(active, verticals);
+      return (
+        <VerticalWorkspace
+          label={label}
+          activeVertical={active}
+          isSubSidebarOpen={true}
+          setIsSubSidebarOpen={vi.fn()}
+          SidebarComponent={BillingSubSidebar}
+          onHeaderClick={target ? () => setActive(target) : null}
+          user={{ roleId: 'master_admin' }}
+          permissions={permissions}
+          verticals={verticals}
+        >
+          {active === 'BILLING' && (
+            <BillingAccountsOverview
+              user={{ roleId: 'master_admin' }}
+              permissions={permissions}
+              setActiveVertical={setActive}
+              verticals={verticals}
+            />
+          )}
+          {active === 'meter_readings' && (
+            <MeterReadingsBoard
+              user={{ roleId: 'master_admin' }}
+              permissions={permissions}
+              verticals={verticals}
+            />
+          )}
+        </VerticalWorkspace>
+      );
+    };
+
+    render(<Harness />);
+    expect(screen.getByText('Partner & Client Accounts Workspace')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Meter Readings' }));
+    expect(screen.getByText('Meter Readings Workspace Ready')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Accounts' }));
+    expect(screen.getByText('Partner & Client Accounts Workspace')).toBeInTheDocument();
   });
 });

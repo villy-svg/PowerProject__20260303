@@ -81,7 +81,7 @@ export const useRBAC = (user, activeVertical, verticals = {}) => {
       (current === verticals.CHARGING_HUBS?.id || current === 'hub_tasks' || current === 'daily_hub_tasks' || current === 'daily_task_templates' || current === 'escalation_tasks') ? verticals.CHARGING_HUBS?.id :
       (current === verticals.CLIENTS?.id || current === 'client_tasks' || current === 'leads_funnel') ? verticals.CLIENTS?.id :
       (current === verticals.EMPLOYEES?.id || current === 'employee_tasks' || current === 'employee_rules_board' || current === 'employee_attendance_board' || current === 'attendance_self_service' || current === 'leave_wallet') ? verticals.EMPLOYEES?.id :
-      (current === verticals.BILLING?.id || current === 'meter_readings' || current === 'zoho_invoicing') ? (verticals.BILLING?.id || 'BILLING') :
+      (current === verticals.BILLING?.id || current === 'meter_readings' || current === 'zoho_invoicing' || current === 'billing_partner_management') ? (verticals.BILLING?.id || 'BILLING') :
       (current === verticals.DATA_MANAGER?.id || current === 'model_verification_board') ? verticals.DATA_MANAGER?.id :
       current.toUpperCase();
 

@@ -48,6 +48,8 @@ const ClientServiceManagement = lazy(() => import('../../verticals/Clients/Clien
 const DataManagerWorkspace = lazy(() => import('../../verticals/DataManager/DataManagerWorkspace'));
 const ZohoInvoicingBoard = lazy(() => import('../../verticals/Billing/ZohoInvoicingBoard'));
 const MeterReadingsBoard = lazy(() => import('../../verticals/Billing/MeterReadingsBoard'));
+const BillingAccountsOverview = lazy(() => import('../../verticals/Billing/BillingAccountsOverview'));
+const BillingPartnerManagement = lazy(() => import('../../verticals/Billing/BillingPartnerManagement'));
 const LeaveDashboard = lazy(() =>
   import('../../features/LeaveManagement/components/LeaveDashboard').then((m) => ({
     default: m.LeaveDashboard,
@@ -323,6 +325,16 @@ const ContentRouter = ({
     );
   }
 
+  if (activeVertical === 'billing_partner_management') {
+    return (
+      <BillingPartnerManagement
+        user={user}
+        permissions={permissions}
+        setActiveVertical={setActiveVertical}
+      />
+    );
+  }
+
 
   if (activeVertical === 'tutorial') {
     return (
@@ -436,13 +448,19 @@ const ContentRouter = ({
       {(activeVertical === verticals.DATA_MANAGER?.id || activeVertical === 'model_verification_board') && (
         <DataManagerWorkspace key={activeVertical} user={user} permissions={permissions} activeVertical={activeVertical} />
       )}
-      {(activeVertical === verticals.BILLING?.id || activeVertical === 'BILLING' || activeVertical === 'meter_readings') && (
-        <MeterReadingsBoard
+      {(activeVertical === verticals.BILLING?.id || activeVertical === 'BILLING') && (
+        <BillingAccountsOverview
           user={user}
           permissions={permissions}
           setActiveVertical={setActiveVertical}
           verticals={verticals}
-          activeVertical={activeVertical}
+        />
+      )}
+      {activeVertical === 'meter_readings' && (
+        <MeterReadingsBoard
+          user={user}
+          permissions={permissions}
+          verticals={verticals}
         />
       )}
       {activeVertical === 'zoho_invoicing' && (

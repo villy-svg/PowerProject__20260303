@@ -1,28 +1,23 @@
 import React from 'react';
 import MasterPageHeader from '../../components/layout/MasterPageHeader';
+import RBACManageButton from '../../components/ui/RBACManageButton';
+import BillingAccessDenied from './BillingAccessDenied';
 import './MeterReadingsBoard.css';
 
 /**
  * MeterReadingsBoard (Sub-Runbook 1A Foundation Shell)
- * Guarded entry point for Billing -> Meter Readings.
+ * Guarded feature board for Billing -> Meter Readings.
  * Zoho Draft Invoicing remains locked & plugged out (0 Zoho API calls).
  */
-const MeterReadingsBoard = ({ permissions }) => {
+const MeterReadingsBoard = ({ user, permissions, verticals }) => {
+  const billingId = verticals?.BILLING?.id || 'BILLING';
   const canAccess =
     permissions?.canAccessMeterReadings !== false &&
     permissions?.canRead !== false;
 
   if (!canAccess) {
     return (
-      <div className="meter-readings-board meter-readings-board--denied">
-        <div className="meter-readings-empty-card">
-          <h2>Access Restricted</h2>
-          <p>
-            You do not have permission to access Meter Readings. Contact your
-            Master Admin to request Billing → Meter Readings access.
-          </p>
-        </div>
-      </div>
+      <BillingAccessDenied message="You do not have permission to access Meter Readings. Contact your Master Admin to request Billing → Meter Readings access." />
     );
   }
 
@@ -39,6 +34,16 @@ const MeterReadingsBoard = ({ permissions }) => {
       <MasterPageHeader
         title="Meter Readings"
         description="Partner + Hub + Meter mapping, photo capture, and Maker-Checker verification"
+        rightActions={
+          user?.roleId === 'master_admin' ? (
+            <RBACManageButton
+              user={user}
+              verticalId={billingId}
+              featureId="canAccessMeterReadings"
+              label="Meter Readings"
+            />
+          ) : null
+        }
       />
 
       <section className="meter-readings-foundation-card" aria-label="Meter Readings Rollout Status">

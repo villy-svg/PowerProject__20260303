@@ -94,4 +94,21 @@ describe('useRBAC', () => {
     expect(result.current.canUpdateMeterReadings).toBe(true);
     expect(result.current.canDeleteMeterReadings).toBe(true);
   });
+
+  it('grants canAccessConfig on billing_partner_management to BILLING vertical_admin and blocks non-admin editors', () => {
+    const billingAdmin = {
+      roleId: 'vertical_admin',
+      verticalPermissions: { BILLING: { level: 'admin', features: {} } },
+    };
+    const billingEditor = {
+      roleId: 'vertical_editor',
+      verticalPermissions: { BILLING: { level: 'editor', features: {} } },
+    };
+
+    const { result: adminResult } = renderHook(() => useRBAC(billingAdmin, 'billing_partner_management', VERTICALS));
+    expect(adminResult.current.canAccessConfig).toBe(true);
+
+    const { result: editorResult } = renderHook(() => useRBAC(billingEditor, 'billing_partner_management', VERTICALS));
+    expect(editorResult.current.canAccessConfig).toBe(false);
+  });
 });

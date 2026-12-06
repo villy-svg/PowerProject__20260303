@@ -30,6 +30,7 @@ const PERSISTENT_VERTICALS = [
   'daily_task_templates',
   'escalation_tasks',
   'employee_tasks',
+  'meter_readings',
   'client_tasks',
   'leads_funnel',
 ];
@@ -49,6 +50,7 @@ const MANAGEMENT_SUB_VIEWS = [
   'client_category_management',
   'client_service_management',
   'client_billing_model_management',
+  'billing_partner_management',
 ];
 
 export function AppNavigationProvider({ verticals = {}, children }) {

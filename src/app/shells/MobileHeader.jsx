@@ -30,7 +30,7 @@ import {
 import MasterHeaderMenu from '../../components/layout/MasterHeaderMenu';
 import '../../components/layout/BottomNav.css';
 import { useAppNavigation } from '../contexts/AppNavigationContext';
-import { EMPLOYEE_NAV_ITEMS, HUB_NAV_ITEMS } from '../../constants/verticalFeatures';
+import { EMPLOYEE_NAV_ITEMS, HUB_NAV_ITEMS, BILLING_NAV_ITEMS } from '../../constants/verticalFeatures';
 
 const MobileHeader = ({
   title,
@@ -84,10 +84,12 @@ const MobileHeader = ({
   const getBoardsForActiveVertical = () => {
     const hubId = verticals?.CHARGING_HUBS?.id || 'CHARGING_HUBS';
     const empId = verticals?.EMPLOYEES?.id || 'EMPLOYEES';
+    const billingId = verticals?.BILLING?.id || 'BILLING';
     const clientId = verticals?.CLIENTS?.id || 'CLIENTS';
 
     const isHub = activeVertical === hubId || ['hub_tasks', 'daily_hub_tasks', 'daily_task_templates', 'escalation_tasks'].includes(activeVertical);
     const isEmp = activeVertical === empId || ['employee_tasks', 'employee_rules_board', 'employee_attendance_board', 'employee_leave_wallet', 'attendance_self_service'].includes(activeVertical);
+    const isBilling = activeVertical === billingId || BILLING_NAV_ITEMS.some((item) => item.id === activeVertical);
     const isClient = activeVertical === clientId || ['client_tasks', 'leads_funnel'].includes(activeVertical);
 
     const list = [];
@@ -103,6 +105,14 @@ const MobileHeader = ({
         list.push({ id: empId, label: 'Employees' });
       }
       EMPLOYEE_NAV_ITEMS.forEach(({ id, label, permissionKey, locked }) => {
+        if (permissions?.[permissionKey] !== false) {
+          list.push({ id, label, locked: Boolean(locked) });
+        }
+      });
+    } else if (isBilling) {
+      // Match desktop sub-sidebar order: Accounts overview first, then BILLING_NAV_ITEMS
+      list.push({ id: billingId, label: 'Accounts' });
+      BILLING_NAV_ITEMS.forEach(({ id, label, permissionKey, locked }) => {
         if (permissions?.[permissionKey] !== false) {
           list.push({ id, label, locked: Boolean(locked) });
         }

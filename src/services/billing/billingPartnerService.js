@@ -1,0 +1,95 @@
+import { supabase } from '../core/supabaseClient';
+
+export const PARTNER_TYPES = [
+  { value: 'client', label: 'Client (Invoiced)' },
+  { value: 'vendor', label: 'Vendor (Payable)' },
+  { value: 'both', label: 'Both (Client & Vendor)' },
+];
+
+/**
+ * Generates a clean uppercase partner code (e.g. "BluSmart Mobility" -> "BLUSMART")
+ */
+export const suggestPartnerCode = (partnerName = '') => {
+  const cleaned = String(partnerName)
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  return cleaned.slice(0, 24);
+};
+
+/**
+ * Generates a WhatsApp Desktop/Web search-proof alphanumeric hashtag
+ * (e.g. "BluSmart Mobility" -> "#BluSmartMobility")
+ */
+export const suggestWhatsappTag = (partnerName = '') => {
+  const camel = String(partnerName)
+    .trim()
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join('');
+  return camel ? `#${camel.slice(0, 28)}` : '';
+};
+
+export const billingPartnerService = {
+  async listPartners({ includeInactive = true } = {}) {
+    let query = supabase
+      .from('billing_tentative_partners')
+      .select('*')
+      .order('is_active', { ascending: false })
+      .order('partner_name', { ascending: true });
+
+    if (!includeInactive) {
+      query = query.eq('is_active', true);
+    }
+
+    const { data, error } = await query;
+    if (error) throw new Error(error.message || 'Failed to load partners');
+    return data || [];
+  },
+
+  async createPartner({ partner_name, partner_code, whatsapp_tag, partner_type = 'client', created_by = null }) {
+    const cleanName = String(partner_name || '').trim();
+    const cleanCode = (String(partner_code || '').trim() || suggestPartnerCode(cleanName)).toUpperCase();
+    const rawTag = String(whatsapp_tag || '').trim() || suggestWhatsappTag(cleanName);
+    const cleanTag = rawTag.startsWith('#') ? rawTag : `#${rawTag}`;
+
+    if (!cleanName) throw new Error('Partner name is required.');
+    if (!cleanCode) throw new Error('Partner code is required.');
+    if (!/^#[A-Za-z0-9]+$/.test(cleanTag)) {
+      throw new Error('WhatsApp tag must start with # and contain only letters and numbers (no spaces).');
+    }
+
+    const { data, error } = await supabase
+      .from('billing_tentative_partners')
+      .insert({
+        partner_name: cleanName,
+        partner_code: cleanCode,
+        whatsapp_tag: cleanTag,
+        partner_type,
+        created_by,
+      })
+      .select()
+      .single();
+
+    if (error) throw new Error(error.message || 'Failed to add partner');
+    return data;
+  },
+
+  async updatePartner(id, updates) {
+    if (!id) throw new Error('Partner ID is required.');
+    const { data, error } = await supabase
+      .from('billing_tentative_partners')
+      .update({
+        ...updates,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) throw new Error(error.message || 'Failed to update partner');
+    return data;
+  },
+};

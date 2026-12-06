@@ -25,6 +25,8 @@ const Configuration = ({ tasks, setTasks, user = {}, permissions = {}, setActive
     if (hasHubs) return 'hubs';
     const hasTeam = !verticals.EMPLOYEES?.locked && (permissions.scope === 'global' || user.assignedVerticals?.includes(verticals.EMPLOYEES?.id));
     if (hasTeam) return 'team';
+    const hasBilling = !verticals.BILLING?.locked && (permissions.scope === 'global' || user.assignedVerticals?.includes(verticals.BILLING?.id));
+    if (hasBilling) return 'partners';
     const hasClients = !verticals.CLIENTS?.locked && (permissions.scope === 'global' || user.assignedVerticals?.includes(verticals.CLIENTS?.id));
     if (hasClients) return 'clients';
     return 'general';
@@ -260,6 +262,17 @@ const Configuration = ({ tasks, setTasks, user = {}, permissions = {}, setActive
         buttonLabel: 'Manage Rules'
       }
     ],
+    [verticals.BILLING?.id || 'BILLING']: [
+      {
+        id: 'manage_billing_partners',
+        title: 'Partner & Account Directory',
+        desc: 'Manage clients, vendors, and dual-relationship partners with WhatsApp search tags for Billing & Meter Readings.',
+        icon: '',
+        action: () => setActiveVertical('billing_partner_management'),
+        adminOnly: true,
+        buttonLabel: 'Manage Partners'
+      }
+    ],
     [verticals.PARTNERS?.id]: [],
     [verticals.VENDORS?.id]: []
   };
@@ -307,12 +320,17 @@ const Configuration = ({ tasks, setTasks, user = {}, permissions = {}, setActive
 
             let sectionId = '';
             let groupSectionKey = '';
+            let sectionLabel = vertical.label;
             if (vertical.id === verticals.CHARGING_HUBS?.id) {
               sectionId = 'config-section-hubs';
               groupSectionKey = 'hubs';
             } else if (vertical.id === verticals.EMPLOYEES?.id) {
               sectionId = 'config-section-team';
               groupSectionKey = 'team';
+            } else if (vertical.id === verticals.BILLING?.id) {
+              sectionId = 'config-section-partners';
+              groupSectionKey = 'partners';
+              sectionLabel = 'Partners';
             } else if (vertical.id === verticals.CLIENTS?.id) {
               sectionId = 'config-section-clients';
               groupSectionKey = 'clients';
@@ -323,7 +341,7 @@ const Configuration = ({ tasks, setTasks, user = {}, permissions = {}, setActive
 
             return (
               <div key={vertical.id} id={sectionId} className="config-group">
-                <h3 className="group-label">{vertical.label}</h3>
+                <h3 className="group-label">{sectionLabel}</h3>
                 <div className="config-items-container">
                   {items.map(item => {
                     // Vertical admin sections are visible to anyone with canAccessConfig and vertical access

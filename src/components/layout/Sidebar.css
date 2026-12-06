@@ -215,6 +215,7 @@
   padding: 8px 12px;
   margin-bottom: 2px;
   font-size: var(--font-xs);
+  font-weight: 400;
   opacity: 0.7;
   border-radius: 6px;
   white-space: nowrap;
@@ -229,7 +230,7 @@
   background-color: color-mix(in srgb, var(--brand-green), transparent 92%);
   color: var(--brand-green);
   opacity: 1;
-  font-weight: 600;
+  font-weight: 500;
 }
 .v-label-text {
   flex: 1;

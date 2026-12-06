@@ -180,12 +180,23 @@
   opacity: 0.72;
 }
 
-/* Keep the vertical root header button visually distinct from board links below */
+/* Keep the vertical root header button normal text when browsing sub-boards,
+   and highlight green (.active) when its corresponding root page is loaded. */
 .sub-sidebar-header .halo-button {
-  color: var(--brand-mint);
+  color: var(--text-color);
   border-color: color-mix(in srgb, var(--text-color), transparent 90%);
   font-weight: 700;
   opacity: 1;
+}
+
+.sub-sidebar-header .halo-button.active {
+  color: var(--brand-mint);
+  background: color-mix(in srgb, var(--brand-mint), transparent 90%);
+  border-color: color-mix(in srgb, var(--brand-mint), transparent 65%);
+}
+
+.sub-sidebar-header .halo-button:not(.navigable-header) {
+  cursor: default;
 }
 
 .sub-sidebar .halo-button:hover:not(:disabled):not(.locked) {

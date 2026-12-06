@@ -80,6 +80,12 @@ const VerticalWorkspace = ({
     );
   }
 
+  const isHeaderActive = Boolean(
+    (verticals?.EMPLOYEES?.id && activeVertical === verticals.EMPLOYEES.id) ||
+    activeVertical === (verticals?.BILLING?.id || 'BILLING') ||
+    (verticals?.CLIENTS?.id && activeVertical === verticals.CLIENTS.id)
+  );
+
   return (
     <div className={`workspace-container ${(!isDesktop || !isSubSidebarOpen) ? 'sub-sidebar-collapsed' : ''}`}>
       {isDesktop && (
@@ -89,6 +95,7 @@ const VerticalWorkspace = ({
           setIsSubSidebarOpen={setIsSubSidebarOpen}
           isTrayVisible={isTrayVisible}
           onHeaderClick={onHeaderClick}
+          isHeaderActive={isHeaderActive}
           SidebarComponent={SidebarComponent}
           user={user}
           permissions={permissions}

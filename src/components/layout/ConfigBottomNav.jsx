@@ -32,11 +32,12 @@ import { useScrollDirection } from '../../hooks/useScrollDirection';
  * The Dashboard tab is special: it navigates away from config entirely.
  */
 const CONFIG_TABS = [
-  { id: 'switch',  label: 'Switch',    Icon: IconHome,     section: null },
-  { id: 'hubs',    label: 'Hubs',      Icon: IconHubs,     section: 'config-section-hubs' },
-  { id: 'team',    label: 'Team',      Icon: IconPeople,   section: 'config-section-team' },
-  { id: 'clients', label: 'Clients',   Icon: IconDatabase, section: 'config-section-clients' },
-  { id: 'general', label: 'General',   Icon: IconSettings, section: 'config-section-general' },
+  { id: 'switch',   label: 'Switch',    Icon: IconHome,     section: null },
+  { id: 'hubs',     label: 'Hubs',      Icon: IconHubs,     section: 'config-section-hubs' },
+  { id: 'team',     label: 'Team',      Icon: IconPeople,   section: 'config-section-team' },
+  { id: 'partners', label: 'Partners',  Icon: IconDatabase, section: 'config-section-partners' },
+  { id: 'clients',  label: 'Clients',   Icon: IconDatabase, section: 'config-section-clients' },
+  { id: 'general',  label: 'General',   Icon: IconSettings, section: 'config-section-general' },
 ];
 
 const ConfigBottomNav = ({ 
@@ -59,6 +60,9 @@ const ConfigBottomNav = ({
     }
     if (tab.id === 'team') {
       return !verticals.EMPLOYEES?.locked && (permissions.scope === 'global' || user.assignedVerticals?.includes(verticals.EMPLOYEES?.id));
+    }
+    if (tab.id === 'partners') {
+      return !verticals.BILLING?.locked && (permissions.scope === 'global' || user.assignedVerticals?.includes(verticals.BILLING?.id));
     }
     if (tab.id === 'clients') {
       return !verticals.CLIENTS?.locked && (permissions.scope === 'global' || user.assignedVerticals?.includes(verticals.CLIENTS?.id));

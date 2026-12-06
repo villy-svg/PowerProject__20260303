@@ -1,43 +1,50 @@
 import React from 'react';
 import { BILLING_NAV_ITEMS } from '../../constants/verticalFeatures';
-import RBACManageButton from '../../components/ui/RBACManageButton';
+import { IconLock } from '../../components/ui/Icons';
 
-const BillingSubSidebar = ({ activeVertical, setActiveVertical, permissions, verticals, user }) => {
-  const billingId = verticals?.BILLING?.id || 'BILLING';
+/**
+ * BillingSubSidebar
+ *
+ * Vertical-specific sidebar navigation for Billing (header button: "Accounts").
+ * Mirrors HubSubSidebar and EmployeeSubSidebar using shared .sub-sidebar-nav-*
+ * styles in VerticalWorkspace.css so alignment, active states, and locked items
+ * match every other vertical with zero custom sidebar bloat.
+ */
+const BillingSubSidebar = ({
+  permissions = {},
+  activeVertical,
+  setActiveVertical,
+  hideNavigation,
+}) => {
+  if (hideNavigation) {
+    return <div className="sub-sidebar-body" />;
+  }
 
   return (
     <div className="sub-sidebar-body">
-      {BILLING_NAV_ITEMS.map((item) => {
-        // Respect locked features (keeps Zoho Draft Invoicing hidden while Meter Readings is active)
-        if (item.locked) return null;
-        if (permissions?.[item.permissionKey] === false) return null;
-        const isActive =
-          activeVertical === item.id ||
-          (activeVertical === billingId && item.id === 'meter_readings');
+      <nav className="sub-sidebar-nav-list" aria-label="Billing navigation">
+        {BILLING_NAV_ITEMS.map(({ id, label, permissionKey, locked }) => {
+          if (permissions?.[permissionKey] === false) return null;
 
-        return (
-          <div key={item.id} className="billing-sub-nav-wrapper">
+          const isLocked = Boolean(locked);
+          const isActive = !isLocked && activeVertical === id;
+
+          return (
             <button
+              key={id}
               type="button"
-              className={`halo-button billing-sub-nav-btn ${isActive ? 'active' : ''}`}
-              onClick={() => setActiveVertical(item.id)}
+              disabled={isLocked}
+              aria-disabled={isLocked}
+              title={isLocked ? 'Coming Soon / Locked' : undefined}
+              className={`halo-button sub-sidebar-nav-btn ${isActive ? 'active' : ''} ${isLocked ? 'locked' : ''}`}
+              onClick={() => !isLocked && setActiveVertical(id)}
             >
-              {item.label}
+              <span>{label}</span>
+              {isLocked && <IconLock className="sub-sidebar-nav-lock-icon" size={14} />}
             </button>
-          </div>
-        );
-      })}
-
-      {user?.roleId === 'master_admin' && (
-        <div className="billing-sub-rbac-footer">
-          <RBACManageButton
-            user={user}
-            verticalId={billingId}
-            featureId="canAccessMeterReadings"
-            label="Meter Readings"
-          />
-        </div>
-      )}
+          );
+        })}
+      </nav>
     </div>
   );
 };

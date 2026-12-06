@@ -24,6 +24,7 @@ const WorkspaceSubSidebar = ({
   setIsSubSidebarOpen,
   isTrayVisible,
   onHeaderClick,
+  isHeaderActive = false,
   SidebarComponent,
   user,
   permissions,
@@ -45,9 +46,10 @@ const WorkspaceSubSidebar = ({
         </button>
 
         <button
-          className={`halo-button ${onHeaderClick ? 'navigable-header' : ''}`}
-          onClick={onHeaderClick}
-          title={onHeaderClick ? "Click to open Management View" : ""}
+          type="button"
+          className={`halo-button ${onHeaderClick ? 'navigable-header' : ''} ${isHeaderActive ? 'active' : ''}`}
+          onClick={onHeaderClick || undefined}
+          title={onHeaderClick ? `Go to ${label}` : ''}
         >
           {label}
         </button>

@@ -113,14 +113,14 @@ export function resolveVerticalLabels(activeVertical, verticals = {}) {
     employee_attendance_board: { label: 'Employees', boardLabel: 'Attendance Board' },
     employee_leave_wallet:  { label: 'Employees', boardLabel: 'Leave Manager' },
     attendance_self_service:    { label: 'Employees', boardLabel: 'Current Attendance' },
-    meter_readings:         { label: 'Billing',   boardLabel: 'Meter Readings' },
-    zoho_invoicing:         { label: 'Billing',   boardLabel: 'Zoho Draft Invoicing' },
+    meter_readings:         { label: 'Accounts',  boardLabel: 'Meter Readings' },
+    zoho_invoicing:         { label: 'Accounts',  boardLabel: 'Zoho Draft Invoicing' },
     client_tasks:           { label: 'Clients',   boardLabel: 'Client Task Board' },
     leads_funnel:           { label: 'Clients',   boardLabel: 'Client Task Board' },
   };
   if (hubId)     map[hubId]     = { label: 'Hubs List', boardLabel: 'Hubs Task Board' };
   if (empId)     map[empId]     = { label: 'Employees', boardLabel: 'Remarks Manager' };
-  if (billingId) map[billingId] = { label: 'Billing',   boardLabel: 'Meter Readings' };
+  if (billingId) map[billingId] = { label: 'Accounts',  boardLabel: 'Accounts Overview' };
   if (clientId)  map[clientId]  = { label: 'Clients',   boardLabel: 'Client Task Board' };
   const dataManagerId = verticals?.DATA_MANAGER?.id;
   if (dataManagerId) {
@@ -138,11 +138,16 @@ export function resolveVerticalLabels(activeVertical, verticals = {}) {
 export function resolveHeaderClickTarget(activeVertical, verticals = {}, permissions = {}) {
   const hubId    = verticals?.CHARGING_HUBS?.id;
   const empId    = verticals?.EMPLOYEES?.id;
+  const billingId = verticals?.BILLING?.id || 'BILLING';
   const clientId = verticals?.CLIENTS?.id;
 
   // Return to Employees Records Manager from any employee sub-view when permitted
   if (EMPLOYEE_VIEWS.includes(activeVertical) && permissions?.canAccessEmployees !== false) {
     return empId || null;
+  }
+  // Return to Billing Accounts overview when clicking the "Accounts" header button from any Billing sub-board
+  if (BILLING_VIEWS.includes(activeVertical)) {
+    return billingId;
   }
   if (CLIENT_VIEWS.includes(activeVertical)) return clientId || null;
 

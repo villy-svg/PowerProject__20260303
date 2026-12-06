@@ -178,6 +178,32 @@ const MobileSidebar = ({
                   </>
                 )}
 
+                {/* Billing / Partners Managers */}
+                {filteredVerticals.find(v => v.id === 'BILLING' && (!v.locked && (user?.assignedVerticals?.includes(v.id) || permissions?.scope === 'global'))) && (
+                  <>
+                    <button
+                      className={`tray-card ${activeVertical === 'billing_partner_management' ? 'active' : ''}`}
+                      onClick={() => handleNavigate('billing_partner_management')}
+                    >
+                      <div className="tray-icon">
+                        <IconDatabase size={20} />
+                      </div>
+                      <span>Partners</span>
+                    </button>
+                    {user?.roleId === 'master_admin' && (
+                      <button
+                        className="tray-card"
+                        onClick={() => setRbacModalVertical({ id: 'BILLING', label: 'Billing' })}
+                      >
+                        <div className="tray-icon">
+                          <IconShield size={20} />
+                        </div>
+                        <span>Access</span>
+                      </button>
+                    )}
+                  </>
+                )}
+
                 {/* Clients Managers */}
                 {filteredVerticals.find(v => v.id === 'CLIENTS' && (!v.locked && (user?.assignedVerticals?.includes(v.id) || permissions?.scope === 'global'))) && (
                   <>
