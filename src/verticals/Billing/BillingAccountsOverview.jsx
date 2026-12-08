@@ -34,7 +34,7 @@ const BillingAccountsOverview = ({
         title="Accounts"
         description="Partner & client relationship view across billing operations"
         rightActions={
-          <div className="billing-header-actions">
+          <div className="u-flex-wrap-gap-8 u-items-center">
             {permissions?.canAccessConfig && (
               <button
                 type="button"

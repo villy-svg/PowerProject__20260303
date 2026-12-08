@@ -1,9 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../services/core/supabaseClient';
-import { useAuth } from '../../app/contexts/AuthContext';
-import { taskService } from '../../services/tasks/taskService';
-import { employeeService } from '../../services/employees/employeeService';
-import { IconCheck, IconX } from '../../components/ui/Icons';
 import './HubTaskTile.css';
 
 // Module-level cache to avoid redundant fetches across hundreds of tiles
@@ -14,8 +10,6 @@ let functionsCache = null;
  * Custom metadata injected into the master TaskCard's 2nd Row.
  */
 const HubTaskTile = ({ task }) => {
-  const { user } = useAuth();
-  const [isProcessing, setIsProcessing] = useState(false);
   const [functions, setFunctions] = useState(functionsCache);
 
   useEffect(() => {
@@ -30,17 +24,6 @@ const HubTaskTile = ({ task }) => {
     };
     loadFunctions();
   }, []);
-
-  let payload = null;
-  if (task.description) {
-    try {
-      payload = JSON.parse(task.description);
-    } catch (e) {
-      // Not JSON, ignore
-    }
-  }
-
-
 
   const isMulti = !task.isSubTask && (task.hubCodes || []).length > 1;
   

@@ -487,10 +487,7 @@
 
 /* ── Mobile & Soft-Keyboard Adaptations ── */
 @media screen and (max-width: 768px) {
-  /* 16px floor on native selects & search inputs prevents iOS WebKit auto-zoom
-     (button triggers never trigger iOS auto-zoom, so they stay free to scale) */
-  .master-dropdown,
-  .custom-select-search-input {
+  .master-dropdown {
     font-size: max(1rem, 1em);
   }
 
@@ -642,7 +639,6 @@
   font-size: var(--font-base);
   font-weight: 500;
   outline: none;
-  box-sizing: border-box;
 }
 
 .bd-mobile-search-input:focus {
@@ -678,8 +674,6 @@
 
 .bd-mobile-sheet-list .custom-dropdown-option {
   min-height: 48px;
-  padding: 10px 16px;
-  gap: 12px;
 }
 
 .bd-mobile-sheet-list .custom-dropdown-text {
@@ -687,8 +681,6 @@
 }
 
 .bd-mobile-sheet-list .custom-dropdown-checkbox {
-  width: 18px;
-  height: 18px;
   font-size: var(--font-xs);
 }
 

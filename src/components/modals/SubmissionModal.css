@@ -180,14 +180,6 @@
 .submission-cancel-btn:hover {
   opacity: 1;
 }
-.submission-submit-btn {
-  /* Inherits .halo-button styles */
-  min-width: 140px;
-}
-.submission-submit-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
 /* ─── Progress Indicator ────────────────────────────────────────────────── */
 .submission-progress {
   display: flex;
@@ -298,15 +290,6 @@
   font-weight: 600;
   color: var(--priority-medium);
   line-height: 1.5;
-}
-/* ─── Upload Only Button ────────────────────────────────────────────────── */
-.submission-upload-only-btn {
-  min-width: 130px;
-}
-.submission-upload-only-btn:disabled,
-.submission-submit-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 .submission-actions-group {
   display: flex;

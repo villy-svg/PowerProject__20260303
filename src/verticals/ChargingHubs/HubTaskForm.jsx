@@ -16,7 +16,6 @@ import { useLayoutShell } from '../../app/shells/useLayoutShell';
 import HubTaskMobileComposer from './HubTaskMobileComposer';
 import './HubTaskForm.css';
 
-/** Fixed missing import */
 /**
  * HubTaskForm
  * Vertical-specific form for Charging Hub tasks.
@@ -115,7 +114,6 @@ const HubTaskForm = ({ onSubmit, onCancel, loading, initialData = {}, availableT
           : `[DRAFT] ${latestData.text}`;
           
         const isMultiHub = latestData.hub_ids.length > 1;
-        const primaryHub = latestHubs.find(h => h.id === latestData.hub_ids[0]);
         const multiHub = latestHubs.find(h => h.city === latestData.city && h.name === 'MULTI');
         
         const leader = latestEmployees && latestEmployees.length > 0 
@@ -667,7 +665,7 @@ const HubTaskForm = ({ onSubmit, onCancel, loading, initialData = {}, availableT
           </>
         ) : (
           <>
-            {activeVertical !== 'escalation_tasks' && (formData.hub_ids.length > 1 || formData.assigned_to.length > 1) && step === 1 ? (
+            {activeVertical !== 'escalation_tasks' && (formData.hub_ids.length > 1 || formData.assigned_to.length > 1) ? (
               <button
                 key="next-btn"
                 type="button"
@@ -678,7 +676,7 @@ const HubTaskForm = ({ onSubmit, onCancel, loading, initialData = {}, availableT
               >
                 Next: Orchestrate Team
               </button>
-            ) : (isDirty || step === 2) ? (
+            ) : isDirty ? (
               <button
                 key="save-btn"
                 type="submit"

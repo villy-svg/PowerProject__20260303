@@ -507,24 +507,6 @@ export async function adminForceCheckout(recordId, currentSessions) {
 }
 
 // ---------------------------------------------------------------------------
-// ATTENDANCE BOARD: Fetch hubs for schedule/hub selectors
-// Keeps raw Supabase queries inside the service layer (development-best-practices §10).
-// ---------------------------------------------------------------------------
-export async function fetchActiveHubs() {
-  const { data, error } = await supabase
-    .from('hubs')
-    .select('id, name, hub_code')
-    .order('name', { ascending: true });
-
-  if (error) {
-    console.error('[attendanceService] fetchActiveHubs error:', error);
-    return { data: [], error };
-  }
-
-  return { data: data || [], error: null };
-}
-
-// ---------------------------------------------------------------------------
 // EMPLOYEE SELF-SERVICE (Phase 2): Check if previous shift day is unmarked
 // Respects the 05:00 AM IST night-shift boundary server-side.
 // @returns {Promise<{ data: { target_date: string, is_unmarked: boolean, already_escalated: boolean, previous_day_was_weekoff: boolean }|null, error: object|null }>}

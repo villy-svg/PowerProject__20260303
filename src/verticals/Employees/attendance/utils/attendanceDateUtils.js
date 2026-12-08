@@ -120,56 +120,6 @@ export function buildDefaultShiftTimes(date, status, shiftType) {
 }
 
 /**
- * Returns an ISO-8601 week string (e.g., '2026-W01') for a given date in IST.
- */
-export function getWeekStringFromDate(dateInput) {
-  const dateObj = dateInput instanceof Date ? dateInput : new Date(dateInput);
-  const utc = parseISODateUTC(toISTDateString(dateObj));
-  const dayNum = utc.getUTCDay() || 7; // Mon=1 .. Sun=7
-  // Shift to Thursday of the same ISO week to get canonical ISO week-year
-  utc.setUTCDate(utc.getUTCDate() + 4 - dayNum);
-  const isoYear = utc.getUTCFullYear();
-  const yearStart = new Date(Date.UTC(isoYear, 0, 1));
-  const weekNumber = Math.ceil((((utc - yearStart) / 86400000) + 1) / 7);
-  return `${isoYear}-W${String(weekNumber).padStart(2, '0')}`;
-}
-
-/**
- * Returns the current week string.
- */
-export function getCurrentWeekString() {
-  return getWeekStringFromDate(new Date());
-}
-
-/**
- * Returns the Mon–Sun from and to dates (YYYY-MM-DD) for an ISO-8601 week string.
- */
-export function getDatesFromWeekString(weekStr) {
-  if (!weekStr) return { from: '', to: '' };
-  const [yearPart, weekPart] = String(weekStr).split('-W');
-  const year = Number(yearPart);
-  const week = Number(weekPart);
-  if (!Number.isFinite(year) || !Number.isFinite(week)) return { from: '', to: '' };
-
-  // ISO-8601: Jan 4 is always in Week 1
-  const jan4 = new Date(Date.UTC(year, 0, 4));
-  const jan4Day = jan4.getUTCDay() || 7; // Mon=1 .. Sun=7
-  const week1Monday = new Date(jan4.getTime());
-  week1Monday.setUTCDate(jan4.getUTCDate() - (jan4Day - 1));
-
-  const monday = new Date(week1Monday.getTime());
-  monday.setUTCDate(week1Monday.getUTCDate() + (week - 1) * 7);
-
-  const sunday = new Date(monday.getTime());
-  sunday.setUTCDate(monday.getUTCDate() + 6);
-
-  return {
-    from: formatUTCDateString(monday),
-    to: formatUTCDateString(sunday),
-  };
-}
-
-/**
  * Returns today's calendar date ('YYYY-MM-DD') in Asia/Kolkata (IST).
  */
 export function getTodayISTString(now = new Date()) {

@@ -11,7 +11,7 @@
  * - hybrid-mobile-deployment §4 Platform Guards
  * - ui-design-system §5 Modals, §12 Apple-Inspired Premium Design
  */
-import React, { useEffect } from 'react';
+import React from 'react';
 import { Capacitor } from '@capacitor/core';
 import { useAppNavigation } from '../../app/contexts/AppNavigationContext';
 import './ExitAppModal.css';

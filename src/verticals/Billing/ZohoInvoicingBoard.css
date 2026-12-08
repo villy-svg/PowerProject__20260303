@@ -12,28 +12,6 @@
   max-width: 100%;
 }
 
-.billing-sub-nav-wrapper {
-  padding: 0.25rem 0.5rem;
-}
-
-.billing-sub-nav-btn {
-  width: 100%;
-  justify-content: flex-start;
-  opacity: 0.8;
-}
-
-.billing-sub-nav-btn.active {
-  opacity: 1;
-  border-width: 2px;
-  border-color: var(--brand-green);
-}
-
-.billing-sub-rbac-footer {
-  margin-top: 1rem;
-  padding: 0.5rem;
-  border-top: 1px solid var(--border-color);
-}
-
 .billing-header-actions {
   display: flex;
   flex-wrap: wrap;
@@ -298,8 +276,7 @@
   font-size: 0.95rem;
 }
 
-.billing-empty-state,
-.billing-no-access {
+.billing-empty-state {
   text-align: center;
   padding: 2.5rem 1.25rem;
   border: 1px dashed var(--border-color);
@@ -530,8 +507,6 @@
   .billing-modal-close {
     width: 44px;
     height: 44px;
-    min-width: 44px;
-    min-height: 44px;
   }
 
   .billing-modal-card input,

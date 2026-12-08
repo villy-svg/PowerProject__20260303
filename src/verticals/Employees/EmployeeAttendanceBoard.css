@@ -394,15 +394,11 @@
   -webkit-overflow-scrolling: touch;
 }
 
-/* Replaces inline styles on RequestCard (AttendanceApprovalDrawer) & PlanCard (SchedulePlanApprovalDrawer) */
+/* Replaces inline styles on RequestCard (AttendanceApprovalDrawer) */
 .approval-request-row {
   --stage-color: var(--status-warning);
   border-bottom-left-radius: var(--radius-button, 12px);
   border-bottom-right-radius: var(--radius-button, 12px);
-}
-
-.approval-request-row--plan {
-  --stage-color: var(--status-neutral);
 }
 
 .approval-request-row--expanded {

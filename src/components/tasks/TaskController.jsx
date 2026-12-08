@@ -48,7 +48,6 @@ const TaskController = (props) => {
     SidebarComponent,
     handleFilterChange,
     resetFilters,
-    setFilters,
     onBatchFilter,
     filters,
     setActiveVertical,

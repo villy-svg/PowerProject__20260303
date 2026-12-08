@@ -18,8 +18,3 @@
   width: fit-content;
   color: var(--text-secondary);
 }
-
-.hub-name {
-  font-size: 0.9rem;
-  color: var(--text-color);
-}

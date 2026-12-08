@@ -239,25 +239,6 @@ export const dailyTaskTemplateService = {
     return (data || []).map(normalizeTemplate);
   },
 
-  /**
-   * Fetches the hub-assignee configuration matrix for a template.
-   * Returns: [{ hubId, assigneeIds }]
-   */
-  async getTemplateHubConfigs(templateId) {
-    const { data, error } = await supabase
-      .from('task_context_links')
-      .select('entity_id, metadata')
-      .eq('source_id', templateId)
-      .eq('source_type', 'template')
-      .eq('entity_type', 'hub');
-
-    if (error) throw error;
-    return (data || []).map(d => ({
-      hubId: d.entity_id,
-      assigneeIds: d.metadata?.assignee_ids || []
-    }));
-  },
-
   async addTemplate(templateData, userId) {
     // 1. Insert base template
     const row = {

@@ -10,7 +10,7 @@ import { authService } from './services/auth/authService';
 // Hooks
 import { useAuth } from './app/contexts/AuthContext';
 import { AppNavigationProvider, useAppNavigation } from './app/contexts/AppNavigationContext';
-import { TaskBoardProvider, useTaskBoard } from './app/contexts/TaskBoardContext';
+import { TaskBoardProvider } from './app/contexts/TaskBoardContext';
 import { WorkspaceFilterProvider } from './app/contexts/WorkspaceFilterContext';
 import { MobileLongPressProvider } from './app/contexts/MobileLongPressContext';
 import { useRBAC } from './hooks/useRBAC';
@@ -115,10 +115,6 @@ function AppShell({ verticals, verticalList }) {
     handleLogout,
   } = useAuth();
 
-  const {
-    fetchTasks,
-  } = useTaskBoard();
-
   const [rolePermissions, setRolePermissions] = useState(() => {
     const saved = localStorage.getItem('power_project_permissions');
     const defaults = DEFAULT_ROLE_PERMISSIONS;
@@ -140,7 +136,6 @@ function AppShell({ verticals, verticalList }) {
   // OTA Update — exposes multi-stage state for toast and restart modal UI
   const otaState = useOTAUpdate();
   const {
-    updateAvailable,
     updateDetected,
     updateVersion,
     isApplying,

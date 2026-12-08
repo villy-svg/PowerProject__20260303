@@ -318,7 +318,6 @@
 }
 
 .data-ops-chevron,
-.actions-dropdown-container .dropdown-icon,
 .actions-dropdown-container .dropdown-chevron-icon {
   display: inline-flex;
   align-items: center;
@@ -329,8 +328,7 @@
 }
 
 .data-ops-chevron.is-open,
-.data-ops-trigger[aria-expanded="true"] .data-ops-chevron,
-.actions-dropdown-container .dropdown-icon.open {
+.data-ops-trigger[aria-expanded="true"] .data-ops-chevron {
   transform: rotate(180deg);
   opacity: 1;
 }

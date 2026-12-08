@@ -163,7 +163,7 @@ const TaskCSVImport = ({ verticalId, onImportComplete, className, label }) => {
               } else {
                 parsedTaskBoard = [cleanStr];
               }
-            } catch (e) {
+            } catch {
               parsedTaskBoard = [row.task_board.trim()];
             }
           } else if (Array.isArray(row.task_board)) {
@@ -209,7 +209,6 @@ const TaskCSVImport = ({ verticalId, onImportComplete, className, label }) => {
       // uses ON CONFLICT DO UPDATE so re-submitting committed rows is idempotent).
       const CHUNK_SIZE = 100;
       const allCreatedIds = [];
-      let failedChunkIndex = -1;
       let chunkError = null;
 
       for (let i = 0; i < operations.length; i += CHUNK_SIZE) {
@@ -219,7 +218,6 @@ const TaskCSVImport = ({ verticalId, onImportComplete, className, label }) => {
         const { data: chunkIds, error } = await supabase.rpc('rpc_orchestrate_tasks', { payload });
 
         if (error) {
-          failedChunkIndex = Math.floor(i / CHUNK_SIZE);
           chunkError = error;
           break; // Stop processing; report partial success below
         }

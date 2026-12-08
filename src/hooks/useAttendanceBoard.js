@@ -19,7 +19,6 @@ import {
 } from '../services/employees/attendanceService';
 import { fetchApprovedSchedulesForDateRange } from '../services/employees/schedulePlannerService';
 import { fetchPendingRequests } from '../services/employees/editRequestService';
-import { MANAGER_SENIORITY_THRESHOLD } from '../constants/roles';
 import {
   buildDateRange,
   getDefaultWeekRange,

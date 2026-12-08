@@ -261,13 +261,6 @@
   align-items: center;
 }
 
-.rule-badge.date-badge {
-  color: var(--brand-green);
-  border-color: color-mix(in srgb, var(--brand-green), transparent 70%);
-  background: color-mix(in srgb, var(--brand-green), transparent 92%);
-  opacity: 1;
-}
-
 /* ── Zone 2: Primary Rule Details & Translation ────────────── */
 .rule-card-details {
   display: flex;

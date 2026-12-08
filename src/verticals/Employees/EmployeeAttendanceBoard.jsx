@@ -8,11 +8,6 @@
  *   - Contributor: clicking a cell opens SuggestEditModal (Maker), or uses Multi-Day Update (A.2).
  *   - Editor/Admin: sees the pending approval queue + can approve/reject.
  *
- * TODO(future-rebuild): Bulk Schedule Planner (A.2), SchedulePlanApprovalDrawer (A.4),
- * and ScheduleMyPlansDrawer (A.5) UI were stripped from this shell. External wiring
- * (useSchedulePlanner, schedulePlannerService, useScheduleDrafting, and the two drawers)
- * is intentionally preserved in the repo for future rebuild.
- *
  * Skill compliance:
  *   rbac-security-system §2 (UI Guards on all actions)
  *   master-header-system (MasterPageHeader with leftActions/rightActions)

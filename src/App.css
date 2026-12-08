@@ -1,9 +1,5 @@
-/* Design system variables moved to index.css for global access */
-/* MIGRATED TO SHELL CSS (DesktopLayout.css / MobileLayout.css) — Phase 3 will remove original media blocks below */
-/* Section 1 deleted */
-/* Base reset and scrollbars moved to index.css */
 /* ==========================================================================
-   3. LAYOUT STRUCTURE
+   LAYOUT STRUCTURE
    ========================================================================== */
 .app-container {
   background-color: var(--bg-color);
@@ -14,13 +10,6 @@
   flex-direction: column;
   overflow: hidden; /* Prevent body scroll */
   transition: background-color 0.3s ease, color 0.3s ease;
-}
-.app-layout {
-  display: flex;
-  width: 100%;
-  height: 100%; /* Fill parent */
-  overflow: hidden;
-  position: relative;
 }
 .app-main-area {
   flex: 1;
@@ -51,13 +40,8 @@
   flex-direction: column;
   animation: fadeIn 0.4s ease-out;
 }
-/* Global animations */
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
-}
 /* ==========================================================================
-   11. UTILITIES
+   UTILITIES
    ========================================================================== */
 .responsive-table-wrapper {
   width: 100%;
@@ -85,19 +69,12 @@
   justify-content: center;
 }
 
-/* RB-10 Utility Classes */
 .error-message-text {
   max-width: 400px;
   text-align: center;
 }
 
-.impersonation-active-container {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-/* RB-07 Extraction - Loading & Error Utilities */
+/* Loading & Error Utilities */
 .loading-screen-layout {
   display: flex;
   flex-direction: column;
@@ -115,28 +92,4 @@
 }
 .error-logout-btn {
   margin-top: 1rem;
-}
-
-/* Impersonation UI */
-.impersonation-active-label {
-  font-size: 0.85rem;
-  color: var(--text-color);
-  opacity: 0.9;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.impersonation-role-badge {
-  font-size: 0.75rem;
-  padding: 2px 6px;
-  opacity: 0.8;
-  background: color-mix(in srgb, var(--text-color), transparent 95%);
-  border: 1px solid var(--border-color);
-  border-radius: 4px;
-  font-family: var(--font-mono);
-}
-.impersonation-stop-btn {
-  padding: 4px 8px;
-  font-size: 0.75rem;
-  color: var(--brand-green);
 }

@@ -8,7 +8,7 @@ import HubCSVImport from './HubCSVImport';
 import MasterPageHeader from '../../components/layout/MasterPageHeader';
 import { useDuplicateDetection } from '../../hooks/useDuplicateDetection';
 import { useManagementUI } from '../../hooks/useManagementUI';
-import { IconEdit, IconTrash, IconX, IconPlus, IconChevronDown } from '../../components/ui/Icons';
+import { IconX } from '../../components/ui/Icons';
 import RBACManageButton from '../../components/ui/RBACManageButton';
 import { useLayoutShell } from '../../app/shells/useLayoutShell';
 import HubManagementDesktop from './HubManagementDesktop';
@@ -79,23 +79,18 @@ const HubManagement = ({ user = {}, permissions = {}, isSubSidebarOpen, setIsSub
       setLoading(false);
       return;
     }
-    console.log('🚀 HubManagement: fetchHubs called');
     setLoading(true);
     try {
-      console.log('🔍 HubManagement: Querying hubs table...');
       const { data, error } = await supabase
         .from('hubs')
         .select('*')
         .order('created_at', { ascending: false });
-
-      console.log('🔍 HubManagement: Query result:', { data, error });
 
       if (error) {
         console.error('❌ HubManagement: Database error:', error);
         masterErrorHandler.handleDatabaseError(error, 'HubManagement - Fetch Hubs');
         setHubs([]);
       } else {
-        console.log('✅ HubManagement: Successfully fetched hubs:', data?.length);
         setHubs(data || []);
       }
     } catch (err) {
@@ -103,7 +98,6 @@ const HubManagement = ({ user = {}, permissions = {}, isSubSidebarOpen, setIsSub
       masterErrorHandler.handleComponentError(err, 'HubManagement', 'Fetch Hubs');
       setHubs([]);
     } finally {
-      console.log('🏁 HubManagement: fetchHubs completed, setting loading to false');
       setLoading(false);
     }
   };

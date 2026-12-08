@@ -26,7 +26,6 @@ const CentralisedTaskBoard = ({
   permissions = {},
   resolveTaskPermissions = null,
   verticals = {},
-  verticalList = [],
   isMobile = false,
   updateTaskStage,
   canEditTask,

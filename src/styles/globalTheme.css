@@ -56,32 +56,19 @@
   --priority-high: var(--status-warning);
   --priority-medium: var(--status-neutral);
   --priority-low: var(--status-success);
-  /* Z-Index Hierarchy (Modals & Toasts elevated above mobile trays 4000-4005) */
-  --z-base: 0;
-  --z-card-base: 1;
-  --z-card-content: 10;
-  --z-card-name-overlay: 15;
-  --z-card-actions: 20;
-  --z-toolbar: 100;
+  /* Z-Index Hierarchy (Modals elevated above mobile trays 4000-4005) */
   --z-sticky: 200;
   --z-header: 2001;
   --z-modal: 5000;
-  --z-toast: 6000;
   /* Badge System Colors (Tokenized) */
-  --badge-teal-bg: rgba(45, 212, 191, 0.1);
-  --badge-teal-text: #2dd4bf;
-  --badge-blue-bg: color-mix(in srgb, var(--brand-blue), transparent 90%);
-  --badge-blue-text: #60a5fa;
   --badge-green-bg: rgba(52, 211, 153, 0.1);
   --badge-green-text: #34d399;
   --badge-amber-bg: rgba(245, 158, 11, 0.1);
   --badge-amber-text: #f59e0b;
-  /* Phase 1 CSS Audit Fix: Valid percentage required for color-mix() */
   --badge-red-bg: color-mix(in srgb, var(--priority-urgent), transparent 90%);
   --badge-red-text: var(--priority-urgent);
   /* Semantic Status Colors (aliases for explicit intent) */
   --brand-red: var(--status-danger);
-  --brand-crimson: var(--status-danger);
   --brand-amber: var(--status-warning);
   --brand-emerald: var(--status-success);
   --color-white: #ffffff;
@@ -95,16 +82,9 @@
 [data-theme='dark'] {
   --bg-color: #050505;        /* Midnight Black */
   --text-color: #d4d4d8;      /* Neutral Zinc-300 (Softer than white) */
-  --text-secondary: #71717a;  /* Neutral Zinc-500 (Muted) */
-  --text-tertiary: #a1a1aa;   /* Neutral Zinc-400 */
-  --brand-mint: #0d9488;      /* Muted Teal-600 */
-  --brand-blue: #3b82f6;      
-  --brand-green: var(--brand-mint);
   --border-color: rgba(255, 255, 255, 0.10); /* Crisp satin edges for outdoor/OLED visibility */
   --panel-bg: #060606;        /* Deeper Midnight */
   --surface-card: #020202;    /* Near Absolute Black */
-
-
   /* Shadows & Depth */
   --shadow-premium: 0 12px 60px rgba(0, 0, 0, 0.6);
   --glass-blur: 25px;
@@ -335,8 +315,6 @@ input[type="checkbox"].halo-checkbox:disabled {
   letter-spacing: 0.5px;
   line-height: 1;
 }
-/* .view-mode-toggle and .view-toggle-btn — canonical in src/components/ui/board-menu/BoardMenu.css (imported above) */
-/* .status-pill — canonical in systemBadges.css (imported above) */
 /* Common Empty State */
 .empty-state-container {
   padding: 4rem 2rem;
@@ -389,7 +367,6 @@ input[type="checkbox"].halo-checkbox:disabled {
   transition: all 0.2s ease;
   white-space: nowrap;
   line-height: 1;
-  box-sizing: border-box;
 }
 
 /* Badge Semantic Variants (Phase 1 CSS Audit Fix: Valid % units in color-mix) */
@@ -468,8 +445,6 @@ input[type="checkbox"].halo-checkbox:disabled {
   background: rgba(255, 255, 255, 0.08);
   filter: brightness(1.1);
 }
-
-/* .employee-status-indicator — canonical in systemBadges.css (imported above) */
 
 /* ─── Standardized Bulk Action Bar (Halo Style) ─── */
 .bulk-action-bar {
@@ -708,7 +683,6 @@ input[type="checkbox"].halo-checkbox:disabled {
     min-height: 44px;
     font-size: 16px; /* Prevents iOS zoom on focus */
   }
-  .tag-neutral,
   .dept-badge,
   .role-badge,
   .hub-badge,
@@ -769,8 +743,7 @@ input[type="checkbox"].halo-checkbox:disabled {
 
 /* Ensure the root app container never exceeds the visual viewport height
    when the keyboard is open — prevents content from rendering behind keyboard */
-body[data-keyboard="open"] #root,
-body[data-keyboard="open"] .app-root {
+body[data-keyboard="open"] #root {
   height: var(--visual-viewport-height, 100dvh);
   overflow: hidden;
 }
@@ -779,9 +752,7 @@ body[data-keyboard="open"] .app-root {
    so the Submit/Create button is always visible while fields are focused */
 body[data-keyboard="open"] .form-actions,
 body[data-keyboard="open"] .form-footer,
-body[data-keyboard="open"] .modal-actions,
-body[data-keyboard="open"] .wizard-footer,
-body[data-keyboard="open"] .task-form-actions {
+body[data-keyboard="open"] .modal-actions {
   position: sticky;
   bottom: 0;
   background: var(--bg-color);
@@ -847,7 +818,6 @@ body[data-keyboard="open"] .task-form-actions {
 
 .u-flex-between { display: flex; justify-content: space-between; align-items: center; }
 .u-flex-center { display: flex; align-items: center; justify-content: center; }
-.u-flex-end { display: flex; justify-content: flex-end; }
 .u-flex-end-gap-10 { display: flex; justify-content: flex-end; gap: 10px; }
 .u-flex-end-gap-12 { display: flex; justify-content: flex-end; gap: 12px; }
 .u-flex-end-gap-16 { display: flex; justify-content: flex-end; align-items: center; gap: 16px; }
@@ -987,7 +957,6 @@ body[data-keyboard="open"] .task-form-actions {
 .u-rotate-180 { transform: rotate(180deg); }
 
 /* ── Combined Utility Presets & Shared Component Helpers ── */
-.u-state-center { padding: 24px; text-align: center; }
 .u-state-center-muted { padding: 24px; text-align: center; opacity: 0.6; }
 .u-label-muted { font-size: 0.8rem; opacity: 0.6; }
 

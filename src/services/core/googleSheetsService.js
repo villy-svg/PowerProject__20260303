@@ -81,49 +81,6 @@ export const googleSheetsService = {
   },
 
   /**
-   * Appends rows of data to a specific Google Sheet.
-   * @param {string} spreadsheetId - The target Google Spreadsheet ID
-   * @param {Array[]} values - Array of row arrays (e.g. [['John', 'Doe', 'j@eg.com']])
-   * @param {string} [range] - Target table range descriptor (defaults to 'Sheet1!A:A')
-   * @param {string} [valueInputOption] - 'USER_ENTERED' (converts strings to numbers/dates) or 'RAW'
-   */
-  async appendRow(spreadsheetId, values, range = 'Sheet1!A:A', valueInputOption = 'USER_ENTERED') {
-    if (!spreadsheetId) throw new Error('spreadsheetId is required');
-    if (!values || !Array.isArray(values)) throw new Error('values must be an array of arrays');
-    
-    const result = await this._invoke({
-      action: 'appendRow',
-      spreadsheetId,
-      range,
-      values,
-      valueInputOption,
-    });
-    return result.updates;
-  },
-
-  /**
-   * Updates cell values within a specific range in a Google Sheet.
-   * @param {string} spreadsheetId - The target Google Spreadsheet ID
-   * @param {string} range - Exact target range to overwrite (e.g. 'Sheet1!A2:C2')
-   * @param {Array[]} values - Overwriting rows
-   * @param {string} [valueInputOption] - 'USER_ENTERED' or 'RAW'
-   */
-  async updateSheet(spreadsheetId, range, values, valueInputOption = 'USER_ENTERED') {
-    if (!spreadsheetId) throw new Error('spreadsheetId is required');
-    if (!range) throw new Error('range is required');
-    if (!values || !Array.isArray(values)) throw new Error('values must be an array of arrays');
-
-    const result = await this._invoke({
-      action: 'updateSheet',
-      spreadsheetId,
-      range,
-      values,
-      valueInputOption,
-    });
-    return result.updatedCells;
-  },
-
-  /**
    * Performs a batch update on multiple ranges in a Google Sheet in a single request.
    * @param {string} spreadsheetId - The target Google Spreadsheet ID
    * @param {Array<{ range: string, values: Array[] }>} data - Array of ranges and values

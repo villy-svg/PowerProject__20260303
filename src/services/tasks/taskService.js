@@ -539,20 +539,6 @@ export const taskService = {
   },
 
   /**
-   * Retrieves all child tasks for a given parent.
-   */
-  async getChildTasks(parentTaskId) {
-    const { data, error } = await supabase
-      .from('tasks')
-      .select(TASK_SELECT)
-      .eq('parent_task_id', parentTaskId)
-      .order('created_at', { ascending: true });
-
-    if (error) throw error;
-    return (data || []).map(normalizeTask);
-  },
-
-  /**
    * Manually trigger the warm archival process for old tasks.
    * Calls the archive_old_tasks_to_backup RPC.
    */

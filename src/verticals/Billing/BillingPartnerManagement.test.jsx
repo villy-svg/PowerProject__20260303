@@ -1,11 +1,15 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import BillingPartnerManagement from './BillingPartnerManagement';
 
 const mockListPartners = vi.fn();
 const mockCreatePartner = vi.fn();
 const mockUpdatePartner = vi.fn();
+
+vi.mock('../../app/shells/useLayoutShell', () => ({
+  useLayoutShell: () => ({ isMobile: false }),
+}));
 
 vi.mock('../../services/billing/billingPartnerService', async (importOriginal) => {
   const actual = await importOriginal();
@@ -45,11 +49,12 @@ describe('BillingPartnerManagement', () => {
     expect(screen.getByText('Access Restricted')).toBeInTheDocument();
   });
 
-  it('loads and filters partners by Client / Vendor / Both relationship type', async () => {
+  it('loads and filters partners via BoardViewToggle, Search, and Show Archived BoardFilterPill', async () => {
     mockListPartners.mockResolvedValue([
       { id: '1', partner_name: 'BluSmart', partner_code: 'BLUSMART', whatsapp_tag: '#BluSmart', partner_type: 'client', is_active: true },
       { id: '2', partner_name: 'BESCOM Power', partner_code: 'BESCOM', whatsapp_tag: '#BESCOM', partner_type: 'vendor', is_active: true },
       { id: '3', partner_name: 'Tata Power', partner_code: 'TATAPOWER', whatsapp_tag: '#TataPower', partner_type: 'both', is_active: true },
+      { id: '4', partner_name: 'Legacy Fleet', partner_code: 'LEGACY', whatsapp_tag: '#Legacy', partner_type: 'client', is_active: false },
     ]);
 
     render(
@@ -65,14 +70,32 @@ describe('BillingPartnerManagement', () => {
       expect(screen.getByText('BESCOM Power')).toBeInTheDocument();
       expect(screen.getByText('Tata Power')).toBeInTheDocument();
     });
+    expect(screen.queryByText('Legacy Fleet')).not.toBeInTheDocument();
 
+    // Filter via BoardViewToggle
     fireEvent.click(screen.getByRole('button', { name: 'Vendors' }));
     expect(screen.queryByText('BluSmart')).not.toBeInTheDocument();
     expect(screen.getByText('BESCOM Power')).toBeInTheDocument();
     expect(screen.queryByText('Tata Power')).not.toBeInTheDocument();
+
+    // Reset to All and toggle Show Archived pill (no raw checkbox)
+    fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    const archivedPill = screen.getByRole('button', { name: 'Show Archived' });
+    expect(archivedPill).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(archivedPill);
+    expect(archivedPill).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Legacy Fleet')).toBeInTheDocument();
+
+    // Search + clear button
+    const searchInput = screen.getByLabelText('Search partners');
+    fireEvent.change(searchInput, { target: { value: 'BESCOM' } });
+    expect(screen.getByText('BESCOM Power')).toBeInTheDocument();
+    expect(screen.queryByText('BluSmart')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(screen.getByText('BluSmart')).toBeInTheDocument();
   });
 
-  it('creates a partner, updates relationship type, and archives/restores a partner', async () => {
+  it('creates a partner, updates relationship type via BaseDropdown, and archives a partner', async () => {
     mockListPartners.mockResolvedValue([
       { id: '1', partner_name: 'BluSmart', partner_code: 'BLUSMART', whatsapp_tag: '#BluSmart', partner_type: 'client', is_active: true },
     ]);
@@ -112,8 +135,11 @@ describe('BillingPartnerManagement', () => {
 
     await waitFor(() => expect(screen.getByText('BluSmart')).toBeInTheDocument());
 
+    // Fill Add Partner form using BaseDropdown for Relationship Type
     fireEvent.change(screen.getByPlaceholderText('e.g. BluSmart Mobility'), { target: { value: 'Lithium Urban' } });
-    fireEvent.change(screen.getByLabelText('Relationship Type'), { target: { value: 'both' } });
+    fireEvent.click(screen.getByLabelText('Relationship Type *'));
+    const formListbox = screen.getByRole('listbox');
+    fireEvent.click(within(formListbox).getByText('Both (Client & Vendor)'));
     fireEvent.click(screen.getByRole('button', { name: '+ Add Partner' }));
 
     await waitFor(() => expect(screen.getByText('Lithium Urban')).toBeInTheDocument());
@@ -126,10 +152,15 @@ describe('BillingPartnerManagement', () => {
       })
     );
 
-    fireEvent.change(screen.getByLabelText('Relationship type for BluSmart'), { target: { value: 'vendor' } });
+    // Update BluSmart relationship type via inline BaseDropdown
+    const bluSmartRow = screen.getByText('BluSmart').closest('tr');
+    fireEvent.click(within(bluSmartRow).getByRole('button', { expanded: false }));
+    const rowListbox = screen.getByRole('listbox');
+    fireEvent.click(within(rowListbox).getByText('Vendor (Payable)'));
     await waitFor(() => expect(mockUpdatePartner).toHaveBeenCalledWith('1', { partner_type: 'vendor' }));
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Archive' })[1]);
+    // Archive BluSmart via Halo button
+    fireEvent.click(within(bluSmartRow).getByRole('button', { name: 'Archive' }));
     await waitFor(() => expect(mockUpdatePartner).toHaveBeenCalledWith('1', { is_active: false }));
   });
 });

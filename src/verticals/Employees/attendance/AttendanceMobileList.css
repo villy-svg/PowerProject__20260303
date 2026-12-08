@@ -172,9 +172,7 @@ body[data-keyboard="open"] .attendance-mobile-list {
 }
 
 .attendance-summary-pill--present { color: var(--brand-green); border-color: color-mix(in srgb, var(--brand-green), transparent 45%); }
-.attendance-summary-pill--absent,
-.attendance-summary-pill--no-show,
-.attendance-summary-pill--no-call-no-show { color: var(--status-danger); border-color: color-mix(in srgb, var(--status-danger), transparent 45%); }
+.attendance-summary-pill--absent { color: var(--status-danger); border-color: color-mix(in srgb, var(--status-danger), transparent 45%); }
 .attendance-summary-pill--weekoff,
 .attendance-summary-pill--leave { color: var(--brand-blue); border-color: color-mix(in srgb, var(--brand-blue), transparent 45%); }
 .attendance-summary-pill--pending { color: var(--status-warning); border-color: color-mix(in srgb, var(--status-warning), transparent 45%); }

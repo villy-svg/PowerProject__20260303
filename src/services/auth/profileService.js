@@ -11,7 +11,6 @@
  */
 import { supabase } from '../core/supabaseClient';
 import { hierarchyUtils } from '../../utils/hierarchyUtils';
-import { MANAGER_SENIORITY_THRESHOLD } from '../../constants/roles';
 
 export const profileService = {
   /**

@@ -144,23 +144,6 @@ export const approveStatusChangeRequest = async (taskId) => {
 };
 
 /**
- * Raise a deactivation approval task for an employee via the server-side RPC
- * (authorizes caller, deduplicates open requests, snapshots employee row, and
- * assigns all active Master Admins/Editors + Employees Editors/Admins).
- * @param {Object} employee
- * @returns {Promise<{status: 'created'|'duplicate', task_id: string}>}
- */
-export const createDeactivationRequest = async (employee) => {
-  const { data, error } = await supabase.rpc('create_employee_approval_request', {
-    p_type: REQUEST_TYPES.DEACTIVATION,
-    p_employee_id: employee.id,
-    p_new_bank_details: null,
-  });
-  if (error) throw error;
-  return data;
-};
-
-/**
  * Raise a bank-details update approval task for an employee via the server-side RPC.
  * @param {string} employeeId
  * @param {{accountNumber: string, ifscCode: string, accountName: string, panNumber?: string}} newBankDetails
@@ -172,17 +155,6 @@ export const createBankUpdateRequest = async (employeeId, newBankDetails) => {
     p_employee_id: employeeId,
     p_new_bank_details: newBankDetails,
   });
-  if (error) throw error;
-  return data;
-};
-
-/**
- * Approve a deactivation request (SECURITY DEFINER RPC).
- * Atomically repairs reporting hierarchy, marks employee Inactive, completes task, and audits.
- * @param {string} taskId
- */
-export const approveDeactivationRequest = async (taskId) => {
-  const { data, error } = await supabase.rpc('approve_employee_deactivation', { p_task_id: taskId });
   if (error) throw error;
   return data;
 };

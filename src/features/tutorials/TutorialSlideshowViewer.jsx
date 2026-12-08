@@ -236,6 +236,58 @@ const TutorialSlideshowViewer = ({ flow, platform, onClose, user, permissions, o
     );
   };
 
+  const renderSlideEditor = (isCompact = false) => (
+    <div className={`u-flex-col u-w-full ${isCompact ? 'u-gap-8' : 'u-mt-1rem u-gap-12'}`}>
+      <input
+        type="text"
+        value={editTitle}
+        onChange={e => setEditTitle(e.target.value)}
+        placeholder="Slide Title"
+        className={`slideshow-editor__input${isCompact ? ' slideshow-editor__input--sm' : ''}`}
+      />
+      <SlideTextToolbar
+        textareaRef={textareaRef}
+        value={editText}
+        onChange={setEditText}
+        textAlign={editAlign}
+        onAlignChange={setEditAlign}
+        showPreview={showPreview}
+        onTogglePreview={() => setShowPreview(p => !p)}
+      />
+      {showPreview ? (
+        <div className={`slide-text-preview${isCompact ? ' slide-text-preview--sm' : ''} ${getTextAlignClass(editAlign, defaultAlign)}`}>
+          <FormattedText text={editText || 'Nothing to preview yet.'} />
+        </div>
+      ) : (
+        <textarea
+          ref={textareaRef}
+          value={editText}
+          onChange={e => setEditText(e.target.value)}
+          onKeyDown={e => handleFormattingKeyDown(e, { value: editText, onChange: setEditText, textareaRef })}
+          placeholder={isCompact ? 'Slide Caption Text (Press Enter for a new line)' : 'Slide Content Text (Press Enter for a new line)'}
+          rows={isCompact ? 2 : 4}
+          className={`slideshow-editor__textarea${isCompact ? ' slideshow-editor__textarea--sm' : ''} ${getTextAlignClass(editAlign, defaultAlign)}`}
+        />
+      )}
+    </div>
+  );
+
+  const renderStepDots = (extraClass = '') => (
+    <div className={`slideshow-step-dots${extraClass ? ` ${extraClass}` : ''}`}>
+      {editableSlides.map((_, idx) => (
+        <div
+          key={idx}
+          className={`step-dot-indicator ${slideIndex === idx ? 'active' : ''}`}
+          onClick={() => {
+            if (!canSkipTutorial && idx > slideIndex && slideTimeRemaining > 0) return;
+            setSlideIndex(idx);
+            if (!canSkipTutorial && idx !== slideIndex) setSlideTimeRemaining(COMPULSORY_SLIDE_WAIT_SECONDS);
+          }}
+        />
+      ))}
+    </div>
+  );
+
   if (flow.layout === 'onboarding') {
     return (
       <div className="tutorial-slideshow-overlay onboarding-overlay animate-fade-in">
@@ -268,41 +320,7 @@ const TutorialSlideshowViewer = ({ flow, platform, onClose, user, permissions, o
               );
             })()}
             
-            {isEditing ? (
-              <div className="u-flex-col u-w-full u-mt-1rem u-gap-12">
-                <input 
-                  type="text" 
-                  value={editTitle} 
-                  onChange={e => setEditTitle(e.target.value)} 
-                  placeholder="Slide Title"
-                  className="slideshow-editor__input"
-                />
-                <SlideTextToolbar
-                  textareaRef={textareaRef}
-                  value={editText}
-                  onChange={setEditText}
-                  textAlign={editAlign}
-                  onAlignChange={setEditAlign}
-                  showPreview={showPreview}
-                  onTogglePreview={() => setShowPreview(p => !p)}
-                />
-                {showPreview ? (
-                  <div className={`slide-text-preview ${getTextAlignClass(editAlign, defaultAlign)}`}>
-                    <FormattedText text={editText || 'Nothing to preview yet.'} />
-                  </div>
-                ) : (
-                  <textarea 
-                    ref={textareaRef}
-                    value={editText} 
-                    onChange={e => setEditText(e.target.value)} 
-                    onKeyDown={e => handleFormattingKeyDown(e, { value: editText, onChange: setEditText, textareaRef })}
-                    placeholder="Slide Content Text (Press Enter for a new line)"
-                    rows={4}
-                    className={`slideshow-editor__textarea ${getTextAlignClass(editAlign, defaultAlign)}`}
-                  />
-                )}
-              </div>
-            ) : (
+            {isEditing ? renderSlideEditor(false) : (
               <>
                 <h2 className="onboarding-title">{currentSlide.title}</h2>
                 <p className={`onboarding-text ${getTextAlignClass(currentSlide.textAlign, defaultAlign)}`}>
@@ -314,19 +332,7 @@ const TutorialSlideshowViewer = ({ flow, platform, onClose, user, permissions, o
           </div>
           
           <div className="onboarding-footer">
-            <div className="slideshow-step-dots onboarding-dots">
-              {editableSlides.map((_, idx) => (
-                <div 
-                  key={idx} 
-                  className={`step-dot-indicator ${slideIndex === idx ? 'active' : ''}`}
-                  onClick={() => {
-                    if (!canSkipTutorial && idx > slideIndex && slideTimeRemaining > 0) return;
-                    setSlideIndex(idx);
-                    if (!canSkipTutorial && idx !== slideIndex) setSlideTimeRemaining(COMPULSORY_SLIDE_WAIT_SECONDS);
-                  }}
-                />
-              ))}
-            </div>
+            {renderStepDots('onboarding-dots')}
             
             <button 
               className="halo-button onboarding-next-btn"
@@ -465,41 +471,7 @@ const TutorialSlideshowViewer = ({ flow, platform, onClose, user, permissions, o
         {/* Footer controls & Description bar */}
         <div className="slideshow-modal-footer">
           <div className="slideshow-caption-box u-w-full">
-            {isEditing ? (
-              <div className="u-flex-col u-w-full u-gap-8">
-                <input 
-                  type="text" 
-                  value={editTitle} 
-                  onChange={e => setEditTitle(e.target.value)} 
-                  placeholder="Slide Title"
-                  className="slideshow-editor__input slideshow-editor__input--sm"
-                />
-                <SlideTextToolbar
-                  textareaRef={textareaRef}
-                  value={editText}
-                  onChange={setEditText}
-                  textAlign={editAlign}
-                  onAlignChange={setEditAlign}
-                  showPreview={showPreview}
-                  onTogglePreview={() => setShowPreview(p => !p)}
-                />
-                {showPreview ? (
-                  <div className={`slide-text-preview slide-text-preview--sm ${getTextAlignClass(editAlign, defaultAlign)}`}>
-                    <FormattedText text={editText || 'Nothing to preview yet.'} />
-                  </div>
-                ) : (
-                  <textarea 
-                    ref={textareaRef}
-                    value={editText} 
-                    onChange={e => setEditText(e.target.value)} 
-                    onKeyDown={e => handleFormattingKeyDown(e, { value: editText, onChange: setEditText, textareaRef })}
-                    placeholder="Slide Caption Text (Press Enter for a new line)"
-                    rows={2}
-                    className={`slideshow-editor__textarea slideshow-editor__textarea--sm ${getTextAlignClass(editAlign, defaultAlign)}`}
-                  />
-                )}
-              </div>
-            ) : (
+            {isEditing ? renderSlideEditor(true) : (
               <>
                 <h4 className="slideshow-editor__label">{currentSlide.title}</h4>
                 <p className={`slideshow-caption-text u-whitespace-prewrap ${getTextAlignClass(currentSlide.textAlign, defaultAlign)}`}>
@@ -520,20 +492,7 @@ const TutorialSlideshowViewer = ({ flow, platform, onClose, user, permissions, o
               Prev
             </button>
 
-            {/* Step dot indicators */}
-            <div className="slideshow-step-dots">
-              {editableSlides.map((_, idx) => (
-                <div 
-                  key={idx} 
-                  className={`step-dot-indicator ${slideIndex === idx ? 'active' : ''}`}
-                  onClick={() => {
-                    if (!canSkipTutorial && idx > slideIndex && slideTimeRemaining > 0) return;
-                    setSlideIndex(idx);
-                    if (!canSkipTutorial && idx !== slideIndex) setSlideTimeRemaining(COMPULSORY_SLIDE_WAIT_SECONDS);
-                  }}
-                />
-              ))}
-            </div>
+            {renderStepDots()}
 
             <button 
               className="halo-button slideshow-control-btn next-action-btn"

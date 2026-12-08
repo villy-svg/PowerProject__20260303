@@ -102,9 +102,8 @@ export const MobileLongPressProvider = ({ children }) => {
   let placementClass = 'tooltip-above';
 
   if (tooltipState.isOpen && tooltipState.rect) {
-    const { top, left, width, height, bottom } = tooltipState.rect;
+    const { top, left, width, bottom } = tooltipState.rect;
     const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
 
     // Default target: above the button
     let tooltipY = top - 10; 

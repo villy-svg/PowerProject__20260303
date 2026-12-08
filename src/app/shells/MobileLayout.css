@@ -450,14 +450,12 @@
    never drift off-screen on iOS Safari or get buried under Android keyboards */
 body[data-keyboard="open"] .modal-overlay,
 body[data-keyboard="open"] .task-modal-overlay,
-body[data-keyboard="open"] .master-modal-overlay,
 body[data-keyboard="open"] .edit-modal-overlay,
 body[data-keyboard="open"] .leave-modal-overlay,
 body[data-keyboard="open"] .board-rbac-overlay,
 body[data-keyboard="open"] .sandbox-modal-overlay,
 body[data-keyboard="open"] .billing-modal-overlay,
-body[data-keyboard="open"] .emp-status-modal-overlay,
-body[data-keyboard="open"] .drawer-overlay {
+body[data-keyboard="open"] .emp-status-modal-overlay {
   top: var(--visual-viewport-top, 0px);
   bottom: auto;
   height: var(--visual-viewport-height, 100dvh);
@@ -470,7 +468,6 @@ body[data-keyboard="open"] .drawer-overlay {
    never extends behind the software keyboard */
 body[data-keyboard="open"] .modal-content,
 body[data-keyboard="open"] .task-modal-content,
-body[data-keyboard="open"] .master-modal-content,
 body[data-keyboard="open"] .edit-modal,
 body[data-keyboard="open"] .leave-modal-body,
 body[data-keyboard="open"] .board-rbac-modal,

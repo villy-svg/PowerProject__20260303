@@ -643,6 +643,7 @@ export const RAW_CONTEXT = {
       ],
       cannot: [
         'Approve, correct, or reject any meter reading',
+        'Submit baseline or historical backfill readings (Admin only)',
         'Manage hub meters or tentative partners',
       ],
       summary: 'For field operators (Makers) who capture and submit meter readings.',
@@ -655,6 +656,7 @@ export const RAW_CONTEXT = {
       ],
       cannot: [
         'Self-approve own submitted readings',
+        'Submit or edit baseline / historical backfill readings (Admin only)',
         'Manage Tentative Partners or re-open already approved readings',
       ],
       summary: 'For hub/ops reviewers (Checkers) who verify readings and manage hub meters.',
@@ -663,7 +665,7 @@ export const RAW_CONTEXT = {
       can: [
         'Full access to Billing → Meter Readings across all hubs',
         'Manage Tentative Partners and Hub Meters (including moves and permanent spoilt retirement)',
-        'Submit Master Admin manual repair/backfill entries and re-open approved readings with audit reason',
+        'Submit and edit baseline & historical backfill entries (photo optional) and re-open approved readings with audit reason',
       ],
       cannot: [
         'Reactivate or relocate a meter once permanently marked spoilt_retired',
@@ -697,6 +699,7 @@ export const RAW_CONTEXT = {
       ],
       cannot: [
         'Approve, correct, or reject any meter reading',
+        'Submit baseline or historical backfill readings (Admin only)',
         'Add, move, or retire hub meters or tentative partners',
       ],
       summary: 'Field operator (Maker) access to capture and submit meter readings.',
@@ -709,6 +712,7 @@ export const RAW_CONTEXT = {
       ],
       cannot: [
         'Self-approve own submitted readings (Maker-Checker enforced server-side)',
+        'Submit or edit baseline / historical backfill readings (Admin only)',
         'Create/edit Tentative Partners or re-open approved readings',
       ],
       summary: 'Checker access to verify other users’ readings and manage hub meters.',
@@ -716,7 +720,7 @@ export const RAW_CONTEXT = {
     admin: {
       can: [
         'Full access across all hubs — manage Tentative Partners, Hub Meters, and Meter Readings',
-        'Submit Master Admin repair/baseline/backfill entries and re-open approved readings (logged in audit trail)',
+        'Submit and edit baseline & historical backfill entries (photo optional) and re-open approved readings (logged in audit trail)',
         'Delete local meter records when required (spoilt_retired meters remain permanently locked)',
       ],
       cannot: [

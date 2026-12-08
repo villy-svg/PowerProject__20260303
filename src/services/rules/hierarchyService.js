@@ -12,22 +12,6 @@ import { MAX_HIERARCHY_DEPTH } from '../../utils/hierarchyUtils';
 
 export const hierarchyService = {
   /**
-   * Determines the seniority level and employee ID for a user profile.
-   * Expected to be used during the profile assembly in profileService.js.
-   *
-   * @param {Object} profile - Raw user_profile record.
-   * @param {Object|null} employee - Linked employee record (joined or separate fetch).
-   * @param {Object|null} role - Linked employee_role record.
-   * @returns {{ employeeId: string|null, seniority: number }}
-   */
-  resolveUserHierarchy(profile, employee, role) {
-    return {
-      employeeId: profile?.employee_id || employee?.id || null,
-      seniority: role?.seniority_level || 100, // 100 = Default high seniority for non-employees
-    };
-  },
-
-  /**
    * Enforces task visibility rules based on seniority and vertical context.
    *
    * @param {Object} user - The current normalized user object.

@@ -110,7 +110,7 @@ const AttendanceReceiptScreen = ({ successData, user, onDone }) => {
   const distanceFromHub = useMemo(() => {
     let sessions = record?.session_logs_data || [];
     if (typeof sessions === 'string') {
-      try { sessions = JSON.parse(sessions); } catch (e) { sessions = []; }
+      try { sessions = JSON.parse(sessions); } catch { sessions = []; }
     }
     const lastSession = sessions[sessions.length - 1];
     const raw = lastSession?.distance_from_hub_m;

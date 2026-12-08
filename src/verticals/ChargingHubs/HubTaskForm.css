@@ -10,27 +10,6 @@
   opacity: 0.8;
 }
 
-@media screen and (max-width: 480px) {
-  .vertical-task-form .form-group label,
-  .vertical-task-form .form-group label.anon-toggle-label {
-    font-size: 0.85rem;
-  }
-}
-
-@media screen and (max-width: 380px) {
-  .vertical-task-form .form-group label,
-  .vertical-task-form .form-group label.anon-toggle-label {
-    font-size: 0.82rem;
-  }
-}
-
-@media screen and (max-width: 320px) {
-  .vertical-task-form .form-group label,
-  .vertical-task-form .form-group label.anon-toggle-label {
-    font-size: 0.78rem;
-  }
-}
-
 .vertical-task-form select option {
   background: var(--bg-color);
   color: var(--text-color);
@@ -40,8 +19,6 @@
 .vertical-task-form {
   height: 100%;
 }
-
-
 
 /* Tab Navigation */
 .task-form-tabs {
@@ -68,20 +45,6 @@
 
 .proof-btn-inline span {
   display: inline;
-}
-
-@media screen and (max-width: 480px) {
-  .proof-btn-inline span {
-    display: none;
-    /* Hide text on very small screens to save space */
-  }
-
-  .vertical-task-form .proof-btn-inline {
-    margin-right: 8px;
-    width: 32px;
-    padding: 0;
-    justify-content: center;
-  }
 }
 
 .task-form-tab {
@@ -171,21 +134,6 @@
   z-index: 5; /* Lower than modal-content-area */
 }
 
-.prediction-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 10px;
-  color: var(--brand-green);
-}
-
-.prediction-header h4 {
-  margin: 0;
-  font-size: 0.95rem;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-}
-
 .prediction-content p {
   margin: 4px 0;
   font-size: 0.88rem;
@@ -214,85 +162,6 @@
 
 .anim-slide-up {
   animation: slideUp 0.4s ease-out forwards;
-}
-
-/* Mobile Overrides for HubTaskForm */
-@media screen and (max-width: 480px) {
-  .task-form-tabs {
-    top: -10px;
-    margin: -10px -16px 0.85rem -16px;
-    padding: 8px 16px 0 16px;
-  }
-
-  .task-form-tab {
-    padding: 8px 12px;
-    font-size: 0.72rem;
-    gap: 4px;
-  }
-
-  .vertical-task-form .proof-btn-inline {
-    background: transparent;
-    border-color: transparent;
-    box-shadow: none;
-    backdrop-filter: none;
-  }
-
-  .task-form-tab .tab-count {
-    padding: 1px 5px;
-    font-size: 0.55rem;
-  }
-
-  .tab-pane,
-  .history-tab-content {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .fanout-prediction-box {
-    padding: 8px 10px;
-    margin: 8px 0;
-    border-radius: 8px;
-  }
-
-  .prediction-header {
-    gap: 6px;
-    margin-bottom: 4px;
-  }
-
-  .prediction-header h4 {
-    font-size: 0.8rem;
-  }
-
-  .prediction-content p {
-    font-size: 0.75rem;
-  }
-
-  .prediction-disclaimer {
-    font-size: 0.7rem;
-  }
-
-  /* Orchestration Mobile Fixes */
-  .orchestration-page .orchestration-list .form-group {
-    flex-direction: column;
-    align-items: stretch;
-    padding: 6px 0;
-    gap: 6px;
-  }
-
-  .form-footer.sticky {
-    padding: 10px 16px max(12px, calc(10px + env(safe-area-inset-bottom, 0px)));
-    flex-wrap: wrap;
-    gap: 8px;
-    justify-content: flex-end;
-  }
-
-  .form-footer.sticky .halo-button {
-    font-size: 0.78rem;
-    padding: 0 12px;
-    min-height: 44px;
-    min-width: 80px;
-  }
 }
 
 /* Orchestration Step Styles */
@@ -354,10 +223,104 @@
   max-width: 100%;
 }
 
+/* Mobile Overrides for HubTaskForm (consolidated at end so cascade wins cleanly) */
 @media screen and (max-width: 480px) {
+  .vertical-task-form .form-group label,
+  .vertical-task-form .form-group label.anon-toggle-label {
+    font-size: 0.85rem;
+  }
+
+  .proof-btn-inline span {
+    display: none;
+  }
+
+  .vertical-task-form .proof-btn-inline {
+    margin-right: 8px;
+    width: 32px;
+    padding: 0;
+    justify-content: center;
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .task-form-tabs {
+    top: -10px;
+    margin: -10px -16px 0.85rem -16px;
+    padding: 8px 16px 0 16px;
+  }
+
+  .task-form-tab {
+    padding: 8px 12px;
+    font-size: 0.72rem;
+    gap: 4px;
+  }
+
+  .task-form-tab .tab-count {
+    padding: 1px 5px;
+    font-size: 0.55rem;
+  }
+
+  .tab-pane,
+  .history-tab-content {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .fanout-prediction-box {
+    padding: 8px 10px;
+    margin: 8px 0;
+    border-radius: 8px;
+  }
+
+  .prediction-content p {
+    font-size: 0.75rem;
+  }
+
+  .prediction-disclaimer {
+    font-size: 0.7rem;
+  }
+
+  .orchestration-page .orchestration-list .form-group {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 6px 0;
+    gap: 6px;
+  }
+
   .orch-assignee-select {
     width: 100%;
     flex: unset;
     min-width: unset;
+  }
+
+  .form-footer.sticky {
+    padding: 10px 16px max(12px, calc(10px + env(safe-area-inset-bottom, 0px)));
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-end;
+  }
+
+  .form-footer.sticky .halo-button {
+    font-size: 0.78rem;
+    padding: 0 12px;
+    min-height: 44px;
+    min-width: 80px;
+  }
+}
+
+@media screen and (max-width: 380px) {
+  .vertical-task-form .form-group label,
+  .vertical-task-form .form-group label.anon-toggle-label {
+    font-size: 0.82rem;
+  }
+}
+
+@media screen and (max-width: 320px) {
+  .vertical-task-form .form-group label,
+  .vertical-task-form .form-group label.anon-toggle-label {
+    font-size: 0.78rem;
   }
 }

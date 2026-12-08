@@ -19,7 +19,6 @@ export function useHeaderState({
   isSubSidebarOpen = false,
   onSidebarToggle,
   isTaskModalOpen = false,
-  isSidebarOpen = false,
   controlledIsMenuOpen,
   controlledSetIsMenuOpen,
 } = {}) {

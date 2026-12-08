@@ -4,7 +4,6 @@ import './HubFunctionManagement.css';
 import FunctionCSVDownload from './FunctionCSVDownload';
 import FunctionCSVImport from './FunctionCSVImport';
 import MasterPageHeader from '../../components/layout/MasterPageHeader';
-import { IconChevronDown } from '../../components/ui/Icons';
 import { BoardViewToggle, DataOperationsDropdown } from '../../components/ui/board-menu';
 
 const HubFunctionManagement = ({ user = {}, permissions = {}, setActiveVertical, onShowBottomNav }) => {

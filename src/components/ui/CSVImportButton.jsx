@@ -166,14 +166,9 @@ const CSVImportButton = ({
     const rows = normalizeHeaders(rawRows);
 
     // 1. Required field validation
-    let skipped = 0;
-    const valid = rows.filter((row) => {
-      const isValid = requiredFields.every(
-        (field) => row[field] && String(row[field]).trim() !== ''
-      );
-      if (!isValid) skipped++;
-      return isValid;
-    });
+    const valid = rows.filter((row) =>
+      requiredFields.every((field) => row[field] && String(row[field]).trim() !== '')
+    );
 
     if (valid.length === 0) {
       console.warn('All rows failed required field check:', requiredFields);
@@ -182,13 +177,11 @@ const CSVImportButton = ({
     }
 
     // 2. In-file deduplication (last occurrence wins)
-    let inFileDups = 0;
     let dedupedRows = valid;
     if (getConflictKey) {
       const seen = new Map();
       valid.forEach(row => seen.set(getConflictKey(row), row));
       dedupedRows = Array.from(seen.values());
-      inFileDups = valid.length - dedupedRows.length;
     }
 
     // 3. Database conflict detection

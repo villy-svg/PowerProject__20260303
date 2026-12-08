@@ -27,7 +27,6 @@ const TaskCSVDownload = ({ data = [], label, filename, isTemplate = false, class
 
     const hubCodes = hubs?.map(h => h.hub_code).filter(Boolean) || [];
     const funcCodes = functions?.map(f => f.function_code).filter(Boolean) || [];
-    const cityList = [...new Set(hubs?.map(h => h.city).filter(Boolean) || [])].sort();
     
     const allBoards = new Set();
     tasksData?.forEach(t => {
@@ -69,13 +68,12 @@ const TaskCSVDownload = ({ data = [], label, filename, isTemplate = false, class
 
   const handleValidations = async () => {
     const [{ data: hubs }, { data: functions }, { data: tasksData }] = await Promise.all([
-      supabase.from('hubs').select('hub_code, city').order('hub_code'),
+      supabase.from('hubs').select('hub_code').order('hub_code'),
       supabase.from('hub_functions').select('function_code').order('function_code'),
       supabase.from('tasks').select('task_board')
     ]);
     const hubCodes = hubs?.map(h => h.hub_code).filter(Boolean) || [];
     const funcCodes = functions?.map(f => f.function_code).filter(Boolean) || [];
-    const cityList = [...new Set(hubs?.map(h => h.city).filter(Boolean))].sort();
     
     const allBoards = new Set();
     tasksData?.forEach(t => {

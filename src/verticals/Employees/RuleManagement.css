@@ -3,7 +3,7 @@
    Lean, deduplicated styles for Rule Management (Rules,
    Categories, Sub-Categories) and rule form modal helpers.
    Desktop-first; all mobile rules scoped inside <= 768px / 480px.
-   Base .rule-badge & .rule-badge.date-badge come from
+   Base .rule-badge comes from
    ./EmployeeRulesBoard.css (same vertical, single source of truth).
    ============================================================ */
 

@@ -150,15 +150,6 @@ export const getEffectiveAttendanceBoardLevel = (user) => {
 };
 
 /**
- * True when the user holds effective Contributor, Editor, or Admin access on
- * Employees -> Attendance Board (blocks Viewer and None roles).
- */
-export const hasAttendanceBoardContributorAccess = (user) => {
-  const effectiveLevel = getEffectiveAttendanceBoardLevel(user);
-  return effectiveLevel === 'contributor' || effectiveLevel === 'editor' || effectiveLevel === 'admin';
-};
-
-/**
  * True when the user holds effective Editor or Admin access on
  * Employees -> Attendance Board (intersection of EMPLOYEES vertical level
  * and canAccessEmployeeAttendanceBoard feature override).

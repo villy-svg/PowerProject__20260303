@@ -58,20 +58,6 @@ export const clientService = {
   },
 
   /**
-   * getClientById(id)
-   */
-  async getClientById(id) {
-    const { data, error } = await supabase
-      .from('clients')
-      .select(CLIENT_SELECT)
-      .eq('id', id)
-      .single();
-
-    if (error) throw error;
-    return normalizeClient(data);
-  },
-
-  /**
    * addClient(formData)
    */
   async addClient(formData) {

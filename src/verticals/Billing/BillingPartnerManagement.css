@@ -3,69 +3,65 @@
 .billing-partner-mgmt {
   display: flex;
   flex-direction: column;
-  gap: 1.15rem;
+  gap: 0.85rem;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   width: 100%;
   max-width: 1120px;
   margin: 0 auto;
-  padding: clamp(0.75rem, 2vw, 1.5rem);
-}
-
-.billing-partner-alert {
-  padding: 0.75rem 1rem;
-  border-radius: var(--radius-button);
-  border: 1px solid color-mix(in srgb, var(--status-danger) 45%, transparent);
-  background: color-mix(in srgb, var(--status-danger) 12%, transparent);
-  color: var(--status-danger);
-  font-size: 0.9rem;
+  padding: clamp(0.75rem, 2vw, 1.25rem);
 }
 
 .billing-partner-form,
 .billing-partner-list-card {
   background: var(--surface-card);
-  border: 1px solid var(--border-color);
+  border: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
   border-radius: var(--radius-squircle);
-  padding: clamp(1rem, 2vw, 1.4rem);
+  padding: clamp(0.85rem, 1.5vw, 1.1rem);
 }
 
+/* Single-row sleek quick-add bar on desktop */
 .billing-partner-form-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 0.85rem;
+  grid-template-columns: minmax(175px, 1.5fr) minmax(165px, 1.25fr) minmax(115px, 0.85fr) minmax(125px, 0.95fr) auto;
+  gap: 0.65rem;
+  align-items: end;
 }
 
-.billing-partner-field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  font-size: 0.82rem;
-  color: var(--text-secondary);
+/* Override modal-sized .form-group padding for compact inline quick-add bar */
+.billing-partner-form .form-group {
+  padding: 0;
+  gap: 5px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
 }
 
-.billing-partner-field input,
-.billing-partner-field select,
-.billing-partner-search,
-.billing-partner-inline-select {
-  background: var(--bg-color);
-  color: var(--text-color);
-  border: 1px solid var(--border-color);
+.billing-partner-form .form-group:focus-within {
+  background: transparent;
+  border-color: transparent;
+}
+
+.billing-partner-form .form-input-container {
+  min-height: 36px;
+  height: 36px;
+  padding: 0 10px;
   border-radius: var(--radius-button);
-  padding: 0.5rem 0.65rem;
-  font-size: 0.88rem;
 }
 
-/* Preserve master-dropdown right chevron spacing on compact partner selects */
-.billing-partner-field select.master-dropdown,
-.billing-partner-inline-select.master-dropdown {
-  padding-right: 36px;
+.billing-partner-form .form-input-container input,
+.billing-partner-form .form-input-container .custom-select-trigger {
+  font-size: 0.84rem;
+  font-weight: 500;
 }
 
-.billing-partner-form-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 0.9rem;
+.billing-partner-submit-btn {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 0.75rem;
+  white-space: nowrap;
 }
 
 .billing-partner-toolbar {
@@ -73,72 +69,45 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-}
-
-.billing-partner-filter-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-
-.billing-partner-pill {
-  padding: 0.35rem 0.75rem;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border-color);
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 0.82rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.billing-partner-pill.active {
-  background: color-mix(in srgb, var(--brand-green) 16%, transparent);
-  border: 2px solid var(--brand-green);
-  color: var(--brand-green);
+  gap: 0.65rem;
+  margin-bottom: 0.85rem;
 }
 
 .billing-partner-search-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.5rem;
 }
 
-.billing-partner-checkbox {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.84rem;
-  color: var(--text-secondary);
-  cursor: pointer;
+.billing-partner-search-pill {
+  min-width: 230px;
 }
 
+/* Keep desktop dropdown menus unclipped; enable horizontal scroll on narrower viewports */
 .billing-partner-table-wrap {
-  overflow-x: auto;
+  overflow: visible;
 }
 
 .billing-partner-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.88rem;
+  font-size: 0.85rem;
 }
 
 .billing-partner-table th,
 .billing-partner-table td {
   text-align: left;
-  padding: 0.65rem 0.6rem;
-  border-bottom: 1px solid var(--border-color);
+  padding: 0.5rem 0.55rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
   color: var(--text-color);
   vertical-align: middle;
 }
 
 .billing-partner-table th {
-  font-size: 0.76rem;
+  font-size: 0.7rem;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   color: var(--text-secondary);
 }
 
@@ -150,70 +119,101 @@
   font-weight: 600;
 }
 
-.billing-partner-tag {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.82rem;
-  color: var(--brand-green);
+.billing-partner-type-cell {
+  min-width: 150px;
 }
 
-/* Standardized Neutral Premium Badge geometry (4px radius, JetBrains Mono) */
-.billing-partner-badge {
-  display: inline-flex;
-  align-items: center;
-  min-height: 20px;
-  padding: 1px 8px;
-  border-radius: 4px;
+.billing-partner-inline-select {
+  min-height: 32px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-button);
+}
+
+.billing-partner-inline-select .custom-select-trigger {
+  font-size: 0.8rem;
+}
+
+.billing-partner-tag {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 0.65rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  line-height: 1;
+  font-size: 0.78rem;
+  color: var(--brand-green);
 }
 
 .billing-partner-badge.active {
-  background: color-mix(in srgb, var(--brand-green) 15%, transparent);
-  color: var(--brand-green);
+  background: color-mix(in srgb, var(--status-success) 15%, transparent);
+  border-color: transparent;
+  color: var(--status-success);
+  opacity: 1;
 }
 
 .billing-partner-badge.archived {
   background: color-mix(in srgb, var(--text-secondary) 18%, transparent);
+  border-color: transparent;
   color: var(--text-secondary);
+  opacity: 1;
 }
 
 .billing-partner-action-btn {
-  padding: 0.3rem 0.65rem;
-  border-radius: var(--radius-button);
-  border: 1px solid var(--border-color);
-  background: transparent;
-  color: var(--text-color);
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-
-.billing-partner-action-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 0.7rem;
 }
 
 .billing-partner-empty {
-  margin: 1rem 0 0.25rem;
+  margin: 0.75rem 0 0.25rem;
   color: var(--text-secondary);
-  font-size: 0.9rem;
+  font-size: 0.85rem;
 }
 
-/* Mobile viewport adaptations (zero desktop impact) */
+/* Small laptop / tablet landscape (11" & 13" responsiveness) */
+@media screen and (max-width: 1024px) {
+  .billing-partner-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .billing-partner-submit-btn {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+
+  .billing-partner-table-wrap {
+    overflow-x: auto;
+  }
+}
+
+/* Mobile & Tablet touch target enforcement (>= 44px, 16px input font-size) */
 @media screen and (max-width: 768px) {
-  .billing-partner-field input,
-  .billing-partner-field select,
-  .billing-partner-search,
-  .billing-partner-inline-select {
+  .billing-partner-form .form-input-container,
+  .billing-partner-submit-btn,
+  .billing-partner-inline-select,
+  .billing-partner-action-btn {
+    height: auto;
     min-height: 44px;
+  }
+
+  .billing-partner-form .form-input-container input {
     font-size: 16px;
   }
 
-  .billing-partner-pill,
-  .billing-partner-action-btn {
-    min-height: 44px;
+  .billing-partner-search-row {
+    width: 100%;
+  }
+
+  .billing-partner-search-pill {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+@media screen and (max-width: 560px) {
+  .billing-partner-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .billing-partner-submit-btn {
+    width: 100%;
+    justify-self: stretch;
   }
 }

@@ -3,6 +3,7 @@ import MasterPageHeader from '../../components/layout/MasterPageHeader';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useZohoInvoicing } from './hooks/useZohoInvoicing';
 import DraftInvoiceModal from './DraftInvoiceModal';
+import BillingAccessDenied from './BillingAccessDenied';
 import './ZohoInvoicingBoard.css';
 
 const formatCurrency = (amount, currencyCode = 'INR') => {
@@ -76,10 +77,7 @@ const ZohoInvoicingBoard = ({ permissions }) => {
 
   if (!canAccess) {
     return (
-      <div className="billing-no-access">
-        <h2>Access Restricted</h2>
-        <p>You do not have permission to view Zoho Draft Invoicing. Contact a Master Admin to enable Billing access.</p>
-      </div>
+      <BillingAccessDenied message="You do not have permission to view Zoho Draft Invoicing. Contact a Master Admin to enable Billing access." />
     );
   }
 

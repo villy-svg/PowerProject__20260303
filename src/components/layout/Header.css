@@ -58,21 +58,6 @@
   justify-content: flex-end;
   align-items: center;
 }
-.impersonation-header-wrapper {
-  margin-right: 16px;
-  display: flex;
-  align-items: center;
-  background: var(--halo-bg);
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-  padding: 4px 12px;
-  min-height: 40px;
-  transition: all 0.2s ease;
-}
-.impersonation-header-wrapper:hover {
-  /* §15.B: glow-only on hover — no simultaneous border-color change */
-  box-shadow: 0 0 15px var(--halo-glow);
-}
 .brand-title-centered {
   position: fixed;
   left: 50%;
@@ -167,12 +152,6 @@
   /* Centering adjustment in tablet layout */
   .desktop-layout .app-header .brand-title-centered {
     font-size: 1.3rem;
-  }
-  
-
-  .impersonation-header-wrapper {
-    margin-right: 8px;
-    padding: 2px 8px;
   }
 }
 @media screen and (max-width: 1024px) {

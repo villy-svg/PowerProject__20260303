@@ -172,12 +172,6 @@
 
 /* Legacy @media (max-width: 1024px) mobile header & .mobile-action-tray rules moved to src/app/shells/MobileLayout.css (Phase 6A) */
 
-/* Scroll Lock Utility */
-body.no-scroll {
-  overflow: hidden;
-  touch-action: none;
-}
-
 /* Mobile Board Sub-Tray Styles */
 .mobile-board-sub-tray {
   position: fixed;

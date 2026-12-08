@@ -1,7 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { useTaskBoard } from './TaskBoardContext';
-import { useAuth } from './AuthContext';
-import { taskUtils } from '../../utils/taskUtils';
+import React, { createContext, useContext, useState, useCallback } from 'react';
 
 const WorkspaceFilterContext = createContext();
 
@@ -14,9 +11,6 @@ export const useWorkspaceFilter = () => {
 };
 
 export const WorkspaceFilterProvider = ({ children }) => {
-  const { tasks } = useTaskBoard();
-  const { user } = useAuth();
-
   const [filters, setFilters] = useState({
     city: [],
     hub: [],
@@ -27,7 +21,6 @@ export const WorkspaceFilterProvider = ({ children }) => {
     duplicatesOnly: false,
     highRemarksOnly: false,
   });
-  const [isInitialized, setIsInitialized] = useState(false);
 
   // Filter auto-population has been removed. Filters now default to empty arrays,
   // which logically represents 'Show All' without tightly coupling to task data.

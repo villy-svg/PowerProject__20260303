@@ -10,7 +10,7 @@ import {
   deleteRule,
   toggleRuleActive,
 } from '../../services/employees/rulesService';
-import './EmployeeRulesBoard.css'; // Canonical .rule-badge & .date-badge (same vertical)
+import './EmployeeRulesBoard.css'; // Canonical .rule-badge (same vertical)
 import './RuleManagement.css';
 import CategoryFormModal from './CategoryFormModal';
 import SubCategoryFormModal from './SubCategoryFormModal';

@@ -40,7 +40,7 @@ import { MASTER_ADMIN_MOBILE_LIVE_ATTENDANCE_HOME } from '../../constants/homeFe
 const ExecutiveSummary = ({ tasks = [], user, permissions = {}, verticals = {}, verticalList = [], loading = false, updateTaskStage }) => {
   const { isMobile } = useIsMobile();
   const { bindLongPress } = useMobileLongPress();
-  const { activeVertical, setActiveVertical, setIsSidebarOpen } = useAppNavigation();
+  const { activeVertical, setActiveVertical } = useAppNavigation();
 
   const showCentralisedTasks = 
     (user?.seniority && user.seniority > MANAGER_SENIORITY_THRESHOLD) || 
@@ -417,8 +417,6 @@ const ExecutiveSummary = ({ tasks = [], user, permissions = {}, verticals = {}, 
     : hierarchyFiltered.filter(t => user?.assignedVerticals?.includes(t.verticalId));
 
   const topLevelVisibleCount = visibleTasks.filter(t => !t.parentTask).length;
-
-  const myTasks = tasks.filter(t => taskUtils.isAssignee(t, user) && t.stageId !== 'COMPLETED');
 
   // isCreator: the current user raised this task (created_by or createdBy field)
   const isCreator = (t) =>

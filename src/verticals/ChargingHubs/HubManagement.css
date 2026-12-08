@@ -1,24 +1,3 @@
-.hub-management-container {
-  padding: 32px;
-  width: 100%;
-  margin: 0;
-  animation: fadeIn 0.4s ease-out;
-}
-
-.header-info h1 {
-  font-size: 1.8rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  margin: 0 0 4px 0;
-  color: var(--brand-green);
-}
-.header-info p {
-  color: var(--text-color);
-  opacity: 0.6;
-  font-size: 0.9rem;
-  margin: 0;
-}
 /* Grid and Cards */
 .hubs-grid {
   display: grid;
@@ -29,19 +8,25 @@
   padding-right: 8px;
   padding-bottom: 24px;
 }
-/* Custom internal scrollbar for grid */
-.hubs-grid::-webkit-scrollbar {
+/* Custom internal scrollbars for grid & list views */
+.hubs-grid::-webkit-scrollbar,
+.hubs-list-view::-webkit-scrollbar {
   width: 6px;
 }
 .hubs-grid::-webkit-scrollbar-track {
   background: color-mix(in srgb, var(--text-color), transparent 98%);
   border-radius: 10px;
 }
-.hubs-grid::-webkit-scrollbar-thumb {
+.hubs-list-view::-webkit-scrollbar-track {
+  background: transparent;
+}
+.hubs-grid::-webkit-scrollbar-thumb,
+.hubs-list-view::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--text-color), transparent 90%);
   border-radius: 10px;
 }
-.hubs-grid::-webkit-scrollbar-thumb:hover {
+.hubs-grid::-webkit-scrollbar-thumb:hover,
+.hubs-list-view::-webkit-scrollbar-thumb:hover {
   background: var(--brand-green);
 }
 .hub-card {
@@ -64,7 +49,6 @@
   border-color: color-mix(in srgb, var(--text-color), transparent 85%);
   box-shadow: var(--shadow-premium, 0 12px 40px color-mix(in srgb, var(--bg-color), transparent 50%));
 }
-/* .status-badge definition merged into the one below at line 113 */
 .status-badge.active { background: transparent; color: var(--priority-low); }
 .status-badge.maintenance { background: transparent; color: var(--priority-medium); }
 .status-badge.inactive { background: transparent; color: var(--brand-red); }
@@ -148,13 +132,6 @@
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
-/* When used outside hub-card-main (legacy / other contexts) keep absolute */
-.hub-card > .status-badge {
-  position: absolute;
-  top: 24px;
-  right: 24px;
-  margin-bottom: 0;
-}
 /* List View Styling */
 .hubs-list-view {
   background: var(--panel-bg);
@@ -163,20 +140,6 @@
   max-height: calc(100vh - 280px); /* Strict height for container scroll */
   overflow-y: auto;
   animation: fadeIn 0.3s ease-out;
-}
-/* Custom internal scrollbar for list view */
-.hubs-list-view::-webkit-scrollbar {
-  width: 6px;
-}
-.hubs-list-view::-webkit-scrollbar-track {
-  background: transparent;
-}
-.hubs-list-view::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--text-color), transparent 90%);
-  border-radius: 10px;
-}
-.hubs-list-view::-webkit-scrollbar-thumb:hover {
-  background: var(--brand-green);
 }
 .management-table {
   width: 100%;
@@ -212,16 +175,9 @@
   color: var(--brand-green);
   font-size: 1rem;
 }
-.status-pill {
-  padding: 4px 10px;
-  border-radius: 6px;
-  font-size: 0.7rem;
-  font-weight: 700;
-  text-transform: uppercase;
-}
-.status-pill.active { background: rgba(34, 197, 94, 0.15); color: var(--priority-low); border: 1px solid rgba(34, 197, 94, 0.3); }
+/* .status-pill base, .active, .inactive live canonically in systemBadges.css */
+.status-pill { text-transform: uppercase; }
 .status-pill.maintenance { background: rgba(234, 179, 8, 0.15); color: var(--priority-medium); border: 1px solid rgba(234, 179, 8, 0.3); }
-.status-pill.inactive { background: rgba(239, 68, 68, 0.15); color: var(--brand-red); border: 1px solid rgba(239, 68, 68, 0.3); }
 .table-actions {
   display: flex;
   gap: 8px;
@@ -262,9 +218,6 @@
    RESPONSIVE DESIGN
    ========================================================================== */
 @media screen and (max-width: 1280px) {
-  .hub-management-container {
-    padding: 24px;
-  }
   .hubs-grid {
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
     max-height: calc(100vh - 240px);
@@ -283,9 +236,6 @@
   }
 }
 @media screen and (max-width: 768px) {
-  .hub-management-container {
-    padding: 16px;
-  }
   .hubs-grid {
     grid-template-columns: 1fr;
     gap: 16px;
@@ -311,22 +261,6 @@
 
 .actions-col {
   text-align: right;
-}
-
-.data-operations-label {
-  text-transform: uppercase;
-  margin: 0;
-}
-
-.dropdown-icon {
-  opacity: 0.5;
-  transition: transform 0.2s ease;
-  display: flex;
-  align-items: center;
-}
-
-.dropdown-icon.open {
-  transform: rotate(180deg);
 }
 
 .error-boundary-container {

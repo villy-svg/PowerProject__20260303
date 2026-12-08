@@ -37,18 +37,6 @@ export const authService = {
   },
 
   /**
-   * Sign in with email and password.
-   * @param {string} email
-   * @param {string} password
-   * @returns {{ session: Session, user: User }}
-   */
-  async signIn(email, password) {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) throw error;
-    return data;
-  },
-
-  /**
    * Sign out the currently active user.
    */
   async signOut() {

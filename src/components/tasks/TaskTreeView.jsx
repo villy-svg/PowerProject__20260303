@@ -460,7 +460,6 @@ const TaskTreeView = ({
   };
 
   const renderNode = (task) => {
-    const isExpanded = expandedIds.has(task.id);
     const stage = TASK_STAGES[task.stageId] || { color: 'var(--text-secondary)', label: 'Unknown' };
 
     return (

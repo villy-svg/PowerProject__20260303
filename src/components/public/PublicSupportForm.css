@@ -34,13 +34,6 @@
   --psf-shadow:        0 24px 80px color-mix(in srgb, var(--bg-color), transparent 50%);
   --psf-font:          "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --psf-font-mono:     "JetBrains Mono", ui-monospace, "Cascadia Code", monospace;
-}
-
-/* ==========================================================================
-   PAGE SHELL
-   Full-viewport dark canvas — renders as standalone public page
-   ========================================================================== */
-.psf-page {
   height: 100vh;
   height: 100dvh;
   display: flex;
@@ -356,12 +349,6 @@
   background: color-mix(in srgb, var(--status-danger), transparent 92%);
   border-color: color-mix(in srgb, var(--status-danger), transparent 70%);
   color: var(--psf-danger);
-}
-
-.psf-alert--success {
-  background: color-mix(in srgb, var(--status-success), transparent 92%);
-  border-color: color-mix(in srgb, var(--status-success), transparent 70%);
-  color: var(--psf-success);
 }
 
 /* ==========================================================================

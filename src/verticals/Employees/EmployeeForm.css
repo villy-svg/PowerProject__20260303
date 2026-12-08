@@ -179,16 +179,6 @@
   }
 }
 
-@media screen and (max-width: 480px) {
-  .employee-form {
-    padding: 0 16px;
-  }
-
-  .employee-form .form-group label {
-    font-size: clamp(0.62rem, 2.2vw, 0.78rem);
-  }
-}
-
 /* Employee Documents Section */
 .documents-section-container {
   display: flex;
@@ -645,6 +635,10 @@
 @media screen and (max-width: 480px) {
   .employee-form {
     padding: 0 12px;
+  }
+
+  .employee-form .form-group label {
+    font-size: clamp(0.62rem, 2.2vw, 0.78rem);
   }
 
   .employee-form .form-page {

@@ -126,7 +126,7 @@ const ContentRouter = ({
     activeVertical, setActiveVertical,
     isSidebarOpen,
     isSubSidebarOpen, setIsSubSidebarOpen,
-    showBottomNavOverlay, setShowBottomNavOverlay,
+    setShowBottomNavOverlay,
   } = useAppNavigation();
 
   const {
@@ -331,6 +331,7 @@ const ContentRouter = ({
         user={user}
         permissions={permissions}
         setActiveVertical={setActiveVertical}
+        onShowBottomNav={onShowBottomNav}
       />
     );
   }

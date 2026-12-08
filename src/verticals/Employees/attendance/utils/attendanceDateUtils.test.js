@@ -6,8 +6,6 @@ import {
   buildDefaultShiftTimes,
   getDefaultWeekRange,
   getPresetDateRange,
-  getWeekStringFromDate,
-  getDatesFromWeekString,
   getEmployeeJoiningDate,
   getEmployeeExitDate,
   getEmployeeEffectiveStartDate,
@@ -96,23 +94,6 @@ describe('attendanceDateUtils', () => {
       startDate: '',
       endDate: '',
     });
-  });
-
-  it('formats ISO week strings and resolves week bounds (including year-boundary ISO weeks)', () => {
-    const weekStr = getWeekStringFromDate(new Date('2026-04-15T06:00:00.000Z'));
-    expect(weekStr).toBe('2026-W16');
-    expect(getDatesFromWeekString('2026-W16')).toEqual({
-      from: '2026-04-13',
-      to: '2026-04-19',
-    });
-    // Jan 1 2027 is Friday -> 2027-W01 starts Monday 2027-01-04
-    expect(getDatesFromWeekString('2027-W01')).toEqual({
-      from: '2027-01-04',
-      to: '2027-01-10',
-    });
-    // 2025-12-29 is Monday of ISO week 2026-W01
-    expect(getWeekStringFromDate(new Date('2025-12-29T12:00:00.000Z'))).toBe('2026-W01');
-    expect(getDatesFromWeekString('')).toEqual({ from: '', to: '' });
   });
 
   it('resolves canonical joining date (hire_date > doj) and enforces pre-joining bound', () => {

@@ -1,5 +1,9 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import MasterPageHeader from '../../components/layout/MasterPageHeader';
+import BaseDropdown from '../../components/ui/BaseDropdown';
+import StatusMsg from '../../components/ui/StatusMsg';
+import { IconSearch, IconX } from '../../components/ui/Icons';
+import { BoardViewToggle, BoardFilterPill } from '../../components/ui/board-menu';
 import BillingAccessDenied from './BillingAccessDenied';
 import {
   billingPartnerService,
@@ -7,6 +11,8 @@ import {
   suggestPartnerCode,
   suggestWhatsappTag,
 } from '../../services/billing/billingPartnerService';
+import '../../styles/ManagementForms.css';
+import '../../components/ui/SearchBar.css';
 import './BillingPartnerManagement.css';
 
 // Hoisted static filter options to avoid re-allocation on every render
@@ -24,7 +30,7 @@ const PARTNER_FILTER_PILLS = [
  * (`billing_tentative_partners`), supporting Client, Vendor, and Both
  * relationship types with safe archive/restore (never hard-delete).
  */
-const BillingPartnerManagement = ({ user, permissions, setActiveVertical }) => {
+const BillingPartnerManagement = ({ user, permissions, setActiveVertical, onShowBottomNav }) => {
   const canManage = Boolean(permissions?.canAccessConfig || user?.roleId === 'master_admin');
 
   const [partners, setPartners] = useState([]);
@@ -45,6 +51,7 @@ const BillingPartnerManagement = ({ user, permissions, setActiveVertical }) => {
   const [typeFilter, setTypeFilter] = useState('all');
   const [showArchived, setShowArchived] = useState(false);
   const [search, setSearch] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
 
   const loadPartners = useCallback(async () => {
     setLoading(true);
@@ -99,7 +106,7 @@ const BillingPartnerManagement = ({ user, permissions, setActiveVertical }) => {
   };
 
   const handleChangeType = async (partner, nextType) => {
-    if (partner.partner_type === nextType || updatingId === partner.id) return;
+    if (!nextType || partner.partner_type === nextType || updatingId === partner.id) return;
     setError('');
     setUpdatingId(partner.id);
     try {
@@ -151,10 +158,12 @@ const BillingPartnerManagement = ({ user, permissions, setActiveVertical }) => {
       <MasterPageHeader
         title="Partner & Account Directory"
         description="Manage invoiced clients, vendors, and dual-relationship partners for Billing & Meter Readings"
+        setActiveVertical={setActiveVertical}
+        onShowBottomNav={onShowBottomNav}
         rightActions={
           <button
             type="button"
-            className="halo-button"
+            className="halo-button master-action-btn"
             onClick={() => setActiveVertical('configuration')}
           >
             ← Back to Configuration
@@ -163,71 +172,80 @@ const BillingPartnerManagement = ({ user, permissions, setActiveVertical }) => {
       />
 
       {error && (
-        <div className="billing-partner-alert" role="alert">
-          {error}
+        <div role="alert">
+          <StatusMsg msg={{ type: 'error', text: error }} />
         </div>
       )}
 
       <form className="billing-partner-form" onSubmit={handleAddPartner}>
         <div className="billing-partner-form-grid">
-          <label className="billing-partner-field">
-            <span>Partner Name *</span>
-            <input
-              type="text"
-              value={partnerName}
-              onChange={(e) => handleNameChange(e.target.value)}
-              placeholder="e.g. BluSmart Mobility"
-              required
-            />
-          </label>
+          <div className="form-group">
+            <label htmlFor="billing-partner-name">Partner Name *</label>
+            <div className="form-input-container">
+              <input
+                id="billing-partner-name"
+                type="text"
+                value={partnerName}
+                onChange={(e) => handleNameChange(e.target.value)}
+                placeholder="e.g. BluSmart Mobility"
+                required
+              />
+            </div>
+          </div>
 
-          <label className="billing-partner-field">
-            <span>Relationship Type *</span>
-            <select
-              className="master-dropdown"
-              value={partnerType}
-              onChange={(e) => setPartnerType(e.target.value)}
-              aria-label="Relationship Type"
-            >
-              {PARTNER_TYPES.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="form-group">
+            <label htmlFor="billing-partner-type">Relationship Type *</label>
+            <div className="form-input-container">
+              <BaseDropdown
+                id="billing-partner-type"
+                value={partnerType}
+                onChange={(val) => val && setPartnerType(val)}
+                options={PARTNER_TYPES}
+                mode="single"
+                searchable={false}
+                showCheckbox={true}
+                displayMode="compact"
+                sheetTitle="Relationship Type"
+                placeholder="Select relationship..."
+              />
+            </div>
+          </div>
 
-          <label className="billing-partner-field">
-            <span>Short Code *</span>
-            <input
-              type="text"
-              value={partnerCode}
-              onChange={(e) => {
-                setCodeTouched(true);
-                setPartnerCode(e.target.value.toUpperCase());
-              }}
-              placeholder="e.g. BLUSMART"
-              required
-            />
-          </label>
+          <div className="form-group">
+            <label htmlFor="billing-partner-code">Short Code *</label>
+            <div className="form-input-container">
+              <input
+                id="billing-partner-code"
+                type="text"
+                value={partnerCode}
+                onChange={(e) => {
+                  setCodeTouched(true);
+                  setPartnerCode(e.target.value.toUpperCase());
+                }}
+                placeholder="e.g. BLUSMART"
+                required
+              />
+            </div>
+          </div>
 
-          <label className="billing-partner-field">
-            <span>WhatsApp Search Tag *</span>
-            <input
-              type="text"
-              value={whatsappTag}
-              onChange={(e) => {
-                setTagTouched(true);
-                setWhatsappTag(e.target.value);
-              }}
-              placeholder="e.g. #BluSmart"
-              required
-            />
-          </label>
-        </div>
+          <div className="form-group">
+            <label htmlFor="billing-partner-tag">WhatsApp Tag *</label>
+            <div className="form-input-container">
+              <input
+                id="billing-partner-tag"
+                type="text"
+                value={whatsappTag}
+                onChange={(e) => {
+                  setTagTouched(true);
+                  setWhatsappTag(e.target.value);
+                }}
+                placeholder="e.g. #BluSmart"
+                required
+              />
+            </div>
+          </div>
 
-        <div className="billing-partner-form-actions">
-          <button type="submit" className="halo-button" disabled={saving}>
+          <button type="submit" className="halo-button billing-partner-submit-btn" disabled={saving}>
             {saving ? 'Adding...' : '+ Add Partner'}
           </button>
         </div>
@@ -235,35 +253,47 @@ const BillingPartnerManagement = ({ user, permissions, setActiveVertical }) => {
 
       <section className="billing-partner-list-card">
         <div className="billing-partner-toolbar">
-          <div className="billing-partner-filter-pills" role="group" aria-label="Filter by relationship type">
-            {PARTNER_FILTER_PILLS.map((pill) => (
-              <button
-                key={pill.value}
-                type="button"
-                className={`billing-partner-pill ${typeFilter === pill.value ? 'active' : ''}`}
-                onClick={() => setTypeFilter(pill.value)}
-              >
-                {pill.label}
-              </button>
-            ))}
-          </div>
+          <BoardViewToggle
+            options={PARTNER_FILTER_PILLS}
+            value={typeFilter}
+            onChange={setTypeFilter}
+            ariaLabel="Filter by relationship type"
+          />
 
           <div className="billing-partner-search-row">
-            <input
-              type="search"
-              className="billing-partner-search"
-              placeholder="Search partner, code, or #tag..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <label className="billing-partner-checkbox">
+            <div className={`search-input-pill billing-partner-search-pill ${searchFocused ? 'pill-focused' : ''}`}>
+              <IconSearch size={14} className="pill-icon" />
               <input
-                type="checkbox"
-                checked={showArchived}
-                onChange={(e) => setShowArchived(e.target.checked)}
+                type="text"
+                className="search-input"
+                placeholder="Search name, code, #tag..."
+                aria-label="Search partners"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => setSearchFocused(false)}
+                autoComplete="off"
+                spellCheck={false}
               />
-              <span>Show Archived</span>
-            </label>
+              {search && (
+                <button
+                  type="button"
+                  className="search-clear-btn"
+                  onClick={() => setSearch('')}
+                  aria-label="Clear search"
+                >
+                  <IconX size={12} />
+                </button>
+              )}
+            </div>
+
+            <BoardFilterPill
+              active={showArchived}
+              onClick={() => setShowArchived((prev) => !prev)}
+              title={showArchived ? 'Hide archived partners' : 'Include archived partners'}
+            >
+              Show Archived
+            </BoardFilterPill>
           </div>
         </div>
 
@@ -287,48 +317,54 @@ const BillingPartnerManagement = ({ user, permissions, setActiveVertical }) => {
                 </tr>
               </thead>
               <tbody>
-                {filteredPartners.map((partner) => (
-                  <tr key={partner.id} className={!partner.is_active ? 'is-archived' : ''}>
-                    <td className="billing-partner-name">{partner.partner_name}</td>
-                    <td>
-                      <select
-                        className="master-dropdown billing-partner-inline-select"
-                        aria-label={`Relationship type for ${partner.partner_name}`}
-                        value={partner.partner_type || 'client'}
-                        disabled={updatingId === partner.id}
-                        onChange={(e) => handleChangeType(partner, e.target.value)}
-                      >
-                        {PARTNER_TYPES.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td>
-                      <code>{partner.partner_code}</code>
-                    </td>
-                    <td>
-                      <span className="billing-partner-tag">{partner.whatsapp_tag}</span>
-                    </td>
-                    <td>
-                      <span className={`billing-partner-badge ${partner.is_active ? 'active' : 'archived'}`}>
-                        {partner.is_active ? 'Active' : 'Archived'}
-                      </span>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="billing-partner-action-btn"
-                        disabled={updatingId === partner.id}
-                        onClick={() => handleToggleActive(partner)}
-                        title={partner.is_active ? 'Archive partner' : 'Restore partner'}
-                      >
-                        {partner.is_active ? 'Archive' : 'Restore'}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {filteredPartners.map((partner, idx) => {
+                  const openUpward = filteredPartners.length > 2 && idx >= filteredPartners.length - 2;
+                  return (
+                    <tr key={partner.id} className={!partner.is_active ? 'is-archived' : ''}>
+                      <td className="billing-partner-name">{partner.partner_name}</td>
+                      <td className="billing-partner-type-cell">
+                        <div className="form-input-container billing-partner-inline-select">
+                          <BaseDropdown
+                            id={`partner-type-${partner.id}`}
+                            value={partner.partner_type || 'client'}
+                            onChange={(val) => handleChangeType(partner, val)}
+                            options={PARTNER_TYPES}
+                            mode="single"
+                            searchable={false}
+                            showCheckbox={true}
+                            displayMode="compact"
+                            disabled={updatingId === partner.id}
+                            dropdownDirection={openUpward ? 'up' : 'down'}
+                            sheetTitle={`Relationship — ${partner.partner_name}`}
+                            placeholder="Select..."
+                          />
+                        </div>
+                      </td>
+                      <td>
+                        <span className="badge-base">{partner.partner_code}</span>
+                      </td>
+                      <td>
+                        <span className="billing-partner-tag">{partner.whatsapp_tag}</span>
+                      </td>
+                      <td>
+                        <span className={`badge-base billing-partner-badge ${partner.is_active ? 'active' : 'archived'}`}>
+                          {partner.is_active ? 'Active' : 'Archived'}
+                        </span>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="halo-button billing-partner-action-btn"
+                          disabled={updatingId === partner.id}
+                          onClick={() => handleToggleActive(partner)}
+                          title={partner.is_active ? 'Archive partner' : 'Restore partner'}
+                        >
+                          {partner.is_active ? 'Archive' : 'Restore'}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

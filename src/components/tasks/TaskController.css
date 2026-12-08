@@ -90,66 +90,14 @@
   transition: filter 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Mobile/tablet: restore clip so fixed-position overlays stay contained */
+/* Blur applied only on mobile/tablet where blur+backdrop UX makes sense */
 @media (max-width: 1024px) {
-  .workspace-main-view {
-    overflow: visible; /* Mobile: let tall task cards and lists expand and scroll within workspace-content */
-  }
-  /* Blur applied only on mobile/tablet where blur+backdrop UX makes sense */
   .workspace-main-view.is-blurred {
     filter: blur(8px);
   }
 }
 
 /* Modal and Interface Styles */
-.duplicate-merge-container {
-  padding: 12px;
-}
-
-.merge-intro {
-  font-size: 0.85rem;
-  opacity: 0.7;
-  margin-bottom: 24px;
-  line-height: 1.5;
-}
-
-.merge-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 16px;
-  margin-bottom: 24px;
-}
-
-.merge-option-card {
-  background: color-mix(in srgb, var(--text-color), transparent 95%);
-  border: 1px solid color-mix(in srgb, var(--text-color), transparent 90%);
-  border-radius: 16px;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  transition: all 0.2s;
-}
-
-.merge-option-card:hover {
-  border-color: var(--brand-green);
-  background: var(--halo-bg);
-}
-
-.merge-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.merge-label {
-  font-size: 0.65rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: var(--brand-green);
-  letter-spacing: 1px;
-}
-
 .merge-stage-tag {
   font-size: 0.6rem;
   font-weight: 500;
@@ -176,19 +124,6 @@
   gap: 4px;
   font-size: 0.75rem;
   opacity: 0.5;
-}
-
-.merge-keep-btn {
-  width: 100%;
-  font-size: 0.7rem;
-  padding: 8px;
-}
-
-.merge-footer-info {
-  text-align: center;
-  font-size: 0.75rem;
-  opacity: 0.4;
-  font-style: italic;
 }
 
 .confirm-modal-body {
@@ -223,14 +158,6 @@
   background: color-mix(in srgb, var(--text-color), transparent 95%);
   color: var(--text-color);
   min-width: 100px;
-}
-
-@media screen and (max-width: 1024px) {
-  .task-controller-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-  }
 }
 
 @media screen and (max-width: 768px) {
