@@ -15,6 +15,29 @@
   min-height: 50vh;
 }
 
+.meter-readings-tab-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.meter-readings-step-cta {
+  align-self: flex-start;
+  margin-top: 0.45rem;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 0.72rem;
+}
+
+@media screen and (max-width: 768px) {
+  .meter-readings-step-cta {
+    height: auto;
+    min-height: 44px;
+  }
+}
+
 .meter-readings-empty-card,
 .meter-readings-foundation-card {
   background: var(--surface-card);

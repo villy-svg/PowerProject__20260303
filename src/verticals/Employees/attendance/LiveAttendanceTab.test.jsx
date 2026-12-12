@@ -1,5 +1,6 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { render, fireEvent, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import LiveAttendanceTab from './LiveAttendanceTab';
 import { IconPhone, IconBan, IconBuilding } from '../../../components/ui/Icons';
@@ -152,5 +153,44 @@ describe('LiveAttendanceTab standardized SVG icons & RBAC', () => {
     expect(iconsHtml).toContain('stroke="currentColor"');
     expect(iconsHtml).toContain('stroke-width="1.6"');
     expect(iconsHtml).toContain('standard-icon');
+  });
+
+  it('stacks employee code on the second line and uses borderless icon buttons without halo-button', () => {
+    const html = renderToStaticMarkup(
+      <LiveAttendanceTab user={{ roleId: 'master_admin' }} />
+    );
+
+    // Two-line row structure: Line 1 name row, Line 2 subline (empCode + shift + hours), right-aligned actions
+    expect(html).toContain('live-attendance__user-name-row');
+    expect(html).toContain('live-attendance__user-subline');
+    expect(html).toContain('live-attendance__actions');
+
+    // Refresh and Force End buttons must use borderless icon-btn, never halo-button
+    expect(html).toContain('class="live-attendance__icon-btn live-attendance__refresh-btn"');
+    expect(html).toContain('class="live-attendance__icon-btn live-attendance__force-end-btn"');
+    expect(html).not.toContain('live-attendance__refresh-btn halo-button');
+    expect(html).not.toContain('halo-button live-attendance__force-end-btn');
+  });
+
+  it('shows borderless Tick & Cross confirm icons when Force End Shift is clicked', () => {
+    render(<LiveAttendanceTab user={{ roleId: 'master_admin' }} />);
+
+    const forceEndButtons = screen.getAllByRole('button', { name: 'Force End Shift' });
+    fireEvent.click(forceEndButtons[0]);
+
+    const confirmBtn = screen.getByRole('button', { name: 'Confirm end shift' });
+    const cancelBtn = screen.getByRole('button', { name: 'Cancel' });
+
+    expect(confirmBtn.className).toContain('live-attendance__icon-btn');
+    expect(confirmBtn.className).toContain('live-attendance__force-confirm-btn');
+    expect(confirmBtn.className).not.toContain('halo-button');
+
+    expect(cancelBtn.className).toContain('live-attendance__icon-btn');
+    expect(cancelBtn.className).toContain('live-attendance__force-cancel-btn');
+    expect(cancelBtn.className).not.toContain('halo-button');
+
+    // Clicking Cancel dismisses inline confirm icons
+    fireEvent.click(cancelBtn);
+    expect(screen.queryByRole('button', { name: 'Confirm end shift' })).toBeNull();
   });
 });

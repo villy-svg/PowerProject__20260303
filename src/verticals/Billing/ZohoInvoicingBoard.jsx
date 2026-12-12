@@ -33,7 +33,18 @@ const formatSyncTime = (iso) => {
   }
 };
 
-const ZohoInvoicingBoard = ({ permissions }) => {
+const ZohoInvoicingBoard = ({
+  user,
+  permissions,
+  verticals,
+  activeVertical,
+  setActiveVertical,
+  onShowBottomNav,
+  isSubSidebarOpen,
+  setIsSubSidebarOpen,
+  isMainSidebarOpen,
+  onTrayVisibilityChange,
+}) => {
   const { isMobile } = useIsMobile();
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -108,6 +119,16 @@ const ZohoInvoicingBoard = ({ permissions }) => {
         title="Zoho Draft Invoicing"
         description="Create draft invoices in Zoho Books India using cached catalog data (0 API calls to browse, 1 call per draft)."
         hideSearchBar={true}
+        user={user}
+        permissions={permissions}
+        verticals={verticals}
+        activeVertical={activeVertical}
+        setActiveVertical={setActiveVertical}
+        onShowBottomNav={onShowBottomNav}
+        isSubSidebarOpen={isSubSidebarOpen}
+        onSidebarToggle={setIsSubSidebarOpen}
+        isSidebarOpen={isMainSidebarOpen}
+        onTrayVisibilityChange={onTrayVisibilityChange}
         rightActions={
           <div className="billing-header-actions">
             {canCreate && (

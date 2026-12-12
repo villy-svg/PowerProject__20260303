@@ -373,6 +373,12 @@ select:-webkit-autofill:focus {
   background: color-mix(in srgb, var(--status-danger), transparent 92%);
 }
 
+.status-message.warning {
+  color: var(--status-warning);
+  border-color: color-mix(in srgb, var(--status-warning), transparent 65%);
+  background: color-mix(in srgb, var(--status-warning), transparent 90%);
+}
+
 /* ─── Shared Toggle Switch (used in RuleManagement & RuleFormModal) ─── */
 .rule-toggle.rule-toggle {
   width: 34px;

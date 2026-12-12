@@ -87,65 +87,80 @@ const UserRow = ({ session, standardShiftHours, isMasterAdmin, onForceCheckout, 
 
   return (
     <div className={`live-attendance__user-row${isOvertime ? ' live-attendance__user-row--overtime' : ''}`}>
-      <div className="live-attendance__user-info">
-        <div className="live-attendance__user-name-row u-block u-mb-2">
-          <span className="live-attendance__user-name u-fw-600">{session.fullName}</span>
-        </div>
-        <div className="live-attendance__user-meta-row u-flex-center-gap-8">
-          <span className="live-attendance__emp-code">{session.empCode}</span>
-        </div>
+      {/* Line 1: Employee name with primary visual weight */}
+      <div className="live-attendance__user-name-row">
+        <span className="live-attendance__user-name">{session.fullName}</span>
       </div>
-      <div className="live-attendance__user-meta">
-        {session.phone ? (
-          <a href={`tel:${session.phone}`} className="live-attendance__contact-btn" title={session.phone} aria-label={`Call ${session.fullName}`}>
-            <IconPhone size={13} />
-          </a>
-        ) : (
-          <span className="live-attendance__contact-btn live-attendance__contact-btn--disabled" aria-hidden="true" title="No phone number">
-            <IconPhone size={13} />
-          </span>
-        )}
+
+      {/* Line 2: Secondary metadata — employee code + shift/hours/OT */}
+      <div className="live-attendance__user-subline">
+        <span className="live-attendance__emp-code">{session.empCode}</span>
         <span
           className="live-attendance__shift-badge"
           title={session.shiftType === 'day' ? 'Day Shift' : 'Night Shift'}
           aria-label={session.shiftType === 'day' ? 'Day Shift' : 'Night Shift'}
         >
-          {session.shiftType === 'day' ? <IconSun size={14} /> : <IconMoon size={14} />}
+          {session.shiftType === 'day' ? <IconSun size={13} /> : <IconMoon size={13} />}
         </span>
+        <LiveHoursCounter loginTime={session.loginTime} standardShiftHours={standardShiftHours} now={now} />
         {isOvertime && (
           <span className="live-attendance__overtime-badge">OVERTIME</span>
         )}
-        <LiveHoursCounter loginTime={session.loginTime} standardShiftHours={standardShiftHours} now={now} />
+      </div>
+
+      {/* Right-aligned primary actions: Phone + Stop Shift / inline Tick & Cross */}
+      <div className="live-attendance__actions">
+        {session.phone ? (
+          <a
+            href={`tel:${session.phone}`}
+            className="live-attendance__icon-btn live-attendance__contact-btn"
+            title={session.phone}
+            aria-label={`Call ${session.fullName}`}
+          >
+            <IconPhone size={17} strokeWidth={1.8} />
+          </a>
+        ) : (
+          <span
+            className="live-attendance__icon-btn live-attendance__contact-btn live-attendance__contact-btn--disabled"
+            aria-hidden="true"
+            title="No phone number"
+          >
+            <IconPhone size={17} strokeWidth={1.8} />
+          </span>
+        )}
         {isMasterAdmin && (
           isConfirming ? (
             /* Inline confirm UI — replaces window.confirm() which is blocked on Android 8 */
             <span className="live-attendance__force-confirm-group">
               <button
-                className="halo-button live-attendance__force-confirm-btn"
+                type="button"
+                className="live-attendance__icon-btn live-attendance__force-confirm-btn"
                 onClick={handleConfirm}
                 title="Confirm end shift"
                 aria-label="Confirm end shift"
               >
-                <IconCheck size={12} />
+                <IconCheck size={20} strokeWidth={2.3} />
               </button>
               <button
-                className="halo-button live-attendance__force-cancel-btn"
+                type="button"
+                className="live-attendance__icon-btn live-attendance__force-cancel-btn"
                 onClick={handleCancel}
                 title="Cancel"
                 aria-label="Cancel"
               >
-                <IconX size={12} />
+                <IconX size={20} strokeWidth={2.3} />
               </button>
             </span>
           ) : (
             <button
-              className="halo-button live-attendance__force-end-btn"
+              type="button"
+              className="live-attendance__icon-btn live-attendance__force-end-btn"
               onClick={handleEndShift}
               disabled={isEnding}
               title="Force End Shift"
               aria-label="Force End Shift"
             >
-              {isEnding ? 'Ending...' : <IconBan size={14} />}
+              {isEnding ? '…' : <IconBan size={18} strokeWidth={1.8} />}
             </button>
           )
         )}
@@ -271,12 +286,13 @@ const LiveAttendanceTab = ({ user }) => {
           </div>
         </div>
         <button
-          className="live-attendance__refresh-btn halo-button"
+          type="button"
+          className="live-attendance__icon-btn live-attendance__refresh-btn"
           onClick={refresh}
           title="Refresh live data"
           aria-label="Refresh live data"
         >
-          <IconRefresh size={14} />
+          <IconRefresh size={18} strokeWidth={1.8} />
         </button>
       </div>
       <p className="live-attendance__last-refresh">Last updated {lastRefreshLabel}</p>

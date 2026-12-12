@@ -13,6 +13,7 @@ import {
 } from '../../services/billing/billingPartnerService';
 import '../../styles/ManagementForms.css';
 import '../../components/ui/SearchBar.css';
+import './BillingDirectory.css';
 import './BillingPartnerManagement.css';
 
 // Hoisted static filter options to avoid re-allocation on every render
@@ -177,7 +178,7 @@ const BillingPartnerManagement = ({ user, permissions, setActiveVertical, onShow
         </div>
       )}
 
-      <form className="billing-partner-form" onSubmit={handleAddPartner}>
+      <form className="billing-dir-card billing-dir-quick-form" onSubmit={handleAddPartner}>
         <div className="billing-partner-form-grid">
           <div className="form-group">
             <label htmlFor="billing-partner-name">Partner Name *</label>
@@ -245,14 +246,14 @@ const BillingPartnerManagement = ({ user, permissions, setActiveVertical, onShow
             </div>
           </div>
 
-          <button type="submit" className="halo-button billing-partner-submit-btn" disabled={saving}>
+          <button type="submit" className="halo-button billing-dir-toolbar-btn billing-partner-submit-btn" disabled={saving}>
             {saving ? 'Adding...' : '+ Add Partner'}
           </button>
         </div>
       </form>
 
-      <section className="billing-partner-list-card">
-        <div className="billing-partner-toolbar">
+      <section className="billing-dir-card">
+        <div className="billing-dir-toolbar u-mb-12">
           <BoardViewToggle
             options={PARTNER_FILTER_PILLS}
             value={typeFilter}
@@ -298,14 +299,14 @@ const BillingPartnerManagement = ({ user, permissions, setActiveVertical, onShow
         </div>
 
         {loading ? (
-          <p className="billing-partner-empty">Loading partners...</p>
+          <p className="billing-dir-empty">Loading partners...</p>
         ) : filteredPartners.length === 0 ? (
-          <p className="billing-partner-empty">
+          <p className="billing-dir-empty">
             No partners match the current filter. Add your first partner above.
           </p>
         ) : (
-          <div className="billing-partner-table-wrap">
-            <table className="billing-partner-table">
+          <div className="billing-dir-table-wrap">
+            <table className="billing-dir-table">
               <thead>
                 <tr>
                   <th>Partner Name</th>
@@ -320,10 +321,10 @@ const BillingPartnerManagement = ({ user, permissions, setActiveVertical, onShow
                 {filteredPartners.map((partner, idx) => {
                   const openUpward = filteredPartners.length > 2 && idx >= filteredPartners.length - 2;
                   return (
-                    <tr key={partner.id} className={!partner.is_active ? 'is-archived' : ''}>
+                    <tr key={partner.id} className={!partner.is_active ? 'is-muted' : ''}>
                       <td className="billing-partner-name">{partner.partner_name}</td>
                       <td className="billing-partner-type-cell">
-                        <div className="form-input-container billing-partner-inline-select">
+                        <div className="form-input-container billing-dir-inline-select">
                           <BaseDropdown
                             id={`partner-type-${partner.id}`}
                             value={partner.partner_type || 'client'}
@@ -347,14 +348,14 @@ const BillingPartnerManagement = ({ user, permissions, setActiveVertical, onShow
                         <span className="billing-partner-tag">{partner.whatsapp_tag}</span>
                       </td>
                       <td>
-                        <span className={`badge-base billing-partner-badge ${partner.is_active ? 'active' : 'archived'}`}>
+                        <span className={`badge-base ${partner.is_active ? 'badge-success' : ''}`}>
                           {partner.is_active ? 'Active' : 'Archived'}
                         </span>
                       </td>
                       <td>
                         <button
                           type="button"
-                          className="halo-button billing-partner-action-btn"
+                          className="halo-button billing-dir-row-btn"
                           disabled={updatingId === partner.id}
                           onClick={() => handleToggleActive(partner)}
                           title={partner.is_active ? 'Archive partner' : 'Restore partner'}

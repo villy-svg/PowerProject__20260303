@@ -14,8 +14,14 @@ import './MeterReadingsBoard.css';
 const BillingAccountsOverview = ({
   user,
   permissions,
+  activeVertical,
   setActiveVertical,
   verticals,
+  onShowBottomNav,
+  isSubSidebarOpen,
+  setIsSubSidebarOpen,
+  isMainSidebarOpen,
+  onTrayVisibilityChange,
 }) => {
   const billingId = verticals?.BILLING?.id || 'BILLING';
   const canAccess =
@@ -33,6 +39,16 @@ const BillingAccountsOverview = ({
       <MasterPageHeader
         title="Accounts"
         description="Partner & client relationship view across billing operations"
+        user={user}
+        permissions={permissions}
+        verticals={verticals}
+        activeVertical={activeVertical}
+        setActiveVertical={setActiveVertical}
+        onShowBottomNav={onShowBottomNav}
+        isSubSidebarOpen={isSubSidebarOpen}
+        onSidebarToggle={setIsSubSidebarOpen}
+        isSidebarOpen={isMainSidebarOpen}
+        onTrayVisibilityChange={onTrayVisibilityChange}
         rightActions={
           <div className="u-flex-wrap-gap-8 u-items-center">
             {permissions?.canAccessConfig && (

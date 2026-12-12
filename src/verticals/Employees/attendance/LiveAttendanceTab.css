@@ -49,26 +49,37 @@
   opacity: 0.7;
 }
 
-/* Shared circular icon-button base (eliminates repeated flex/radius boilerplate) */
-.halo-button.live-attendance__refresh-btn,
-.halo-button.live-attendance__force-end-btn,
-.halo-button.live-attendance__force-confirm-btn,
-.halo-button.live-attendance__force-cancel-btn,
-.live-attendance__contact-btn {
-  border-radius: 50%;
-  padding: 0;
+/* Shared borderless icon-button base — highlights crisp icons without circles, borders, or halos */
+.live-attendance__icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
   line-height: 1;
+  cursor: pointer;
   flex-shrink: 0;
+  transition: transform 0.15s ease, opacity 0.15s ease, color 0.15s ease;
 }
 
-.halo-button.live-attendance__refresh-btn {
-  width: calc(1.8rem + 2px);
-  height: calc(1.8rem + 2px);
-  min-width: calc(1.8rem + 2px);
-  min-height: calc(1.8rem + 2px);
+.live-attendance__icon-btn:active {
+  transform: scale(0.92);
+}
+
+.live-attendance__refresh-btn {
+  color: var(--brand-green);
+}
+
+.live-attendance__refresh-btn:hover {
+  transform: rotate(-25deg) scale(1.1);
 }
 
 /* Animated green pulse dot for "live" indicator */
@@ -217,10 +228,12 @@
 }
 
 .live-attendance__user-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: 0.75rem;
+  row-gap: 0.25rem;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
   padding: 0.65rem 1.1rem;
   border-bottom: 1px solid color-mix(in srgb, var(--text-color), transparent 95%);
   transition: background 0.15s ease;
@@ -242,19 +255,34 @@
   background: color-mix(in srgb, var(--status-warning), transparent 93%);
 }
 
-.live-attendance__user-info {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+/* Line 1: Employee Name — primary visual weight */
+.live-attendance__user-name-row {
+  grid-column: 1;
+  grid-row: 1;
   min-width: 0;
 }
 
 .live-attendance__user-name {
-  font-size: 0.875rem;
-  font-weight: 600;
+  display: block;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text-color);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Line 2: Secondary metadata — employee code + shift icon + live hours + OT */
+.live-attendance__user-subline {
+  grid-column: 1;
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  min-width: 0;
 }
 
 .live-attendance__shift-badge {
@@ -262,26 +290,31 @@
   align-items: center;
   justify-content: center;
   color: var(--text-color);
+  opacity: 0.55;
   flex-shrink: 0;
 }
 
-.live-attendance__user-meta {
+/* Right-aligned primary actions spanning both lines */
+.live-attendance__actions {
+  grid-column: 2;
+  grid-row: 1 / 3;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.35rem;
   flex-shrink: 0;
 }
 
 .live-attendance__hours {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 0.8rem;
-  font-weight: 700;
+  font-size: 0.72rem;
+  font-weight: 600;
   color: var(--text-color);
-  opacity: 0.7;
+  opacity: 0.6;
 }
 
 .live-attendance__hours--overtime {
   color: var(--status-warning);
+  font-weight: 700;
   opacity: 1;
 }
 
@@ -336,87 +369,53 @@
   margin: 0;
 }
 
-/* Master Admin Force End Button */
-.halo-button.live-attendance__force-end-btn {
-  width: calc(1.4rem + 2px);
-  height: calc(1.4rem + 2px);
-  min-width: calc(1.4rem + 2px);
-  min-height: calc(1.4rem + 2px);
-  font-size: 0.7rem;
-  background: transparent;
+/* Master Admin Force End Button — borderless highlight icon */
+.live-attendance__force-end-btn {
   color: var(--status-warning);
-  border: none;
-  margin-left: 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 700;
 }
 
-.halo-button.live-attendance__force-end-btn:hover {
-  background: transparent;
-  transform: scale(1.1);
+.live-attendance__force-end-btn:hover {
+  transform: scale(1.12);
 }
 
-.halo-button.live-attendance__force-end-btn:disabled {
-  opacity: 0.5;
+.live-attendance__force-end-btn:disabled {
+  opacity: 0.45;
   cursor: not-allowed;
+  transform: none;
 }
 
-/* Inline confirm group (Android 8 WebView safe) */
+/* Inline confirm group (Android 8 WebView safe) — crisp Tick & Cross with no circle/halo */
 .live-attendance__force-confirm-group {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  margin-left: 0.5rem;
   flex-shrink: 0;
 }
 
-.halo-button.live-attendance__force-confirm-btn,
-.halo-button.live-attendance__force-cancel-btn {
-  width: 1.6rem;
-  height: 1.6rem;
-  min-width: 1.6rem;
-  min-height: 1.6rem;
-  transition: background 0.15s ease;
-}
-
-.halo-button.live-attendance__force-confirm-btn {
-  background: color-mix(in srgb, var(--status-success), transparent 88%);
+.live-attendance__force-confirm-btn {
   color: var(--status-success);
-  border-color: color-mix(in srgb, var(--status-success), transparent 65%);
 }
 
-.halo-button.live-attendance__force-confirm-btn:hover {
-  background: color-mix(in srgb, var(--status-success), transparent 75%);
+.live-attendance__force-confirm-btn:hover,
+.live-attendance__force-cancel-btn:hover {
+  transform: scale(1.15);
 }
 
-.halo-button.live-attendance__force-cancel-btn {
-  background: color-mix(in srgb, var(--status-danger), transparent 90%);
+.live-attendance__force-cancel-btn {
   color: var(--status-danger);
-  border-color: color-mix(in srgb, var(--status-danger), transparent 70%);
 }
 
-.halo-button.live-attendance__force-cancel-btn:hover {
-  background: color-mix(in srgb, var(--status-danger), transparent 80%);
-}
-
-/* Phone / contact link — ghost at rest, visible on row hover */
+/* Phone / contact link — primary action weight, no circle/border */
 .live-attendance__contact-btn {
   text-decoration: none;
-  color: inherit;
-  width: calc(1.4rem + 2px);
-  height: calc(1.4rem + 2px);
-  min-width: calc(1.4rem + 2px);
-  min-height: calc(1.4rem + 2px);
-  opacity: 0.25;
-  transition: all 0.2s ease;
-  border: none;
-  background: transparent;
+  color: var(--brand-green);
+  opacity: 0.7;
 }
 
 /* Override global .standard-icon { opacity: 0.6 } so standalone/button icons inherit parent opacity crisply */
-.live-attendance__refresh-btn .standard-icon,
-.live-attendance__force-end-btn .standard-icon,
-.live-attendance__force-confirm-btn .standard-icon,
-.live-attendance__force-cancel-btn .standard-icon,
-.live-attendance__contact-btn .standard-icon,
+.live-attendance__icon-btn .standard-icon,
 .live-attendance__error-message .standard-icon,
 .live-attendance__empty-icon .standard-icon {
   opacity: 1;
@@ -428,40 +427,75 @@
 }
 
 .live-attendance__contact-btn:hover:not(.live-attendance__contact-btn--disabled) {
-  color: var(--brand-green);
-  background: color-mix(in srgb, var(--brand-mint), transparent 90%);
-  transform: scale(1.1);
+  transform: scale(1.12);
 }
 
 .live-attendance__user-row .live-attendance__contact-btn.live-attendance__contact-btn--disabled {
+  color: var(--text-color);
   opacity: 0.2;
   cursor: default;
   pointer-events: none;
 }
 
 @media screen and (max-width: 768px) {
-  .halo-button.live-attendance__refresh-btn,
-  .halo-button.live-attendance__force-end-btn,
-  .halo-button.live-attendance__force-confirm-btn,
-  .halo-button.live-attendance__force-cancel-btn,
-  .live-attendance__contact-btn {
-    min-width: 44px;
-    min-height: 44px;
-    width: auto;
-    height: auto;
+  /* Compact borderless touch targets: tall enough vertically to tap comfortably, narrow enough to keep rows clean */
+  .live-attendance__icon-btn {
+    min-width: 34px;
+    min-height: 36px;
+    width: 34px;
+    height: 36px;
   }
 
   .live-attendance__contact-btn {
-    opacity: 0.85;
+    opacity: 0.95;
   }
 }
 
 @media screen and (max-width: 480px) {
+  .live-attendance__container {
+    gap: 0.75rem;
+  }
+
   .live-attendance__hub-grid {
     grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+
+  /* Lighter satin card borders & compact spacing on phones (ui-design-system §15C) */
+  .live-attendance__hub-card {
+    border-color: color-mix(in srgb, var(--border-color), transparent 45%);
+    border-radius: var(--radius-squircle, 16px);
+  }
+
+  .live-attendance__hub-header {
+    padding: 0.65rem 0.8rem;
+    border-bottom-color: color-mix(in srgb, var(--border-color), transparent 45%);
+  }
+
+  .live-attendance__hub-name {
+    font-size: 0.85rem;
+  }
+
+  .live-attendance__user-row {
+    padding: 0.6rem 0.8rem;
+    column-gap: 0.5rem;
+    row-gap: 0.2rem;
   }
 
   .live-attendance__user-name {
-    max-width: 130px;
+    font-size: 0.9rem;
+  }
+
+  .live-attendance__user-subline {
+    gap: 0.35rem;
+  }
+
+  .live-attendance__emp-code {
+    border-color: color-mix(in srgb, var(--border-color), transparent 40%);
+  }
+
+  .live-attendance__actions,
+  .live-attendance__force-confirm-group {
+    gap: 0.15rem;
   }
 }

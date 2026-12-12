@@ -1,4 +1,4 @@
-/* BillingPartnerManagement.css — Configuration Partner & Account Directory */
+/* BillingPartnerManagement.css — Page-specific layout for Partner & Account Directory */
 
 .billing-partner-mgmt {
   display: flex;
@@ -13,64 +13,12 @@
   padding: clamp(0.75rem, 2vw, 1.25rem);
 }
 
-.billing-partner-form,
-.billing-partner-list-card {
-  background: var(--surface-card);
-  border: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
-  border-radius: var(--radius-squircle);
-  padding: clamp(0.85rem, 1.5vw, 1.1rem);
-}
-
 /* Single-row sleek quick-add bar on desktop */
 .billing-partner-form-grid {
   display: grid;
   grid-template-columns: minmax(175px, 1.5fr) minmax(165px, 1.25fr) minmax(115px, 0.85fr) minmax(125px, 0.95fr) auto;
   gap: 0.65rem;
   align-items: end;
-}
-
-/* Override modal-sized .form-group padding for compact inline quick-add bar */
-.billing-partner-form .form-group {
-  padding: 0;
-  gap: 5px;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-}
-
-.billing-partner-form .form-group:focus-within {
-  background: transparent;
-  border-color: transparent;
-}
-
-.billing-partner-form .form-input-container {
-  min-height: 36px;
-  height: 36px;
-  padding: 0 10px;
-  border-radius: var(--radius-button);
-}
-
-.billing-partner-form .form-input-container input,
-.billing-partner-form .form-input-container .custom-select-trigger {
-  font-size: 0.84rem;
-  font-weight: 500;
-}
-
-.billing-partner-submit-btn {
-  height: 36px;
-  min-height: 36px;
-  padding: 0 14px;
-  font-size: 0.75rem;
-  white-space: nowrap;
-}
-
-.billing-partner-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.65rem;
-  margin-bottom: 0.85rem;
 }
 
 .billing-partner-search-row {
@@ -84,37 +32,6 @@
   min-width: 230px;
 }
 
-/* Keep desktop dropdown menus unclipped; enable horizontal scroll on narrower viewports */
-.billing-partner-table-wrap {
-  overflow: visible;
-}
-
-.billing-partner-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.85rem;
-}
-
-.billing-partner-table th,
-.billing-partner-table td {
-  text-align: left;
-  padding: 0.5rem 0.55rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
-  color: var(--text-color);
-  vertical-align: middle;
-}
-
-.billing-partner-table th {
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-secondary);
-}
-
-.billing-partner-table tr.is-archived td {
-  opacity: 0.6;
-}
-
 .billing-partner-name {
   font-weight: 600;
 }
@@ -123,48 +40,10 @@
   min-width: 150px;
 }
 
-.billing-partner-inline-select {
-  min-height: 32px;
-  height: 32px;
-  padding: 0 10px;
-  border-radius: var(--radius-button);
-}
-
-.billing-partner-inline-select .custom-select-trigger {
-  font-size: 0.8rem;
-}
-
 .billing-partner-tag {
   font-family: 'JetBrains Mono', monospace;
   font-size: 0.78rem;
   color: var(--brand-green);
-}
-
-.billing-partner-badge.active {
-  background: color-mix(in srgb, var(--status-success) 15%, transparent);
-  border-color: transparent;
-  color: var(--status-success);
-  opacity: 1;
-}
-
-.billing-partner-badge.archived {
-  background: color-mix(in srgb, var(--text-secondary) 18%, transparent);
-  border-color: transparent;
-  color: var(--text-secondary);
-  opacity: 1;
-}
-
-.billing-partner-action-btn {
-  height: 30px;
-  min-height: 30px;
-  padding: 0 10px;
-  font-size: 0.7rem;
-}
-
-.billing-partner-empty {
-  margin: 0.75rem 0 0.25rem;
-  color: var(--text-secondary);
-  font-size: 0.85rem;
 }
 
 /* Small laptop / tablet landscape (11" & 13" responsiveness) */
@@ -177,26 +56,9 @@
     grid-column: 1 / -1;
     justify-self: end;
   }
-
-  .billing-partner-table-wrap {
-    overflow-x: auto;
-  }
 }
 
-/* Mobile & Tablet touch target enforcement (>= 44px, 16px input font-size) */
 @media screen and (max-width: 768px) {
-  .billing-partner-form .form-input-container,
-  .billing-partner-submit-btn,
-  .billing-partner-inline-select,
-  .billing-partner-action-btn {
-    height: auto;
-    min-height: 44px;
-  }
-
-  .billing-partner-form .form-input-container input {
-    font-size: 16px;
-  }
-
   .billing-partner-search-row {
     width: 100%;
   }

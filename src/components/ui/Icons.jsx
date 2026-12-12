@@ -447,3 +447,11 @@ export const IconLogOut = (props) => (
     <line x1="21" y1="12" x2="9" y2="12" />
   </IconBase>
 );
+
+export const IconReceipt = (props) => (
+  <IconBase {...props}>
+    <path d="M6 4h12" />
+    <path d="M6 9h12" />
+    <path d="M9 4a5 5 0 0 1 0 10H6l9 6" />
+  </IconBase>
+);

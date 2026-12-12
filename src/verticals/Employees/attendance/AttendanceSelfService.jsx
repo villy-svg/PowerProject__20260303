@@ -31,6 +31,18 @@ import LiveAttendanceTab from './LiveAttendanceTab';
 import WeekOffPromptCard from './WeekOffPromptCard';
 import CustomSelect from '../../../components/ui/CustomSelect';
 import RBACManageButton from '../../../components/ui/RBACManageButton';
+// Standardized monochrome SF-style SVG icons (consistent with LiveAttendanceTab across mobile WebViews)
+import {
+  IconSun,
+  IconMoon,
+  IconCheck,
+  IconX,
+  IconClock,
+  IconWarning,
+  IconBuilding,
+  IconComment,
+  IconLogOut,
+} from '../../../components/ui/Icons';
 import './AttendanceSelfService.css';
 import MasterPageHeader from '../../../components/layout/MasterPageHeader';
 import TutorialSlideshowViewer from '../../../features/tutorials/TutorialSlideshowViewer';
@@ -141,8 +153,8 @@ const ShiftTypeIndicator = ({ value }) => (
   <div className="form-group self-service__shift-group">
     <label className="form-label">SHIFT TYPE</label>
     <div className="form-input-container self-service__shift-indicator">
-      <span className="self-service__shift-indicator-icon">
-        {value === 'day' ? '☀' : '🌙'}
+      <span className="self-service__shift-indicator-icon" aria-hidden="true">
+        {value === 'day' ? <IconSun size={16} /> : <IconMoon size={16} />}
       </span>
       <span className="self-service__shift-indicator-label">
         {value === 'day' ? 'Day Shift' : 'Night Shift'}
@@ -201,13 +213,19 @@ const ActiveSessionCard = ({ record, onShareReceipt }) => {
 
   return (
     <div className="self-service__active-card">
-      <div className="self-service__active-icon">✅</div>
+      <div className="self-service__active-icon" aria-hidden="true">
+        <IconCheck size={28} strokeWidth={2.2} />
+      </div>
       <h2 className="self-service__active-title">Shift In Progress</h2>
       <p className="self-service__active-shift">
-        {record?.shift_type === 'day' ? '☀ Day Shift' : '🌙 Night Shift'}
+        {record?.shift_type === 'day' ? <IconSun size={14} /> : <IconMoon size={14} />}
+        <span>{record?.shift_type === 'day' ? 'Day Shift' : 'Night Shift'}</span>
       </p>
       <p className="self-service__active-time">Started at {loginTime}</p>
-      <p className="self-service__active-hub">📍 {hubName}</p>
+      <p className="self-service__active-hub">
+        <IconBuilding size={14} />
+        <span>{hubName}</span>
+      </p>
       {onShareReceipt && (
         <button
           id="self-service-reshare-btn"
@@ -216,7 +234,8 @@ const ActiveSessionCard = ({ record, onShareReceipt }) => {
           disabled={hubName === 'Loading...'}
           onClick={() => onShareReceipt(hubName !== 'Loading...' ? hubName : null)}
         >
-          💬 Share Login Receipt
+          <IconComment size={15} />
+          <span>Share Login Receipt</span>
         </button>
       )}
     </div>
@@ -228,7 +247,9 @@ const ActiveSessionCard = ({ record, onShareReceipt }) => {
 // ---------------------------------------------------------------------------
 const AlarmBanner = ({ onDismiss }) => (
   <div className="self-service__alarm-banner" role="alert" aria-live="assertive">
-    <span className="self-service__alarm-icon">⏰</span>
+    <span className="self-service__alarm-icon" aria-hidden="true">
+      <IconClock size={18} />
+    </span>
     <div className="self-service__alarm-body">
       <strong className="self-service__alarm-title">11-Hour Shift Alert</strong>
       <p className="self-service__alarm-text">
@@ -236,11 +257,12 @@ const AlarmBanner = ({ onDismiss }) => (
       </p>
     </div>
     <button
+      type="button"
       className="self-service__alarm-dismiss"
       onClick={onDismiss}
       aria-label="Dismiss overtime reminder"
     >
-      ✕
+      <IconX size={16} strokeWidth={2.2} />
     </button>
   </div>
 );
@@ -362,7 +384,10 @@ const CurrentAttendanceTab = ({ user }) => {
       {/* Error display */}
       {error && (
         <div className="self-service__error">
-          <p>⚠ {error}</p>
+          <p className="self-service__error-message">
+            <IconWarning size={15} />
+            <span>{error}</span>
+          </p>
         </div>
       )}
 
@@ -375,17 +400,19 @@ const CurrentAttendanceTab = ({ user }) => {
           />
           <button
             id="self-service-checkout-btn"
+            type="button"
             className="halo-button self-service__action-btn self-service__checkout-btn"
             onClick={handleCheckOutClean}
             disabled={isActing}
           >
-            {isActing ? 'Logging Out…' : '👋 End Shift'}
+            {isActing ? 'Logging Out…' : (<><IconLogOut size={17} strokeWidth={1.8} /><span>End Shift</span></>)}
           </button>
         </>
       ) : (error && !todayRecord) ? (
         /* State 3: Network Error preventing load — show Retry instead of Start Shift */
         <div className="self-service__form self-service__form--retry-center">
           <button
+            type="button"
             className="halo-button self-service__action-btn"
             onClick={loadTodayRecord}
             disabled={isLoading}
@@ -413,7 +440,7 @@ const CurrentAttendanceTab = ({ user }) => {
             className="halo-button self-service__action-btn self-service__checkin-btn"
             disabled={isActing || !selectedHubId}
           >
-            {isActing ? 'Starting Shift…' : '✅ Start Shift'}
+            {isActing ? 'Starting Shift…' : (<><IconCheck size={17} strokeWidth={2.2} /><span>Start Shift</span></>)}
           </button>
         </form>
       )}
@@ -444,22 +471,24 @@ export const AttendanceSelfServiceContent = ({ user, permissions }) => {
         <div className="self-service__tabs" role="tablist" aria-label="Attendance views">
           <button
             id="tab-btn-current"
+            type="button"
             role="tab"
             aria-selected={activeTab === TAB_CURRENT}
             className={`self-service__tab-btn${activeTab === TAB_CURRENT ? ' self-service__tab-btn--active' : ''}`}
             onClick={() => setActiveTab(TAB_CURRENT)}
           >
-            Current Attendance
+            My Shift
           </button>
           <button
             id="tab-btn-live"
+            type="button"
             role="tab"
             aria-selected={activeTab === TAB_LIVE}
             className={`self-service__tab-btn${activeTab === TAB_LIVE ? ' self-service__tab-btn--active' : ''}`}
             onClick={() => setActiveTab(TAB_LIVE)}
           >
-            <span className="self-service__tab-pulse" />
-            Live Attendance
+            <span className="self-service__tab-dot" aria-hidden="true" />
+            Live
           </button>
         </div>
       )}

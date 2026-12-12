@@ -708,7 +708,7 @@ export const RAW_CONTEXT = {
       can: [
         'Everything Contributor can do',
         'Review, approve, inline-correct (with reason), request revision, or reject other users’ submissions (Checker)',
-        'Add, bulk-import, reorder, move, or retire hub meters',
+        'Access Hub Meters Setup tab — add, bulk paste/CSV import, reorder walking order, move to hub/spare pool, and permanently retire spoilt meters',
       ],
       cannot: [
         'Self-approve own submitted readings (Maker-Checker enforced server-side)',

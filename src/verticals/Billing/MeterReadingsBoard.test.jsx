@@ -13,6 +13,7 @@ import { resolveVerticalLabels, resolveHeaderClickTarget } from '../../registry/
 import { suggestPartnerCode, suggestWhatsappTag } from '../../services/billing/billingPartnerService';
 
 const mockSetActiveVertical = vi.fn();
+const mockMasterPageHeaderProps = vi.fn();
 
 vi.mock('../../app/contexts/AppNavigationContext', () => ({
   useAppNavigation: () => ({
@@ -38,13 +39,17 @@ vi.mock('../../app/contexts/WorkspaceFilterContext', () => ({
 }));
 
 vi.mock('../../components/layout/MasterPageHeader', () => ({
-  default: ({ title, description, rightActions }) => (
-    <header data-testid="master-page-header">
-      <h1>{title}</h1>
-      <p>{description}</p>
-      {rightActions}
-    </header>
-  ),
+  default: (props) => {
+    mockMasterPageHeaderProps(props);
+    return (
+      <header data-testid="master-page-header">
+        <h1>{props.title}</h1>
+        <p>{props.description}</p>
+        {props.leftActions}
+        {props.rightActions}
+      </header>
+    );
+  },
 }));
 
 vi.mock('../../components/ui/RBACManageButton', () => ({
@@ -218,5 +223,89 @@ describe('Billing Accounts, Meter Readings & Sub-Sidebar Alignment', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Accounts' }));
     expect(screen.getByText('Partner & Client Accounts Workspace')).toBeInTheDocument();
+  });
+
+  it('forwards mobile bottom-bar props to MasterPageHeader for both Accounts and Meter Readings', () => {
+    const onShowBottomNav = vi.fn();
+    const setActiveVertical = vi.fn();
+    const verticals = { BILLING: { id: 'BILLING', label: 'Billing' } };
+    const permissions = { scope: 'global', canAccessMeterReadings: true, canRead: true };
+    const user = { roleId: 'master_admin' };
+
+    mockMasterPageHeaderProps.mockClear();
+    render(
+      <BillingAccountsOverview
+        user={user}
+        permissions={permissions}
+        verticals={verticals}
+        activeVertical="BILLING"
+        setActiveVertical={setActiveVertical}
+        onShowBottomNav={onShowBottomNav}
+      />
+    );
+    expect(mockMasterPageHeaderProps).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        onShowBottomNav,
+        activeVertical: 'BILLING',
+        setActiveVertical,
+        verticals,
+        permissions,
+        user,
+      })
+    );
+
+    mockMasterPageHeaderProps.mockClear();
+    render(
+      <MeterReadingsBoard
+        user={user}
+        permissions={permissions}
+        verticals={verticals}
+        activeVertical="meter_readings"
+        setActiveVertical={setActiveVertical}
+        onShowBottomNav={onShowBottomNav}
+      />
+    );
+    expect(mockMasterPageHeaderProps).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        onShowBottomNav,
+        activeVertical: 'meter_readings',
+        setActiveVertical,
+        verticals,
+        permissions,
+        user,
+      })
+    );
+  });
+
+  it('shows Hub Meters Setup tab only for Editor+ and hides it for Contributor/Viewer', () => {
+    const { rerender } = render(
+      <MeterReadingsBoard
+        user={{ roleId: 'vertical_contributor' }}
+        verticals={{ BILLING: { id: 'BILLING' } }}
+        permissions={{
+          canAccessMeterReadings: true,
+          canRead: true,
+          canCreateMeterReadings: true,
+          canUpdateMeterReadings: false,
+          canDeleteMeterReadings: false,
+        }}
+      />
+    );
+    expect(screen.queryByRole('button', { name: 'Hub Meters Setup' })).not.toBeInTheDocument();
+
+    rerender(
+      <MeterReadingsBoard
+        user={{ roleId: 'vertical_editor' }}
+        verticals={{ BILLING: { id: 'BILLING' } }}
+        permissions={{
+          canAccessMeterReadings: true,
+          canRead: true,
+          canCreateMeterReadings: true,
+          canUpdateMeterReadings: true,
+          canDeleteMeterReadings: false,
+        }}
+      />
+    );
+    expect(screen.getByRole('button', { name: 'Hub Meters Setup' })).toBeInTheDocument();
   });
 });
