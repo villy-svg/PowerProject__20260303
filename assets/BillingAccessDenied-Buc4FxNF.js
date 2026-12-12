@@ -1,0 +1,1 @@
+import{j as e}from"./vendor-react-BKlGzLU6.js";const d=({message:s})=>e.jsx("div",{className:"meter-readings-board meter-readings-board--denied",children:e.jsxs("div",{className:"meter-readings-empty-card",children:[e.jsx("h2",{children:"Access Restricted"}),e.jsx("p",{children:s})]})});export{d as B};
