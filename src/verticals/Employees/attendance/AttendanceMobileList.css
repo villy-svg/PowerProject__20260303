@@ -17,16 +17,7 @@ body[data-keyboard="open"] .attendance-mobile-list {
   padding-bottom: 12px;
 }
 
-.attendance-mobile-list__loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem;
-  opacity: 0.7;
-  font-size: 0.85rem;
-}
-
-/* Segmented Mode Toggle: By Day | By Employee */
+/* Segmented Mode Toggle: By Day | By Employee (loading/empty states merged into .sys-center-state) */
 .attendance-mobile-mode-toggle {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -55,20 +46,10 @@ body[data-keyboard="open"] .attendance-mobile-list {
   color: var(--brand-green);
 }
 
-/* Horizontal Day Strip & Summary Filter Pills — shared scrollbar-hidden horizontal scrollers */
+/* Horizontal Day Strip & Summary Filter Pills (scroll-strip & hidden scrollbar inherited from systemCards.css) */
 .attendance-day-strip,
 .attendance-summary-pills {
-  display: flex;
-  flex-shrink: 0;
-  overflow-x: auto;
   padding: 2px 0;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-
-.attendance-day-strip::-webkit-scrollbar,
-.attendance-summary-pills::-webkit-scrollbar {
-  display: none;
 }
 
 .attendance-day-strip {
@@ -171,25 +152,27 @@ body[data-keyboard="open"] .attendance-mobile-list {
   color: var(--brand-green);
 }
 
-.attendance-summary-pill--present { color: var(--brand-green); border-color: color-mix(in srgb, var(--brand-green), transparent 45%); }
-.attendance-summary-pill--absent { color: var(--status-danger); border-color: color-mix(in srgb, var(--status-danger), transparent 45%); }
+/* Semantic summary pill tones — unified via --pill-tone */
+.attendance-summary-pill--present,
+.attendance-summary-pill--absent,
 .attendance-summary-pill--weekoff,
-.attendance-summary-pill--leave { color: var(--brand-blue); border-color: color-mix(in srgb, var(--brand-blue), transparent 45%); }
-.attendance-summary-pill--pending { color: var(--status-warning); border-color: color-mix(in srgb, var(--status-warning), transparent 45%); }
-.attendance-summary-pill--null { color: var(--text-color); opacity: 0.75; }
+.attendance-summary-pill--leave,
+.attendance-summary-pill--pending {
+  color: var(--pill-tone);
+  border-color: color-mix(in srgb, var(--pill-tone), transparent 45%);
+}
+.attendance-summary-pill--present { --pill-tone: var(--brand-green); }
+.attendance-summary-pill--absent  { --pill-tone: var(--status-danger); }
+.attendance-summary-pill--weekoff,
+.attendance-summary-pill--leave   { --pill-tone: var(--brand-blue); }
+.attendance-summary-pill--pending { --pill-tone: var(--status-warning); }
+.attendance-summary-pill--null    { color: var(--text-color); opacity: 0.75; }
 
 /* List Items */
 .attendance-mobile-list__items {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-}
-
-.attendance-mobile-list__empty-filter {
-  text-align: center;
-  padding: 2rem 1rem;
-  font-size: 0.82rem;
-  color: var(--text-secondary);
 }
 
 .attendance-list-item {
@@ -205,12 +188,21 @@ body[data-keyboard="open"] .attendance-mobile-list {
   cursor: pointer;
 }
 
-.attendance-list-item--present  { background: color-mix(in srgb, var(--brand-green), transparent 88%);  }
+/* Semantic row tones (single --att-tone drives both row tint & status label color) */
+.attendance-list-item--present,
 .attendance-list-item--week-off,
-.attendance-list-item--leave    { background: color-mix(in srgb, var(--brand-blue), transparent 88%);   }
+.attendance-list-item--leave,
 .attendance-list-item--absent,
 .attendance-list-item--no-show,
-.attendance-list-item--no-call-no-show { background: color-mix(in srgb, var(--status-danger), transparent 90%); }
+.attendance-list-item--no-call-no-show {
+  background: color-mix(in srgb, var(--att-tone), transparent var(--att-bg-mix, 88%));
+}
+.attendance-list-item--present  { --att-tone: var(--brand-green); }
+.attendance-list-item--week-off,
+.attendance-list-item--leave    { --att-tone: var(--brand-blue); }
+.attendance-list-item--absent,
+.attendance-list-item--no-show,
+.attendance-list-item--no-call-no-show { --att-tone: var(--status-danger); --att-bg-mix: 90%; }
 
 .attendance-list-item--has-pending {
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--status-warning), transparent 40%);
@@ -309,14 +301,8 @@ body[data-keyboard="open"] .attendance-mobile-list {
   font-size: 0.76rem;
   text-transform: uppercase;
   white-space: nowrap;
+  color: var(--att-tone, inherit);
 }
-
-.attendance-list-item--present .attendance-list-item__status-label  { color: var(--brand-green); }
-.attendance-list-item--week-off .attendance-list-item__status-label,
-.attendance-list-item--leave .attendance-list-item__status-label    { color: var(--brand-blue); }
-.attendance-list-item--absent .attendance-list-item__status-label,
-.attendance-list-item--no-show .attendance-list-item__status-label,
-.attendance-list-item--no-call-no-show .attendance-list-item__status-label { color: var(--status-danger); }
 
 .attendance-list-item__sub-actions {
   display: flex;

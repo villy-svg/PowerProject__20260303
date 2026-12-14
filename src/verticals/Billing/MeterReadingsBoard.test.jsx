@@ -52,6 +52,14 @@ vi.mock('../../components/layout/MasterPageHeader', () => ({
   },
 }));
 
+vi.mock('./MeterReadingsNavigator', () => ({
+  default: ({ defaultLens }) => (
+    <div data-testid={`meter-navigator-${defaultLens}`}>
+      Navigator ({defaultLens})
+    </div>
+  ),
+}));
+
 vi.mock('../../components/ui/RBACManageButton', () => ({
   default: ({ label, featureId }) => (
     <button type="button" data-testid="rbac-manage-btn" data-feature-id={featureId || ''}>
@@ -106,7 +114,7 @@ describe('Billing Accounts, Meter Readings & Sub-Sidebar Alignment', () => {
     expect(screen.getByText('Access Restricted')).toBeInTheDocument();
   });
 
-  it('renders MeterReadingsBoard with role summary and Master Admin RBAC button inside the page header', () => {
+  it('renders MeterReadingsBoard with Navigator view and Master Admin RBAC button inside the page header', () => {
     render(
       <MeterReadingsBoard
         user={{ roleId: 'master_admin' }}
@@ -121,7 +129,7 @@ describe('Billing Accounts, Meter Readings & Sub-Sidebar Alignment', () => {
       />
     );
     expect(screen.getByText('Meter Readings')).toBeInTheDocument();
-    expect(screen.getByText(/Contributor \/ Maker/i)).toBeInTheDocument();
+    expect(screen.getByTestId('meter-navigator-by_hub')).toBeInTheDocument();
     expect(screen.getByTestId('rbac-manage-btn')).toHaveAttribute('data-feature-id', 'canAccessMeterReadings');
   });
 
@@ -216,13 +224,13 @@ describe('Billing Accounts, Meter Readings & Sub-Sidebar Alignment', () => {
     };
 
     render(<Harness />);
-    expect(screen.getByText('Partner & Client Accounts Workspace')).toBeInTheDocument();
+    expect(screen.getByTestId('meter-navigator-by_partner')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Meter Readings' }));
-    expect(screen.getByText('Meter Readings Workspace Ready')).toBeInTheDocument();
+    expect(screen.getByTestId('meter-navigator-by_hub')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Accounts' }));
-    expect(screen.getByText('Partner & Client Accounts Workspace')).toBeInTheDocument();
+    expect(screen.getByTestId('meter-navigator-by_partner')).toBeInTheDocument();
   });
 
   it('forwards mobile bottom-bar props to MasterPageHeader for both Accounts and Meter Readings', () => {

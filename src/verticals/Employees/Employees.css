@@ -376,41 +376,36 @@
   line-height: 1.25;
 }
 
-.reportee-count-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: color-mix(in srgb, var(--text-color), transparent 93%);
-  border: 1px solid var(--border-color);
-  color: var(--text-color);
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.65rem;
-  font-weight: 800;
-  padding: 0 6px;
-  border-radius: 4px;
-  min-width: 20px;
-  height: 18px;
-  opacity: 0.65;
-  line-height: 1;
-  flex-shrink: 0;
-}
-
+/* Shared monospace tree metadata badges (consolidated base) */
+.reportee-count-badge,
 .current-user-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: color-mix(in srgb, var(--brand-green), transparent 84%);
-  border: 1px solid color-mix(in srgb, var(--brand-green), transparent 55%);
-  color: var(--brand-green);
   font-family: 'JetBrains Mono', monospace;
-  font-size: 0.62rem;
   font-weight: 800;
-  letter-spacing: 0.5px;
   padding: 0 6px;
   border-radius: 4px;
   height: 18px;
   line-height: 1;
   flex-shrink: 0;
+}
+
+.reportee-count-badge {
+  background: color-mix(in srgb, var(--text-color), transparent 93%);
+  border: 1px solid var(--border-color);
+  color: var(--text-color);
+  font-size: 0.65rem;
+  min-width: 20px;
+  opacity: 0.65;
+}
+
+.current-user-badge {
+  background: color-mix(in srgb, var(--brand-green), transparent 84%);
+  border: 1px solid color-mix(in srgb, var(--brand-green), transparent 55%);
+  color: var(--brand-green);
+  font-size: 0.62rem;
+  letter-spacing: 0.5px;
 }
 
 .tree-card-details {
@@ -534,6 +529,13 @@
     animation: none;
   }
 }
+/* Inline quick-filter icon + Copy Names button group (desktop Row 3 & mobile expanded menu) */
+.employee-quick-controls-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
 /* Responsive Adjustments */
 @media screen and (max-width: 1400px) {
   .list-name { font-size: 0.95rem; }
@@ -545,6 +547,23 @@
 }
 @media screen and (max-width: 1024px) {
   .employee-list-row { flex-wrap: wrap; gap: 12px; }
+  .employee-quick-controls-row {
+    gap: 8px;
+  }
+  .employee-quick-controls-row .data-operations-wrapper,
+  .employee-quick-controls-row .actions-dropdown-container {
+    width: auto;
+    margin-top: 0;
+  }
+  .employee-quick-controls-row .actions-dropdown-container .actions-dropdown-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: auto;
+    width: max-content;
+    min-width: 180px;
+    margin-top: 0;
+  }
 }
 @media screen and (max-width: 768px) {
   .employee-grid {
@@ -554,9 +573,12 @@
     min-height: auto;
     padding: 1rem;
   }
+  .employee-quick-controls-row .board-filter-pill {
+    width: auto;
+  }
 }
 
-/* Card Remarks Dropdown */
+/* Card Remarks Dropdown (reuses canonical slideDown animation from globalTheme.css) */
 .card-remarks-dropdown {
   margin-top: 12px;
   padding-top: 12px;
@@ -564,14 +586,9 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  animation: slideDownRemarks 0.2s ease-out;
+  animation: slideDown 0.2s ease-out;
   max-height: 200px;
   overflow-y: auto;
-}
-
-@keyframes slideDownRemarks {
-  from { opacity: 0; transform: translateY(-5px); }
-  to { opacity: 1; transform: translateY(0); }
 }
 
 .remark-summary-item {

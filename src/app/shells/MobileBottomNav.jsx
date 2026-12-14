@@ -113,7 +113,8 @@ const MobileBottomNav = ({
             );
           })}
 
-          {hasSearch && (
+          {/* Hide Search trigger in overlay mode: vertical boards render SearchBar inline in MobileHeader */}
+          {!showOverlay && hasSearch && (
             <button
               className={`nav-item search-trigger ${isSearchOpen ? 'active' : ''}`}
               onClick={() => {

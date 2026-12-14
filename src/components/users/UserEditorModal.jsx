@@ -49,8 +49,8 @@ const UserEditorModal = (props) => {
     : null;
 
   return (
-    <div className="edit-modal-overlay">
-      <div className="edit-modal user-role-modal">
+    <div className="sys-modal-overlay">
+      <div className="sys-modal-card edit-modal user-role-modal">
         <header className="modal-header">
           <div className="modal-title-group">
             <h3>Configure Access: {user.name}</h3>

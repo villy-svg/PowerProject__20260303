@@ -9,7 +9,7 @@
   /* Back to center, but with a safety margin */
   padding: 20px;
   z-index: 9999;
-  animation: modalFadeIn 0.3s ease-out;
+  animation: opacityFadeIn 0.3s ease-out;
   overflow: hidden;
   overscroll-behavior: contain;
   /* Overlay itself doesn't scroll, content does */
@@ -160,16 +160,7 @@
   padding: 0;
 }
 
-@keyframes modalFadeIn {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
+/* Overlay reuses canonical opacityFadeIn from globalTheme.css */
 @keyframes taskSheetSlideUp {
   from {
     transform: translate3d(0, 20px, 0);

@@ -30,6 +30,13 @@
   transition: background-color 0.3s ease, color 0.3s ease;
 }
 
+@media (display-mode: standalone) {
+  .mobile-layout {
+    max-height: 100vh;
+    max-height: 100lvh;
+  }
+}
+
 .mobile-layout .app-main-area {
   margin-left: 0;
   width: 100%;
@@ -148,14 +155,20 @@
   margin-bottom: 12px;
 }
 
-.mobile-layout .master-header-left,
-.mobile-layout .master-header-right {
+.mobile-layout .expanded-menu-row .master-header-left,
+.mobile-layout .expanded-menu-row .master-header-right {
   flex-direction: column;
   align-items: stretch;
   width: 100%;
   max-width: none;
-  gap: 16px;
+  gap: 12px;
   flex-shrink: 0; /* Prevent flex elements from shrinking/collapsing inside scrolling flex container */
+  overflow: visible;
+}
+
+.mobile-layout .expanded-menu-row .board-filter-pill {
+  min-height: 44px;
+  height: 44px;
 }
 
 .mobile-layout .master-header-left .view-mode-toggle {

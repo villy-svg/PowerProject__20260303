@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { IconEdit, IconTrash, IconChevronDown, IconUpload } from '../../components/ui/Icons';
 import { resolvePriorityLabel } from '../../registry/verticalRegistry';
 import {
@@ -23,6 +23,8 @@ const EmployeeCard = ({
   onUpdateHub,
   isSelected = false,
   onSelect,
+  isExpanded: controlledIsExpanded,
+  onToggleExpand,
   className = '',
   remarks = []
 }) => {
@@ -31,6 +33,35 @@ const EmployeeCard = ({
   const statusVariant = getStatusBadgeVariant(emp.status, statusMap);
   const statusBadgeClass = getStatusBadgeClass(emp.status, statusMap);
   const [showRemarksDropdown, setShowRemarksDropdown] = useState(false);
+  const [internalExpanded, setInternalExpanded] = useState(false);
+  const lastTapRef = useRef(0);
+
+  // Controlled-by-default, uncontrolled fallback so EmployeeCard supports tap-to-expand on touch devices
+  const isExpanded = typeof controlledIsExpanded === 'boolean' ? controlledIsExpanded : internalExpanded;
+
+  const isInteractiveTarget = (target) => Boolean(
+    target?.closest('button, select, input, a, .task-selection-area, .card-remarks-dropdown')
+  );
+
+  const handleCardClick = (e) => {
+    if (isInteractiveTarget(e.target)) return;
+    if (onToggleExpand) {
+      onToggleExpand();
+    } else {
+      setInternalExpanded((prev) => !prev);
+    }
+  };
+
+  // Match TaskCard touch double-tap so phone users can still open View Details
+  const handleTouchEnd = (e) => {
+    if (isInteractiveTarget(e.target)) return;
+    const now = Date.now();
+    if (now - lastTapRef.current < 300 && now - lastTapRef.current > 30) {
+      e.preventDefault();
+      onView?.(emp);
+    }
+    lastTapRef.current = now;
+  };
 
   const handleHubDoubleClick = (e) => {
     e.stopPropagation();
@@ -56,8 +87,10 @@ const EmployeeCard = ({
   return (
     <div
       id={`emp-card-${emp.id}`}
-      className={`task-card-master employee-card emp-status-tone--${statusVariant} ${emp.status === 'Inactive' ? 'inactive' : ''} ${isSelected ? 'selected' : ''} ${className}`}
-      onDoubleClick={() => onView(emp)}
+      className={`task-card-master employee-card emp-status-tone--${statusVariant} ${emp.status === 'Inactive' ? 'inactive' : ''} ${isSelected ? 'selected' : ''} ${isExpanded ? 'is-expanded' : ''} ${className}`}
+      onClick={handleCardClick}
+      onTouchEnd={handleTouchEnd}
+      onDoubleClick={() => onView?.(emp)}
       title="Double-click to view"
     >
       {/* Row 0: Header (Selection) */}

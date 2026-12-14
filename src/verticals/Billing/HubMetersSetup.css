@@ -1,4 +1,4 @@
-/* HubMetersSetup.css — Hub-Meter specific layout (shared card/table/form rules live in BillingDirectory.css) */
+/* HubMetersSetup.css — Hub-Meter specific layout (shared primitives live in BillingDirectory.css) */
 
 .hub-meters-setup {
   display: flex;
@@ -8,40 +8,9 @@
   min-width: 0;
 }
 
-.hub-meters-toolbar {
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
-}
-
-.hub-meters-toolbar-left,
-.hub-meters-toolbar-right {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
 .hub-meters-hub-picker {
   width: 140px;
   min-width: 120px;
-  height: 36px;
-  min-height: 36px;
-  padding: 0 10px;
-  border-radius: var(--radius-button);
-}
-
-.hub-meters-hub-picker .custom-select-trigger {
-  font-size: 0.82rem;
-  white-space: nowrap;
-  overflow: hidden;
-  gap: 6px;
-}
-
-.hub-meters-hub-picker .custom-select-trigger > span:first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
 }
 
 .hub-meters-search-pill {
@@ -64,75 +33,139 @@
   margin: 0.65rem 0 0.5rem;
 }
 
-.hub-meters-list-meta {
-  font-size: 0.76rem;
-  color: var(--text-secondary);
-}
-
-.hub-meter-order-cell {
-  white-space: nowrap;
-}
-
-.hub-meter-order-num {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.76rem;
-  color: var(--text-secondary);
-  margin-right: 6px;
-}
-
-.hub-meter-order-btns {
-  display: inline-flex;
-  gap: 3px;
-}
-
-.hub-meter-arrow-btn {
-  width: 24px;
-  height: 24px;
-  min-width: 24px;
-  min-height: 24px;
-  padding: 0;
-  border-radius: 6px;
-  border: 1px solid color-mix(in srgb, var(--text-color), transparent 86%);
-  background: transparent;
-  color: var(--text-color);
-  font-size: 0.75rem;
-  cursor: pointer;
-}
-
-.hub-meter-arrow-btn:hover:not(:disabled) {
-  border-color: var(--brand-green);
-  color: var(--brand-green);
-}
-
-.hub-meter-arrow-btn:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
-}
-
 .hub-meter-label-cell {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
 
 .hub-meter-name {
   font-weight: 600;
 }
 
-.hub-meter-sub {
-  font-size: 0.75rem;
-  color: var(--text-secondary);
+.hub-meter-serial-primary {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.86rem;
 }
 
-.hub-meter-mono {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.78rem;
-  color: var(--text-secondary);
+.hub-meter-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+.hub-meter-sort-btn:hover,
+.hub-meter-sort-btn.is-active {
+  color: var(--brand-green);
+}
+
+.hub-meter-sort-icon {
+  font-size: 0.72rem;
+  opacity: 0.65;
+}
+
+.hub-meter-sort-btn.is-active .hub-meter-sort-icon {
+  opacity: 1;
+}
+
+.hub-meter-col-hub {
+  width: 84px;
+}
+
+.hub-meter-col-partner {
+  width: 132px;
+}
+
+.hub-meter-col-unit {
+  width: 96px;
+}
+
+.hub-meters-table .hub-meter-col-actions,
+.hub-meters-table .hub-meter-actions-cell {
+  width: 84px;
+  text-align: right;
   white-space: nowrap;
 }
 
-.hub-meter-partner-cell {
-  min-width: 175px;
+/* Minimal inline partner trigger: borderless neutral pill at rest, mint tint on hover/open */
+.hub-meter-partner-inline .bd-container {
+  width: fit-content;
+  max-width: 124px;
+}
+
+.hub-meter-partner-inline .bd-container .custom-select-trigger {
+  width: auto;
+  min-width: 64px;
+  max-width: 124px;
+  height: 28px;
+  padding: 0 10px;
+  gap: 6px;
+  border: none;
+  border-radius: var(--radius-button);
+  background: color-mix(in srgb, var(--text-color), transparent 96%);
+  color: var(--text-color);
+  opacity: 0.8;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  transition: background 0.16s ease, color 0.16s ease, opacity 0.16s ease;
+}
+
+.hub-meter-partner-inline .bd-container .custom-select-trigger > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.hub-meter-partner-inline .bd-trigger-actions {
+  margin-left: 0;
+}
+
+.hub-meter-partner-inline .bd-container .custom-select-trigger:hover:not(:disabled),
+.hub-meter-partner-inline .bd-container.open .custom-select-trigger {
+  background: var(--halo-bg);
+  color: var(--brand-green);
+  opacity: 1;
+}
+
+/* Minimal icon-only Settings / History row trigger (Section 13 & 15 Visual Minimalism) */
+.hub-meter-gear-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-button);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.hub-meter-gear-btn:hover {
+  background: var(--halo-bg);
+  color: var(--brand-green);
+}
+
+.hub-meter-gear-btn:focus-visible {
+  outline: 2px solid var(--brand-green);
+  outline-offset: 2px;
 }
 
 .hub-meter-retired-cell {
@@ -141,20 +174,7 @@
   max-width: 220px;
 }
 
-.hub-meter-row-actions {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 5px;
-}
-
-/* Neat, compact TaskModal form (eliminates double-padding bloat from modal .form-group) */
-.hub-meter-modal-body {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  padding: 16px 20px;
-}
-
+/* Compact TaskModal form overrides (eliminates double-padding from modal .form-group) */
 .hub-meter-clean-form .form-row-grid {
   gap: 0.75rem;
 }
@@ -190,6 +210,14 @@
   line-height: 1.45;
 }
 
+.hub-meter-duplicate-btn {
+  margin-right: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
 .hub-meter-preview-wrap {
   display: flex;
   flex-direction: column;
@@ -204,12 +232,6 @@
   border-radius: var(--radius-button);
 }
 
-.hub-meters-table--compact th,
-.hub-meters-table--compact td {
-  padding: 0.4rem 0.5rem;
-  font-size: 0.78rem;
-}
-
 .hub-meter-valid-text {
   color: var(--status-success);
   font-weight: 600;
@@ -218,55 +240,6 @@
 .hub-meter-error-text {
   color: var(--status-danger);
   font-size: 0.76rem;
-}
-
-.hub-meter-context-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.55rem 0.75rem;
-  border-radius: var(--radius-button);
-  background: color-mix(in srgb, var(--text-color), transparent 96%);
-}
-
-.hub-meter-context-label {
-  font-weight: 600;
-  font-size: 0.88rem;
-}
-
-.hub-meter-history-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-}
-
-.hub-meter-history-item {
-  padding: 0.65rem 0.8rem;
-  border-radius: var(--radius-button);
-  border: 1px solid color-mix(in srgb, var(--text-color), transparent 90%);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.hub-meter-history-date {
-  font-size: 0.75rem;
-  color: var(--text-secondary);
-}
-
-.hub-meter-history-route {
-  margin: 0;
-  font-size: 0.82rem;
-}
-
-.hub-meter-history-reason {
-  margin: 2px 0 0;
-  font-size: 0.78rem;
-  color: var(--text-secondary);
 }
 
 /* Mobile Card Stack */
@@ -299,14 +272,10 @@
 .hub-meter-mobile-meta {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.45rem 0.75rem;
   font-size: 0.78rem;
   color: var(--text-secondary);
-}
-
-.hub-meter-partner-chip {
-  color: var(--brand-green);
-  font-weight: 600;
 }
 
 .hub-meter-retired-note {
@@ -315,34 +284,18 @@
   color: var(--status-danger);
 }
 
-.hub-meter-mobile-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 4px;
-}
-
-.hub-meter-icon-btn {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* Mobile Touch Target & Layout Enforcement (<= 768px) */
 @media screen and (max-width: 768px) {
-  .hub-meters-toolbar-left,
-  .hub-meters-toolbar-right {
-    width: 100%;
+  .hub-meter-duplicate-btn {
+    margin-right: 0;
   }
 
+  .hub-meter-gear-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
   .hub-meters-hub-picker {
     width: 100%;
     max-width: 100%;
-    height: auto;
-    min-height: 44px;
   }
 
   .hub-meters-search-pill {

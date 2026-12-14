@@ -16,8 +16,8 @@ const PresetCreationModal = ({ onClose, onSave, loading }) => {
   };
 
   return (
-    <div className="edit-modal-overlay modal-overlay">
-      <div className="edit-modal user-role-modal modal-content">
+    <div className="sys-modal-overlay modal-overlay">
+      <div className="sys-modal-card edit-modal user-role-modal modal-content">
         <header className="modal-header">
           <div className="modal-title-group">
             <h2>Create Preset Profile</h2>

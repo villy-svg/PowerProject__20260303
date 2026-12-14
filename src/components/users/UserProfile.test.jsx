@@ -265,4 +265,113 @@ describe('UserProfile & MobileProfileSheet', () => {
     expect(document.querySelector('.user-dropdown-menu')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+
+  const withBrowserRefreshMocks = async ({ getRegistrations, cacheKeys, cacheDelete }, run) => {
+    const reloadSpy = vi.fn();
+    const originalSW = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
+    const originalCaches = Object.getOwnPropertyDescriptor(window, 'caches');
+    const originalLocation = window.location;
+
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: { getRegistrations },
+    });
+    Object.defineProperty(window, 'caches', {
+      configurable: true,
+      value: { keys: cacheKeys, delete: cacheDelete },
+    });
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { ...originalLocation, reload: reloadSpy },
+    });
+
+    try {
+      await run({ reloadSpy });
+    } finally {
+      if (originalSW) {
+        Object.defineProperty(navigator, 'serviceWorker', originalSW);
+      } else {
+        delete navigator.serviceWorker;
+      }
+      if (originalCaches) {
+        Object.defineProperty(window, 'caches', originalCaches);
+      } else {
+        delete window.caches;
+      }
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: originalLocation,
+      });
+    }
+  };
+
+  it('unregisters service workers, clears caches, and reloads on Hard Refresh', async () => {
+    const user = userEvent.setup();
+    const unregisterA = vi.fn().mockResolvedValue(true);
+    const unregisterB = vi.fn().mockResolvedValue(true);
+    const getRegistrations = vi.fn().mockResolvedValue([
+      { unregister: unregisterA },
+      { unregister: unregisterB },
+    ]);
+    const cacheKeys = vi.fn().mockResolvedValue(['workbox-precache', 'vite-hashed-assets']);
+    const cacheDelete = vi.fn().mockResolvedValue(true);
+
+    await withBrowserRefreshMocks({ getRegistrations, cacheKeys, cacheDelete }, async ({ reloadSpy }) => {
+      render(
+        <UserProfile
+          user={baseUser}
+          realUser={baseUser}
+          onConfigClick={vi.fn()}
+          onLogout={vi.fn()}
+          onImpersonate={vi.fn()}
+        />
+      );
+
+      await user.click(screen.getByRole('button', { name: /Asha Rao/i }));
+      await user.click(screen.getByRole('button', { name: /Hard Refresh/i }));
+
+      await waitFor(() => {
+        expect(reloadSpy).toHaveBeenCalledTimes(1);
+      });
+      expect(getRegistrations).toHaveBeenCalledTimes(1);
+      expect(unregisterA).toHaveBeenCalledTimes(1);
+      expect(unregisterB).toHaveBeenCalledTimes(1);
+      expect(cacheKeys).toHaveBeenCalledTimes(1);
+      expect(cacheDelete).toHaveBeenCalledWith('workbox-precache');
+      expect(cacheDelete).toHaveBeenCalledWith('vite-hashed-assets');
+    });
+  });
+
+  it('still clears caches and reloads on Hard Refresh if serviceWorker unregister fails', async () => {
+    const user = userEvent.setup();
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const getRegistrations = vi.fn().mockRejectedValue(new Error('SW failure'));
+    const cacheKeys = vi.fn().mockResolvedValue(['workbox-precache']);
+    const cacheDelete = vi.fn().mockResolvedValue(true);
+
+    try {
+      await withBrowserRefreshMocks({ getRegistrations, cacheKeys, cacheDelete }, async ({ reloadSpy }) => {
+        render(
+          <UserProfile
+            user={baseUser}
+            realUser={baseUser}
+            onConfigClick={vi.fn()}
+            onLogout={vi.fn()}
+            onImpersonate={vi.fn()}
+          />
+        );
+
+        await user.click(screen.getByRole('button', { name: /Asha Rao/i }));
+        await user.click(screen.getByRole('button', { name: /Hard Refresh/i }));
+
+        await waitFor(() => {
+          expect(reloadSpy).toHaveBeenCalledTimes(1);
+        });
+        expect(cacheDelete).toHaveBeenCalledWith('workbox-precache');
+        expect(consoleErrorSpy).toHaveBeenCalled();
+      });
+    } finally {
+      consoleErrorSpy.mockRestore();
+    }
+  });
 });

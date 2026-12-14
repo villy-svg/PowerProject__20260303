@@ -7,8 +7,8 @@ const mockUseLayoutShell = vi.fn();
 const mockListPhysicalHubs = vi.fn();
 const mockListMeters = vi.fn();
 const mockCreateMeter = vi.fn();
+const mockUpdateMeter = vi.fn();
 const mockBulkImportMeters = vi.fn();
-const mockReorderMeters = vi.fn();
 const mockGetPendingReadingsCount = vi.fn();
 const mockRetireSpoiltMeter = vi.fn();
 const mockListPartners = vi.fn();
@@ -32,10 +32,9 @@ vi.mock('../../services/billing/billingMeterService', async (importOriginal) => 
       listMeters: (...args) => mockListMeters(...args),
       createMeter: (...args) => mockCreateMeter(...args),
       bulkImportMeters: (...args) => mockBulkImportMeters(...args),
-      reorderMeters: (...args) => mockReorderMeters(...args),
       getPendingReadingsCount: (...args) => mockGetPendingReadingsCount(...args),
       retireSpoiltMeter: (...args) => mockRetireSpoiltMeter(...args),
-      updateMeter: vi.fn(),
+      updateMeter: (...args) => mockUpdateMeter(...args),
       moveMeter: vi.fn(),
       moveToSparePool: vi.fn(),
       listAssignmentHistory: vi.fn().mockResolvedValue([]),
@@ -56,6 +55,7 @@ const SAMPLE_METERS = [
   {
     id: 'm1',
     hub_id: 'h1',
+    hub: SAMPLE_HUBS[0],
     meter_code: 'MTR01',
     meter_label: 'Bay 01 Charger',
     meter_group: 'Zone A',
@@ -70,6 +70,7 @@ const SAMPLE_METERS = [
   {
     id: 'm2',
     hub_id: 'h1',
+    hub: SAMPLE_HUBS[0],
     meter_code: 'MTR02',
     meter_label: 'Bay 02 Charger',
     meter_group: 'Zone A',
@@ -90,7 +91,7 @@ describe('HubMetersSetup (Sub-Runbook 1B Part 2)', () => {
     mockListPhysicalHubs.mockResolvedValue(SAMPLE_HUBS);
     mockListPartners.mockResolvedValue(SAMPLE_PARTNERS);
     mockListMeters.mockResolvedValue(SAMPLE_METERS);
-    mockReorderMeters.mockResolvedValue(undefined);
+    mockUpdateMeter.mockResolvedValue(SAMPLE_METERS[0]);
     mockGetPendingReadingsCount.mockResolvedValue(0);
   });
 
@@ -104,10 +105,11 @@ describe('HubMetersSetup (Sub-Runbook 1B Part 2)', () => {
     expect(screen.getByText('Access Restricted')).toBeInTheDocument();
   });
 
-  it('loads hub meters, supports quick-add, and reorders physical walking order on desktop', async () => {
+  it('defaults to All Hubs view, supports Add Meter, and edits code/label/zone with serial locked', async () => {
     mockCreateMeter.mockResolvedValue({
       id: 'm3',
       hub_id: 'h1',
+      hub: SAMPLE_HUBS[0],
       meter_code: 'MTR03',
       meter_label: 'Main LT Meter',
       meter_group: 'Main LT',
@@ -126,9 +128,21 @@ describe('HubMetersSetup (Sub-Runbook 1B Part 2)', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Bay 01 Charger')).toBeInTheDocument();
-      expect(screen.getByText('Bay 02 Charger')).toBeInTheDocument();
+      expect(screen.getByText('SN-1001')).toBeInTheDocument();
+      expect(screen.getByText('SN-1002')).toBeInTheDocument();
     });
+
+    // Defaults to All Hubs (hubId: null), shows Hub column, and inline partner shows partner_code only
+    expect(mockListMeters).toHaveBeenCalledWith({ hubId: null, status: 'active' });
+    expect(screen.getAllByText('BLR01').length).toBeGreaterThan(0);
+    expect(screen.getByText('BLUSMART')).toBeInTheDocument();
+
+    // Toggle Meter column sort ascending -> descending
+    const meterSortBtn = screen.getByRole('button', { name: 'Meter' });
+    fireEvent.click(meterSortBtn);
+    const bodyRows = screen.getAllByRole('row').slice(1);
+    expect(within(bodyRows[0]).getByText('SN-1002')).toBeInTheDocument();
+    expect(within(bodyRows[1]).getByText('SN-1001')).toBeInTheDocument();
 
     // Open unified Add Meter modal on desktop and create a meter
     fireEvent.click(screen.getByRole('button', { name: /Add Meter/i }));
@@ -137,7 +151,7 @@ describe('HubMetersSetup (Sub-Runbook 1B Part 2)', () => {
     fireEvent.change(within(dialog).getByLabelText('Meter Label *'), { target: { value: 'Main LT Meter' } });
     fireEvent.click(within(dialog).getByRole('button', { name: '+ Add Meter' }));
 
-    await waitFor(() => expect(screen.getByText('Main LT Meter')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('SN-1003')).toBeInTheDocument());
     expect(mockCreateMeter).toHaveBeenCalledWith(
       expect.objectContaining({
         hub_id: 'h1',
@@ -147,16 +161,35 @@ describe('HubMetersSetup (Sub-Runbook 1B Part 2)', () => {
       })
     );
 
-    // Reorder walking order (move MTR02 up)
-    fireEvent.click(screen.getByRole('button', { name: 'Move MTR02 up' }));
-    await waitFor(() => expect(mockReorderMeters).toHaveBeenCalledTimes(1));
+    // Edit meter code, label, and zone while serial number stays locked
+    const row = screen.getByText('SN-1001').closest('tr');
+    fireEvent.click(within(row).getByRole('button', { name: 'Manage SN-1001' }));
+    const editDialog = screen.getByRole('dialog');
+    expect(within(editDialog).getByLabelText('Serial Number (Locked)')).toBeDisabled();
+
+    fireEvent.change(within(editDialog).getByLabelText('Meter Code *'), { target: { value: 'mtr01_new' } });
+    fireEvent.change(within(editDialog).getByLabelText('Meter Label *'), { target: { value: 'Bay 01 Updated' } });
+    fireEvent.change(within(editDialog).getByLabelText('Zone / Group'), { target: { value: 'Zone Z' } });
+    fireEvent.click(within(editDialog).getByRole('button', { name: 'Save Changes' }));
+
+    await waitFor(() =>
+      expect(mockUpdateMeter).toHaveBeenCalledWith(
+        'm1',
+        expect.objectContaining({
+          meter_code: 'MTR01_NEW',
+          meter_label: 'Bay 01 Updated',
+          meter_group: 'Zone Z',
+        })
+      )
+    );
   });
 
-  it('validates and imports meters via Bulk Paste / CSV modal', async () => {
+  it('validates and imports meters via Bulk Paste / CSV modal after selecting a hub', async () => {
     mockBulkImportMeters.mockResolvedValue([
       {
         id: 'm10',
         hub_id: 'h1',
+        hub: SAMPLE_HUBS[0],
         meter_code: 'MTR10',
         meter_label: 'Bay 10 Charger',
         unit: 'kWh',
@@ -173,8 +206,13 @@ describe('HubMetersSetup (Sub-Runbook 1B Part 2)', () => {
       />
     );
 
-    await waitFor(() => expect(screen.getByText('Bay 01 Charger')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('SN-1001')).toBeInTheDocument());
 
+    // Select a specific hub from the Hub filter dropdown so Bulk Import becomes available
+    fireEvent.click(document.getElementById('hub-meters-hub-select'));
+    fireEvent.click(screen.getByRole('option', { name: 'BLR01' }));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Bulk Import' })).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: 'Bulk Import' }));
     const dialog = screen.getByRole('dialog');
     fireEvent.change(within(dialog).getByLabelText('Paste Meter Rows'), {
@@ -187,7 +225,7 @@ describe('HubMetersSetup (Sub-Runbook 1B Part 2)', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Import 1 Meter' }));
 
     await waitFor(() => expect(mockBulkImportMeters).toHaveBeenCalledTimes(1));
-    expect(screen.getByText('Bay 10 Charger')).toBeInTheDocument();
+    expect(screen.getByText('MTR10')).toBeInTheDocument();
   });
 
   it('surfaces Pending-Reading Guard warning and permanently retires a spoilt meter', async () => {
@@ -201,12 +239,14 @@ describe('HubMetersSetup (Sub-Runbook 1B Part 2)', () => {
       />
     );
 
-    await waitFor(() => expect(screen.getByText('Bay 01 Charger')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('SN-1001')).toBeInTheDocument());
 
-    const row = screen.getByText('Bay 01 Charger').closest('tr');
-    fireEvent.click(within(row).getByRole('button', { name: 'Retire' }));
+    const row = screen.getByText('SN-1001').closest('tr');
+    fireEvent.click(within(row).getByRole('button', { name: 'Manage SN-1001' }));
 
     const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Retire' }));
+
     await waitFor(() => {
       expect(within(dialog).getByText(/2 pending readings exist for this meter/i)).toBeInTheDocument();
     });
@@ -226,6 +266,27 @@ describe('HubMetersSetup (Sub-Runbook 1B Part 2)', () => {
     );
   });
 
+  it('duplicates an existing meter into Add Meter with unique code and serial cleared', async () => {
+    render(
+      <HubMetersSetup
+        user={{ id: 'u1', roleId: 'vertical_editor' }}
+        permissions={{ canUpdateMeterReadings: true }}
+      />
+    );
+
+    await waitFor(() => expect(screen.getByText('SN-1001')).toBeInTheDocument());
+
+    const row = screen.getByText('SN-1001').closest('tr');
+    // Quick-duplicate icon button outside next to settings
+    fireEvent.click(within(row).getByRole('button', { name: 'Duplicate SN-1001' }));
+
+    const addDialog = screen.getByRole('dialog', { name: 'Add Meter' });
+    expect(within(addDialog).getByLabelText('Meter Label *')).toHaveValue('Bay 01 Charger');
+    expect(within(addDialog).getByLabelText('Zone / Group')).toHaveValue('Zone A');
+    expect(within(addDialog).getByLabelText('Meter Code *')).toHaveValue('');
+    expect(within(addDialog).getByLabelText('Serial #')).toHaveValue('');
+  });
+
   it('renders mobile card stack and mobile Add Meter bottom sheet on phone viewports', async () => {
     mockUseLayoutShell.mockReturnValue({ isMobile: true });
 
@@ -236,7 +297,7 @@ describe('HubMetersSetup (Sub-Runbook 1B Part 2)', () => {
       />
     );
 
-    await waitFor(() => expect(screen.getByText('Bay 01 Charger')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('SN-1001')).toBeInTheDocument());
     // Mobile renders cards instead of a table
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
 

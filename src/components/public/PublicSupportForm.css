@@ -395,18 +395,15 @@
   margin-top: 1px;
 }
 
+/* Reuses canonical @keyframes spin from globalTheme.css */
 .psf-spinner {
   width: 16px;
   height: 16px;
   border: 2px solid color-mix(in srgb, var(--brand-mint), transparent 70%);
   border-top-color: var(--psf-mint);
   border-radius: 50%;
-  animation: psf-spin 0.8s linear infinite;
+  animation: spin 0.8s linear infinite;
   flex-shrink: 0;
-}
-
-@keyframes psf-spin {
-  to { transform: rotate(360deg); }
 }
 
 /* ==========================================================================

@@ -1,0 +1,106 @@
+import React from 'react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import MeterReadingsNavigator from './MeterReadingsNavigator';
+
+const mockListAllActiveMeters = vi.fn();
+const mockListReadings = vi.fn();
+const mockListMeterHistory = vi.fn();
+const mockListReadingEvents = vi.fn();
+const mockListPartners = vi.fn();
+
+vi.mock('../../app/shells/useLayoutShell', () => ({
+  useLayoutShell: () => ({ isMobile: false }),
+}));
+
+vi.mock('../../services/billing/billingPartnerService', () => ({
+  billingPartnerService: {
+    listPartners: (...args) => mockListPartners(...args),
+  },
+}));
+
+vi.mock('../../services/billing/billingMeterReadingsService', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    billingMeterReadingsService: {
+      listAllActiveMeters: (...args) => mockListAllActiveMeters(...args),
+      listReadings: (...args) => mockListReadings(...args),
+      listMeterHistory: (...args) => mockListMeterHistory(...args),
+      listReadingEvents: (...args) => mockListReadingEvents(...args),
+      resolvePhotoUrl: vi.fn().mockResolvedValue('https://example.com/signed.jpg'),
+    },
+  };
+});
+
+const HUB_A = { id: 'h1', name: 'Whitefield Hub', hub_code: 'BLR01' };
+const PARTNER_1 = { id: 'p1', partner_name: 'BluSmart', partner_code: 'BLUSMART', whatsapp_tag: '#BluSmart', partner_type: 'client', is_active: true };
+
+const METERS = [
+  { id: 'm1', hub_id: 'h1', meter_code: 'MTR01', meter_label: 'Bay 01 Charger', unit: 'kWh', multiplier: 1, hub: HUB_A, default_partner: PARTNER_1 },
+  { id: 'm2', hub_id: 'h1', meter_code: 'MTR02', meter_label: 'Bay 02 Charger', unit: 'kWh', multiplier: 1, hub: HUB_A, default_partner: PARTNER_1 },
+];
+
+const READINGS = [
+  {
+    id: 'r1',
+    hub_id: 'h1',
+    meter_id: 'm1',
+    reading_date: '2026-12-05',
+    submitted_at: '2026-12-05T10:00:00Z',
+    previous_reading: 1000,
+    submitted_reading: 1250,
+    approved_reading: 1250,
+    units_consumed: 250,
+    status: 'approved',
+    anomaly_flags: [],
+    shared_to_whatsapp_at: '2026-12-05T10:01:00Z',
+    links: [{ url: 'h1/m1/2026-12/r1_0.jpg', tier: 'hot', role: 'primary' }],
+    hub: HUB_A,
+    meter: METERS[0],
+    tentative_partner_id: 'p1',
+    tentative_partner: PARTNER_1,
+  },
+];
+
+describe('MeterReadingsNavigator (Sub-Runbook 1E)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListAllActiveMeters.mockResolvedValue(METERS);
+    mockListPartners.mockResolvedValue([PARTNER_1]);
+    mockListReadings.mockResolvedValue(READINGS);
+    mockListMeterHistory.mockResolvedValue(READINGS);
+    mockListReadingEvents.mockResolvedValue([
+      { id: 'e1', reading_id: 'r1', action: 'approved', from_status: 'pending_approval', to_status: 'approved', created_at: '2026-12-05T10:05:00Z' },
+    ]);
+  });
+
+  it('renders KPI strip, switches across By Hub, By Partner, All Readings, and inspects Missing Meters', async () => {
+    render(<MeterReadingsNavigator defaultLens="by_hub" />);
+
+    await waitFor(() => {
+      expect(screen.getByText('1 / 2 (50%)')).toBeInTheDocument();
+      expect(screen.getAllByText('250 kWh')).toHaveLength(2);
+      expect(screen.getByText('Whitefield Hub')).toBeInTheDocument();
+    });
+
+    // Click Coverage KPI to inspect Missing / Uncaptured Meters
+    fireEvent.click(screen.getByRole('button', { name: /Coverage/i }));
+    expect(screen.getByText(/Missing \/ Uncaptured Meters/i)).toBeInTheDocument();
+    expect(screen.getByText('MTR02')).toBeInTheDocument();
+
+    // Switch to By Partner lens
+    fireEvent.click(screen.getByRole('button', { name: 'By Partner' }));
+    expect(screen.getByText('BluSmart')).toBeInTheDocument();
+
+    // Switch to All Readings Ledger and open Meter History modal
+    fireEvent.click(screen.getByRole('button', { name: 'All Readings' }));
+    expect(screen.getByText('2026-12-05')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'History' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Meter History' });
+    await waitFor(() => {
+      expect(within(dialog).getByText(/Audit Trail \(1\)/i)).toBeInTheDocument();
+    });
+  });
+});

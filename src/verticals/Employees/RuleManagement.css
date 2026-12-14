@@ -16,10 +16,8 @@
   padding: clamp(1rem, 3vw, 1.5rem);
 }
 
-/* ── Shared Surface & Utility Groupings ─────────────────────── */
-.rule-item-row,
-.rule-category-card,
-.rule-subcat-table-wrap {
+/* ── Shared Surface & Utility Groupings (.rule-category-card & .rule-subcat-table-wrap inherit systemCards.css) ── */
+.rule-item-row {
   border: 1px solid var(--border-color);
   background: color-mix(in srgb, var(--text-color), transparent 98%);
 }
@@ -44,43 +42,11 @@
   font-family: 'JetBrains Mono', monospace;
 }
 
-/* ── Tabs ───────────────────────────────────────────────────── */
+/* ── Tabs & Filter Toolbar (tab/pill base merged into systemCards.css .sys-tabs & .sys-filter-pills) ── */
 .rule-mgmt-tabs {
-  display: flex;
-  gap: 0.5rem;
   margin-bottom: 1.5rem;
-  border-bottom: 1px solid var(--border-color);
 }
 
-.rule-mgmt-tab {
-  padding: 0.5rem 1.25rem 0.65rem;
-  border: none;
-  background: none;
-  color: var(--text-color);
-  font-size: 0.8rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  cursor: pointer;
-  opacity: 0.45;
-  border-bottom: 2px solid transparent;
-  transition: all 0.2s ease;
-  font-family: inherit;
-  position: relative;
-  top: 1px;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.rule-mgmt-tab:hover { opacity: 0.75; }
-
-.rule-mgmt-tab.active {
-  opacity: 1;
-  color: var(--brand-green);
-  border-bottom-color: var(--brand-green);
-}
-
-/* ── Filter Toolbar ─────────────────────────────────────────── */
 .rule-filter-toolbar {
   display: flex;
   align-items: center;
@@ -88,40 +54,6 @@
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-bottom: 1rem;
-}
-
-.rule-cat-filter {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.rule-cat-filter-btn {
-  padding: 0.3rem 0.75rem;
-  border-radius: 999px;
-  border: 1px solid var(--border-color);
-  background: var(--halo-bg);
-  color: var(--text-color);
-  font-size: 0.7rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-  cursor: pointer;
-  opacity: 0.55;
-  transition: all 0.2s ease;
-  font-family: inherit;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.rule-cat-filter-btn:hover { opacity: 0.85; }
-
-.rule-cat-filter-btn.active {
-  opacity: 1;
-  color: var(--brand-green);
-  border-color: var(--brand-green);
-  background: color-mix(in srgb, var(--brand-green), transparent 90%);
 }
 
 .rule-inactive-toggle-btn {
@@ -262,8 +194,8 @@
   gap: 1rem;
 }
 
+/* Surface border/bg/radius inherited from systemCards.css .sys-card-surface */
 .rule-category-card {
-  border-radius: var(--radius-squircle, 24px);
   padding: 1rem 1.15rem;
   display: flex;
   flex-direction: column;
@@ -309,43 +241,7 @@
   margin: 0.25rem 0 0 0;
 }
 
-/* ── Sub-Categories Desktop Table ───────────────────────────── */
-.rule-subcat-table-wrap {
-  width: 100%;
-  overflow-x: auto;
-  border-radius: var(--radius-squircle, 24px);
-}
-
-.rule-subcat-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.88rem;
-}
-
-.rule-subcat-table th {
-  text-align: left;
-  padding: 0.9rem 1.15rem;
-  border-bottom: 1px solid var(--border-color);
-  color: var(--text-color);
-  opacity: 0.7;
-  font-size: 0.72rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.8px;
-}
-
-.rule-subcat-table td {
-  padding: 0.85rem 1.15rem;
-  border-bottom: 1px solid var(--border-color);
-  vertical-align: middle;
-}
-
-.rule-subcat-table tr:last-child td { border-bottom: none; }
-
-.rule-subcat-table tr:hover {
-  background: color-mix(in srgb, var(--text-color), transparent 97%);
-}
-
+/* ── Sub-Categories Desktop Table cells (table shell merged into systemCards.css .sys-table) ── */
 .rule-subcat-name {
   font-weight: 700;
   color: var(--brand-green);
@@ -360,23 +256,7 @@
 
 .rule-subcat-actions-col { text-align: right; }
 
-/* ── Empty & Error Panels ───────────────────────────────────── */
-.rule-empty-panel {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 3rem 1.5rem;
-  text-align: center;
-  opacity: 0.55;
-  font-size: 0.88rem;
-}
-
-.rule-empty-panel.is-error {
-  color: var(--status-danger);
-  opacity: 1;
-}
-
-/* ── Rule Modal Semantic Helpers ────────────────────────────── */
+/* ── Rule Modal Semantic Helpers (empty/error panels merged into .sys-center-state) ── */
 .modal-content.rule-modal-wide { max-width: 680px; }
 
 .rule-discard-draft-btn {
@@ -410,51 +290,15 @@
     padding: 0.75rem 0.5rem calc(88px + var(--safe-bottom, 0px)) 0.5rem;
   }
 
-  /* Shared horizontal scroll strips with hidden scrollbars */
-  .rule-mgmt-tabs,
-  .rule-cat-filter {
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-  }
-
-  .rule-mgmt-tabs::-webkit-scrollbar,
-  .rule-cat-filter::-webkit-scrollbar {
-    display: none;
-  }
-
   .rule-mgmt-tabs {
     gap: 0;
     margin-bottom: 1rem;
-  }
-
-  .rule-mgmt-tab {
-    padding: 0.5rem 0.85rem;
-    min-height: 44px;
-    font-size: 0.74rem;
-    display: inline-flex;
-    align-items: center;
   }
 
   .rule-filter-toolbar {
     flex-direction: column;
     align-items: stretch;
     gap: 0.6rem;
-  }
-
-  .rule-cat-filter {
-    flex-wrap: nowrap;
-    padding-bottom: 2px;
-    width: 100%;
-  }
-
-  .rule-cat-filter-btn {
-    min-height: 36px;
-    min-width: unset;
-    padding: 0.35rem 0.85rem;
-    font-size: 0.72rem;
-    display: inline-flex;
-    align-items: center;
   }
 
   .rule-inactive-toggle-btn {

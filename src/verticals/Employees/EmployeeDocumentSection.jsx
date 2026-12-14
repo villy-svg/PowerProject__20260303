@@ -163,7 +163,7 @@ const EmployeeDocumentSection = ({
               <label htmlFor={inputId} className="upload-label">
                 {uploadingDocs ? (
                   <div className="upload-progress-wrapper">
-                    <div className="spinner-mini"></div>
+                    <div className="sys-spinner sys-spinner--sm"></div>
                     <p className="progress-label-text">{uploadProgress?.label || 'Uploading...'}</p>
                     {uploadProgress && (
                       <div className="progress-bar-container">

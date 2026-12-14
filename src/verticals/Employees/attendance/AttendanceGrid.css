@@ -267,27 +267,25 @@
   background-color: color-mix(in srgb, var(--text-color), transparent 97.5%);
 }
 
-.attendance-cell--present {
-  background-color: color-mix(in srgb, var(--brand-green), transparent 85%);
-  color: var(--brand-green);
+/* Semantic cell tones — unified via --att-tone */
+.attendance-cell--present,
+.attendance-cell--absent,
+.attendance-cell--no-show,
+.attendance-cell--no-call-no-show,
+.attendance-cell--leave,
+.attendance-cell--week-off {
+  background-color: color-mix(in srgb, var(--att-tone), transparent 85%);
+  color: var(--att-tone);
 }
-
+.attendance-cell--present { --att-tone: var(--brand-green); }
 .attendance-cell--present:hover {
   background-color: color-mix(in srgb, var(--brand-green), transparent 78%);
 }
-
 .attendance-cell--absent,
 .attendance-cell--no-show,
-.attendance-cell--no-call-no-show {
-  background-color: color-mix(in srgb, var(--status-danger), transparent 85%);
-  color: var(--status-danger);
-}
-
+.attendance-cell--no-call-no-show { --att-tone: var(--status-danger); }
 .attendance-cell--leave,
-.attendance-cell--week-off {
-  background-color: color-mix(in srgb, var(--brand-blue), transparent 85%);
-  color: var(--brand-blue);
-}
+.attendance-cell--week-off { --att-tone: var(--brand-blue); }
 
 /* Pending edit indicator badge */
 .attendance-cell__pending-badge {

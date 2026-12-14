@@ -35,6 +35,13 @@ import { useTaskBoard } from '../../app/contexts/TaskBoardContext';
 // Bulk update is temporarily disabled. Flip to true to restore the bulk action bar.
 const BULK_UPDATE_ENABLED = false;
 
+const MISSING_DOC_FILTER_OPTIONS = [
+  { key: 'decNa', label: 'DEC NA', title: 'Filter employees missing Signed Declaration Form' },
+  { key: 'bankNa', label: 'BANK NA', title: 'Filter employees missing Bank Details (Account Number, IFSC, or Account Name)' },
+  { key: 'panNa', label: 'PAN NA', title: 'Filter employees missing PAN Number' },
+  { key: 'proNa', label: 'PRO NA', title: 'Filter employees missing Profile Picture' },
+];
+
 /**
  * EmployeeManagement
  * 
@@ -124,10 +131,13 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
   };
 
   const handleOpenGoTo = (emp) => {
+    if (!emp) return;
     if (ui.viewMode === 'tree') {
       ui.setViewMode('grid');
     }
-    
+    // Expand the target card so its actions are immediately visible on touch devices
+    ui.setExpandedId(emp.id);
+
     setTimeout(() => {
       const el = document.getElementById(`emp-card-${emp.id}`) || document.getElementById(`emp-list-${emp.id}`);
       if (el) {
@@ -467,6 +477,80 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
     }
   };
 
+  // Shared quick-filter + copy-names controls: rendered in Row 3 leftActions on desktop
+  // and inside expandedLeft (mobile Filters tray) on mobile since MobileHeader omits leftActions.
+  const quickFilterControls = (
+    <div className="employee-quick-controls-row">
+      <DataOperationsDropdown
+        label="Filters"
+        hideLabel
+        align="left"
+        icon={<IconFilter size={14} />}
+        activeCount={activeQuickFilterCount}
+        isOpen={isFiltersDropdownOpen}
+        onToggle={setIsFiltersDropdownOpen}
+      >
+        <button
+          type="button"
+          role="menuitemcheckbox"
+          aria-checked={ui.showInactive}
+          className={`dropdown-filter-item ${ui.showInactive ? 'is-active' : ''}`}
+          onClick={() => ui.setShowInactive(!ui.showInactive)}
+          title={ui.showInactive ? 'Hide Inactive Employees' : 'Show Inactive Employees'}
+        >
+          <span>Inactive</span>
+          <span className="dropdown-filter-item__check" aria-hidden="true">
+            {ui.showInactive && <IconCheck size={14} />}
+          </span>
+        </button>
+
+        {MISSING_DOC_FILTER_OPTIONS.map(({ key, label, title }) => (
+          <button
+            key={key}
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={missingDocFilters[key]}
+            className={`dropdown-filter-item ${missingDocFilters[key] ? 'is-active' : ''}`}
+            onClick={() => toggleMissingDocFilter(key)}
+            title={title}
+          >
+            <span>{label}</span>
+            <span className="dropdown-filter-item__check" aria-hidden="true">
+              {missingDocFilters[key] && <IconCheck size={14} />}
+            </span>
+          </button>
+        ))}
+
+        {activeQuickFilterCount > 0 && (
+          <button
+            type="button"
+            role="menuitem"
+            className="dropdown-filter-clear"
+            onClick={handleClearQuickFilters}
+          >
+            Clear Filters
+          </button>
+        )}
+      </DataOperationsDropdown>
+
+      <BoardFilterPill
+        active={copiedNamesCount !== null}
+        disabled={visibleNamesPayload.count === 0}
+        onClick={handleCopyVisibleNames}
+        title={
+          visibleNamesPayload.count === 0
+            ? 'No visible members to copy'
+            : `Copy ${visibleNamesPayload.count} shown member ${visibleNamesPayload.count === 1 ? 'name' : 'names'} grouped by hub to clipboard`
+        }
+        icon={copiedNamesCount !== null ? <IconCheck size={14} /> : <IconCopy size={14} />}
+      >
+        {copiedNamesCount !== null
+          ? `COPIED (${copiedNamesCount})`
+          : `COPY NAMES (${visibleNamesPayload.count})`}
+      </BoardFilterPill>
+    </div>
+  );
+
   return (
     <div className="management-view-container">
       <MasterPageHeader
@@ -493,116 +577,7 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
         onSearchSelect={handleOpenView}
         onSearchEdit={handleOpenEdit}
         onSearchGoTo={handleOpenGoTo}
-        leftActions={
-          <>
-            <DataOperationsDropdown
-              label="Filters"
-              hideLabel
-              align="left"
-              icon={<IconFilter size={14} />}
-              activeCount={activeQuickFilterCount}
-              isOpen={isFiltersDropdownOpen}
-              onToggle={setIsFiltersDropdownOpen}
-            >
-              <button
-                type="button"
-                role="menuitemcheckbox"
-                aria-checked={ui.showInactive}
-                className={`dropdown-filter-item ${ui.showInactive ? 'is-active' : ''}`}
-                onClick={() => ui.setShowInactive(!ui.showInactive)}
-                title={ui.showInactive ? 'Hide Inactive Employees' : 'Show Inactive Employees'}
-              >
-                <span>Inactive</span>
-                <span className="dropdown-filter-item__check" aria-hidden="true">
-                  {ui.showInactive && <IconCheck size={14} />}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                role="menuitemcheckbox"
-                aria-checked={missingDocFilters.decNa}
-                className={`dropdown-filter-item ${missingDocFilters.decNa ? 'is-active' : ''}`}
-                onClick={() => toggleMissingDocFilter('decNa')}
-                title="Filter employees missing Signed Declaration Form"
-              >
-                <span>DEC NA</span>
-                <span className="dropdown-filter-item__check" aria-hidden="true">
-                  {missingDocFilters.decNa && <IconCheck size={14} />}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                role="menuitemcheckbox"
-                aria-checked={missingDocFilters.bankNa}
-                className={`dropdown-filter-item ${missingDocFilters.bankNa ? 'is-active' : ''}`}
-                onClick={() => toggleMissingDocFilter('bankNa')}
-                title="Filter employees missing Bank Details (Account Number, IFSC, or Account Name)"
-              >
-                <span>BANK NA</span>
-                <span className="dropdown-filter-item__check" aria-hidden="true">
-                  {missingDocFilters.bankNa && <IconCheck size={14} />}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                role="menuitemcheckbox"
-                aria-checked={missingDocFilters.panNa}
-                className={`dropdown-filter-item ${missingDocFilters.panNa ? 'is-active' : ''}`}
-                onClick={() => toggleMissingDocFilter('panNa')}
-                title="Filter employees missing PAN Number"
-              >
-                <span>PAN NA</span>
-                <span className="dropdown-filter-item__check" aria-hidden="true">
-                  {missingDocFilters.panNa && <IconCheck size={14} />}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                role="menuitemcheckbox"
-                aria-checked={missingDocFilters.proNa}
-                className={`dropdown-filter-item ${missingDocFilters.proNa ? 'is-active' : ''}`}
-                onClick={() => toggleMissingDocFilter('proNa')}
-                title="Filter employees missing Profile Picture"
-              >
-                <span>PRO NA</span>
-                <span className="dropdown-filter-item__check" aria-hidden="true">
-                  {missingDocFilters.proNa && <IconCheck size={14} />}
-                </span>
-              </button>
-
-              {activeQuickFilterCount > 0 && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="dropdown-filter-clear"
-                  onClick={handleClearQuickFilters}
-                >
-                  Clear Filters
-                </button>
-              )}
-            </DataOperationsDropdown>
-
-            <BoardFilterPill
-              active={copiedNamesCount !== null}
-              disabled={visibleNamesPayload.count === 0}
-              onClick={handleCopyVisibleNames}
-              title={
-                visibleNamesPayload.count === 0
-                  ? 'No visible members to copy'
-                  : `Copy ${visibleNamesPayload.count} shown member ${visibleNamesPayload.count === 1 ? 'name' : 'names'} grouped by hub to clipboard`
-              }
-              icon={copiedNamesCount !== null ? <IconCheck size={14} /> : <IconCopy size={14} />}
-            >
-              {copiedNamesCount !== null
-                ? `COPIED (${copiedNamesCount})`
-                : `COPY NAMES (${visibleNamesPayload.count})`}
-            </BoardFilterPill>
-          </>
-        }
+        leftActions={!isMobile ? quickFilterControls : null}
         rightActions={
           <>
             {canCreateEmployeesEffective && (
@@ -623,20 +598,19 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
         addLabel="Add Employee"
         onAddClick={handleOpenAdd}
         expandedLeft={
-          <>
-            {/* Hide view-mode toggle on mobile since mobile intentionally locks to Card Grid */}
-            {!isMobile && (
-              <BoardViewToggle
-                options={[
-                  { value: 'grid', label: 'Grid', title: 'Grid View' },
-                  { value: 'list', label: 'List', title: 'List View' },
-                  { value: 'tree', label: 'Hierarchy', title: 'Tree View' },
-                ]}
-                value={ui.viewMode}
-                onChange={ui.setViewMode}
-              />
-            )}
-          </>
+          isMobile ? (
+            quickFilterControls
+          ) : (
+            <BoardViewToggle
+              options={[
+                { value: 'grid', label: 'Grid', title: 'Grid View' },
+                { value: 'list', label: 'List', title: 'List View' },
+                { value: 'tree', label: 'Hierarchy', title: 'Tree View' },
+              ]}
+              value={ui.viewMode}
+              onChange={ui.setViewMode}
+            />
+          )
         }
         expandedRight={
           <DataOperationsDropdown
@@ -697,6 +671,8 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
               onUpdateHub={updateEmployeeHub}
               isSelected={ui.selectedIds.includes(emp.id)}
               onSelect={ui.handleSelectIndividual}
+              isExpanded={ui.expandedId === emp.id}
+              onToggleExpand={() => ui.setExpandedId(ui.expandedId === emp.id ? null : emp.id)}
               remarks={empRemarks}
             />
           ) : (

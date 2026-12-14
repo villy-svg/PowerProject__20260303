@@ -117,10 +117,8 @@
   gap: 1rem;
 }
 
+/* Surface border/bg/radius inherited from systemCards.css .sys-card-surface */
 .live-attendance__hub-card {
-  background: color-mix(in srgb, var(--text-color), transparent 98%);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-squircle, 24px);
   overflow: hidden;
 }
 
@@ -197,22 +195,20 @@
   opacity: 0.6;
 }
 
-.live-attendance__hub-active-count {
-  background: color-mix(in srgb, var(--status-success), transparent 90%);
-  border: 1px solid color-mix(in srgb, var(--status-success), transparent 70%);
-  color: var(--status-success);
-}
-
-.live-attendance__hub-overtime-count {
-  background: color-mix(in srgb, var(--status-warning), transparent 88%);
-  border: 1px solid color-mix(in srgb, var(--status-warning), transparent 65%);
-  color: var(--status-warning);
-}
-
+/* Semantic count & overtime badges — unified via --badge-tone */
+.live-attendance__hub-active-count,
+.live-attendance__hub-overtime-count,
 .live-attendance__overtime-badge {
-  background: color-mix(in srgb, var(--status-warning), transparent 85%);
-  border: 1px solid color-mix(in srgb, var(--status-warning), transparent 60%);
-  color: var(--status-warning);
+  background: color-mix(in srgb, var(--badge-tone), transparent var(--badge-bg-mix, 88%));
+  border: 1px solid color-mix(in srgb, var(--badge-tone), transparent var(--badge-border-mix, 65%));
+  color: var(--badge-tone);
+}
+.live-attendance__hub-active-count   { --badge-tone: var(--status-success); --badge-bg-mix: 90%; --badge-border-mix: 70%; }
+.live-attendance__hub-overtime-count { --badge-tone: var(--status-warning); }
+.live-attendance__overtime-badge {
+  --badge-tone: var(--status-warning);
+  --badge-bg-mix: 85%;
+  --badge-border-mix: 60%;
   animation: overtime-flash 3s ease-in-out infinite;
 }
 
@@ -318,17 +314,7 @@
   opacity: 1;
 }
 
-/* Loading, error, empty states */
-.live-attendance__loading {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-  padding: 3rem;
-  opacity: 0.5;
-}
-
+/* Error & empty states (loading & base centered column merged into .sys-center-state) */
 .live-attendance__error {
   display: flex;
   flex-direction: column;
@@ -349,13 +335,8 @@
 }
 
 .live-attendance__empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
   gap: 0.5rem;
-  padding: 3rem;
   opacity: 0.4;
-  text-align: center;
 }
 
 .live-attendance__empty-icon {

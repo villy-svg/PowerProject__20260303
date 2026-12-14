@@ -480,11 +480,7 @@
   opacity: 0.8;
 }
 
+/* Reuses canonical @keyframes spin from globalTheme.css */
 .update-icon--spinning {
-  animation: ota-spin 1s linear infinite;
-}
-
-@keyframes ota-spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  animation: spin 1s linear infinite;
 }

@@ -226,16 +226,6 @@ input[type="checkbox"].halo-checkbox:disabled {
   border-color: var(--brand-mint);
   box-shadow: 0 0 15px var(--halo-glow);
 }
-.halo-button.btn-reject {
-  color: var(--priority-urgent);
-  background: color-mix(in srgb, var(--priority-urgent), transparent 95%);
-  border: 1px solid color-mix(in srgb, var(--priority-urgent), transparent 70%);
-}
-.halo-button.btn-reject:hover {
-  background: color-mix(in srgb, var(--priority-urgent), transparent 90%);
-  border-color: var(--priority-urgent);
-  box-shadow: 0 0 15px color-mix(in srgb, var(--priority-urgent), transparent 80%);
-}
 /* ==========================================================================
    3. SHARED UI COMPONENTS (Halo Design System)
    ========================================================================== */
@@ -289,13 +279,15 @@ input[type="checkbox"].halo-checkbox:disabled {
   box-shadow: 0 0 10px rgba(255, 255, 255, 0.05);
 }
 
-/* Danger Variant (Destructive) */
-.halo-button.danger {
+/* Danger / Reject Variant (Destructive — unified to avoid duplicating identical rules) */
+.halo-button.danger,
+.halo-button.btn-reject {
   color: var(--priority-urgent);
   background: color-mix(in srgb, var(--priority-urgent), transparent 95%);
-  border-color: color-mix(in srgb, var(--priority-urgent), transparent 70%);
+  border: 1px solid color-mix(in srgb, var(--priority-urgent), transparent 70%);
 }
-.halo-button.danger:hover {
+.halo-button.danger:hover,
+.halo-button.btn-reject:hover {
   background: color-mix(in srgb, var(--priority-urgent), transparent 90%);
   border-color: var(--priority-urgent);
   box-shadow: 0 0 15px color-mix(in srgb, var(--priority-urgent), transparent 80%);
@@ -369,65 +361,42 @@ input[type="checkbox"].halo-checkbox:disabled {
   line-height: 1;
 }
 
-/* Badge Semantic Variants (Phase 1 CSS Audit Fix: Valid % units in color-mix) */
-.badge-success {
-  color: var(--priority-low);
-  background: color-mix(in srgb, var(--priority-low), transparent 90%);
-  border-color: color-mix(in srgb, var(--priority-low), transparent 80%);
-  opacity: 1;
+/* Badge & Priority Semantic Variants (token-driven via --badge-tone to eliminate 9x color-mix duplication) */
+.badge-success,
+.badge-warning,
+.badge-danger,
+.badge-info,
+.priority-low,
+.priority-medium,
+.priority-high,
+.priority-urgent,
+.priority-completed {
+  color: var(--badge-tone);
+  background: color-mix(in srgb, var(--badge-tone), transparent var(--badge-bg-mix, 90%));
+  border-color: color-mix(in srgb, var(--badge-tone), transparent var(--badge-border-mix, 80%));
 }
 
-/* Uses --status-warning (amber/orange) so warning badges match the unified 4-color palette */
-.badge-warning {
-  color: var(--status-warning);
-  background: color-mix(in srgb, var(--status-warning), transparent 85%);
-  border-color: color-mix(in srgb, var(--status-warning), transparent 70%);
-  opacity: 1;
-}
-
-.badge-danger {
-  color: var(--priority-urgent);
-  background: color-mix(in srgb, var(--priority-urgent), transparent 85%);
-  border-color: color-mix(in srgb, var(--priority-urgent), transparent 70%);
-  opacity: 1;
-}
-
-.badge-info {
-  color: var(--brand-blue);
-  background: color-mix(in srgb, var(--brand-blue), transparent 90%);
-  border-color: color-mix(in srgb, var(--brand-blue), transparent 80%);
-  opacity: 1;
-}
-
+.badge-success,
+.badge-warning,
+.badge-danger,
+.badge-info,
 .card-priority {
-  opacity: 1; /* Priority should always be clear */
+  opacity: 1; /* Semantic badges & priority indicators always stay crisp */
 }
 
-/* Priority Color Methods */
-.priority-low { 
-  color: var(--priority-low); 
-  background: color-mix(in srgb, var(--priority-low), transparent 90%); 
-  border-color: color-mix(in srgb, var(--priority-low), transparent 80%); 
+.badge-success, .priority-low { --badge-tone: var(--priority-low); }
+.badge-info, .priority-medium { --badge-tone: var(--priority-medium); }
+.priority-completed           { --badge-tone: var(--brand-mint); }
+
+.badge-warning, .priority-high {
+  --badge-tone: var(--status-warning);
+  --badge-bg-mix: 85%;
+  --badge-border-mix: 70%;
 }
-.priority-medium { 
-  color: var(--priority-medium); 
-  background: color-mix(in srgb, var(--priority-medium), transparent 90%); 
-  border-color: color-mix(in srgb, var(--priority-medium), transparent 80%); 
-}
-.priority-high { 
-  color: var(--priority-high); 
-  background: color-mix(in srgb, var(--priority-high), transparent 85%); 
-  border-color: color-mix(in srgb, var(--priority-high), transparent 70%); 
-}
-.priority-urgent { 
-  color: var(--priority-urgent); 
-  background: color-mix(in srgb, var(--priority-urgent), transparent 85%); 
-  border-color: color-mix(in srgb, var(--priority-urgent), transparent 70%); 
-}
-.priority-completed { 
-  color: var(--brand-mint); 
-  background: color-mix(in srgb, var(--brand-mint), transparent 90%); 
-  border-color: color-mix(in srgb, var(--brand-mint), transparent 80%); 
+.badge-danger, .priority-urgent {
+  --badge-tone: var(--priority-urgent);
+  --badge-bg-mix: 85%;
+  --badge-border-mix: 70%;
 }
 
 .hub-badge.null-hub, 
@@ -545,8 +514,7 @@ input[type="checkbox"].halo-checkbox:disabled {
    SHARED UI SYSTEMS (Universal Layouts)
    ========================================================================== */
 
-/* ─── Management Action Icons (Universal) ─── */
-/* Phase 1 CSS Audit Fix: Removed duplicate .action-icon-btn declaration */
+/* ─── Management Action Icons (Universal — unified base with .action-icon-btn) ─── */
 .card-nav-button,
 .card-edit-button,
 .card-clone-button,
@@ -555,10 +523,11 @@ input[type="checkbox"].halo-checkbox:disabled {
 .card-reprio-button,
 .card-add-sub-button,
 .card-submit-proof-button,
-.card-mark-completed-button {
+.card-mark-completed-button,
+.action-icon-btn {
   background: transparent;
   border: none;
-  color: var(--color-white); /* Force high contrast white */
+  color: var(--color-white);
   width: 28px;
   height: 28px;
   display: inline-flex;
@@ -570,13 +539,17 @@ input[type="checkbox"].halo-checkbox:disabled {
   font-size: 1.1rem;
 }
 
+.action-icon-btn { color: rgba(255, 255, 255, 0.85); }
+
 .card-edit-button:hover,
 .card-clone-button:hover,
-.card-nav-button:hover {
+.card-nav-button:hover,
+.action-icon-btn:hover {
   background: rgba(255, 255, 255, 0.08);
   color: var(--brand-green);
   transform: translateY(-1px);
 }
+.action-icon-btn:hover { background: rgba(255, 255, 255, 0.05); }
 
 .card-mark-completed-button:hover {
   color: var(--priority-low); /* Semantic success green on hover */
@@ -588,31 +561,9 @@ input[type="checkbox"].halo-checkbox:disabled {
   background: color-mix(in srgb, var(--priority-urgent), transparent 90%);
   color: var(--priority-urgent);
 }
+.action-icon-btn.delete:hover { color: var(--priority-urgent); }
 
 /* Universal List Row styles are canonically managed in src/styles/systems/systemLists.css */
-
-.action-icon-btn {
-  background: transparent;
-  border: none;
-  color: rgba(255, 255, 255, 0.85); /* Increased contrast */
-  width: 28px;
-  height: 28px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  font-size: 1.1rem;
-}
-.action-icon-btn:hover {
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--brand-green);
-  transform: translateY(-1px);
-}
-.action-icon-btn.delete:hover {
-  color: var(--priority-urgent);
-}
 
 /* ==========================================================================
    5. MOBILE VIEWPORT ADAPTATIONS
@@ -790,6 +741,29 @@ body[data-keyboard="open"] .modal-actions {
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+/* Canonical 360deg spinner (reused by loading indicators & refresh icons) */
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Canonical pure opacity fade-in (overlays, backdrops, tooltips) */
+@keyframes opacityFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Canonical slide-up entrance (bottom sheets, cards, modals) */
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Canonical card entrance with subtle scale (auth & standalone cards) */
+@keyframes cardEntrance {
+  from { opacity: 0; transform: translateY(20px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 /* ==========================================================================

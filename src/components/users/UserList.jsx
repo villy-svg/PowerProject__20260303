@@ -51,8 +51,8 @@ const UserList = ({ users = [], viewMode, onEdit, onDeactivate, onReactivate }) 
 
   if (viewMode === 'list') {
     return (
-      <div className="user-list-wrapper responsive-table-wrapper">
-        <table className="user-table">
+      <div className="sys-table-wrap responsive-table-wrapper">
+        <table className="sys-table user-table">
           <thead>
             <tr>
               <th>Name / Email</th>

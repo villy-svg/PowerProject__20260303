@@ -249,8 +249,8 @@ const LiveAttendanceTab = ({ user }) => {
 
   if (isLoading) {
     return (
-      <div className="live-attendance__loading">
-        <div className="self-service__loading-spinner" />
+      <div className="sys-center-state">
+        <div className="sys-spinner" />
         <p>Loading live attendance…</p>
       </div>
     );
@@ -299,7 +299,7 @@ const LiveAttendanceTab = ({ user }) => {
 
       {/* Hub cards */}
       {hubGroups.length === 0 ? (
-        <div className="live-attendance__empty">
+        <div className="sys-center-state live-attendance__empty">
           <div className="live-attendance__empty-icon" aria-hidden="true">
             <IconBuilding size={36} />
           </div>

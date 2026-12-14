@@ -1,32 +1,7 @@
 /* EmployeeStatusChangeModal.css
  * Scoped modal styles for any-to-any employee status transitions.
- * Reuses globalTheme.css (.badge-base, .badge-*, .halo-button) — zero duplicate badge rules.
+ * Modal overlay/card shell merged into systemModals.css (.sys-modal-overlay, .sys-modal-card).
  */
-
-.emp-status-modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1200;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: clamp(0.75rem, 3vw, 1.5rem);
-  background: color-mix(in srgb, var(--bg-color), transparent 35%);
-  backdrop-filter: blur(var(--glass-blur, 12px));
-}
-
-.emp-status-modal-card {
-  width: 100%;
-  max-width: 540px;
-  max-height: 90dvh;
-  overflow-y: auto;
-  background: var(--bg-color);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-squircle, 24px);
-  box-shadow: var(--shadow-premium);
-  display: flex;
-  flex-direction: column;
-}
 
 .emp-status-modal-header {
   display: flex;
@@ -58,13 +33,18 @@
   gap: 16px;
 }
 
-.emp-status-section-label {
-  display: block;
+/* Shared mono uppercase label/tag base */
+.emp-status-section-label,
+.emp-status-selected-tag {
   font-family: 'JetBrains Mono', monospace;
   font-size: 0.65rem;
   font-weight: 800;
-  letter-spacing: 0.5px;
   text-transform: uppercase;
+}
+
+.emp-status-section-label {
+  display: block;
+  letter-spacing: 0.5px;
   color: var(--text-color);
   opacity: 0.6;
   margin-bottom: 6px;
@@ -109,10 +89,6 @@
 }
 
 .emp-status-selected-tag {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.65rem;
-  font-weight: 800;
-  text-transform: uppercase;
   color: var(--brand-green);
 }
 
@@ -142,15 +118,20 @@
   opacity: 0.82;
 }
 
-.emp-status-reason-input {
+/* Shared modal input base (reason textarea & date input) */
+.emp-status-reason-input,
+.emp-status-date-input {
   width: 100%;
   box-sizing: border-box;
-  padding: 10px 12px;
   border-radius: 8px;
   border: 1px solid var(--border-color);
   background: var(--halo-bg);
   color: var(--text-color);
   font-family: inherit;
+}
+
+.emp-status-reason-input {
+  padding: 10px 12px;
   font-size: 0.875rem;
   resize: vertical;
 }
@@ -173,31 +154,18 @@
 }
 
 .emp-status-date-input {
-  width: 100%;
-  box-sizing: border-box;
   min-height: 40px;
   padding: 8px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--border-color);
-  background: var(--halo-bg);
-  color: var(--text-color);
-  font-family: inherit;
   font-size: 0.9rem;
 }
 
-.emp-status-date-hint {
-  margin: 0;
-  font-size: 0.78rem;
-  color: var(--text-color);
-  opacity: 0.72;
-}
-
+.emp-status-date-hint,
 .emp-status-date-error {
   margin: 0;
   font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--status-danger);
 }
+.emp-status-date-hint  { color: var(--text-color); opacity: 0.72; }
+.emp-status-date-error { font-weight: 600; color: var(--status-danger); }
 
 .emp-status-governance-note {
   padding: 10px 12px;
@@ -225,16 +193,6 @@
 }
 
 @media screen and (max-width: 768px) {
-  .emp-status-modal-overlay {
-    overscroll-behavior: contain;
-  }
-
-  .emp-status-modal-card {
-    max-height: min(92dvh, calc(var(--visual-viewport-height, 100dvh) - env(safe-area-inset-top, 0px) - 24px));
-    overscroll-behavior: contain;
-    scroll-padding-bottom: 84px;
-  }
-
   .emp-status-option,
   .emp-status-modal-footer button {
     min-height: 44px;

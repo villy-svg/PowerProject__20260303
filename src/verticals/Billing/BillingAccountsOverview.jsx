@@ -2,14 +2,14 @@ import React from 'react';
 import MasterPageHeader from '../../components/layout/MasterPageHeader';
 import RBACManageButton from '../../components/ui/RBACManageButton';
 import BillingAccessDenied from './BillingAccessDenied';
+import MeterReadingsNavigator from './MeterReadingsNavigator';
 import './MeterReadingsBoard.css';
 
 /**
  * BillingAccountsOverview
  *
  * Default landing view for the Billing vertical (header button: "Accounts").
- * Designed as the future view-by-partner/account workspace covering major
- * clients, vendors, and dual-relationship partners.
+ * Surfaces the live Partner/Account rollup lens (Sub-Runbook 1E) across all hubs.
  */
 const BillingAccountsOverview = ({
   user,
@@ -54,7 +54,7 @@ const BillingAccountsOverview = ({
             {permissions?.canAccessConfig && (
               <button
                 type="button"
-                className="halo-button"
+                className="halo-button master-action-btn"
                 onClick={() => setActiveVertical('billing_partner_management')}
               >
                 Manage Partners
@@ -62,7 +62,7 @@ const BillingAccountsOverview = ({
             )}
             <button
               type="button"
-              className="halo-button"
+              className="halo-button master-action-btn"
               onClick={() => setActiveVertical('meter_readings')}
             >
               Open Meter Readings
@@ -78,22 +78,7 @@ const BillingAccountsOverview = ({
         }
       />
 
-      <section className="meter-readings-foundation-card" aria-label="Accounts Overview">
-        <div className="meter-readings-foundation-header">
-          <span className="meter-readings-status-pill">View by Partner · Coming Next</span>
-        </div>
-
-        <h2 className="meter-readings-foundation-title">
-          Partner &amp; Client Accounts Workspace
-        </h2>
-        <p className="meter-readings-foundation-text">
-          This default view will surface a unified breakdown by partner (covering
-          invoiced clients, vendors, and dual-relationship partners) once Partner
-          + Hub + Meter mapping and readings are live. Use the sub-sidebar to open{' '}
-          <strong>Meter Readings</strong>, or manage your Partner directory from
-          System Configuration.
-        </p>
-      </section>
+      <MeterReadingsNavigator defaultLens="by_partner" />
     </div>
   );
 };

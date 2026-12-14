@@ -196,6 +196,12 @@ const UserProfile = ({
 
   const handleHardRefresh = useCallback(async () => {
     closeMenu();
+    if (typeof navigator !== 'undefined' && navigator.serviceWorker?.getRegistrations) {
+      try {
+        const registrations = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(registrations.map((reg) => reg.unregister()));
+      } catch (e) { console.error(e); }
+    }
     if ('caches' in window) {
       try {
         const keys = await caches.keys();

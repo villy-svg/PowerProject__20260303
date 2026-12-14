@@ -1,4 +1,16 @@
 import { supabase } from '../core/supabaseClient';
+import { isOfflineBypassEnv } from '../core/offlineSnapshotService';
+import {
+  getOfflineHubs,
+  getOfflineMetersRaw,
+  setOfflineMetersRaw,
+  getOfflineHistoryRaw,
+  setOfflineHistoryRaw,
+  getOfflineReadingsRaw,
+  hydrateOfflineMeter,
+  hydrateOfflineHistory,
+  makeOfflineId,
+} from './billingOfflineStore';
 
 export const METER_UNITS = [
   { value: 'kWh', label: 'kWh' },
@@ -24,6 +36,56 @@ export const normalizeMeterCode = (raw = '') =>
 const normalizeOptionalText = (raw) => {
   const cleaned = String(raw ?? '').trim();
   return cleaned.length > 0 ? cleaned : null;
+};
+
+const parseOptionalHandoffReading = (handoffReading) => {
+  if (handoffReading === null || handoffReading === undefined || handoffReading === '') {
+    return null;
+  }
+  const parsed = Number(handoffReading);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    throw new Error('Handoff reading must be a non-negative number.');
+  }
+  return parsed;
+};
+
+const logAssignmentHistory = async ({
+  meter,
+  toHubId,
+  toPartnerId,
+  handoffReading = null,
+  reason,
+  action,
+  toStatus,
+  movedBy = null,
+}) => {
+  const row = {
+    meter_id: meter.id,
+    from_hub_id: meter.hub_id || null,
+    to_hub_id: toHubId,
+    from_tentative_partner_id: meter.default_tentative_partner_id || null,
+    to_tentative_partner_id: toPartnerId,
+    handoff_reading: handoffReading,
+    reason,
+    extra_data: { action, from_status: meter.status, to_status: toStatus },
+    moved_by: movedBy,
+  };
+
+  if (isOfflineBypassEnv()) {
+    const existing = getOfflineHistoryRaw();
+    setOfflineHistoryRaw([
+      { ...row, id: makeOfflineId('hist'), moved_at: new Date().toISOString() },
+      ...existing,
+    ]);
+    return;
+  }
+
+  const { error } = await supabase
+    .from('billing_meter_assignment_history')
+    .insert(row);
+  if (error) {
+    console.warn(`[billingMeterService] ${action} succeeded but history insert failed:`, error.message);
+  }
 };
 
 const formatMeterDbError = (error, fallback) => {
@@ -193,8 +255,37 @@ const METER_SELECT = `
   default_partner:billing_tentative_partners ( id, partner_name, partner_code, whatsapp_tag, partner_type )
 `;
 
+const filterPhysicalHubs = (rows = []) =>
+  rows.filter((h) => {
+    const code = String(h.hub_code || '').trim().toUpperCase();
+    const name = String(h.name || '').trim().toUpperCase();
+    return !AGGREGATE_HUB_CODES.has(code) && !AGGREGATE_HUB_CODES.has(name);
+  });
+
+const updateOfflineMeterRecord = (meterId, patch) => {
+  const rows = getOfflineMetersRaw();
+  let updated = null;
+  const next = rows.map((m) => {
+    if (m.id !== meterId) return m;
+    if (m.status === 'spoilt_retired') {
+      throw new Error('A permanently retired (spoilt) meter cannot be reactivated or moved.');
+    }
+    updated = { ...m, ...patch, updated_at: new Date().toISOString() };
+    return updated;
+  });
+  if (!updated) throw new Error('Meter not found.');
+  setOfflineMetersRaw(next);
+  return hydrateOfflineMeter(updated);
+};
+
 export const billingMeterService = {
   async listPhysicalHubs() {
+    if (isOfflineBypassEnv()) {
+      return filterPhysicalHubs(getOfflineHubs()).sort((a, b) =>
+        String(a.name || '').localeCompare(String(b.name || ''))
+      );
+    }
+
     const { data, error } = await supabase
       .from('hubs')
       .select('id, name, hub_code, city, status')
@@ -202,14 +293,21 @@ export const billingMeterService = {
 
     if (error) throw new Error(error.message || 'Failed to load hubs');
 
-    return (data || []).filter((h) => {
-      const code = String(h.hub_code || '').trim().toUpperCase();
-      const name = String(h.name || '').trim().toUpperCase();
-      return !AGGREGATE_HUB_CODES.has(code) && !AGGREGATE_HUB_CODES.has(name);
-    });
+    return filterPhysicalHubs(data || []);
   },
 
   async listMeters({ hubId = null, status = 'active' } = {}) {
+    if (isOfflineBypassEnv()) {
+      return getOfflineMetersRaw()
+        .filter((m) => {
+          if (status && m.status !== status) return false;
+          if (status === 'active' && hubId && m.hub_id !== hubId) return false;
+          return true;
+        })
+        .map((m) => hydrateOfflineMeter(m))
+        .sort((a, b) => String(a.meter_code || '').localeCompare(String(b.meter_code || '')));
+    }
+
     let query = supabase
       .from('billing_hub_meters')
       .select(METER_SELECT)
@@ -230,6 +328,12 @@ export const billingMeterService = {
 
   async getPendingReadingsCount(meterId) {
     if (!meterId) return 0;
+    if (isOfflineBypassEnv()) {
+      return getOfflineReadingsRaw().filter(
+        (r) => r.meter_id === meterId && r.status === 'pending_approval'
+      ).length;
+    }
+
     const { count, error } = await supabase
       .from('billing_meter_readings')
       .select('id', { count: 'exact', head: true })
@@ -242,6 +346,13 @@ export const billingMeterService = {
 
   async listAssignmentHistory(meterId) {
     if (!meterId) return [];
+    if (isOfflineBypassEnv()) {
+      return getOfflineHistoryRaw()
+        .filter((ev) => ev.meter_id === meterId)
+        .map((ev) => hydrateOfflineHistory(ev))
+        .sort((a, b) => String(b.moved_at || '').localeCompare(String(a.moved_at || '')));
+    }
+
     const { data, error } = await supabase
       .from('billing_meter_assignment_history')
       .select(`
@@ -280,21 +391,45 @@ export const billingMeterService = {
     if (!cleanLabel) throw new Error('Meter label is required.');
     if (!Number.isFinite(mult) || mult <= 0) throw new Error('Multiplier must be greater than 0.');
 
+    const record = {
+      hub_id: status === 'spare' ? null : hub_id,
+      meter_code: cleanCode,
+      serial_number: normalizeOptionalText(serial_number),
+      meter_label: cleanLabel,
+      meter_group: normalizeOptionalText(meter_group),
+      default_tentative_partner_id: default_tentative_partner_id || null,
+      unit: String(unit || 'kWh').trim() || 'kWh',
+      multiplier: mult,
+      display_order: Number.isFinite(Number(display_order)) ? Number(display_order) : 0,
+      status,
+      created_by,
+    };
+
+    if (isOfflineBypassEnv()) {
+      const existing = getOfflineMetersRaw();
+      if (
+        status === 'active' &&
+        existing.some((m) => m.status === 'active' && m.hub_id === record.hub_id && m.meter_code === cleanCode)
+      ) {
+        throw new Error('An active meter with this Meter Code already exists at this hub.');
+      }
+      if (
+        record.serial_number &&
+        existing.some(
+          (m) => m.serial_number && m.serial_number.toLowerCase() === record.serial_number.toLowerCase()
+        )
+      ) {
+        throw new Error('A meter with this Serial Number already exists in the system.');
+      }
+      const nowIso = new Date().toISOString();
+      const created = { ...record, id: makeOfflineId('meter'), created_at: nowIso, updated_at: nowIso };
+      setOfflineMetersRaw([...existing, created]);
+      return hydrateOfflineMeter(created);
+    }
+
     const { data, error } = await supabase
       .from('billing_hub_meters')
-      .insert({
-        hub_id: status === 'spare' ? null : hub_id,
-        meter_code: cleanCode,
-        serial_number: normalizeOptionalText(serial_number),
-        meter_label: cleanLabel,
-        meter_group: normalizeOptionalText(meter_group),
-        default_tentative_partner_id: default_tentative_partner_id || null,
-        unit: String(unit || 'kWh').trim() || 'kWh',
-        multiplier: mult,
-        display_order: Number.isFinite(Number(display_order)) ? Number(display_order) : 0,
-        status,
-        created_by,
-      })
+      .insert(record)
       .select(METER_SELECT)
       .single();
 
@@ -320,6 +455,18 @@ export const billingMeterService = {
       created_by: createdBy,
     }));
 
+    if (isOfflineBypassEnv()) {
+      const nowIso = new Date().toISOString();
+      const created = payload.map((item) => ({
+        ...item,
+        id: makeOfflineId('meter'),
+        created_at: nowIso,
+        updated_at: nowIso,
+      }));
+      setOfflineMetersRaw([...getOfflineMetersRaw(), ...created]);
+      return created.map((m) => hydrateOfflineMeter(m));
+    }
+
     const { data, error } = await supabase
       .from('billing_hub_meters')
       .insert(payload)
@@ -332,6 +479,8 @@ export const billingMeterService = {
   async updateMeter(meterId, updates) {
     if (!meterId) throw new Error('Meter ID is required.');
     const cleanPatch = { ...updates, updated_at: new Date().toISOString() };
+    // Serial number is immutable after meter creation
+    delete cleanPatch.serial_number;
     if ('meter_code' in cleanPatch) {
       cleanPatch.meter_code = normalizeMeterCode(cleanPatch.meter_code);
       if (!cleanPatch.meter_code) throw new Error('Meter code is required.');
@@ -340,9 +489,6 @@ export const billingMeterService = {
       cleanPatch.meter_label = String(cleanPatch.meter_label || '').trim();
       if (!cleanPatch.meter_label) throw new Error('Meter label is required.');
     }
-    if ('serial_number' in cleanPatch) {
-      cleanPatch.serial_number = normalizeOptionalText(cleanPatch.serial_number);
-    }
     if ('meter_group' in cleanPatch) {
       cleanPatch.meter_group = normalizeOptionalText(cleanPatch.meter_group);
     }
@@ -350,6 +496,10 @@ export const billingMeterService = {
       const mult = Number(cleanPatch.multiplier);
       if (!Number.isFinite(mult) || mult <= 0) throw new Error('Multiplier must be greater than 0.');
       cleanPatch.multiplier = mult;
+    }
+
+    if (isOfflineBypassEnv()) {
+      return updateOfflineMeterRecord(meterId, cleanPatch);
     }
 
     const { data, error } = await supabase
@@ -392,43 +542,39 @@ export const billingMeterService = {
     }
     if (!toHubId) throw new Error('Select a destination hub.');
 
-    const parsedHandoff =
-      handoffReading !== null && handoffReading !== '' ? Number(handoffReading) : null;
-    if (parsedHandoff !== null && (!Number.isFinite(parsedHandoff) || parsedHandoff < 0)) {
-      throw new Error('Handoff reading must be a non-negative number.');
+    const parsedHandoff = parseOptionalHandoffReading(handoffReading);
+
+    const patch = {
+      hub_id: toHubId,
+      default_tentative_partner_id: toPartnerId || null,
+      status: 'active',
+      updated_at: new Date().toISOString(),
+    };
+
+    let data;
+    if (isOfflineBypassEnv()) {
+      data = updateOfflineMeterRecord(meter.id, patch);
+    } else {
+      const res = await supabase
+        .from('billing_hub_meters')
+        .update(patch)
+        .eq('id', meter.id)
+        .select(METER_SELECT)
+        .single();
+      if (res.error) throw new Error(formatMeterDbError(res.error, 'Failed to move meter'));
+      data = res.data;
     }
 
-    const { data, error } = await supabase
-      .from('billing_hub_meters')
-      .update({
-        hub_id: toHubId,
-        default_tentative_partner_id: toPartnerId || null,
-        status: 'active',
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', meter.id)
-      .select(METER_SELECT)
-      .single();
-
-    if (error) throw new Error(formatMeterDbError(error, 'Failed to move meter'));
-
-    const { error: historyErr } = await supabase
-      .from('billing_meter_assignment_history')
-      .insert({
-        meter_id: meter.id,
-        from_hub_id: meter.hub_id || null,
-        to_hub_id: toHubId,
-        from_tentative_partner_id: meter.default_tentative_partner_id || null,
-        to_tentative_partner_id: toPartnerId || null,
-        handoff_reading: parsedHandoff,
-        reason: normalizeOptionalText(reason) || 'Relocated / reassigned meter',
-        extra_data: { action: 'move', from_status: meter.status, to_status: 'active' },
-        moved_by: movedBy,
-      });
-
-    if (historyErr) {
-      console.warn('[billingMeterService] Move succeeded but history insert failed:', historyErr.message);
-    }
+    await logAssignmentHistory({
+      meter,
+      toHubId,
+      toPartnerId: toPartnerId || null,
+      handoffReading: parsedHandoff,
+      reason: normalizeOptionalText(reason) || 'Relocated / reassigned meter',
+      action: 'move',
+      toStatus: 'active',
+      movedBy,
+    });
 
     return data;
   },
@@ -439,42 +585,37 @@ export const billingMeterService = {
       throw new Error('A permanently retired (spoilt) meter cannot be moved to the Spare Pool.');
     }
 
-    const parsedHandoff =
-      handoffReading !== null && handoffReading !== '' ? Number(handoffReading) : null;
-    if (parsedHandoff !== null && (!Number.isFinite(parsedHandoff) || parsedHandoff < 0)) {
-      throw new Error('Handoff reading must be a non-negative number.');
+    const parsedHandoff = parseOptionalHandoffReading(handoffReading);
+    const patch = {
+      hub_id: null,
+      status: 'spare',
+      updated_at: new Date().toISOString(),
+    };
+
+    let data;
+    if (isOfflineBypassEnv()) {
+      data = updateOfflineMeterRecord(meter.id, patch);
+    } else {
+      const res = await supabase
+        .from('billing_hub_meters')
+        .update(patch)
+        .eq('id', meter.id)
+        .select(METER_SELECT)
+        .single();
+      if (res.error) throw new Error(formatMeterDbError(res.error, 'Failed to move meter to Spare Pool'));
+      data = res.data;
     }
 
-    const { data, error } = await supabase
-      .from('billing_hub_meters')
-      .update({
-        hub_id: null,
-        status: 'spare',
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', meter.id)
-      .select(METER_SELECT)
-      .single();
-
-    if (error) throw new Error(formatMeterDbError(error, 'Failed to move meter to Spare Pool'));
-
-    const { error: historyErr } = await supabase
-      .from('billing_meter_assignment_history')
-      .insert({
-        meter_id: meter.id,
-        from_hub_id: meter.hub_id || null,
-        to_hub_id: null,
-        from_tentative_partner_id: meter.default_tentative_partner_id || null,
-        to_tentative_partner_id: meter.default_tentative_partner_id || null,
-        handoff_reading: parsedHandoff,
-        reason: normalizeOptionalText(reason) || 'Moved to Spare Pool',
-        extra_data: { action: 'spare', from_status: meter.status, to_status: 'spare' },
-        moved_by: movedBy,
-      });
-
-    if (historyErr) {
-      console.warn('[billingMeterService] Spare transition succeeded but history insert failed:', historyErr.message);
-    }
+    await logAssignmentHistory({
+      meter,
+      toHubId: null,
+      toPartnerId: meter.default_tentative_partner_id || null,
+      handoffReading: parsedHandoff,
+      reason: normalizeOptionalText(reason) || 'Moved to Spare Pool',
+      action: 'spare',
+      toStatus: 'spare',
+      movedBy,
+    });
 
     return data;
   },
@@ -487,37 +628,37 @@ export const billingMeterService = {
     }
 
     const nowIso = new Date().toISOString();
-    const { data, error } = await supabase
-      .from('billing_hub_meters')
-      .update({
-        status: 'spoilt_retired',
-        retired_at: nowIso,
-        retired_reason: cleanReason,
-        updated_at: nowIso,
-      })
-      .eq('id', meter.id)
-      .select(METER_SELECT)
-      .single();
+    const patch = {
+      status: 'spoilt_retired',
+      retired_at: nowIso,
+      retired_reason: cleanReason,
+      updated_at: nowIso,
+    };
 
-    if (error) throw new Error(formatMeterDbError(error, 'Failed to retire meter'));
-
-    const { error: historyErr } = await supabase
-      .from('billing_meter_assignment_history')
-      .insert({
-        meter_id: meter.id,
-        from_hub_id: meter.hub_id || null,
-        to_hub_id: meter.hub_id || null,
-        from_tentative_partner_id: meter.default_tentative_partner_id || null,
-        to_tentative_partner_id: meter.default_tentative_partner_id || null,
-        handoff_reading: null,
-        reason: cleanReason,
-        extra_data: { action: 'spoilt_retired', from_status: meter.status, to_status: 'spoilt_retired' },
-        moved_by: movedBy,
-      });
-
-    if (historyErr) {
-      console.warn('[billingMeterService] Retire succeeded but history insert failed:', historyErr.message);
+    let data;
+    if (isOfflineBypassEnv()) {
+      data = updateOfflineMeterRecord(meter.id, patch);
+    } else {
+      const res = await supabase
+        .from('billing_hub_meters')
+        .update(patch)
+        .eq('id', meter.id)
+        .select(METER_SELECT)
+        .single();
+      if (res.error) throw new Error(formatMeterDbError(res.error, 'Failed to retire meter'));
+      data = res.data;
     }
+
+    await logAssignmentHistory({
+      meter,
+      toHubId: meter.hub_id || null,
+      toPartnerId: meter.default_tentative_partner_id || null,
+      handoffReading: null,
+      reason: cleanReason,
+      action: 'spoilt_retired',
+      toStatus: 'spoilt_retired',
+      movedBy,
+    });
 
     return data;
   },

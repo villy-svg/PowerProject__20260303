@@ -86,7 +86,7 @@ const HubMeterBulkImportModal = ({
       className="large-modal"
     >
       <div className="vertical-task-form" role="dialog" aria-label="Bulk Import Meters">
-        <div className="modal-content-area hub-meter-modal-body">
+        <div className="modal-content-area billing-modal-body">
         <p className="hub-meter-modal-hint">
           Paste rows directly from Excel / Google Sheets (tab or comma separated) in physical walking order.
           Columns: <code>meter_code, serial_number, meter_label, meter_group, default_partner_code, unit, multiplier</code>.
@@ -134,7 +134,7 @@ const HubMeterBulkImportModal = ({
             </div>
 
             <div className="hub-meter-preview-table-wrap">
-              <table className="billing-dir-table hub-meters-table--compact">
+              <table className="billing-dir-table billing-dir-table--compact">
                 <thead>
                   <tr>
                     <th>#</th>

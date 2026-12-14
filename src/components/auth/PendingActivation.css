@@ -1,65 +1,8 @@
-.pending-activation-container {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 100vh;
-  min-height: 100dvh;
-  background-color: var(--bg-color); /* §8: use token, not hardcoded var(--bg-color) */
-  color: var(--text-color);
-  padding: 24px;
-  position: relative;
-  overflow: hidden;
-}
+/* Shared container/card/header/content/badge shell lives canonically in AuthScreen.css */
+@import "./AuthScreen.css";
 
-/* Apple-style background glow behind the card */
 .pending-activation-container::before {
-  content: '';
-  position: absolute;
-  width: 400px;
-  height: 400px;
   background: radial-gradient(circle, rgba(249, 115, 22, 0.08) 0%, rgba(249, 115, 22, 0) 70%);
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  filter: blur(40px);
-}
-
-.pending-activation-card {
-  width: 100%;
-  max-width: 480px;
-  padding: clamp(24px, 5vw, 48px);
-  background-color: rgba(18, 18, 20, 0.6);
-  border: 1px solid var(--border-color); /* Satin border */
-  border-radius: var(--radius-squircle, 24px); /* Squircle continuous curve */
-  box-shadow: var(--shadow-premium, 0 20px 50px color-mix(in srgb, var(--bg-color), transparent 50%));
-  backdrop-filter: blur(var(--glass-blur, 20px));
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 28px;
-  position: relative;
-  z-index: 1;
-  animation: cardEntrance 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-@keyframes cardEntrance {
-  from {
-    opacity: 0;
-    transform: translateY(20px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.pending-activation-header {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
 }
 
 .pending-activation-header h1.brand-title {
@@ -78,15 +21,10 @@
   filter: drop-shadow(0 0 15px color-mix(in srgb, var(--text-color), transparent 90%));
 }
 
-/* Beautiful custom Warning Badge */
+/* Warning Badge */
 .activation-status-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
   background: rgba(249, 115, 22, 0.1);
   border: 1px solid rgba(249, 115, 22, 0.25);
-  border-radius: 999px; /* Pill for status indicator */
-  padding: 6px 16px;
   position: relative;
 }
 
@@ -121,25 +59,12 @@
   color: var(--priority-high); /* §8: semantic token */
 }
 
-.pending-activation-content {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
 .pending-activation-content h2 {
-  font-size: clamp(20px, 4vw, 24px);
-  font-weight: 700;
-  margin: 0;
-  color: var(--color-white); /* §8: use token, not raw var(--text-color) */
+  color: var(--color-white);
 }
 
 .pending-activation-content p {
-  font-size: 15px;
-  line-height: 1.6;
-  color: var(--text-color);
   opacity: 0.85;
-  margin: 0;
 }
 
 .pending-activation-content .instruction-text {

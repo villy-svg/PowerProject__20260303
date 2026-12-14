@@ -257,11 +257,11 @@ const EmployeeRulesBoard = ({
           />
         </div>
 
-        {/* ── Category Pills ── */}
+        {/* ── Category Pills (canonical .sys-filter-pills) ── */}
         {!loading && categories.length > 0 && (
-          <div className="rules-category-pills">
+          <div className="sys-filter-pills rules-category-pills">
             <button
-              className={`rules-cat-pill ${activeCategoryId === 'all' ? 'active' : ''}`}
+              className={`sys-filter-pill ${activeCategoryId === 'all' ? 'sys-filter-pill--active' : ''}`}
               onClick={() => handlePillClick('all')}
             >
               All Rules
@@ -269,7 +269,7 @@ const EmployeeRulesBoard = ({
             {categories.map(cat => (
               <button
                 key={cat.id}
-                className={`rules-cat-pill ${activeCategoryId === cat.id ? 'active' : ''}`}
+                className={`sys-filter-pill ${activeCategoryId === cat.id ? 'sys-filter-pill--active' : ''}`}
                 onClick={() => handlePillClick(cat.id)}
               >
                 {cat.icon && <span className="rules-cat-pill-icon">{cat.icon}</span>}
@@ -281,12 +281,12 @@ const EmployeeRulesBoard = ({
 
         {/* ── Loading ── */}
         {loading && (
-          <div className="rules-loading">Loading Rules & Regulations...</div>
+          <div className="sys-center-state">Loading Rules & Regulations...</div>
         )}
 
         {/* ── Load Error ── */}
         {!loading && loadError && (
-          <div className="rules-empty-state">
+          <div className="sys-center-state rules-empty-state">
             <div className="rules-empty-icon">⚠️</div>
             <h3>Failed to Load</h3>
             <p>{loadError}</p>
@@ -295,7 +295,7 @@ const EmployeeRulesBoard = ({
 
         {/* ── Empty State (no rules at all) ── */}
         {!loading && rules.length === 0 && (
-          <div className="rules-empty-state">
+          <div className="sys-center-state rules-empty-state">
             <div className="rules-empty-icon">📋</div>
             <h3>No Rules Published Yet</h3>
             <p>
@@ -308,7 +308,7 @@ const EmployeeRulesBoard = ({
 
         {/* ── No Search Results ── */}
         {!loading && rules.length > 0 && totalVisible === 0 && (
-          <div className="rules-no-results">
+          <div className="sys-center-state sys-center-state--compact">
             No rules match &ldquo;{searchQuery}&rdquo;. Try a different search term.
           </div>
         )}

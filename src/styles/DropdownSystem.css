@@ -66,7 +66,8 @@
 }
 
 .load-others-btn:hover {
-  background: rgba(var(--brand-green-rgb), 0.05);
+  /* Uses color-mix with --brand-green (fixes undefined --brand-green-rgb token) */
+  background: color-mix(in srgb, var(--brand-green), transparent 95%);
   letter-spacing: 1px;
 }
 
@@ -158,14 +159,20 @@
   background: var(--brand-green);
 }
 
+.custom-dropdown-text,
+.bd-option-sublabel,
+.bd-mobile-sheet-list--grid .hub-code,
+.bd-mobile-sheet-list--grid .custom-dropdown-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .custom-dropdown-text {
   font-size: 0.84rem;
   color: var(--text-color);
   font-weight: 500;
   line-height: 1.3;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .custom-dropdown-option.selected .custom-dropdown-text {
@@ -226,13 +233,9 @@
   opacity: 0.5;
 }
 
+/* Reuse canonical slideDown animation from globalTheme.css (removed duplicate dropdownFadeIn) */
 .fade-in {
-  animation: dropdownFadeIn 0.2s ease-out;
-}
-
-@keyframes dropdownFadeIn {
-  from { opacity: 0; transform: translateY(-5px); }
-  to { opacity: 1; transform: translateY(0); }
+  animation: slideDown 0.2s ease-out;
 }
 
 /* Fuzzy Search Additions */
@@ -254,19 +257,27 @@
   outline: none;
 }
 
-.custom-select-clear-btn {
-  position: absolute;
-  right: 0;
-  background: transparent;
-  border: none;
-  color: var(--text-color);
-  opacity: 0.5;
-  cursor: pointer;
-  font-size: 1.2rem;
-  padding: 0 4px;
+/* Shared icon-action button base across desktop & mobile dropdown controls */
+.custom-select-clear-btn,
+.bd-clear-btn,
+.bd-pill-remove,
+.bd-mobile-close-btn,
+.bd-mobile-search-clear {
   display: flex;
   align-items: center;
   justify-content: center;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.custom-select-clear-btn {
+  position: absolute;
+  right: 0;
+  color: var(--text-color);
+  opacity: 0.5;
+  font-size: 1.2rem;
+  padding: 0 4px;
   transition: opacity 0.2s;
 }
 
@@ -291,9 +302,6 @@
 
 /* ── BaseDropdown: Clear Button ── */
 .bd-clear-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   background: color-mix(in srgb, var(--text-color), transparent 95%);
   border: 1px solid color-mix(in srgb, var(--text-color), transparent 95%);
   border-radius: 50%;
@@ -303,7 +311,6 @@
   min-height: 24px;
   color: var(--text-secondary, rgba(255, 255, 255, 0.6));
   font-size: 0.85rem;
-  cursor: pointer;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   line-height: 1;
 }
@@ -327,9 +334,6 @@
   font-size: 0.75rem;
   color: var(--text-secondary);
   font-weight: 400;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* ── BaseDropdown: At-Max Option State ── */
@@ -342,23 +346,20 @@
 
 /* ── BaseDropdown: Keyboard Focused Option ── */
 .bd-option.focused {
-  background: rgba(var(--brand-green-rgb, 0, 180, 160), 0.05);
+  background: color-mix(in srgb, var(--brand-green), transparent 95%);
   border-left: 3px solid var(--brand-green);
   outline: none;
   padding-left: 13px; /* 16px - 3px for consistency */
 }
 
-/* ── BaseDropdown: Select All Button ── */
-.bd-select-all-btn {
+/* ── BaseDropdown: Shared Action Buttons (Select All & Close) ── */
+.bd-select-all-btn,
+.custom-dropdown-menu .bd-close-dropdown-btn {
   width: calc(100% - 16px);
   margin: 8px;
   padding: 8px 12px;
   text-align: center;
-  background: color-mix(in srgb, var(--text-color), transparent 98%);
-  border: 1px solid color-mix(in srgb, var(--text-color), transparent 95%);
   border-radius: 8px;
-  color: var(--brand-green);
-  font-weight: 600;
   font-size: 0.75rem;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -366,10 +367,17 @@
   transition: all 0.2s ease;
 }
 
+.bd-select-all-btn {
+  background: color-mix(in srgb, var(--text-color), transparent 98%);
+  border: 1px solid color-mix(in srgb, var(--text-color), transparent 95%);
+  color: var(--brand-green);
+  font-weight: 600;
+}
+
 .bd-select-all-btn:hover {
-  background: rgba(var(--brand-green-rgb, 0, 180, 160), 0.1);
-  border-color: rgba(var(--brand-green-rgb, 0, 180, 160), 0.2);
-  box-shadow: 0 0 12px rgba(var(--brand-green-rgb, 0, 180, 160), 0.15);
+  background: color-mix(in srgb, var(--brand-green), transparent 90%);
+  border-color: color-mix(in srgb, var(--brand-green), transparent 80%);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--brand-green), transparent 85%);
 }
 
 /* ── BaseDropdown: Option Groups ── */
@@ -410,8 +418,8 @@
   gap: 6px;
   padding: 4px 10px 4px 12px;
   border-radius: 100px;
-  background: rgba(var(--brand-green-rgb, 0, 180, 160), 0.08);
-  border: 1px solid rgba(var(--brand-green-rgb, 0, 180, 160), 0.25);
+  background: color-mix(in srgb, var(--brand-green), transparent 92%);
+  border: 1px solid color-mix(in srgb, var(--brand-green), transparent 75%);
   color: var(--brand-green);
   font-size: 0.75rem;
   font-weight: 600;
@@ -421,14 +429,13 @@
 }
 
 .bd-pill:hover {
-  background: rgba(var(--brand-green-rgb, 0, 180, 160), 0.15);
-  border-color: rgba(var(--brand-green-rgb, 0, 180, 160), 0.4);
-  box-shadow: 0 2px 8px rgba(var(--brand-green-rgb, 0, 180, 160), 0.1);
+  background: color-mix(in srgb, var(--brand-green), transparent 85%);
+  border-color: color-mix(in srgb, var(--brand-green), transparent 60%);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--brand-green), transparent 90%);
 }
 
 .bd-pill-remove {
   background: color-mix(in srgb, var(--text-color), transparent 90%);
-  border: none;
   border-radius: 50%;
   width: 20px;
   height: 20px;
@@ -436,12 +443,8 @@
   min-height: 20px;
   color: var(--brand-green);
   opacity: 0.7;
-  cursor: pointer;
   font-size: 0.75rem;
   padding: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   transition: all 0.2s ease;
 }
 
@@ -482,26 +485,16 @@
 
 /* ── BaseDropdown: Close Dropdown Button ── */
 .custom-dropdown-menu .bd-close-dropdown-btn {
-  width: calc(100% - 16px);
-  margin: 8px;
-  padding: 8px 12px;
-  text-align: center;
   background: var(--brand-green);
   border: 1px solid var(--brand-green);
-  border-radius: 8px;
   color: var(--bg-color);
   font-weight: 700;
-  font-size: 0.75rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: all 0.2s ease;
 }
 
 .bd-close-dropdown-btn:hover {
   background: color-mix(in srgb, var(--brand-green), transparent 15%);
   border-color: color-mix(in srgb, var(--brand-green), transparent 15%);
-  box-shadow: 0 0 12px rgba(var(--brand-green-rgb, 0, 180, 160), 0.15);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--brand-green), transparent 85%);
 }
 
 /* BaseDropdown inline-style replacements */
@@ -631,21 +624,15 @@
 }
 
 .bd-mobile-close-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   width: 44px;
   height: 44px;
   min-width: 44px;
   min-height: 44px;
   margin-right: -8px;
-  background: transparent;
-  border: none;
   color: var(--text-color);
   opacity: 0.7;
   font-size: 1.5rem;
   line-height: 1;
-  cursor: pointer;
 }
 
 .bd-mobile-search-bar {
@@ -677,19 +664,13 @@
 .bd-mobile-search-clear {
   position: absolute;
   right: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   width: 36px;
   height: 36px;
   min-width: 36px;
   min-height: 36px;
-  background: transparent;
-  border: none;
   color: var(--text-color);
   opacity: 0.65;
   font-size: var(--font-lg);
-  cursor: pointer;
 }
 
 .bd-mobile-sheet-list {
@@ -794,9 +775,6 @@
   font-family: 'JetBrains Mono', monospace;
   font-size: var(--font-sm);
   font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .bd-mobile-sheet-list--grid .custom-dropdown-option.selected .hub-code,

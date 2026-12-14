@@ -1,8 +1,14 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import TaskModal from '../../components/modals/TaskModal';
 import BaseDropdown from '../../components/ui/BaseDropdown';
+import { BoardViewToggle } from '../../components/ui/board-menu';
+import { IconCopy } from '../../components/ui/Icons';
 import StatusMsg from '../../components/ui/StatusMsg';
-import { billingMeterService } from '../../services/billing/billingMeterService';
+import {
+  billingMeterService,
+  METER_UNITS,
+  normalizeMeterCode,
+} from '../../services/billing/billingMeterService';
 
 const formatHistoryDate = (iso) => {
   if (!iso) return '—';
@@ -32,7 +38,14 @@ const HubMeterLifecycleModal = ({
   userId = null,
   onClose,
   onSuccess,
+  onDuplicate = null,
 }) => {
+  const [activeMode, setActiveMode] = useState(mode || 'edit');
+  const [editCode, setEditCode] = useState(meter?.meter_code || '');
+  const [editLabel, setEditLabel] = useState(meter?.meter_label || '');
+  const [editGroup, setEditGroup] = useState(meter?.meter_group || '');
+  const [editUnit, setEditUnit] = useState(meter?.unit || 'kWh');
+  const [editMultiplier, setEditMultiplier] = useState(String(meter?.multiplier ?? 1));
   const [toHubId, setToHubId] = useState(meter?.hub_id || '');
   const [toPartnerId, setToPartnerId] = useState(meter?.default_tentative_partner_id || '');
   const [handoffReading, setHandoffReading] = useState('');
@@ -45,17 +58,31 @@ const HubMeterLifecycleModal = ({
 
   useEffect(() => {
     if (!mode || !meter?.id) return;
+    setActiveMode(meter.status === 'spoilt_retired' ? 'history' : mode);
+  }, [mode, meter]);
+
+  useEffect(() => {
+    if (!mode || !meter?.id) return;
     let cancelled = false;
     setError('');
+    setEditCode(meter.meter_code || '');
+    setEditLabel(meter.meter_label || '');
+    setEditGroup(meter.meter_group || '');
+    setEditUnit(meter.unit || 'kWh');
+    setEditMultiplier(String(meter.multiplier ?? 1));
     setToHubId(meter.hub_id || '');
     setToPartnerId(meter.default_tentative_partner_id || '');
     setHandoffReading('');
     setReason('');
 
     const loadContext = async () => {
+      if (activeMode === 'edit') {
+        setLoadingMeta(false);
+        return;
+      }
       setLoadingMeta(true);
       try {
-        if (mode === 'history') {
+        if (activeMode === 'history') {
           const rows = await billingMeterService.listAssignmentHistory(meter.id);
           if (!cancelled) setHistory(rows);
         } else {
@@ -73,7 +100,21 @@ const HubMeterLifecycleModal = ({
     return () => {
       cancelled = true;
     };
-  }, [mode, meter]);
+  }, [mode, activeMode, meter]);
+
+  const modeOptions = useMemo(() => {
+    if (!meter || meter.status === 'spoilt_retired') return [];
+    const opts = [
+      { value: 'edit', label: 'Edit' },
+      { value: 'move', label: meter.status === 'spare' ? 'Deploy' : 'Move' },
+    ];
+    if (meter.status === 'active') {
+      opts.push({ value: 'spare', label: 'Spare' });
+    }
+    opts.push({ value: 'retire', label: 'Retire' });
+    opts.push({ value: 'history', label: 'History' });
+    return opts;
+  }, [meter]);
 
   const hubOptions = useMemo(
     () =>
@@ -98,7 +139,8 @@ const HubMeterLifecycleModal = ({
   );
 
   const titles = {
-    move: `Move / Reassign Meter — ${meter?.meter_code || ''}`,
+    edit: `Edit Meter — ${meter?.meter_code || ''}`,
+    move: `${meter?.status === 'spare' ? 'Deploy' : 'Move'} Meter — ${meter?.meter_code || ''}`,
     spare: `Move to Spare Pool — ${meter?.meter_code || ''}`,
     retire: `Mark Spoilt & Retire — ${meter?.meter_code || ''}`,
     history: `Assignment History — ${meter?.meter_code || ''}`,
@@ -106,12 +148,21 @@ const HubMeterLifecycleModal = ({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (submitting || !meter) return;
+    if (submitting || !meter || activeMode === 'history') return;
     setError('');
     setSubmitting(true);
     try {
       let updated;
-      if (mode === 'move') {
+      if (activeMode === 'edit') {
+        updated = await billingMeterService.updateMeter(meter.id, {
+          meter_code: editCode,
+          meter_label: editLabel,
+          meter_group: editGroup,
+          unit: editUnit || 'kWh',
+          multiplier: Number(editMultiplier || 1),
+          default_tentative_partner_id: toPartnerId || null,
+        });
+      } else if (activeMode === 'move') {
         updated = await billingMeterService.moveMeter({
           meter,
           toHubId,
@@ -120,14 +171,14 @@ const HubMeterLifecycleModal = ({
           reason,
           movedBy: userId,
         });
-      } else if (mode === 'spare') {
+      } else if (activeMode === 'spare') {
         updated = await billingMeterService.moveToSparePool({
           meter,
           handoffReading,
           reason,
           movedBy: userId,
         });
-      } else if (mode === 'retire') {
+      } else if (activeMode === 'retire') {
         updated = await billingMeterService.retireSpoiltMeter({
           meter,
           retiredReason: reason,
@@ -147,18 +198,30 @@ const HubMeterLifecycleModal = ({
     <TaskModal
       isOpen={Boolean(mode && meter)}
       onClose={onClose}
-      title={titles[mode] || 'Meter Action'}
+      title={titles[activeMode] || 'Manage Meter'}
     >
-      <form className="vertical-task-form" onSubmit={handleSubmit} role="dialog" aria-label={titles[mode] || 'Meter Action'}>
-        <div className="modal-content-area hub-meter-modal-body">
+      <form className="vertical-task-form hub-meter-clean-form" onSubmit={handleSubmit} role="dialog" aria-label={titles[activeMode] || 'Manage Meter'}>
+        <div className="modal-content-area billing-modal-body">
           {meter && (
-            <div className="hub-meter-context-strip">
+            <div className="billing-context-strip">
               <span className="badge-base">{meter.meter_code}</span>
-              <span className="hub-meter-context-label">{meter.meter_label}</span>
-              {meter.serial_number && (
+              <span className="billing-context-label">{meter.meter_label}</span>
+              {meter.serial_number && meter.serial_number !== meter.meter_code && (
                 <span className="badge-base">SN: {meter.serial_number}</span>
               )}
             </div>
+          )}
+
+          {modeOptions.length > 0 && (
+            <BoardViewToggle
+              options={modeOptions}
+              value={activeMode}
+              onChange={(next) => {
+                setActiveMode(next);
+                setError('');
+              }}
+              ariaLabel="Meter lifecycle action"
+            />
           )}
 
           {error && (
@@ -167,7 +230,7 @@ const HubMeterLifecycleModal = ({
             </div>
           )}
 
-          {mode !== 'history' && pendingCount > 0 && (
+          {activeMode !== 'history' && activeMode !== 'edit' && pendingCount > 0 && (
             <div className="status-message warning" role="status">
               <strong>Pending Readings Warning:</strong> {pendingCount} pending reading
               {pendingCount === 1 ? '' : 's'} exist for this meter — review first or proceed.
@@ -175,41 +238,149 @@ const HubMeterLifecycleModal = ({
             </div>
           )}
 
-          {mode === 'history' ? (
+          {activeMode === 'edit' ? (
+            <>
+              <div className="form-row-grid">
+                <div className="form-group">
+                  <label htmlFor="edit-meter-code">Meter Code *</label>
+                  <div className="form-input-container">
+                    <input
+                      id="edit-meter-code"
+                      type="text"
+                      value={editCode}
+                      onChange={(e) => setEditCode(normalizeMeterCode(e.target.value))}
+                      required
+                      placeholder="e.g. MTR01"
+                    />
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="edit-meter-serial">Serial Number (Locked)</label>
+                  <div className="form-input-container">
+                    <input
+                      id="edit-meter-serial"
+                      type="text"
+                      value={meter?.serial_number || '—'}
+                      disabled
+                      readOnly
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="form-row-grid">
+                <div className="form-group">
+                  <label htmlFor="edit-meter-label">Meter Label *</label>
+                  <div className="form-input-container">
+                    <input
+                      id="edit-meter-label"
+                      type="text"
+                      value={editLabel}
+                      onChange={(e) => setEditLabel(e.target.value)}
+                      required
+                      placeholder="e.g. Bay 01 Fast Charger"
+                    />
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="edit-meter-group">Zone / Group</label>
+                  <div className="form-input-container">
+                    <input
+                      id="edit-meter-group"
+                      type="text"
+                      value={editGroup}
+                      onChange={(e) => setEditGroup(e.target.value)}
+                      placeholder="e.g. Zone A / Main LT"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="form-row-grid">
+                <div className="form-group">
+                  <label htmlFor="edit-meter-unit">Unit</label>
+                  <div className="form-input-container">
+                    <BaseDropdown
+                      id="edit-meter-unit"
+                      value={editUnit}
+                      onChange={(val) => setEditUnit(val || 'kWh')}
+                      options={METER_UNITS}
+                      mode="single"
+                      searchable={false}
+                      sheetTitle="Meter Unit"
+                    />
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="edit-meter-mult">Multiplier</label>
+                  <div className="form-input-container">
+                    <input
+                      id="edit-meter-mult"
+                      type="number"
+                      step="any"
+                      min="0.0001"
+                      inputMode="decimal"
+                      value={editMultiplier}
+                      onChange={(e) => setEditMultiplier(e.target.value)}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="edit-meter-partner">Default Tentative Partner</label>
+                <div className="form-input-container">
+                  <BaseDropdown
+                    id="edit-meter-partner"
+                    value={toPartnerId}
+                    onChange={(val) => setToPartnerId(val || '')}
+                    options={partnerOptions}
+                    mode="single"
+                    searchable={true}
+                    sheetTitle="Default Tentative Partner"
+                    placeholder="None (Operator picks on capture)"
+                  />
+                </div>
+              </div>
+            </>
+          ) : activeMode === 'history' ? (
             loadingMeta ? (
               <p className="billing-dir-empty">Loading assignment history...</p>
             ) : history.length === 0 ? (
               <p className="billing-dir-empty">No relocations or lifecycle changes logged yet.</p>
             ) : (
-              <ul className="hub-meter-history-list">
+              <ul className="billing-history-list">
                 {history.map((ev) => (
-                  <li key={ev.id} className="hub-meter-history-item">
+                  <li key={ev.id} className="billing-history-item">
                     <div className="u-flex-between">
                       <span className="badge-base">{ev.extra_data?.action || 'move'}</span>
-                      <span className="hub-meter-history-date">{formatHistoryDate(ev.moved_at)}</span>
+                      <span className="billing-dir-muted">{formatHistoryDate(ev.moved_at)}</span>
                     </div>
-                    <p className="hub-meter-history-route">
+                    <p className="billing-history-route">
                       <strong>Hub:</strong> {ev.from_hub?.name || 'Spare / Unassigned'} → {ev.to_hub?.name || 'Spare / Unassigned'}
                     </p>
                     {(ev.from_partner || ev.to_partner) && (
-                      <p className="hub-meter-history-route">
+                      <p className="billing-history-route">
                         <strong>Partner:</strong> {ev.from_partner?.partner_name || 'None'} → {ev.to_partner?.partner_name || 'None'}
                       </p>
                     )}
                     {ev.handoff_reading !== null && ev.handoff_reading !== undefined && (
-                      <p className="hub-meter-history-route">
+                      <p className="billing-history-route">
                         <strong>Handoff Reading:</strong> {ev.handoff_reading} {meter?.unit || 'kWh'}
                       </p>
                     )}
-                    {ev.reason && <p className="hub-meter-history-reason">{ev.reason}</p>}
+                    {ev.reason && <p className="billing-dir-muted">{ev.reason}</p>}
                   </li>
                 ))}
               </ul>
             )
           ) : (
             <>
-              {mode === 'move' && (
-                <>
+              {activeMode === 'move' && (
+                <div className="form-row-grid">
                   <div className="form-group">
                     <label htmlFor="lifecycle-to-hub">Destination Hub *</label>
                     <div className="form-input-container">
@@ -241,10 +412,10 @@ const HubMeterLifecycleModal = ({
                       />
                     </div>
                   </div>
-                </>
+                </div>
               )}
 
-              {mode === 'retire' && meter && (
+              {activeMode === 'retire' && meter && (
                 <div className="status-message error" role="alert">
                   <strong>Permanent Action:</strong> Marking this meter as <code>spoilt_retired</code>{' '}
                   cannot be undone or reactivated. Its bay code (<strong>{meter.meter_code}</strong>) will
@@ -252,7 +423,7 @@ const HubMeterLifecycleModal = ({
                 </div>
               )}
 
-              {(mode === 'move' || mode === 'spare') && (
+              {(activeMode === 'move' || activeMode === 'spare') && (
                 <div className="form-group">
                   <label htmlFor="lifecycle-handoff">
                     Handoff Reading ({meter?.unit || 'kWh'}) — Optional
@@ -274,7 +445,7 @@ const HubMeterLifecycleModal = ({
 
               <div className="form-group">
                 <label htmlFor="lifecycle-reason">
-                  {mode === 'retire' ? 'Retirement Reason *' : 'Reason / Notes'}
+                  {activeMode === 'retire' ? 'Retirement Reason *' : 'Reason / Notes'}
                 </label>
                 <div className="form-input-container">
                   <textarea
@@ -282,9 +453,9 @@ const HubMeterLifecycleModal = ({
                     rows={2}
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
-                    required={mode === 'retire'}
+                    required={activeMode === 'retire'}
                     placeholder={
-                      mode === 'retire'
+                      activeMode === 'retire'
                         ? 'e.g. Burnt LCD display — replaced with new submeter'
                         : 'e.g. Moved from Whitefield Bay 4 to Indiranagar Bay 2'
                     }
@@ -296,22 +467,36 @@ const HubMeterLifecycleModal = ({
         </div>
 
         <div className="modal-footer">
+          {onDuplicate && meter && (
+            <button
+              type="button"
+              className="halo-button hub-meter-duplicate-btn"
+              onClick={() => onDuplicate(meter)}
+              disabled={submitting}
+            >
+              <IconCopy size={14} /> Duplicate
+            </button>
+          )}
           <button type="button" className="halo-button" onClick={onClose} disabled={submitting}>
-            {mode === 'history' ? 'Close' : 'Cancel'}
+            {activeMode === 'history' ? 'Close' : 'Cancel'}
           </button>
-          {mode !== 'history' && (
+          {activeMode !== 'history' && (
             <button
               type="submit"
-              className={`halo-button ${mode === 'retire' ? 'billing-dir-danger-btn' : ''}`}
+              className={`halo-button ${activeMode === 'retire' ? 'billing-dir-danger-btn' : ''}`}
               disabled={submitting || loadingMeta}
             >
               {submitting
                 ? 'Saving...'
-                : mode === 'move'
-                  ? 'Confirm Move'
-                  : mode === 'spare'
-                    ? 'Move to Spare Pool'
-                    : 'Permanently Retire Meter'}
+                : activeMode === 'edit'
+                  ? 'Save Changes'
+                  : activeMode === 'move'
+                    ? meter?.status === 'spare'
+                      ? 'Confirm Deploy'
+                      : 'Confirm Move'
+                    : activeMode === 'spare'
+                      ? 'Move to Spare Pool'
+                      : 'Permanently Retire Meter'}
             </button>
           )}
         </div>

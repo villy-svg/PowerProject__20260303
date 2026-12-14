@@ -54,33 +54,26 @@
   flex-shrink: 0;
 }
 
-/* Semantic color modifiers — mapped from CATEGORY_META colorToken */
+/* Semantic color modifiers — unified via --cat-accent token (eliminates 3x color-mix duplication) */
 .user-category-section--warning .user-category-label { color: var(--status-warning, var(--brand-amber)); }
-.user-category-badge--warning {
-  background: color-mix(in srgb, var(--status-warning, var(--brand-amber)), transparent 85%);
-  color: var(--status-warning, var(--brand-amber));
-  border: 1px solid color-mix(in srgb, var(--status-warning, var(--brand-amber)), transparent 65%);
-}
-
 .user-category-section--neutral .user-category-label { color: var(--text-color); opacity: 0.6; }
+.user-category-section--success .user-category-label { color: var(--status-success, var(--badge-green-text)); }
+.user-category-section--danger .user-category-label  { color: var(--status-danger, var(--badge-red-text)); }
+
+.user-category-badge--warning,
+.user-category-badge--success,
+.user-category-badge--danger {
+  background: color-mix(in srgb, var(--cat-accent), transparent 85%);
+  color: var(--cat-accent);
+  border: 1px solid color-mix(in srgb, var(--cat-accent), transparent 65%);
+}
+.user-category-badge--warning { --cat-accent: var(--status-warning, var(--brand-amber)); }
+.user-category-badge--success { --cat-accent: var(--status-success, var(--badge-green-text)); }
+.user-category-badge--danger  { --cat-accent: var(--status-danger, var(--badge-red-text)); }
 .user-category-badge--neutral {
   background: color-mix(in srgb, var(--text-color), transparent 92%);
   color: var(--text-color);
   border: 1px solid var(--border-color);
-}
-
-.user-category-section--success .user-category-label { color: var(--status-success, var(--badge-green-text)); }
-.user-category-badge--success {
-  background: color-mix(in srgb, var(--status-success, var(--badge-green-text)), transparent 85%);
-  color: var(--status-success, var(--badge-green-text));
-  border: 1px solid color-mix(in srgb, var(--status-success, var(--badge-green-text)), transparent 65%);
-}
-
-.user-category-section--danger .user-category-label { color: var(--status-danger, var(--badge-red-text)); }
-.user-category-badge--danger {
-  background: color-mix(in srgb, var(--status-danger, var(--badge-red-text)), transparent 85%);
-  color: var(--status-danger, var(--badge-red-text));
-  border: 1px solid color-mix(in srgb, var(--status-danger, var(--badge-red-text)), transparent 65%);
 }
 
 /* ── Role Grouping ─────────────────────────────── */
@@ -114,29 +107,14 @@
 }
 
 
-.user-list-wrapper {
-  background: var(--surface-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-squircle); /* §12.A: squircle for content cards */
-  overflow: hidden;
-  flex-shrink: 0;
-}
-.user-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-}
+/* Table wrapper & base rules merged into systemCards.css (.sys-table-wrap & .sys-table) */
 .user-table th {
   padding: 16px;
   background-color: var(--bg-color);
   font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  opacity: 0.7;
 }
 .user-table td {
   padding: 16px;
-  border-bottom: 1px solid var(--border-color);
 }
 .user-identity {
   display: flex;
@@ -168,28 +146,11 @@
   transform: translateY(-2px);
   color: var(--brand-green);
 }
-/* Modal Styling */
-.edit-modal-overlay {
-  position: fixed;
-  top: 0; left: 0; right: 0; bottom: 0;
-  background: color-mix(in srgb, var(--bg-color), transparent 20%);
-  backdrop-filter: blur(4px);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: var(--z-modal, 5000); /* Elevate above mobile bottom action tray (4001) */
-}
+/* Modal Styling (overlay & shell merged into systemModals.css .sys-modal-overlay & .sys-modal-card) */
 .edit-modal {
-  background: var(--bg-color);
-  width: 100%;
   max-width: 500px;
   padding: 32px;
   border-radius: 16px;
-  border: 1px solid var(--border-color);
-  box-shadow: 0 20px 40px color-mix(in srgb, var(--bg-color), transparent 60%);
-  max-height: min(90dvh, calc(var(--visual-viewport-height, 100dvh) - env(safe-area-inset-top, 0px) - 24px));
-  -webkit-overflow-scrolling: touch;
-  overflow-y: auto;
 }
 .modal-header {
   display: flex;
@@ -366,49 +327,43 @@
   opacity: 1;
   background: color-mix(in srgb, var(--text-color), transparent 90%);
 }
+/* Active level selector & table tags — token-driven to avoid repeated color-mix blocks */
 .v-lvl-btn.active {
+  --lvl-accent: var(--brand-green, var(--status-success));
   opacity: 1;
-  border-color: var(--brand-green, var(--status-success));
-  background: color-mix(in srgb, var(--brand-green, var(--status-success)), transparent 85%);
-  color: var(--brand-green, var(--status-success));
-  border-width: 2px;
+  border: 2px solid var(--lvl-accent);
+  background: color-mix(in srgb, var(--lvl-accent), transparent 85%);
+  color: var(--lvl-accent);
 }
-.v-lvl-btn.active.lvl-none {
-  border-color: var(--text-secondary);
-  background: color-mix(in srgb, var(--text-secondary), transparent 85%);
-  color: var(--text-secondary);
-}
-.v-lvl-btn.active.lvl-inherit {
-  border-color: var(--brand-blue);
-  background: color-mix(in srgb, var(--brand-blue), transparent 85%);
-  color: var(--brand-blue);
-}
+.v-lvl-btn.active.lvl-none    { --lvl-accent: var(--text-secondary); }
+.v-lvl-btn.active.lvl-inherit { --lvl-accent: var(--brand-blue); }
+
 /* Table Tags */
 .v-tag {
+  --tag-accent: var(--brand-green);
+  --tag-bg-mix: 95%;
+  --tag-border-mix: 70%;
   display: inline-block;
   padding: 4px 8px;
-  background: color-mix(in srgb, var(--brand-green), transparent 95%);
-  border: 1px solid color-mix(in srgb, var(--brand-green), transparent 70%);
-  color: var(--brand-green);
+  background: color-mix(in srgb, var(--tag-accent), transparent var(--tag-bg-mix));
+  border: 1px solid color-mix(in srgb, var(--tag-accent), transparent var(--tag-border-mix));
+  color: var(--tag-accent);
   border-radius: 4px;
   font-size: 10px;
   font-weight: 800;
   text-transform: uppercase;
-  margin-right: 4px;
-  margin-bottom: 4px;
+  margin: 0 4px 4px 0;
   letter-spacing: 0.3px;
 }
 .v-tag.master {
-  background: color-mix(in srgb, var(--brand-green), transparent 85%);
-  border: 1px solid transparent;
-  color: var(--brand-green);
+  --tag-bg-mix: 85%;
+  border-color: transparent;
   box-shadow: 0 0 10px var(--halo-glow);
 }
-.v-tag.locked {
-  background: color-mix(in srgb, var(--text-secondary), transparent 95%);
-  border: 1px solid color-mix(in srgb, var(--text-secondary), transparent 70%);
-  color: var(--text-secondary);
-}
+.v-tag.locked          { --tag-accent: var(--text-secondary); }
+.v-tag.simple          { --tag-accent: var(--text-color); border-color: var(--border-color); }
+.v-tag.linked-active   { --tag-accent: var(--badge-green-text); --tag-bg-mix: 88%; --tag-border-mix: 72%; }
+.v-tag.linked-inactive { --tag-accent: var(--badge-red-text); --tag-bg-mix: 92%; --tag-border-mix: 78%; opacity: 0.85; }
 /* Granular Feature Toggles */
 .vertical-perm-item-wrapper {
   display: flex;
@@ -649,24 +604,7 @@
   border: none;
   color: var(--brand-green);
 }
-.v-tag.simple {
-  background: color-mix(in srgb, var(--text-color), transparent 95%);
-  border: 1px solid var(--border-color);
-  color: var(--text-color);
-}
-/* Active employee link — subtle green tint, same palette as brand-green */
-.v-tag.linked-active {
-  background: color-mix(in srgb, var(--badge-green-text), transparent 88%);
-  border: 1px solid color-mix(in srgb, var(--badge-green-text), transparent 72%);
-  color: var(--badge-green-text);
-}
-/* Inactive employee link — faded red; eye-friendly, clearly distinct from normal */
-.v-tag.linked-inactive {
-  background: color-mix(in srgb, var(--badge-red-text), transparent 92%);
-  border: 1px solid color-mix(in srgb, var(--badge-red-text), transparent 78%);
-  color: var(--badge-red-text);
-  opacity: 0.85;
-}
+/* .v-tag.simple, .linked-active, .linked-inactive consolidated into Table Tags above */
 
 /* ==========================================================================
    USER ACTIVE / INACTIVE STATUS SYSTEM
@@ -742,10 +680,6 @@
    RESPONSIVE DESIGN
    ========================================================================== */
 @media screen and (max-width: 1024px) {
-  .user-list-wrapper {
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-  }
   .user-table {
     min-width: 800px; /* Ensure table doesn't squash too much */
   }
@@ -863,13 +797,6 @@
   border: none;
 }
 
-.sync-target-container .empty-state-text {
-  opacity: 0.5;
-  margin: 0;
-  padding: 8px;
-  font-size: 0.9rem;
-}
-
 .sync-help-text {
   font-size: 12px;
   opacity: 0.6;
@@ -909,6 +836,11 @@
   opacity: 0.5;
   text-align: center;
   margin: 0;
+}
+.sync-target-container .empty-state-text {
+  padding: 8px;
+  font-size: 0.9rem;
+  text-align: left;
 }
 
 .halo-button.save-btn.disabled {

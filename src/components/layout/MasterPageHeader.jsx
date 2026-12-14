@@ -163,8 +163,6 @@ const MasterPageHeader = ({
   return (
     <MobileHeader
       title={title}
-      leftActions={leftActions}
-      rightActions={rightActions}
       expandedLeft={expandedLeft}
       expandedRight={expandedRight}
       isMenuOpen={headerState.isMenuOpen}
@@ -193,6 +191,9 @@ const MasterPageHeader = ({
       searchRecords={searchRecords}
       recordType={recordType}
       onSearchSelect={onSearchSelect}
+      onSearchEdit={onSearchEdit}
+      onSearchGoTo={onSearchGoTo}
+      hideSearchBar={hideSearchBar}
     />
   );
 };

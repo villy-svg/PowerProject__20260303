@@ -25,6 +25,16 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
+/* In installed PWAs (Add to Home Screen), there is no collapsible browser toolbar.
+   Use 100lvh instead of 100dvh so iOS WebKit does not reserve a phantom bottom
+   browser-bar gap after window.location.reload() (Hard Refresh). */
+@media (display-mode: standalone) {
+  html,
+  body {
+    height: 100vh;
+    height: 100lvh;
+  }
+}
 h1, h2, h3, h4, h5, h6 {
   font-weight: 800;
   letter-spacing: -0.02em;

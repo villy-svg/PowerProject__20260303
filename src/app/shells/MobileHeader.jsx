@@ -28,14 +28,13 @@ import {
   IconLock,
 } from '../../components/ui/Icons';
 import MasterHeaderMenu from '../../components/layout/MasterHeaderMenu';
+import SearchBar from '../../components/ui/SearchBar';
 import '../../components/layout/BottomNav.css';
 import { useAppNavigation } from '../contexts/AppNavigationContext';
 import { EMPLOYEE_NAV_ITEMS, HUB_NAV_ITEMS, BILLING_NAV_ITEMS } from '../../constants/verticalFeatures';
 
 const MobileHeader = ({
   title,
-  leftActions,
-  rightActions,
   expandedLeft,
   expandedRight,
   isScrollVisible,
@@ -64,6 +63,9 @@ const MobileHeader = ({
   searchRecords,
   recordType,
   onSearchSelect,
+  onSearchEdit,
+  onSearchGoTo,
+  hideSearchBar,
 }) => {
   const hasExpandedContent = !!(expandedLeft || expandedRight || SidebarComponent);
   // isBoardSubTrayOpen and isMenuOpen lifted to AppNavigationContext so the
@@ -145,6 +147,18 @@ const MobileHeader = ({
         </div>
 
         {/* Row 2: Description — HIDDEN on mobile (adaptive-ui-strategy §6) */}
+
+        {/* Row 2.5: Search Bar — inline below title so it stays clear of the soft keyboard */}
+        {!hideSearchBar && (
+          <SearchBar
+            context="board"
+            records={searchRecords}
+            recordType={recordType}
+            onSelect={onSearchSelect}
+            onEdit={onSearchEdit}
+            onGoTo={onSearchGoTo}
+          />
+        )}
       </header>
 
       {/* Expanded Menu Overlay (slides down from top on mobile) */}

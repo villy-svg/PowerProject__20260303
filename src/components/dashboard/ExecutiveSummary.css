@@ -172,9 +172,9 @@
     box-shadow: none;
   }
 
-  /* Animations for switching tabs */
+  /* Animations for switching tabs (reuses canonical pageFadeIn from globalTheme.css) */
   .animate-fade-in {
-    animation: simpleFadeIn 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    animation: pageFadeIn 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
   }
 
   /* .mobile-header-tutorial-btn is canonically styled in src/app/shells/MobileLayout.css (duplicate removed Phase 6B) */
@@ -240,19 +240,6 @@
   }
 }
 
-@keyframes simpleFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-
-
 /* ==========================================================================
    HOME DASHBOARD WELCOME & TUTORIAL HEADER
    ========================================================================== */
@@ -267,7 +254,7 @@
   border-radius: var(--radius-squircle, 24px);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  animation: simpleFadeIn 0.5s ease-out;
+  animation: pageFadeIn 0.5s ease-out;
 }
 
 .welcome-greeting h2 {

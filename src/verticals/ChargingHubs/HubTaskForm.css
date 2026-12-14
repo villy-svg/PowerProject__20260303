@@ -95,7 +95,7 @@
 
 /* .form-footer.sticky base rules live canonically in ManagementForms.css */
 .history-tab-content {
-  animation: tabFadeIn 0.3s ease-out;
+  animation: pageFadeIn 0.3s ease-out;
 }
 
 .form-footer.sticky .close-btn {
@@ -111,21 +111,9 @@
   border-color: var(--brand-green);
 }
 
-@keyframes tabFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(5px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* Fan-out Prediction Box */
+/* Fan-out Prediction Box (fixed undefined --brand-green-rgb -> color-mix with --brand-green) */
 .fanout-prediction-box {
-  background: rgba(var(--brand-green-rgb), 0.08);
+  background: color-mix(in srgb, var(--brand-green), transparent 92%);
   border: 1px dashed var(--brand-green);
   border-radius: 12px;
   padding: 15px;
@@ -147,19 +135,7 @@
   margin-top: 8px;
 }
 
-/* Animations */
-@keyframes slideUp {
-  from {
-    transform: translateY(20px);
-    opacity: 0;
-  }
-
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
-
+/* Reuses canonical @keyframes slideUp from globalTheme.css */
 .anim-slide-up {
   animation: slideUp 0.4s ease-out forwards;
 }

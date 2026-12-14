@@ -359,8 +359,8 @@ const CurrentAttendanceTab = ({ user }) => {
 
   if (isLoading) {
     return (
-      <div className="self-service__loading">
-        <div className="self-service__loading-spinner" />
+      <div className="sys-center-state">
+        <div className="sys-spinner" />
         <p>Loading your attendance status…</p>
       </div>
     );
@@ -466,15 +466,15 @@ export const AttendanceSelfServiceContent = ({ user, permissions }) => {
 
   return (
     <div className="self-service__container">
-      {/* Tab bar — only shown for Contributor+ */}
+      {/* Tab bar — only shown for Contributor+ (canonical .sys-tabs--compact) */}
       {showLiveTab && (
-        <div className="self-service__tabs" role="tablist" aria-label="Attendance views">
+        <div className="sys-tabs sys-tabs--compact" role="tablist" aria-label="Attendance views">
           <button
             id="tab-btn-current"
             type="button"
             role="tab"
             aria-selected={activeTab === TAB_CURRENT}
-            className={`self-service__tab-btn${activeTab === TAB_CURRENT ? ' self-service__tab-btn--active' : ''}`}
+            className={`sys-tab${activeTab === TAB_CURRENT ? ' sys-tab--active' : ''}`}
             onClick={() => setActiveTab(TAB_CURRENT)}
           >
             My Shift
@@ -484,7 +484,7 @@ export const AttendanceSelfServiceContent = ({ user, permissions }) => {
             type="button"
             role="tab"
             aria-selected={activeTab === TAB_LIVE}
-            className={`self-service__tab-btn${activeTab === TAB_LIVE ? ' self-service__tab-btn--active' : ''}`}
+            className={`sys-tab${activeTab === TAB_LIVE ? ' sys-tab--active' : ''}`}
             onClick={() => setActiveTab(TAB_LIVE)}
           >
             <span className="self-service__tab-dot" aria-hidden="true" />

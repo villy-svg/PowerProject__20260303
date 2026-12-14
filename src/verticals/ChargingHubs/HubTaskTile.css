@@ -40,7 +40,8 @@
   top: 0;
   width: 12px;
   height: 20px;
-  border-left: 2px solid rgba(var(--brand-green-rgb), 0.3);
-  border-bottom: 2px solid rgba(var(--brand-green-rgb), 0.3);
+  /* Fixed undefined --brand-green-rgb -> color-mix with --brand-green */
+  border-left: 2px solid color-mix(in srgb, var(--brand-green), transparent 70%);
+  border-bottom: 2px solid color-mix(in srgb, var(--brand-green), transparent 70%);
   border-bottom-left-radius: 8px;
 }

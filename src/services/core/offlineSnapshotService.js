@@ -15,6 +15,10 @@ import { supabase } from './supabaseClient';
 import { profileService } from '../auth/profileService';
 import { normalizeTask, TASK_SELECT } from '../tasks/taskNormalizer';
 import { isVerticalForceLocked } from '../../constants/verticals';
+import {
+  clearBillingOfflineCaches,
+  saveBillingOfflineSnapshot,
+} from '../billing/billingOfflineStore';
 
 const USER_PROFILE_CACHE_KEY = 'power_project_user';
 const TASK_CACHE_VERSION = '5';
@@ -58,6 +62,7 @@ export function clearOfflineBypassCaches() {
   localStorage.removeItem(RULES_CATEGORIES_KEY);
   localStorage.removeItem(RULES_SUB_CATEGORIES_KEY);
   localStorage.removeItem(RULES_KEY);
+  clearBillingOfflineCaches();
   try {
     sessionStorage.removeItem(OFFLINE_SYNCED_SESSION_KEY);
   } catch {
@@ -128,7 +133,19 @@ export async function syncLiveSnapshotToOfflineCache({ email = '', otp = '' } = 
   try {
     // 2. Run read-only SELECT queries in parallel (including the user's real profile so
     //    user.id & employeeId match live tasks in Track Requests / My Tasks).
-    const [profileData, tasksRes, verticalsRes, categoriesRes, subCategoriesRes, rulesRes] = await Promise.all([
+    const [
+      profileData,
+      tasksRes,
+      verticalsRes,
+      categoriesRes,
+      subCategoriesRes,
+      rulesRes,
+      hubsRes,
+      billingPartnersRes,
+      billingMetersRes,
+      billingHistoryRes,
+      billingReadingsRes,
+    ] = await Promise.all([
       profileService.fetchUserProfile(activeSession.user.id).catch((err) => {
         console.warn('[offlineSnapshotService] Profile snapshot skipped:', err);
         return null;
@@ -138,6 +155,11 @@ export async function syncLiveSnapshotToOfflineCache({ email = '', otp = '' } = 
       supabase.from('rule_categories').select('*').order('sort_order', { ascending: true }).order('name', { ascending: true }),
       supabase.from('rule_sub_categories').select('*').order('sort_order', { ascending: true }).order('name', { ascending: true }),
       supabase.from('employee_rules').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: true }),
+      supabase.from('hubs').select('id, name, hub_code, city, status').order('name', { ascending: true }),
+      supabase.from('billing_tentative_partners').select('*').order('partner_name', { ascending: true }),
+      supabase.from('billing_hub_meters').select('*').order('meter_code', { ascending: true }),
+      supabase.from('billing_meter_assignment_history').select('*').order('moved_at', { ascending: false }).limit(200),
+      supabase.from('billing_meter_readings').select('*').order('reading_date', { ascending: false }).limit(500),
     ]);
 
     if (tasksRes.error) throw tasksRes.error;
@@ -189,6 +211,15 @@ export async function syncLiveSnapshotToOfflineCache({ email = '', otp = '' } = 
       localStorage.setItem(RULES_KEY, JSON.stringify(rulesRes.data));
       ruleCount = rulesRes.data.length;
     }
+
+    // 5b. Persist Billing snapshots (non-fatal if role lacks Billing access or tables not migrated yet)
+    saveBillingOfflineSnapshot({
+      hubs: !hubsRes.error && Array.isArray(hubsRes.data) ? hubsRes.data : undefined,
+      partners: !billingPartnersRes.error && Array.isArray(billingPartnersRes.data) ? billingPartnersRes.data : undefined,
+      meters: !billingMetersRes.error && Array.isArray(billingMetersRes.data) ? billingMetersRes.data : undefined,
+      history: !billingHistoryRes.error && Array.isArray(billingHistoryRes.data) ? billingHistoryRes.data : undefined,
+      readings: !billingReadingsRes.error && Array.isArray(billingReadingsRes.data) ? billingReadingsRes.data : undefined,
+    });
 
     // 6. Mark this tab as synced so OnlineSyncBanner won't re-prompt immediately
     try {

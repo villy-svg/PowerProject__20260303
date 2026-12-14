@@ -158,15 +158,15 @@ const RuleManagement = ({ user, permissions = {}, setActiveVertical, onShowBotto
       />
 
       <div className="rule-mgmt-content">
-        {/* ── Tabs ── */}
-        <div className="rule-mgmt-tabs" role="tablist">
+        {/* ── Tabs (canonical .sys-tabs) ── */}
+        <div className="sys-tabs rule-mgmt-tabs" role="tablist">
           {tabs.map((tab) => (
             <button
               key={tab.id}
               type="button"
               role="tab"
               aria-selected={activeTab === tab.id}
-              className={`rule-mgmt-tab ${activeTab === tab.id ? 'active' : ''}`}
+              className={`sys-tab ${activeTab === tab.id ? 'sys-tab--active' : ''}`}
               onClick={() => setActiveTab(tab.id)}
             >
               {tab.label}
@@ -177,7 +177,7 @@ const RuleManagement = ({ user, permissions = {}, setActiveVertical, onShowBotto
         {loading && <div className="loading-spinner">Loading...</div>}
 
         {!loading && loadError && (
-          <div className="rule-empty-panel is-error">
+          <div className="sys-center-state sys-center-state--error">
             <p>⚠️ {loadError}</p>
           </div>
         )}
@@ -186,10 +186,10 @@ const RuleManagement = ({ user, permissions = {}, setActiveVertical, onShowBotto
         {!loading && !loadError && activeTab === 'rules' && (
           <>
             <div className="rule-filter-toolbar">
-              <div className="rule-cat-filter">
+              <div className="sys-filter-pills sys-filter-pills--scroll">
                 <button
                   type="button"
-                  className={`rule-cat-filter-btn ${filterCatId === 'all' ? 'active' : ''}`}
+                  className={`sys-filter-pill ${filterCatId === 'all' ? 'sys-filter-pill--active' : ''}`}
                   onClick={() => setFilterCatId('all')}
                 >
                   All
@@ -198,7 +198,7 @@ const RuleManagement = ({ user, permissions = {}, setActiveVertical, onShowBotto
                   <button
                     key={cat.id}
                     type="button"
-                    className={`rule-cat-filter-btn ${filterCatId === cat.id ? 'active' : ''}`}
+                    className={`sys-filter-pill ${filterCatId === cat.id ? 'sys-filter-pill--active' : ''}`}
                     onClick={() => setFilterCatId(cat.id)}
                   >
                     {cat.icon ? `${cat.icon} ` : ''}
@@ -216,7 +216,7 @@ const RuleManagement = ({ user, permissions = {}, setActiveVertical, onShowBotto
             </div>
 
             {visibleRules.length === 0 ? (
-              <div className="rule-empty-panel">
+              <div className="sys-center-state">
                 <p>No rules found. Tap &quot;+ New Rule&quot; to add one.</p>
               </div>
             ) : (
@@ -309,7 +309,7 @@ const RuleManagement = ({ user, permissions = {}, setActiveVertical, onShowBotto
         {/* ──────────────────── CATEGORIES TAB ─────────────────── */}
         {!loading && !loadError && activeTab === 'categories' && (
           categories.length === 0 ? (
-            <div className="rule-empty-panel">
+            <div className="sys-center-state">
               <p>No categories yet. Tap &quot;+ New Category&quot; to get started.</p>
             </div>
           ) : (
@@ -363,7 +363,7 @@ const RuleManagement = ({ user, permissions = {}, setActiveVertical, onShowBotto
         {/* ──────────────────── SUB-CATEGORIES TAB ─────────────── */}
         {!loading && !loadError && activeTab === 'subcategories' && (
           subCategories.length === 0 ? (
-            <div className="rule-empty-panel">
+            <div className="sys-center-state">
               <p>No sub-categories yet. Tap &quot;+ New Sub-Category&quot; to add one.</p>
             </div>
           ) : isMobile ? (
@@ -420,8 +420,8 @@ const RuleManagement = ({ user, permissions = {}, setActiveVertical, onShowBotto
               })}
             </div>
           ) : (
-            <div className="rule-subcat-table-wrap">
-              <table className="rule-subcat-table">
+            <div className="sys-table-wrap">
+              <table className="sys-table">
                 <thead>
                   <tr>
                     <th>Sub-Category</th>

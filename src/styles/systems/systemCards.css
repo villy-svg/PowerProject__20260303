@@ -518,6 +518,225 @@
   color: var(--text-primary);
 }
 
+/* ==========================================================================
+   SHARED DESIGN SYSTEM PRIMITIVES (Cards, Tabs, Filter Pills, Tables, States)
+   Canonical single-source classes merged from duplicated per-vertical styles.
+   ========================================================================== */
+.sys-card-surface,
+.rule-card,
+.rule-category-card,
+.live-attendance__hub-card {
+  background: color-mix(in srgb, var(--text-color), transparent 98%);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-squircle, 24px);
+}
+
+/* ── Centered Loading / Empty / Error States & Spinners ── */
+.sys-center-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 0.75rem;
+  padding: 3rem 1.5rem;
+  opacity: 0.55;
+  font-size: 0.88rem;
+}
+.sys-center-state--compact { padding: 2rem 1rem; font-size: 0.85rem; }
+.sys-center-state--error   { color: var(--status-danger); opacity: 1; }
+
+.sys-spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--border-color);
+  border-top-color: var(--brand-green);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+.sys-spinner--sm {
+  width: 20px;
+  height: 20px;
+  border-width: 2px;
+}
+
+/* ── Underline Tab Bar (merged from .rule-mgmt-tabs & .self-service__tabs) ── */
+.sys-tabs {
+  display: flex;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
+}
+.sys-tabs--compact {
+  gap: 0.25rem;
+  width: 100%;
+  max-width: 440px;
+  border-bottom-color: color-mix(in srgb, var(--border-color), transparent 50%);
+}
+.sys-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.55rem 1.15rem 0.65rem;
+  margin-bottom: -1px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-color);
+  opacity: 0.5;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.45px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: color 0.18s ease, opacity 0.18s ease, border-color 0.18s ease;
+}
+.sys-tabs--compact .sys-tab {
+  flex: 1;
+  text-transform: none;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.15px;
+  min-height: 40px;
+  padding: 0.6rem 0.75rem;
+}
+.sys-tab:hover { opacity: 0.85; }
+.sys-tab--active {
+  opacity: 1;
+  color: var(--brand-green);
+  border-bottom-color: var(--brand-green);
+  font-weight: 700;
+}
+
+/* ── Filter Pill Bar (merged from .rules-category-pills & .rule-cat-filter) ── */
+.sys-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+.sys-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.32rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--halo-bg);
+  color: var(--text-color);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.45px;
+  cursor: pointer;
+  opacity: 0.58;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.2s ease;
+}
+.sys-filter-pill:hover {
+  opacity: 0.95;
+  border-color: var(--brand-green);
+  color: var(--brand-green);
+}
+.sys-filter-pill--active {
+  opacity: 1;
+  color: var(--brand-green);
+  border-color: var(--brand-green);
+  background: color-mix(in srgb, var(--brand-green), transparent 88%);
+}
+
+/* ── Horizontal Scroll Strip (hidden scrollbars) ── */
+.sys-scroll-strip,
+.attendance-day-strip,
+.attendance-summary-pills {
+  display: flex;
+  flex-shrink: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.sys-scroll-strip::-webkit-scrollbar,
+.attendance-day-strip::-webkit-scrollbar,
+.attendance-summary-pills::-webkit-scrollbar {
+  display: none;
+}
+
+/* ── Management Data Table (merged from .user-table & .rule-subcat-table) ── */
+.sys-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-squircle, 24px);
+  background: var(--surface-card);
+  flex-shrink: 0;
+}
+.sys-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.88rem;
+}
+.sys-table th {
+  padding: 0.9rem 1.15rem;
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-color);
+  opacity: 0.7;
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+}
+.sys-table td {
+  padding: 0.9rem 1.15rem;
+  border-bottom: 1px solid var(--border-color);
+  vertical-align: middle;
+}
+.sys-table tr:last-child td { border-bottom: none; }
+.sys-table tr:hover {
+  background: color-mix(in srgb, var(--text-color), transparent 97%);
+}
+
+@media screen and (max-width: 768px) {
+  .sys-tabs,
+  .sys-filter-pills--scroll {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .sys-tabs::-webkit-scrollbar,
+  .sys-filter-pills--scroll::-webkit-scrollbar {
+    display: none;
+  }
+  .sys-tab {
+    padding: 0.5rem 0.85rem;
+    min-height: 44px;
+    font-size: 0.74rem;
+  }
+  .sys-filter-pill {
+    min-height: 36px;
+    min-width: unset;
+    font-size: 0.7rem;
+  }
+}
+
+@media screen and (max-width: 480px) {
+  .sys-tabs--compact { max-width: 100%; }
+  .sys-tabs--compact .sys-tab {
+    padding: 0.5rem;
+    font-size: 0.84rem;
+    min-height: 38px;
+  }
+}
+
 /* Remove margin from description paragraph — layout handled by container */
 .task-detailed-description p {
   margin: 0;

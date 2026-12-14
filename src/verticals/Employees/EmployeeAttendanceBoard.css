@@ -77,12 +77,8 @@
 }
 
 .attendance-board__refresh-btn--loading .standard-icon {
-  animation: attendance-refresh-spin 0.8s linear infinite;
-}
-
-@keyframes attendance-refresh-spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  /* Reuses canonical @keyframes spin from globalTheme.css */
+  animation: spin 0.8s linear infinite;
 }
 
 /* Left Actions (Date Range Picker + By Hub Toggle) */
@@ -92,17 +88,23 @@
   gap: 10px;
 }
 
+/* Shared borderless modal/header controls in Attendance Board */
+.attendance-board__date-range,
+.attendance-board__hub-filter,
+.attendance-board__pagination {
+  height: var(--menu-control-height, 36px);
+  border: 1px solid color-mix(in srgb, var(--text-color), transparent 90%);
+  border-radius: var(--menu-control-radius, var(--radius-button));
+  box-sizing: border-box;
+}
+
 /* Option A — Border XOR Fill: matches adjacent Row 3 header buttons (36px height, 0.75rem font) */
 .attendance-board__date-range {
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  height: var(--menu-control-height, 36px);
-  box-sizing: border-box;
   background: transparent;
   padding: 0 0.35rem 0 0.7rem;
-  border-radius: var(--menu-control-radius, var(--radius-button));
-  border: 1px solid color-mix(in srgb, var(--text-color), transparent 90%);
   box-shadow: none;
   transition: background-color 0.2s ease, border-color 0.2s ease;
 }
@@ -203,17 +205,13 @@
   width: 100%;
 }
 
-/* Desktop-only Hub Filter (C.1): matches 36px Row 4 control height & satin hairline */
+/* Desktop-only Hub Filter (C.1): shares 36px Row 4 control height & satin hairline above */
 .attendance-board__hub-filter {
   display: inline-flex;
   align-items: center;
-  height: var(--menu-control-height, 36px);
   min-width: 155px;
   max-width: 220px;
   padding: 0 12px;
-  border: 1px solid color-mix(in srgb, var(--text-color), transparent 90%);
-  border-radius: var(--menu-control-radius, var(--radius-button));
-  box-sizing: border-box;
   transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
@@ -238,17 +236,13 @@
   flex-shrink: 0;
 }
 
-/* Compact Right-Aligned Pagination */
+/* Compact Right-Aligned Pagination (shares 36px Row 4 control height & hairline above) */
 .attendance-board__pagination {
   margin-left: auto;
   display: inline-flex;
   align-items: center;
-  height: var(--menu-control-height, 36px);
   padding: 3px;
   gap: 2px;
-  border: 1px solid color-mix(in srgb, var(--text-color), transparent 90%);
-  border-radius: var(--menu-control-radius, var(--radius-button));
-  box-sizing: border-box;
 }
 
 .attendance-board__page-btn {

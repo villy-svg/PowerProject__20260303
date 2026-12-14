@@ -51,45 +51,9 @@
   align-items: center;
 }
 
-/* ── Category Filter Pills ──────────────────────────────────── */
+/* ── Category Filter Pills (pill base merged into systemCards.css .sys-filter-pills) ── */
 .rules-category-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
   margin-bottom: 2rem;
-}
-
-.rules-cat-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.35rem 0.9rem;
-  border-radius: 999px;
-  border: 1px solid var(--border-color);
-  background: var(--halo-bg);
-  color: var(--text-color);
-  font-size: 0.75rem;
-  font-weight: 700;
-  font-family: inherit;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  opacity: 0.6;
-}
-
-.rules-cat-pill:hover {
-  opacity: 1;
-  border-color: var(--brand-green);
-  color: var(--brand-green);
-}
-
-.rules-cat-pill.active {
-  background: color-mix(in srgb, var(--brand-green), transparent 85%);
-  border-color: var(--brand-green);
-  color: var(--brand-green);
-  opacity: 1;
-  box-shadow: 0 0 12px var(--halo-glow);
 }
 
 .rules-cat-pill-icon {
@@ -159,11 +123,8 @@
   gap: 1rem;
 }
 
-/* ── Rule Card ──────────────────────────────────────────────── */
+/* ── Rule Card (surface border/bg/radius inherited from systemCards.css .sys-card-surface) ── */
 .rule-card {
-  background: color-mix(in srgb, var(--text-color), transparent 98%);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-squircle, 24px);
   padding: 1.25rem 1.35rem;
   display: flex;
   flex-direction: column;
@@ -333,18 +294,7 @@
   opacity: 1;
 }
 
-/* ── Empty State ────────────────────────────────────────────── */
-.rules-empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-  padding: 4rem 2rem;
-  text-align: center;
-  opacity: 0.55;
-}
-
+/* ── Empty State Headings (loading/empty/no-results containers merged into .sys-center-state) ── */
 .rules-empty-icon {
   font-size: 3rem;
 }
@@ -360,24 +310,6 @@
   margin: 0;
 }
 
-/* ── Loading ────────────────────────────────────────────────── */
-.rules-loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4rem;
-  opacity: 0.5;
-  font-size: 0.9rem;
-}
-
-/* ── No Results ─────────────────────────────────────────────── */
-.rules-no-results {
-  padding: 2rem;
-  text-align: center;
-  opacity: 0.45;
-  font-size: 0.85rem;
-}
-
 /* ── Responsive ─────────────────────────────────────────────── */
 @media screen and (max-width: 768px) {
   .rules-board-container {
@@ -387,16 +319,6 @@
   .rules-grid {
     grid-template-columns: 1fr;
     gap: 0.85rem;
-  }
-
-  .rules-category-pills {
-    gap: 0.4rem;
-  }
-
-  .rules-cat-pill {
-    font-size: 0.68rem;
-    padding: 0.3rem 0.75rem;
-    min-height: 36px;
   }
 
   /* Phone-optimized card rhythm and >= 44px touch targets */

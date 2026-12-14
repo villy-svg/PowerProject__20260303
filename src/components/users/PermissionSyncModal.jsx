@@ -25,8 +25,8 @@ const PermissionSyncModal = ({ users, onClose, onSave, loading }) => {
   };
 
   return (
-    <div className="edit-modal-overlay">
-      <div className="edit-modal user-role-modal sync-modal">
+    <div className="sys-modal-overlay">
+      <div className="sys-modal-card edit-modal user-role-modal sync-modal">
         <header className="modal-header">
           <div className="modal-title-group">
             <h3>Clone Permissions</h3>

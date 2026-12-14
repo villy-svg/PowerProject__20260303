@@ -1,4 +1,4 @@
-/* BillingDirectory.css — Shared sleek directory primitives for Billing Partner & Hub Meter views */
+/* BillingDirectory.css — Shared sleek directory, modal & history primitives across Billing */
 
 .billing-dir-card {
   background: var(--surface-card);
@@ -15,6 +15,18 @@
   gap: 0.65rem;
 }
 
+.billing-dir-toolbar--divided {
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
+}
+
+.billing-dir-toolbar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 /* Compact inline quick-add bar overrides over modal-sized ManagementForms.css */
 .billing-dir-quick-form .form-group {
   padding: 0;
@@ -29,7 +41,8 @@
   border-color: transparent;
 }
 
-.billing-dir-quick-form .form-input-container {
+.billing-dir-quick-form .form-input-container,
+.billing-dir-compact-select {
   min-height: 36px;
   height: 36px;
   padding: 0 10px;
@@ -37,9 +50,23 @@
 }
 
 .billing-dir-quick-form .form-input-container input,
-.billing-dir-quick-form .form-input-container .custom-select-trigger {
-  font-size: 0.83rem;
+.billing-dir-quick-form .form-input-container .custom-select-trigger,
+.billing-dir-compact-select .custom-select-trigger {
+  font-size: 0.82rem;
   font-weight: 500;
+}
+
+.billing-dir-compact-select .custom-select-trigger {
+  white-space: nowrap;
+  overflow: hidden;
+  gap: 6px;
+}
+
+.billing-dir-compact-select .custom-select-trigger > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
 
 .billing-dir-toolbar-btn {
@@ -80,6 +107,12 @@
   color: var(--text-secondary);
 }
 
+.billing-dir-table--compact th,
+.billing-dir-table--compact td {
+  padding: 0.4rem 0.5rem;
+  font-size: 0.78rem;
+}
+
 .billing-dir-table tr.is-muted td {
   opacity: 0.62;
 }
@@ -116,10 +149,68 @@
   background: color-mix(in srgb, var(--status-danger) 12%, transparent);
 }
 
+.billing-dir-mono {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.billing-dir-muted {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
 .billing-dir-empty {
   margin: 0.75rem 0 0.25rem;
   color: var(--text-secondary);
   font-size: 0.85rem;
+}
+
+/* Shared Billing TaskModal Body, Context Strip & History List */
+.billing-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 16px 20px;
+}
+
+.billing-context-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-button);
+  background: color-mix(in srgb, var(--text-color), transparent 96%);
+}
+
+.billing-context-label {
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.billing-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.billing-history-item {
+  padding: 0.65rem 0.8rem;
+  border-radius: var(--radius-button);
+  border: 1px solid color-mix(in srgb, var(--text-color), transparent 90%);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.billing-history-route {
+  margin: 0;
+  font-size: 0.82rem;
 }
 
 @media screen and (max-width: 1024px) {
@@ -129,7 +220,12 @@
 }
 
 @media screen and (max-width: 768px) {
+  .billing-dir-toolbar-group {
+    width: 100%;
+  }
+
   .billing-dir-quick-form .form-input-container,
+  .billing-dir-compact-select,
   .billing-dir-toolbar-btn,
   .billing-dir-inline-select,
   .billing-dir-row-btn {
@@ -137,7 +233,8 @@
     min-height: 44px;
   }
 
-  .billing-dir-quick-form .form-input-container input {
+  .billing-dir-quick-form .form-input-container input,
+  .billing-dir-compact-select input {
     font-size: 16px;
   }
 }

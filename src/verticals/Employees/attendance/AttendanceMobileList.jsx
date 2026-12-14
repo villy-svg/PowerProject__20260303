@@ -199,7 +199,7 @@ const AttendanceMobileList = ({
 
   if (isLoading) {
     return (
-      <div className="attendance-mobile-list__loading">
+      <div className="sys-center-state sys-center-state--compact">
         <p>Loading attendance...</p>
       </div>
     );
@@ -313,7 +313,7 @@ const AttendanceMobileList = ({
           {/* Employee Roll-Call Cards for Selected Day */}
           <div className="attendance-mobile-list__items">
             {filteredDayRows.length === 0 ? (
-              <div className="attendance-mobile-list__empty-filter">
+              <div className="sys-center-state sys-center-state--compact">
                 No employees match this status on {selectedDay ? formatFullDate(selectedDay) : 'this day'}.
               </div>
             ) : (

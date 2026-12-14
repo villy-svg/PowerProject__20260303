@@ -137,14 +137,14 @@ const EmployeeStatusChangeModal = ({
 
   return (
     <div
-      className="emp-status-modal-overlay"
+      className="sys-modal-overlay"
       role="dialog"
       aria-modal="true"
       aria-labelledby="emp-status-modal-title"
       onClick={onClose}
     >
       <div
-        className="emp-status-modal-card"
+        className="sys-modal-card"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="emp-status-modal-header">

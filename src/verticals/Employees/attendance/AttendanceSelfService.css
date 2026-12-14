@@ -44,29 +44,7 @@
   margin: 0;
 }
 
-/* Loading state */
-.self-service__loading {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-  padding: 3rem;
-  opacity: 0.5;
-}
-
-.self-service__loading-spinner {
-  width: 32px;
-  height: 32px;
-  border: 3px solid var(--border-color);
-  border-top-color: var(--brand-green);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
+/* Loading state & spinner merged into systemCards.css (.sys-center-state & .sys-spinner) */
 
 /* --------------------------------------------------------------------------
    SECTION 2: Check-In Form
@@ -130,17 +108,14 @@
   flex-shrink: 0;
 }
 
-.self-service__checkin-btn {
-  color: var(--status-success);
-  border-color: color-mix(in srgb, var(--status-success), transparent 55%);
-  box-shadow: none;
-}
-
+.self-service__checkin-btn,
 .self-service__checkout-btn {
-  color: var(--status-warning);
-  border-color: color-mix(in srgb, var(--status-warning), transparent 55%);
+  color: var(--btn-tone);
+  border-color: color-mix(in srgb, var(--btn-tone), transparent 55%);
   box-shadow: none;
 }
+.self-service__checkin-btn  { --btn-tone: var(--status-success); }
+.self-service__checkout-btn { --btn-tone: var(--status-warning); }
 
 /* --------------------------------------------------------------------------
    SECTION 4: Active Session Card
@@ -488,51 +463,8 @@
 }
 
 /* --------------------------------------------------------------------------
-   SECTION 7: Minimal Underline Tab Bar (My Shift | Live)
+   SECTION 7: Live Tab Indicator Dot (tab bar merged into systemCards.css .sys-tabs--compact)
    -------------------------------------------------------------------------- */
-.self-service__tabs {
-  display: flex;
-  gap: 0.25rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--border-color), transparent 50%);
-  width: 100%;
-  max-width: 440px;
-  flex-shrink: 0;
-}
-
-.self-service__tab-btn {
-  flex: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  padding: 0.6rem 0.75rem;
-  margin-bottom: -1px;
-  border: none;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--text-color);
-  opacity: 0.5;
-  font-family: 'Inter', system-ui, sans-serif;
-  font-weight: 600;
-  font-size: 0.875rem;
-  letter-spacing: 0.15px;
-  cursor: pointer;
-  transition: color 0.18s ease, opacity 0.18s ease, border-color 0.18s ease;
-  min-height: 40px;
-  white-space: nowrap;
-}
-
-.self-service__tab-btn:hover {
-  opacity: 0.85;
-}
-
-.self-service__tab-btn--active {
-  border-bottom-color: var(--brand-green);
-  color: var(--brand-green);
-  font-weight: 700;
-  opacity: 1;
-}
-
 /* Calm static live indicator dot (avoids distracting constant animation — ui-design-system §15D) */
 .self-service__tab-dot {
   display: inline-block;
@@ -546,6 +478,7 @@
 /* --------------------------------------------------------------------------
    SECTION 8: 11-Hour Alarm Banner
    -------------------------------------------------------------------------- */
+/* Reuses canonical @keyframes slideDown from globalTheme.css */
 .self-service__alarm-banner {
   width: 100%;
   max-width: 420px;
@@ -556,13 +489,8 @@
   background: color-mix(in srgb, var(--status-warning), transparent 90%);
   border: 1px solid color-mix(in srgb, var(--status-warning), transparent 65%);
   border-radius: var(--radius-button, 12px);
-  animation: alarm-slide-in 0.3s ease;
+  animation: slideDown 0.3s ease;
   flex-shrink: 0;
-}
-
-@keyframes alarm-slide-in {
-  from { opacity: 0; transform: translateY(-8px); }
-  to   { opacity: 1; transform: translateY(0); }
 }
 
 .self-service__alarm-icon {
@@ -640,17 +568,6 @@
   .self-service__container {
     padding: 1rem 0.75rem calc(88px + env(safe-area-inset-bottom, 0px));
     gap: 1rem;
-  }
-
-  /* Full-width minimal underline tabs on phone */
-  .self-service__tabs {
-    max-width: 100%;
-  }
-
-  .self-service__tab-btn {
-    padding: 0.5rem 0.5rem;
-    font-size: 0.84rem;
-    min-height: 38px;
   }
 
   .self-service__active-card {

@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, useImperativeHandle } from 'react';
 import TaskModal from '../../components/modals/TaskModal';
 import BaseDropdown from '../../components/ui/BaseDropdown';
 import StatusMsg from '../../components/ui/StatusMsg';
-import { IconSearch, IconX, IconPlus } from '../../components/ui/Icons';
+import { IconSearch, IconX, IconPlus, IconSettings, IconClock, IconCopy } from '../../components/ui/Icons';
 import { BoardViewToggle } from '../../components/ui/board-menu';
 import { useLayoutShell } from '../../app/shells/useLayoutShell';
 import { billingPartnerService } from '../../services/billing/billingPartnerService';
@@ -18,6 +18,8 @@ import '../../styles/ManagementForms.css';
 import '../../components/ui/SearchBar.css';
 import './BillingDirectory.css';
 import './HubMetersSetup.css';
+
+const ALL_HUBS_VALUE = '__all__';
 
 const STATUS_LENS_OPTIONS = [
   { value: 'active', label: 'Active' },
@@ -54,7 +56,7 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
 
   const [hubs, setHubs] = useState([]);
   const [partners, setPartners] = useState([]);
-  const [selectedHubId, setSelectedHubId] = useState('');
+  const [selectedHubId, setSelectedHubId] = useState(ALL_HUBS_VALUE);
   const [statusLens, setStatusLens] = useState('active');
   const [meters, setMeters] = useState([]);
   const [allKnownSerials, setAllKnownSerials] = useState([]);
@@ -71,9 +73,10 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [modalError, setModalError] = useState('');
 
-  // Filters & modals
+  // Filters, sorting & modals
   const [search, setSearch] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
+  const [sortConfig, setSortConfig] = useState({ key: 'meter', dir: 'asc' });
   const [isBulkOpen, setIsBulkOpen] = useState(false);
   const [lifecycleModal, setLifecycleModal] = useState({ mode: null, meter: null });
 
@@ -102,11 +105,7 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
       if (cancelled) return;
 
       if (hubRes.status === 'fulfilled') {
-        const hubRows = hubRes.value || [];
-        setHubs(hubRows);
-        if (hubRows.length > 0) {
-          setSelectedHubId((prev) => prev || hubRows[0].id);
-        }
+        setHubs(hubRes.value || []);
       } else {
         setError(hubRes.reason?.message || 'Unable to load hubs');
       }
@@ -124,15 +123,15 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
 
   const loadMeters = useCallback(async () => {
     if (!canManageMeters) return;
-    if (statusLens === 'active' && !selectedHubId) {
-      setMeters([]);
-      return;
-    }
     setLoadingMeters(true);
     setError('');
     try {
+      const targetHubId =
+        statusLens === 'active' && selectedHubId !== ALL_HUBS_VALUE
+          ? selectedHubId
+          : null;
       const rows = await billingMeterService.listMeters({
-        hubId: statusLens === 'active' ? selectedHubId : null,
+        hubId: targetHubId,
         status: statusLens,
       });
       setMeters(rows);
@@ -163,6 +162,11 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
     [hubs]
   );
 
+  const hubFilterOptions = useMemo(
+    () => [{ value: ALL_HUBS_VALUE, label: 'All Hubs' }, ...hubOptions],
+    [hubOptions]
+  );
+
   const placementOptions = useMemo(
     () => [
       ...hubOptions,
@@ -171,8 +175,10 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
     [hubOptions]
   );
 
+  const isAllHubsView = statusLens === 'active' && selectedHubId === ALL_HUBS_VALUE;
+
   const selectedHub = useMemo(
-    () => hubs.find((h) => h.id === selectedHubId) || null,
+    () => (selectedHubId === ALL_HUBS_VALUE ? null : hubs.find((h) => h.id === selectedHubId) || null),
     [hubs, selectedHubId]
   );
 
@@ -189,52 +195,100 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
     [partners]
   );
 
+  const inlinePartnerOptions = useMemo(
+    () => [
+      { value: '', label: 'None' },
+      ...partners
+        .filter((p) => p.is_active)
+        .map((p) => ({
+          value: p.id,
+          label: p.partner_code || p.partner_name,
+        })),
+    ],
+    [partners]
+  );
+
+  const toggleSort = (key) => {
+    setSortConfig((prev) =>
+      prev.key === key
+        ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+        : { key, dir: 'asc' }
+    );
+  };
+
   const filteredMeters = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return meters;
-    return meters.filter((m) =>
-      [
-        m.meter_code,
-        m.meter_label,
-        m.meter_group,
-        m.serial_number,
-        m.default_partner?.partner_name,
-        m.default_partner?.partner_code,
-        m.hub?.name,
-        m.retired_reason,
-      ]
-        .filter(Boolean)
-        .some((val) => String(val).toLowerCase().includes(q))
-    );
-  }, [meters, search]);
+    const list = !q
+      ? meters
+      : meters.filter((m) =>
+          [
+            m.meter_code,
+            m.meter_label,
+            m.meter_group,
+            m.serial_number,
+            m.default_partner?.partner_name,
+            m.default_partner?.partner_code,
+            m.hub?.name,
+            m.hub?.hub_code,
+            m.retired_reason,
+          ]
+            .filter(Boolean)
+            .some((val) => String(val).toLowerCase().includes(q))
+        );
 
-  const canReorder = statusLens === 'active' && !search.trim() && meters.length > 1;
+    const getSortValue = (m) => {
+      switch (sortConfig.key) {
+        case 'hub':
+          return m.hub?.hub_code || m.hub?.name || '';
+        case 'partner':
+          return m.default_partner?.partner_code || m.default_partner?.partner_name || '';
+        case 'unit':
+          return `${m.unit || 'kWh'} ${m.multiplier ?? 1}`;
+        case 'retired_reason':
+          return m.retired_reason || '';
+        case 'meter':
+        default:
+          return m.serial_number || m.meter_code || '';
+      }
+    };
+
+    const dirMultiplier = sortConfig.dir === 'desc' ? -1 : 1;
+    return list.slice().sort((a, b) => {
+      const av = String(getSortValue(a));
+      const bv = String(getSortValue(b));
+      return av.localeCompare(bv, undefined, { numeric: true, sensitivity: 'base' }) * dirMultiplier;
+    });
+  }, [meters, search, sortConfig]);
 
   const openAddModal = useCallback(() => {
     setModalError('');
+    const defaultHubId =
+      statusLens === 'spare'
+        ? '__spare__'
+        : selectedHubId && selectedHubId !== ALL_HUBS_VALUE
+          ? selectedHubId
+          : (hubs[0]?.id || '__spare__');
     setMeterForm({
       ...INITIAL_METER_FORM,
-      hub_id: statusLens === 'spare' ? '__spare__' : (selectedHubId || hubs[0]?.id || '__spare__'),
+      hub_id: defaultHubId,
     });
     setIsAddModalOpen(true);
   }, [statusLens, selectedHubId, hubs]);
 
-  useEffect(() => {
-    if (!actionsRef) return;
-    actionsRef.current = {
+  useImperativeHandle(
+    actionsRef,
+    () => ({
       openAddModal,
       openBulkImport: () => {
         if (selectedHub) {
           setIsBulkOpen(true);
         } else {
-          setError('Select a hub first to bulk import meters.');
+          setError('Select a specific hub first to bulk import meters.');
         }
       },
-    };
-    return () => {
-      actionsRef.current = null;
-    };
-  }, [actionsRef, openAddModal, selectedHub]);
+    }),
+    [openAddModal, selectedHub]
+  );
 
   const handleAddMeter = async (e) => {
     e.preventDefault();
@@ -262,7 +316,7 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
 
       const matchesCurrentView =
         (isSpare && statusLens === 'spare') ||
-        (!isSpare && statusLens === 'active' && targetHubId === selectedHubId);
+        (!isSpare && statusLens === 'active' && (selectedHubId === ALL_HUBS_VALUE || targetHubId === selectedHubId));
       if (matchesCurrentView) {
         setMeters((prev) => [...prev, created]);
       } else if (!isSpare) {
@@ -301,30 +355,47 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
     }
   };
 
-  const handleMoveOrder = async (index, delta) => {
-    const targetIdx = index + delta;
-    if (targetIdx < 0 || targetIdx >= meters.length || busyMeterId) return;
-    const reordered = [...meters];
-    const [moved] = reordered.splice(index, 1);
-    reordered.splice(targetIdx, 0, moved);
-
-    const withOrders = reordered.map((m, idx) => ({ ...m, display_order: idx }));
-    setMeters(withOrders);
-    setBusyMeterId(moved.id);
-    setError('');
-    try {
-      await billingMeterService.reorderMeters(reordered);
-    } catch (err) {
-      setError(err.message || 'Failed to save walking order');
-      loadMeters();
-    } finally {
-      setBusyMeterId(null);
-    }
-  };
-
   const handleLifecycleSuccess = () => {
     loadMeters();
-    flashSuccess('Meter lifecycle updated and logged.');
+    flashSuccess('Meter updated.');
+  };
+
+  const handleDuplicateMeter = (sourceMeter) => {
+    if (!sourceMeter) return;
+    setLifecycleModal({ mode: null, meter: null });
+    setModalError('');
+    setMeterForm({
+      hub_id: sourceMeter.hub_id || '__spare__',
+      meter_code: '',
+      meter_label: sourceMeter.meter_label || '',
+      meter_group: sourceMeter.meter_group || '',
+      serial_number: '',
+      default_tentative_partner_id: sourceMeter.default_tentative_partner_id || '',
+      unit: sourceMeter.unit || 'kWh',
+      multiplier: String(sourceMeter.multiplier ?? 1),
+    });
+    setIsAddModalOpen(true);
+  };
+
+  const renderSortHeader = (key, label, className = '') => {
+    const isActive = sortConfig.key === key;
+    return (
+      <th
+        className={className || undefined}
+        aria-sort={isActive ? (sortConfig.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+      >
+        <button
+          type="button"
+          className={`hub-meter-sort-btn ${isActive ? 'is-active' : ''}`}
+          onClick={() => toggleSort(key)}
+        >
+          <span>{label}</span>
+          <span className="hub-meter-sort-icon" aria-hidden="true">
+            {isActive ? (sortConfig.dir === 'asc' ? '↑' : '↓') : '↕'}
+          </span>
+        </button>
+      </th>
+    );
   };
 
   if (!canManageMeters) {
@@ -348,8 +419,8 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
 
       {/* Single unified directory card: sleek toolbar + meter list */}
       <section className="billing-dir-card">
-        <div className="billing-dir-toolbar hub-meters-toolbar">
-          <div className="hub-meters-toolbar-left">
+        <div className="billing-dir-toolbar billing-dir-toolbar--divided">
+          <div className="billing-dir-toolbar-group">
             <BoardViewToggle
               options={STATUS_LENS_OPTIONS}
               value={statusLens}
@@ -361,23 +432,23 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
             />
 
             {statusLens === 'active' && (
-              <div className="form-input-container hub-meters-hub-picker">
+              <div className="form-input-container billing-dir-compact-select hub-meters-hub-picker">
                 <BaseDropdown
                   id="hub-meters-hub-select"
                   value={selectedHubId}
-                  onChange={(val) => val && setSelectedHubId(val)}
-                  options={hubOptions}
+                  onChange={(val) => setSelectedHubId(val || ALL_HUBS_VALUE)}
+                  options={hubFilterOptions}
                   mode="single"
                   searchable={true}
-                  disabled={loadingBoot || hubs.length === 0}
-                  sheetTitle="Select Charging Hub"
-                  placeholder={loadingBoot ? 'Loading hubs...' : 'Select Hub...'}
+                  disabled={loadingBoot}
+                  sheetTitle="Filter by Charging Hub"
+                  placeholder={loadingBoot ? 'Loading hubs...' : 'All Hubs'}
                 />
               </div>
             )}
           </div>
 
-          <div className="hub-meters-toolbar-right">
+          <div className="billing-dir-toolbar-group">
             <div className={`search-input-pill hub-meters-search-pill ${searchFocused ? 'pill-focused' : ''}`}>
               <IconSearch size={14} className="pill-icon" />
               <input
@@ -429,199 +500,157 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
         </div>
 
         <div className="hub-meters-list-header">
-          <span className="hub-meters-list-meta">
+          <span className="billing-dir-muted">
             {statusLens === 'active'
-              ? `${selectedHub?.name || 'No Hub Selected'} · ${filteredMeters.length} active`
+              ? `${isAllHubsView ? 'All Hubs' : (selectedHub?.name || 'Selected Hub')} · ${filteredMeters.length} active`
               : statusLens === 'spare'
                 ? `Spare Pool · ${filteredMeters.length} unassigned`
                 : `Retired / Spoilt · ${filteredMeters.length}`}
           </span>
-          {canReorder && (
-            <span className="hub-meters-list-meta">↑ / ↓ to reorder walking order</span>
-          )}
         </div>
 
         {loadingBoot || loadingMeters ? (
           <p className="billing-dir-empty">Loading meters...</p>
-        ) : statusLens === 'active' && !selectedHub ? (
-          <p className="billing-dir-empty">No physical hubs found. Create a hub first in Hub Management, or click Add Meter to add to Spare Pool.</p>
         ) : filteredMeters.length === 0 ? (
           <p className="billing-dir-empty">
             {statusLens === 'active'
-              ? 'No active meters for this hub yet. Click Add Meter or Bulk Import above.'
+              ? isAllHubsView
+                ? 'No active meters configured yet. Click Add Meter above.'
+                : 'No active meters for this hub yet. Click Add Meter or Bulk Import above.'
               : statusLens === 'spare'
                 ? 'No meters currently in the Spare Pool.'
                 : 'No retired/spoilt meters recorded.'}
           </p>
         ) : isMobile ? (
           <div className="hub-meters-mobile-stack">
-            {filteredMeters.map((meter, idx) => (
-              <article key={meter.id} className={`hub-meter-mobile-card ${meter.status === 'spoilt_retired' ? 'is-retired' : ''}`}>
-                <div className="u-flex-between">
-                  <div className="u-flex-wrap-gap-8 u-items-center">
-                    {statusLens === 'active' && <span className="hub-meter-order-num">#{idx + 1}</span>}
-                    <span className="badge-base">{meter.meter_code}</span>
-                    {meter.meter_group && <span className="badge-base">{meter.meter_group}</span>}
+            {filteredMeters.map((meter) => {
+              const primaryId = meter.serial_number || meter.meter_code;
+              const subParts = [
+                meter.serial_number && meter.meter_code !== meter.serial_number ? meter.meter_code : null,
+                meter.meter_label,
+                meter.meter_group,
+              ].filter(Boolean);
+
+              return (
+                <article key={meter.id} className={`hub-meter-mobile-card ${meter.status === 'spoilt_retired' ? 'is-retired' : ''}`}>
+                  <div className="u-flex-between">
+                    <div className="u-flex-wrap-gap-8 u-items-center">
+                      {isAllHubsView && (meter.hub?.hub_code || meter.hub?.name) && (
+                        <span className="badge-base">{meter.hub?.hub_code || meter.hub?.name}</span>
+                      )}
+                      <h4 className="hub-meter-mobile-label">{primaryId}</h4>
+                    </div>
+                    <div className="u-flex-wrap-gap-8 u-items-center">
+                      <span
+                        className={`badge-base ${
+                          meter.status === 'spoilt_retired'
+                            ? 'badge-danger'
+                            : meter.status === 'spare'
+                              ? 'badge-warning'
+                              : 'badge-success'
+                        }`}
+                      >
+                        {meter.status === 'spoilt_retired' ? 'Retired' : meter.status === 'spare' ? 'Spare' : 'Active'}
+                      </span>
+                      {/* Temporary quick-duplicate shortcut */}
+                      <button
+                        type="button"
+                        className="hub-meter-gear-btn"
+                        aria-label={`Duplicate ${primaryId}`}
+                        title="Duplicate meter"
+                        onClick={() => handleDuplicateMeter(meter)}
+                      >
+                        <IconCopy size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        className="hub-meter-gear-btn"
+                        aria-label={meter.status === 'spoilt_retired' ? `History ${primaryId}` : `Manage ${primaryId}`}
+                        title={meter.status === 'spoilt_retired' ? 'Assignment history' : 'Manage meter'}
+                        onClick={() =>
+                          setLifecycleModal({
+                            mode: meter.status === 'spoilt_retired' ? 'history' : 'edit',
+                            meter,
+                          })
+                        }
+                      >
+                        {meter.status === 'spoilt_retired' ? <IconClock size={16} /> : <IconSettings size={16} />}
+                      </button>
+                    </div>
                   </div>
-                  <span
-                    className={`badge-base ${
-                      meter.status === 'spoilt_retired'
-                        ? 'badge-danger'
-                        : meter.status === 'spare'
-                          ? 'badge-warning'
-                          : 'badge-success'
-                    }`}
-                  >
-                    {meter.status === 'spoilt_retired' ? 'Retired' : meter.status === 'spare' ? 'Spare' : 'Active'}
-                  </span>
-                </div>
 
-                <h4 className="hub-meter-mobile-label">{meter.meter_label}</h4>
+                  {subParts.length > 0 && (
+                    <span className="billing-dir-muted">{subParts.join(' · ')}</span>
+                  )}
 
-                <div className="hub-meter-mobile-meta">
-                  <span>{meter.unit || 'kWh'} · ×{meter.multiplier ?? 1}</span>
-                  {meter.serial_number && <span>SN: {meter.serial_number}</span>}
-                  {meter.default_partner?.partner_name && (
-                    <span className="hub-meter-partner-chip">{meter.default_partner.partner_name}</span>
-                  )}
-                </div>
+                  <div className="hub-meter-mobile-meta">
+                    <span>{meter.unit || 'kWh'} · ×{meter.multiplier ?? 1}</span>
+                    {meter.default_partner?.partner_code && (
+                      <span className="badge-base">{meter.default_partner.partner_code}</span>
+                    )}
+                  </div>
 
-                {meter.status === 'spoilt_retired' && meter.retired_reason && (
-                  <p className="hub-meter-retired-note">Retired: {meter.retired_reason}</p>
-                )}
-
-                <div className="hub-meter-mobile-actions">
-                  {canReorder && (
-                    <>
-                      <button
-                        type="button"
-                        className="halo-button hub-meter-icon-btn"
-                        disabled={idx === 0 || busyMeterId === meter.id}
-                        onClick={() => handleMoveOrder(idx, -1)}
-                        aria-label={`Move ${meter.meter_code} up`}
-                      >
-                        ↑
-                      </button>
-                      <button
-                        type="button"
-                        className="halo-button hub-meter-icon-btn"
-                        disabled={idx === filteredMeters.length - 1 || busyMeterId === meter.id}
-                        onClick={() => handleMoveOrder(idx, 1)}
-                        aria-label={`Move ${meter.meter_code} down`}
-                      >
-                        ↓
-                      </button>
-                    </>
+                  {meter.status === 'spoilt_retired' && meter.retired_reason && (
+                    <p className="hub-meter-retired-note">Retired: {meter.retired_reason}</p>
                   )}
-                  {meter.status !== 'spoilt_retired' && (
-                    <button
-                      type="button"
-                      className="halo-button billing-dir-row-btn"
-                      onClick={() => setLifecycleModal({ mode: 'move', meter })}
-                    >
-                      {meter.status === 'spare' ? 'Deploy' : 'Move'}
-                    </button>
-                  )}
-                  {meter.status === 'active' && (
-                    <button
-                      type="button"
-                      className="halo-button billing-dir-row-btn"
-                      onClick={() => setLifecycleModal({ mode: 'spare', meter })}
-                    >
-                      Spare
-                    </button>
-                  )}
-                  {meter.status !== 'spoilt_retired' && (
-                    <button
-                      type="button"
-                      className="halo-button billing-dir-row-btn billing-dir-danger-btn"
-                      onClick={() => setLifecycleModal({ mode: 'retire', meter })}
-                    >
-                      Retire
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="halo-button billing-dir-row-btn"
-                    onClick={() => setLifecycleModal({ mode: 'history', meter })}
-                  >
-                    History
-                  </button>
-                </div>
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </div>
         ) : (
           <div className="billing-dir-table-wrap">
-            <table className="billing-dir-table">
+            <table className="billing-dir-table hub-meters-table">
               <thead>
                 <tr>
-                  {statusLens === 'active' && <th>Order</th>}
-                  <th>Code</th>
-                  <th>Label &amp; Zone</th>
-                  <th>Serial #</th>
-                  <th>Default Partner</th>
-                  <th>Unit / Mult</th>
-                  {statusLens === 'spoilt_retired' && <th>Retired Reason</th>}
-                  <th>Actions</th>
+                  {isAllHubsView && renderSortHeader('hub', 'Hub', 'hub-meter-col-hub')}
+                  {renderSortHeader('meter', 'Meter')}
+                  {renderSortHeader('partner', 'Partner', 'hub-meter-col-partner')}
+                  {renderSortHeader('unit', 'Unit', 'hub-meter-col-unit')}
+                  {statusLens === 'spoilt_retired' && renderSortHeader('retired_reason', 'Retired Reason')}
+                  <th className="hub-meter-col-actions">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredMeters.map((meter, idx) => {
                   const openUpward = filteredMeters.length > 2 && idx >= filteredMeters.length - 2;
+                  const primarySerial = meter.serial_number || meter.meter_code;
+                  const showDistinctCode =
+                    Boolean(meter.serial_number) && meter.meter_code !== meter.serial_number;
+                  const metaParts = [
+                    showDistinctCode ? meter.meter_code : null,
+                    meter.meter_label,
+                    meter.meter_group,
+                  ].filter(Boolean);
+
                   return (
                     <tr key={meter.id} className={meter.status === 'spoilt_retired' ? 'is-muted' : ''}>
-                      {statusLens === 'active' && (
-                        <td className="hub-meter-order-cell">
-                          <span className="hub-meter-order-num">#{idx + 1}</span>
-                          {canReorder && (
-                            <span className="hub-meter-order-btns">
-                              <button
-                                type="button"
-                                className="hub-meter-arrow-btn"
-                                disabled={idx === 0 || busyMeterId === meter.id}
-                                onClick={() => handleMoveOrder(idx, -1)}
-                                aria-label={`Move ${meter.meter_code} up`}
-                                title="Move up"
-                              >
-                                ↑
-                              </button>
-                              <button
-                                type="button"
-                                className="hub-meter-arrow-btn"
-                                disabled={idx === filteredMeters.length - 1 || busyMeterId === meter.id}
-                                onClick={() => handleMoveOrder(idx, 1)}
-                                aria-label={`Move ${meter.meter_code} down`}
-                                title="Move down"
-                              >
-                                ↓
-                              </button>
-                            </span>
-                          )}
+                      {isAllHubsView && (
+                        <td>
+                          <span className="badge-base">
+                            {meter.hub?.hub_code || meter.hub?.name || '—'}
+                          </span>
                         </td>
                       )}
                       <td>
-                        <span className="badge-base">{meter.meter_code}</span>
-                      </td>
-                      <td>
                         <div className="hub-meter-label-cell">
-                          <span className="hub-meter-name">{meter.meter_label}</span>
-                          {meter.meter_group && (
-                            <span className="hub-meter-sub">{meter.meter_group}</span>
+                          <span className="hub-meter-name hub-meter-serial-primary">{primarySerial}</span>
+                          {metaParts.length > 0 && (
+                            <span className="billing-dir-muted">{metaParts.join(' · ')}</span>
                           )}
                         </div>
                       </td>
-                      <td className="hub-meter-mono">{meter.serial_number || '—'}</td>
-                      <td className="hub-meter-partner-cell">
+                      <td>
                         {meter.status === 'spoilt_retired' ? (
-                          <span>{meter.default_partner?.partner_name || '—'}</span>
+                          <span className="badge-base">
+                            {meter.default_partner?.partner_code || meter.default_partner?.partner_name || '—'}
+                          </span>
                         ) : (
-                          <div className="form-input-container billing-dir-inline-select">
+                          <div className="hub-meter-partner-inline">
                             <BaseDropdown
                               id={`meter-partner-${meter.id}`}
                               value={meter.default_tentative_partner_id || ''}
                               onChange={(val) => handleInlinePartnerChange(meter, val)}
-                              options={partnerOptions}
+                              options={inlinePartnerOptions}
                               mode="single"
                               searchable={true}
                               disabled={busyMeterId === meter.id}
@@ -632,49 +661,37 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
                           </div>
                         )}
                       </td>
-                      <td className="hub-meter-mono">
+                      <td className="billing-dir-mono">
                         {meter.unit || 'kWh'} · ×{meter.multiplier ?? 1}
                       </td>
                       {statusLens === 'spoilt_retired' && (
                         <td className="hub-meter-retired-cell">{meter.retired_reason || '—'}</td>
                       )}
-                      <td>
-                        <div className="hub-meter-row-actions">
-                          {meter.status !== 'spoilt_retired' && (
-                            <button
-                              type="button"
-                              className="halo-button billing-dir-row-btn"
-                              onClick={() => setLifecycleModal({ mode: 'move', meter })}
-                            >
-                              {meter.status === 'spare' ? 'Deploy' : 'Move'}
-                            </button>
-                          )}
-                          {meter.status === 'active' && (
-                            <button
-                              type="button"
-                              className="halo-button billing-dir-row-btn"
-                              onClick={() => setLifecycleModal({ mode: 'spare', meter })}
-                            >
-                              Spare
-                            </button>
-                          )}
-                          {meter.status !== 'spoilt_retired' && (
-                            <button
-                              type="button"
-                              className="halo-button billing-dir-row-btn billing-dir-danger-btn"
-                              onClick={() => setLifecycleModal({ mode: 'retire', meter })}
-                            >
-                              Retire
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            className="halo-button billing-dir-row-btn"
-                            onClick={() => setLifecycleModal({ mode: 'history', meter })}
-                          >
-                            History
-                          </button>
-                        </div>
+                      <td className="hub-meter-actions-cell">
+                        {/* Temporary quick-duplicate shortcut */}
+                        <button
+                          type="button"
+                          className="hub-meter-gear-btn"
+                          aria-label={`Duplicate ${primarySerial}`}
+                          title="Duplicate meter"
+                          onClick={() => handleDuplicateMeter(meter)}
+                        >
+                          <IconCopy size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          className="hub-meter-gear-btn"
+                          aria-label={meter.status === 'spoilt_retired' ? `History ${primarySerial}` : `Manage ${primarySerial}`}
+                          title={meter.status === 'spoilt_retired' ? 'Assignment history' : 'Manage meter'}
+                          onClick={() =>
+                            setLifecycleModal({
+                              mode: meter.status === 'spoilt_retired' ? 'history' : 'edit',
+                              meter,
+                            })
+                          }
+                        >
+                          {meter.status === 'spoilt_retired' ? <IconClock size={16} /> : <IconSettings size={16} />}
+                        </button>
                       </td>
                     </tr>
                   );
@@ -692,7 +709,7 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
         title="Add Meter"
       >
         <form className="vertical-task-form hub-meter-clean-form" onSubmit={handleAddMeter} role="dialog" aria-label="Add Meter">
-          <div className="modal-content-area hub-meter-modal-body">
+          <div className="modal-content-area billing-modal-body">
             {modalError && (
               <div role="alert">
                 <StatusMsg msg={{ type: 'error', text: modalError }} />
@@ -869,6 +886,7 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
         userId={user?.id || null}
         onClose={() => setLifecycleModal({ mode: null, meter: null })}
         onSuccess={handleLifecycleSuccess}
+        onDuplicate={handleDuplicateMeter}
       />
     </div>
   );

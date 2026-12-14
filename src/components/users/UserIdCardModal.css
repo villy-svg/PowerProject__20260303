@@ -15,7 +15,7 @@
   padding: clamp(0.75rem, 3vw, 1.5rem);
   background: color-mix(in srgb, var(--bg-color), transparent 25%);
   backdrop-filter: blur(8px);
-  animation: id-card-fade-in 0.2s ease-out;
+  animation: opacityFadeIn 0.2s ease-out;
 }
 
 .id-card-shell {
@@ -396,14 +396,7 @@
   justify-content: center;
 }
 
-@keyframes id-card-fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
+/* Reuses canonical opacityFadeIn from globalTheme.css */
 
 /* Mobile Viewport Adaptations — strictly isolated inside @media */
 @media screen and (max-width: 768px) {

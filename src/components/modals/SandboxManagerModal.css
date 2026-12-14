@@ -10,7 +10,7 @@
   align-items: center;
   z-index: 10000;
   padding: 16px;
-  animation: sandboxFadeIn 0.3s ease-out;
+  animation: opacityFadeIn 0.3s ease-out;
 }
 
 .sandbox-modal-card {
@@ -26,7 +26,7 @@
   max-height: min(90dvh, calc(var(--visual-viewport-height, 100dvh) - env(safe-area-inset-top, 0px) - 24px));
   min-height: 0;
   overflow: hidden;
-  animation: sandboxSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .sandbox-modal-header {
@@ -160,7 +160,7 @@
   font-size: 0.85rem;
   line-height: 1.4;
   font-weight: 600;
-  animation: sandboxFadeIn 0.2s;
+  animation: opacityFadeIn 0.2s;
 }
 
 .sandbox-status-message.success {
@@ -227,17 +227,7 @@
   box-shadow: 0 0 12px color-mix(in srgb, var(--brand-amber), transparent 80%);
 }
 
-/* Keyframes */
-@keyframes sandboxFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes sandboxSlideUp {
-  from { transform: translateY(20px); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
-}
-
+/* Reuses canonical opacityFadeIn & slideUp from globalTheme.css */
 
 /* Role Simulator Controls */
 .role-simulator-section {

@@ -1,0 +1,760 @@
+import React, { useState, useEffect, useMemo, useCallback, useImperativeHandle } from 'react';
+import BaseDropdown from '../../components/ui/BaseDropdown';
+import StatusMsg from '../../components/ui/StatusMsg';
+import { IconSearch, IconX } from '../../components/ui/Icons';
+import { BoardViewToggle, BoardFilterPill, BoardFilterGroup } from '../../components/ui/board-menu';
+import { useLayoutShell } from '../../app/shells/useLayoutShell';
+import { billingPartnerService } from '../../services/billing/billingPartnerService';
+import {
+  billingMeterReadingsService,
+  READING_STATUS_BADGE,
+  getDefaultBillingMonthIST,
+  getMonthDateBounds,
+  getEffectiveReadingValue,
+  getEffectivePartner,
+  hasAnomalies,
+  isEditedByChecker,
+  computeNavigatorMetrics,
+  groupMetersByHub,
+  groupReadingsByPartner,
+  buildReadingsCsv,
+} from '../../services/billing/billingMeterReadingsService';
+import MeterHistoryModal from './MeterHistoryModal';
+import '../../styles/ManagementForms.css';
+import '../../components/ui/SearchBar.css';
+import './BillingDirectory.css';
+import './MeterReadingsNavigator.css';
+
+const LENS_OPTIONS = [
+  { value: 'by_hub', label: 'By Hub' },
+  { value: 'by_partner', label: 'By Partner' },
+  { value: 'ledger', label: 'All Readings' },
+];
+
+const STATUS_FILTER_OPTIONS = [
+  { value: 'all', label: 'All Statuses' },
+  { value: 'pending_approval', label: 'Pending' },
+  { value: 'approved', label: 'Approved' },
+  { value: 'revision_requested', label: 'Revision Needed' },
+  { value: 'rejected', label: 'Rejected' },
+];
+
+const formatUnits = (val) =>
+  Number(val || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+
+/**
+ * MeterReadingsNavigator (Sub-Runbook 1E)
+ *
+ * All-hubs command center with live KPI strip, 3 switchable lenses
+ * (By Hub / By Partner / All Readings Ledger), Missing Meters drill-down,
+ * Meter History modal, and CSV export. Zero Zoho or Google Sheets calls.
+ */
+const MeterReadingsNavigator = ({
+  defaultLens = 'by_hub',
+  actionsRef = null,
+  hideDesktopExport = false,
+}) => {
+  const { isMobile } = useLayoutShell();
+
+  const [billingMonth, setBillingMonth] = useState(() => getDefaultBillingMonthIST());
+  const [lens, setLens] = useState(defaultLens);
+  const [showMissingOnly, setShowMissingOnly] = useState(false);
+
+  const [activeMeters, setActiveMeters] = useState([]);
+  const [partners, setPartners] = useState([]);
+  const [readings, setReadings] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  // Multi-filters
+  const [hubFilter, setHubFilter] = useState('');
+  const [partnerFilter, setPartnerFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [anomaliesOnly, setAnomaliesOnly] = useState(false);
+  const [editedOnly, setEditedOnly] = useState(false);
+  const [notSharedOnly, setNotSharedOnly] = useState(false);
+  const [includeSuperseded, setIncludeSuperseded] = useState(false);
+  const [search, setSearch] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
+
+  // Expandable hub/partner accordions & history modal
+  const [expandedIds, setExpandedIds] = useState({});
+  const [selectedMeter, setSelectedMeter] = useState(null);
+
+  const fetchNavigatorData = useCallback(async () => {
+    const { fromDate, toDate } = getMonthDateBounds(billingMonth);
+    return Promise.allSettled([
+      billingMeterReadingsService.listAllActiveMeters(),
+      billingPartnerService.listPartners({ includeInactive: true }),
+      billingMeterReadingsService.listReadings({
+        fromDate,
+        toDate,
+        hubId: hubFilter || null,
+        partnerId: partnerFilter || null,
+        includeSuperseded,
+      }),
+    ]);
+  }, [billingMonth, hubFilter, partnerFilter, includeSuperseded]);
+
+  const applyNavigatorResults = useCallback(([metersRes, partnersRes, readingsRes]) => {
+    if (metersRes.status === 'fulfilled') setActiveMeters(metersRes.value);
+    if (partnersRes.status === 'fulfilled') setPartners(partnersRes.value);
+    if (readingsRes.status === 'fulfilled') {
+      setReadings(readingsRes.value);
+      setError('');
+    } else {
+      setError(readingsRes.reason?.message || 'Unable to load meter readings');
+    }
+    setLoading(false);
+  }, []);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    const results = await fetchNavigatorData();
+    applyNavigatorResults(results);
+  }, [fetchNavigatorData, applyNavigatorResults]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchNavigatorData().then((results) => {
+      if (!cancelled) applyNavigatorResults(results);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchNavigatorData, applyNavigatorResults]);
+
+  // Scoped active meters when a Hub or Partner filter is active
+  const scopedActiveMeters = useMemo(
+    () =>
+      activeMeters.filter((m) => {
+        if (hubFilter && m.hub_id !== hubFilter) return false;
+        if (partnerFilter && m.default_tentative_partner_id !== partnerFilter) return false;
+        return true;
+      }),
+    [activeMeters, hubFilter, partnerFilter]
+  );
+
+  const metrics = useMemo(
+    () => computeNavigatorMetrics({ activeMeters: scopedActiveMeters, readings }),
+    [scopedActiveMeters, readings]
+  );
+
+  // Filtered readings for All Readings Ledger & CSV export
+  const filteredReadings = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return readings.filter((r) => {
+      if (!includeSuperseded && r.status === 'superseded') return false;
+      if (statusFilter !== 'all' && r.status !== statusFilter) return false;
+      if (anomaliesOnly && !hasAnomalies(r)) return false;
+      if (editedOnly && !isEditedByChecker(r)) return false;
+      if (notSharedOnly && r.shared_to_whatsapp_at) return false;
+      if (!q) return true;
+      const partner = getEffectivePartner(r);
+      return [
+        r.meter?.meter_code,
+        r.meter?.meter_label,
+        r.hub?.hub_code,
+        r.hub?.name,
+        partner?.partner_name,
+        partner?.partner_code,
+        r.submitted_reading,
+        r.approved_reading,
+      ]
+        .filter((v) => v !== null && v !== undefined)
+        .some((v) => String(v).toLowerCase().includes(q));
+    });
+  }, [readings, includeSuperseded, statusFilter, anomaliesOnly, editedOnly, notSharedOnly, search]);
+
+  const hubGroups = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const groups = groupMetersByHub({ activeMeters: scopedActiveMeters, readings });
+    if (!q) return groups;
+    return groups
+      .map((g) => {
+        const hubMatches =
+          g.hubName.toLowerCase().includes(q) || g.hubCode.toLowerCase().includes(q);
+        if (hubMatches) return g;
+        const matchingMeters = g.meters.filter(({ meter, latestReading }) => {
+          const partner = getEffectivePartner(latestReading) || meter.default_partner;
+          return [meter.meter_code, meter.meter_label, meter.meter_group, partner?.partner_name]
+            .filter(Boolean)
+            .some((v) => String(v).toLowerCase().includes(q));
+        });
+        return matchingMeters.length > 0 ? { ...g, meters: matchingMeters } : null;
+      })
+      .filter(Boolean);
+  }, [scopedActiveMeters, readings, search]);
+
+  const partnerGroups = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const groups = groupReadingsByPartner({
+      activeMeters: scopedActiveMeters,
+      readings,
+      partners,
+    });
+    if (!q) return groups;
+    return groups.filter((g) =>
+      [g.partnerName, g.partnerCode, g.whatsappTag]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q))
+    );
+  }, [scopedActiveMeters, readings, partners, search]);
+
+  const hubFilterOptions = useMemo(() => {
+    const seen = new Map();
+    activeMeters.forEach((m) => {
+      if (m.hub?.id && !seen.has(m.hub.id)) {
+        seen.set(m.hub.id, m.hub.hub_code || m.hub.name);
+      }
+    });
+    return [
+      { value: '', label: 'All Hubs' },
+      ...Array.from(seen.entries())
+        .map(([value, label]) => ({ value, label }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    ];
+  }, [activeMeters]);
+
+  const partnerFilterOptions = useMemo(
+    () => [
+      { value: '', label: 'All Partners' },
+      ...partners
+        .filter((p) => p.is_active)
+        .map((p) => ({ value: p.id, label: p.partner_name })),
+    ],
+    [partners]
+  );
+
+  const handleExportCsv = useCallback(() => {
+    const csv = buildReadingsCsv(filteredReadings);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `meter-readings-${billingMonth}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }, [filteredReadings, billingMonth]);
+
+  useImperativeHandle(
+    actionsRef,
+    () => ({ exportCsv: handleExportCsv, refresh: loadData }),
+    [handleExportCsv, loadData]
+  );
+
+  const toggleExpand = (id) =>
+    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+
+  return (
+    <div className="meter-nav-root">
+      {error && (
+        <div role="alert">
+          <StatusMsg msg={{ type: 'error', text: error }} />
+        </div>
+      )}
+
+      {/* Top Layer — Live Summary KPI Strip */}
+      <div className="meter-nav-kpi-grid" role="region" aria-label="Meter Readings KPI Summary">
+        <button
+          type="button"
+          className={`meter-nav-kpi-card ${showMissingOnly ? 'is-active' : ''}`}
+          onClick={() => setShowMissingOnly((prev) => !prev)}
+          title="Click to view Missing / Uncaptured Meters"
+        >
+          <span className="meter-nav-kpi-label">Coverage</span>
+          <strong className="meter-nav-kpi-value">
+            {metrics.capturedCount} / {metrics.totalActiveMeters} ({metrics.coveragePct}%)
+          </strong>
+          <span className="meter-nav-kpi-sub">
+            {metrics.missingMeters.length} missing · tap to inspect
+          </span>
+        </button>
+
+        <button
+          type="button"
+          className={`meter-nav-kpi-card ${!showMissingOnly && lens === 'ledger' && statusFilter === 'pending_approval' ? 'is-active' : ''}`}
+          onClick={() => {
+            setShowMissingOnly(false);
+            setLens('ledger');
+            setStatusFilter('pending_approval');
+            setAnomaliesOnly(false);
+          }}
+        >
+          <span className="meter-nav-kpi-label">Pending Approval</span>
+          <strong className="meter-nav-kpi-value meter-nav-kpi-value--warn">
+            {metrics.pendingCount} Pending
+          </strong>
+          <span className="meter-nav-kpi-sub">Click to filter queue</span>
+        </button>
+
+        <button
+          type="button"
+          className={`meter-nav-kpi-card ${!showMissingOnly && lens === 'ledger' && anomaliesOnly ? 'is-active' : ''}`}
+          onClick={() => {
+            setShowMissingOnly(false);
+            setLens('ledger');
+            setStatusFilter('all');
+            setAnomaliesOnly(true);
+          }}
+        >
+          <span className="meter-nav-kpi-label">Anomalies Flagged</span>
+          <strong className="meter-nav-kpi-value meter-nav-kpi-value--danger">
+            {metrics.anomalyCount} Alert{metrics.anomalyCount === 1 ? '' : 's'}
+          </strong>
+          <span className="meter-nav-kpi-sub">Drops, zero units &amp; spikes</span>
+        </button>
+
+        <div className="meter-nav-kpi-card meter-nav-kpi-card--static">
+          <span className="meter-nav-kpi-label">Approved Units</span>
+          <strong className="meter-nav-kpi-value meter-nav-kpi-value--success">
+            {formatUnits(metrics.totalApprovedUnits)} kWh
+          </strong>
+          <span className="meter-nav-kpi-sub">Verified for {billingMonth}</span>
+        </div>
+      </div>
+
+      {/* Middle Layer — Unified Navigation Card */}
+      <section className="billing-dir-card">
+        <div className="billing-dir-toolbar billing-dir-toolbar--divided u-mb-12">
+          <div className="billing-dir-toolbar-group">
+            <BoardViewToggle
+              options={LENS_OPTIONS}
+              value={lens}
+              onChange={(next) => {
+                setShowMissingOnly(false);
+                setLens(next);
+              }}
+              ariaLabel="Navigator lens"
+            />
+
+            <div className="form-input-container billing-dir-compact-select meter-nav-month-input">
+              <input
+                type="month"
+                aria-label="Billing Month"
+                value={billingMonth}
+                onChange={(e) => e.target.value && setBillingMonth(e.target.value)}
+              />
+            </div>
+
+            <div className="form-input-container billing-dir-compact-select meter-nav-hub-filter">
+              <BaseDropdown
+                id="meter-nav-hub-filter"
+                value={hubFilter}
+                onChange={(val) => setHubFilter(val || '')}
+                options={hubFilterOptions}
+                mode="single"
+                searchable={true}
+                sheetTitle="Filter by Hub"
+                placeholder="All Hubs"
+              />
+            </div>
+
+            {lens === 'ledger' && (
+              <div className="form-input-container billing-dir-compact-select meter-nav-partner-filter">
+                <BaseDropdown
+                  id="meter-nav-partner-filter"
+                  value={partnerFilter}
+                  onChange={(val) => setPartnerFilter(val || '')}
+                  options={partnerFilterOptions}
+                  mode="single"
+                  searchable={true}
+                  sheetTitle="Filter by Partner"
+                  placeholder="All Partners"
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="billing-dir-toolbar-group">
+            <div className={`search-input-pill meter-nav-search-pill ${searchFocused ? 'pill-focused' : ''}`}>
+              <IconSearch size={14} className="pill-icon" />
+              <input
+                type="text"
+                className="search-input"
+                placeholder="Search hub, meter, partner..."
+                aria-label="Search meter readings"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => setSearchFocused(false)}
+                autoComplete="off"
+                spellCheck={false}
+              />
+              {search && (
+                <button
+                  type="button"
+                  className="search-clear-btn"
+                  onClick={() => setSearch('')}
+                  aria-label="Clear search"
+                >
+                  <IconX size={12} />
+                </button>
+              )}
+            </div>
+
+            {(!hideDesktopExport || isMobile) && (
+              <button
+                type="button"
+                className="halo-button billing-dir-toolbar-btn"
+                onClick={handleExportCsv}
+                disabled={filteredReadings.length === 0}
+              >
+                Export CSV
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Ledger Extra Filters */}
+        {!showMissingOnly && lens === 'ledger' && (
+          <div className="meter-nav-ledger-filters">
+            <div className="form-input-container billing-dir-compact-select meter-nav-status-filter">
+              <BaseDropdown
+                id="meter-nav-status-filter"
+                value={statusFilter}
+                onChange={(val) => setStatusFilter(val || 'all')}
+                options={STATUS_FILTER_OPTIONS}
+                mode="single"
+                searchable={false}
+                sheetTitle="Reading Status"
+              />
+            </div>
+
+            <BoardFilterGroup ariaLabel="Reading quick filters" className="meter-nav-pill-wrap">
+              <BoardFilterPill active={anomaliesOnly} onClick={() => setAnomaliesOnly((p) => !p)}>
+                Anomalies Only
+              </BoardFilterPill>
+              <BoardFilterPill active={editedOnly} onClick={() => setEditedOnly((p) => !p)}>
+                Edited by Checker
+              </BoardFilterPill>
+              <BoardFilterPill active={notSharedOnly} onClick={() => setNotSharedOnly((p) => !p)}>
+                Not Shared
+              </BoardFilterPill>
+              <BoardFilterPill active={includeSuperseded} onClick={() => setIncludeSuperseded((p) => !p)}>
+                Include Superseded
+              </BoardFilterPill>
+            </BoardFilterGroup>
+          </div>
+        )}
+
+        {/* Missing / Uncaptured Meters Drill-Down */}
+        {loading ? (
+          <p className="billing-dir-empty">Loading meter readings...</p>
+        ) : showMissingOnly ? (
+          <div className="meter-nav-missing-panel">
+            <div className="u-flex-between u-mb-12">
+              <span className="billing-dir-muted">
+                Missing / Uncaptured Meters for {billingMonth} ({metrics.missingMeters.length})
+              </span>
+              <button
+                type="button"
+                className="halo-button billing-dir-row-btn"
+                onClick={() => setShowMissingOnly(false)}
+              >
+                Back to {LENS_OPTIONS.find((o) => o.value === lens)?.label}
+              </button>
+            </div>
+            {metrics.missingMeters.length === 0 ? (
+              <p className="billing-dir-empty">100% of active meters have been captured for {billingMonth}.</p>
+            ) : (
+              <div className="billing-dir-table-wrap">
+                <table className="billing-dir-table">
+                  <thead>
+                    <tr>
+                      <th>Hub</th>
+                      <th>Meter Code</th>
+                      <th>Label &amp; Zone</th>
+                      <th>Default Partner</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {metrics.missingMeters.map((m) => (
+                      <tr key={m.id}>
+                        <td><span className="badge-base">{m.hub?.hub_code || m.hub?.name || '—'}</span></td>
+                        <td><span className="badge-base">{m.meter_code}</span></td>
+                        <td>{m.meter_label}{m.meter_group ? ` · ${m.meter_group}` : ''}</td>
+                        <td>{m.default_partner?.partner_name || '—'}</td>
+                        <td>
+                          <button
+                            type="button"
+                            className="halo-button billing-dir-row-btn"
+                            onClick={() => setSelectedMeter(m)}
+                          >
+                            History
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        ) : lens === 'by_hub' ? (
+          hubGroups.length === 0 ? (
+            <p className="billing-dir-empty">
+              No active hub meters found yet. Add meters in Hub Meters Setup to populate this command center.
+            </p>
+          ) : (
+            <div className="meter-nav-accordion-list">
+              {hubGroups.map((group) => {
+                const isOpen = Boolean(expandedIds[group.hubId]);
+                return (
+                  <div key={group.hubId} className="meter-nav-group-card">
+                    <button
+                      type="button"
+                      className="meter-nav-group-head"
+                      aria-expanded={isOpen}
+                      onClick={() => toggleExpand(group.hubId)}
+                    >
+                      <div className="meter-nav-group-title">
+                        <span className="badge-base">{group.hubCode || 'HUB'}</span>
+                        <strong>{group.hubName}</strong>
+                      </div>
+                      <div className="meter-nav-group-stats">
+                        <span className="badge-base badge-success">
+                          {group.capturedCount}/{group.totalMeters} Captured
+                        </span>
+                        {group.pendingCount > 0 && (
+                          <span className="badge-base badge-warning">{group.pendingCount} Pending</span>
+                        )}
+                        {group.missingCount > 0 && (
+                          <span className="badge-base">{group.missingCount} Missing</span>
+                        )}
+                        <span className="meter-nav-units">{formatUnits(group.approvedUnits)} kWh</span>
+                      </div>
+                    </button>
+
+                    {isOpen && (
+                      <div className="meter-nav-group-body billing-dir-table-wrap">
+                        <table className="billing-dir-table">
+                          <thead>
+                            <tr>
+                              <th>Meter</th>
+                              <th>Partner</th>
+                              <th>Prev → Current</th>
+                              <th>Units</th>
+                              <th>WhatsApp</th>
+                              <th>Status</th>
+                              <th>Action</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {group.meters.map(({ meter, latestReading }) => {
+                              const partner = getEffectivePartner(latestReading) || meter.default_partner;
+                              const effVal = getEffectiveReadingValue(latestReading);
+                              const badge = latestReading
+                                ? READING_STATUS_BADGE[latestReading.status] || { label: latestReading.status, cls: '' }
+                                : { label: 'Missing', cls: '' };
+                              return (
+                                <tr key={meter.id}>
+                                  <td>
+                                    <span className="badge-base">{meter.meter_code}</span>{' '}
+                                    <span className="billing-dir-muted">{meter.meter_label}</span>
+                                  </td>
+                                  <td>{partner?.partner_name || '—'}</td>
+                                  <td className="billing-dir-mono">
+                                    {latestReading
+                                      ? `${latestReading.previous_reading ?? '—'} → ${effVal ?? '—'}`
+                                      : '—'}
+                                  </td>
+                                  <td className="billing-dir-mono">
+                                    {latestReading?.units_consumed != null
+                                      ? `${formatUnits(latestReading.units_consumed)} ${meter.unit || 'kWh'}`
+                                      : '—'}
+                                  </td>
+                                  <td>
+                                    {latestReading ? (
+                                      <span className={`badge-base ${latestReading.shared_to_whatsapp_at ? 'badge-success' : ''}`}>
+                                        {latestReading.shared_to_whatsapp_at ? 'Shared' : 'Not Shared'}
+                                      </span>
+                                    ) : '—'}
+                                  </td>
+                                  <td>
+                                    <span className={`badge-base ${badge.cls}`}>{badge.label}</span>
+                                  </td>
+                                  <td>
+                                    <button
+                                      type="button"
+                                      className="halo-button billing-dir-row-btn"
+                                      onClick={() => setSelectedMeter(meter)}
+                                    >
+                                      History
+                                    </button>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )
+        ) : lens === 'by_partner' ? (
+          partnerGroups.length === 0 ? (
+            <p className="billing-dir-empty">
+              No partner-linked meters or readings for {billingMonth}. Assign Default Partners in Hub Meters Setup or capture readings.
+            </p>
+          ) : (
+            <div className="meter-nav-accordion-list">
+              {partnerGroups.map((group) => {
+                const isOpen = Boolean(expandedIds[group.partnerId]);
+                return (
+                  <div key={group.partnerId} className="meter-nav-group-card">
+                    <button
+                      type="button"
+                      className="meter-nav-group-head"
+                      aria-expanded={isOpen}
+                      onClick={() => toggleExpand(group.partnerId)}
+                    >
+                      <div className="meter-nav-group-title">
+                        {group.partnerCode && <span className="badge-base">{group.partnerCode}</span>}
+                        <strong>{group.partnerName}</strong>
+                        <span className="billing-dir-muted">
+                          {group.meterCount} meter{group.meterCount === 1 ? '' : 's'} · {group.hubCount} hub{group.hubCount === 1 ? '' : 's'}
+                        </span>
+                      </div>
+                      <div className="meter-nav-group-stats">
+                        {group.pendingCount > 0 && (
+                          <span className="badge-base badge-warning">{group.pendingCount} Pending</span>
+                        )}
+                        {group.missingCount > 0 && (
+                          <span className="badge-base">{group.missingCount} Missing</span>
+                        )}
+                        <span className="meter-nav-units">{formatUnits(group.approvedUnits)} kWh</span>
+                      </div>
+                    </button>
+
+                    {isOpen && (
+                      <div className="meter-nav-group-body billing-dir-table-wrap">
+                        {group.readings.length === 0 ? (
+                          <p className="billing-dir-empty">No readings captured for {group.partnerName} in {billingMonth} yet.</p>
+                        ) : (
+                          <table className="billing-dir-table">
+                            <thead>
+                              <tr>
+                                <th>Date</th>
+                                <th>Hub</th>
+                                <th>Meter</th>
+                                <th>Reading</th>
+                                <th>Units</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {group.readings.map((r) => {
+                                const badge = READING_STATUS_BADGE[r.status] || { label: r.status, cls: '' };
+                                return (
+                                  <tr key={r.id}>
+                                    <td className="billing-dir-mono">{r.reading_date}</td>
+                                    <td><span className="badge-base">{r.hub?.hub_code || r.hub?.name || '—'}</span></td>
+                                    <td><span className="badge-base">{r.meter?.meter_code || '—'}</span></td>
+                                    <td className="billing-dir-mono">{getEffectiveReadingValue(r) ?? '—'}</td>
+                                    <td className="billing-dir-mono">
+                                      {r.units_consumed != null ? `${formatUnits(r.units_consumed)} ${r.meter?.unit || 'kWh'}` : '—'}
+                                    </td>
+                                    <td><span className={`badge-base ${badge.cls}`}>{badge.label}</span></td>
+                                    <td>
+                                      {r.meter && (
+                                        <button
+                                          type="button"
+                                          className="halo-button billing-dir-row-btn"
+                                          onClick={() => setSelectedMeter({ ...r.meter, hub: r.hub })}
+                                        >
+                                          History
+                                        </button>
+                                      )}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )
+        ) : filteredReadings.length === 0 ? (
+          <p className="billing-dir-empty">
+            No meter readings match the current filters for {billingMonth}.
+          </p>
+        ) : (
+          <div className="billing-dir-table-wrap">
+            <table className="billing-dir-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Hub</th>
+                  <th>Meter</th>
+                  <th>Partner</th>
+                  <th>Prev → Value</th>
+                  <th>Units</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredReadings.map((r) => {
+                  const partner = getEffectivePartner(r);
+                  const badge = READING_STATUS_BADGE[r.status] || { label: r.status, cls: '' };
+                  return (
+                    <tr key={r.id} className={r.status === 'superseded' ? 'is-muted' : ''}>
+                      <td className="billing-dir-mono">{r.reading_date}</td>
+                      <td><span className="badge-base">{r.hub?.hub_code || r.hub?.name || '—'}</span></td>
+                      <td>
+                        <span className="badge-base">{r.meter?.meter_code || '—'}</span>{' '}
+                        <span className="billing-dir-muted">{r.meter?.meter_label || ''}</span>
+                      </td>
+                      <td>{partner?.partner_name || '—'}</td>
+                      <td className="billing-dir-mono">
+                        {r.previous_reading ?? '—'} → {getEffectiveReadingValue(r) ?? '—'}
+                      </td>
+                      <td className="billing-dir-mono">
+                        {r.units_consumed != null ? `${formatUnits(r.units_consumed)} ${r.meter?.unit || 'kWh'}` : '—'}
+                      </td>
+                      <td>
+                        <div className="u-flex-wrap-gap-8 u-items-center">
+                          <span className={`badge-base ${badge.cls}`}>{badge.label}</span>
+                          {hasAnomalies(r) && <span className="badge-base badge-danger">Anomaly</span>}
+                          {isEditedByChecker(r) && <span className="badge-base badge-info">Edited</span>}
+                        </div>
+                      </td>
+                      <td>
+                        {r.meter && (
+                          <button
+                            type="button"
+                            className="halo-button billing-dir-row-btn"
+                            onClick={() => setSelectedMeter({ ...r.meter, hub: r.hub })}
+                          >
+                            History
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <MeterHistoryModal meter={selectedMeter} onClose={() => setSelectedMeter(null)} />
+    </div>
+  );
+};
+
+export default MeterReadingsNavigator;

@@ -1,4 +1,10 @@
 import { supabase } from '../core/supabaseClient';
+import { isOfflineBypassEnv } from '../core/offlineSnapshotService';
+import {
+  getOfflinePartners,
+  setOfflinePartners,
+  makeOfflineId,
+} from './billingOfflineStore';
 
 export const PARTNER_TYPES = [
   { value: 'client', label: 'Client (Invoiced)' },
@@ -34,6 +40,13 @@ export const suggestWhatsappTag = (partnerName = '') => {
 
 export const billingPartnerService = {
   async listPartners({ includeInactive = true } = {}) {
+    if (isOfflineBypassEnv()) {
+      const rows = getOfflinePartners();
+      return (includeInactive ? rows : rows.filter((r) => r.is_active))
+        .slice()
+        .sort((a, b) => Number(b.is_active) - Number(a.is_active) || String(a.partner_name || '').localeCompare(String(b.partner_name || '')));
+    }
+
     let query = supabase
       .from('billing_tentative_partners')
       .select('*')
@@ -61,6 +74,27 @@ export const billingPartnerService = {
       throw new Error('WhatsApp tag must start with # and contain only letters and numbers (no spaces).');
     }
 
+    if (isOfflineBypassEnv()) {
+      const rows = getOfflinePartners();
+      if (rows.some((r) => String(r.partner_code || '').toUpperCase() === cleanCode)) {
+        throw new Error(`Partner code "${cleanCode}" already exists.`);
+      }
+      const nowIso = new Date().toISOString();
+      const created = {
+        id: makeOfflineId('partner'),
+        partner_name: cleanName,
+        partner_code: cleanCode,
+        whatsapp_tag: cleanTag,
+        partner_type,
+        is_active: true,
+        created_by,
+        created_at: nowIso,
+        updated_at: nowIso,
+      };
+      setOfflinePartners([...rows, created]);
+      return created;
+    }
+
     const { data, error } = await supabase
       .from('billing_tentative_partners')
       .insert({
@@ -79,6 +113,19 @@ export const billingPartnerService = {
 
   async updatePartner(id, updates) {
     if (!id) throw new Error('Partner ID is required.');
+    if (isOfflineBypassEnv()) {
+      const rows = getOfflinePartners();
+      let updated = null;
+      const next = rows.map((r) => {
+        if (r.id !== id) return r;
+        updated = { ...r, ...updates, updated_at: new Date().toISOString() };
+        return updated;
+      });
+      if (!updated) throw new Error('Partner not found.');
+      setOfflinePartners(next);
+      return updated;
+    }
+
     const { data, error } = await supabase
       .from('billing_tentative_partners')
       .update({
