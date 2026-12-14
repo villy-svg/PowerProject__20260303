@@ -8,6 +8,7 @@ import { billingPartnerService } from '../../services/billing/billingPartnerServ
 import { getMappedMachines } from '../../services/billing/billingMeterService';
 import {
   billingMeterReadingsService,
+  BILLING_CYCLE_MODES,
   READING_STATUS_BADGE,
   getDefaultBillingMonthIST,
   getMonthDateBounds,
@@ -41,6 +42,18 @@ const STATUS_FILTER_OPTIONS = [
   { value: 'rejected', label: 'Rejected' },
 ];
 
+const CYCLE_MODE_STORAGE_KEY = 'powerpod_billing_cycle_mode';
+
+const readSavedCycleMode = () => {
+  try {
+    const saved = localStorage.getItem(CYCLE_MODE_STORAGE_KEY);
+    if (saved === 'first_to_first' || saved === 'calendar') return saved;
+  } catch {
+    // Ignore storage unavailability
+  }
+  return 'first_to_first';
+};
+
 const formatUnits = (val) =>
   Number(val || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
@@ -61,6 +74,7 @@ const MeterReadingsNavigator = ({
   const isMasterAdmin = user?.roleId === 'master_admin';
 
   const [billingMonth, setBillingMonth] = useState(() => getDefaultBillingMonthIST());
+  const [cycleMode, setCycleMode] = useState(() => readSavedCycleMode());
   const [lens, setLens] = useState(defaultLens);
   const [showMissingOnly, setShowMissingOnly] = useState(false);
 
@@ -90,8 +104,23 @@ const MeterReadingsNavigator = ({
   const [undoingLastBatch, setUndoingLastBatch] = useState(false);
   const [statusNotice, setStatusNotice] = useState(null);
 
+  const activeDateBounds = useMemo(
+    () => getMonthDateBounds(billingMonth, cycleMode),
+    [billingMonth, cycleMode]
+  );
+
+  const handleCycleModeChange = useCallback((nextMode) => {
+    const resolved = nextMode === 'calendar' ? 'calendar' : 'first_to_first';
+    setCycleMode(resolved);
+    try {
+      localStorage.setItem(CYCLE_MODE_STORAGE_KEY, resolved);
+    } catch {
+      // Ignore storage write errors
+    }
+  }, []);
+
   const fetchNavigatorData = useCallback(async () => {
-    const { fromDate, toDate } = getMonthDateBounds(billingMonth);
+    const { fromDate, toDate } = activeDateBounds;
     return Promise.allSettled([
       billingMeterReadingsService.listAllActiveMeters(),
       billingPartnerService.listPartners({ includeInactive: true }),
@@ -103,7 +132,7 @@ const MeterReadingsNavigator = ({
         includeSuperseded,
       }),
     ]);
-  }, [billingMonth, hubFilter, partnerFilter, includeSuperseded]);
+  }, [activeDateBounds, hubFilter, partnerFilter, includeSuperseded]);
 
   const applyNavigatorResults = useCallback(([metersRes, partnersRes, readingsRes]) => {
     if (metersRes.status === 'fulfilled') setActiveMeters(metersRes.value);
@@ -248,12 +277,15 @@ const MeterReadingsNavigator = ({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `meter-readings-${billingMonth}.csv`;
+    link.download =
+      cycleMode === 'first_to_first'
+        ? `meter-readings-${billingMonth}-1st-to-1st.csv`
+        : `meter-readings-${billingMonth}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-  }, [filteredReadings, billingMonth]);
+  }, [filteredReadings, billingMonth, cycleMode]);
 
   const handleOpenBulkImport = useCallback((tab = 'import') => {
     setBulkImportTab(tab);
@@ -418,7 +450,9 @@ const MeterReadingsNavigator = ({
           <strong className="meter-nav-kpi-value meter-nav-kpi-value--success">
             {formatUnits(metrics.totalApprovedUnits)} kWh
           </strong>
-          <span className="meter-nav-kpi-sub">Verified for {billingMonth}</span>
+          <span className="meter-nav-kpi-sub">
+            {activeDateBounds.fromDate} → {activeDateBounds.toDate}
+          </span>
         </div>
       </div>
 
@@ -442,6 +476,19 @@ const MeterReadingsNavigator = ({
                 aria-label="Billing Month"
                 value={billingMonth}
                 onChange={(e) => e.target.value && setBillingMonth(e.target.value)}
+              />
+            </div>
+
+            <div className="form-input-container billing-dir-compact-select meter-nav-cycle-filter">
+              <BaseDropdown
+                id="meter-nav-cycle-mode"
+                value={cycleMode}
+                onChange={handleCycleModeChange}
+                options={BILLING_CYCLE_MODES}
+                mode="single"
+                searchable={false}
+                sheetTitle="Billing Cycle"
+                placeholder="1st → 1st Cycle"
               />
             </div>
 

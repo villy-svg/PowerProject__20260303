@@ -89,9 +89,17 @@ const READINGS = [
 ];
 
 describe('billingMeterReadingsService pure analytics & CSV helpers', () => {
-  it('computes leap-year-safe month bounds', () => {
+  it('computes leap-year-safe calendar and 1st-to-1st billing cycle bounds (including year rollover)', () => {
     expect(getMonthDateBounds('2024-02')).toEqual({ fromDate: '2024-02-01', toDate: '2024-02-29' });
     expect(getMonthDateBounds('2026-12')).toEqual({ fromDate: '2026-12-01', toDate: '2026-12-31' });
+    expect(getMonthDateBounds('2026-11', 'first_to_first')).toEqual({
+      fromDate: '2026-11-02',
+      toDate: '2026-12-01',
+    });
+    expect(getMonthDateBounds('2026-12', 'first_to_first')).toEqual({
+      fromDate: '2026-12-02',
+      toDate: '2027-01-01',
+    });
   });
 
   it('computes KPI coverage, missing meters, pending, anomalies, and approved units excluding superseded rows', () => {
@@ -232,5 +240,56 @@ describe('bulk historical readings parser, import & batch undo', () => {
     expect(parsed.validRows).toHaveLength(2);
     expect(parsed.validRows[0].data.meter_id).toBe('m1');
     expect(parsed.validRows[1].data.meter_id).toBe('m3');
+  });
+
+  it('recalculates later readings automatically when an earlier reading is imported afterwards or undone', async () => {
+    mockIsOfflineBypassEnv.mockReturnValue(true);
+    const meters = await billingMeterReadingsService.listAllActiveMeters();
+    // Pick a meter with no seeded readings (or use dates well before any seed)
+    const targetMeter = meters[0];
+    const partners = [targetMeter.default_partner].filter(Boolean);
+    const mult = targetMeter.multiplier || 1;
+
+    // 1. Import future reading FIRST (2025-12-01 = 1200) -> no predecessor yet
+    const futureParsed = parseBulkHistoricalReadingsText(
+      `${targetMeter.meter_code},2025-12-01,1200,,Dec 1 reading`,
+      { meters, partners }
+    );
+    const futureBatch = await billingMeterReadingsService.bulkImportHistoricalReadings({
+      validRows: futureParsed.validRows,
+      batchLabel: 'Future first',
+      submittedBy: 'master-admin-1',
+    });
+
+    let history = await billingMeterReadingsService.listMeterHistory(targetMeter.id);
+    let decRow = history.find((r) => r.reading_date === '2025-12-01');
+    expect(decRow.previous_reading).toBeNull();
+    expect(decRow.units_consumed).toBeNull();
+
+    // 2. Import past reading SECOND (2025-11-01 = 1000) -> Dec 1 must auto-recalculate to 200 * mult
+    const pastParsed = parseBulkHistoricalReadingsText(
+      `${targetMeter.meter_code},2025-11-01,1000,,Nov 1 reading`,
+      { meters, partners }
+    );
+    const pastBatch = await billingMeterReadingsService.bulkImportHistoricalReadings({
+      validRows: pastParsed.validRows,
+      batchLabel: 'Past second',
+      submittedBy: 'master-admin-1',
+    });
+
+    history = await billingMeterReadingsService.listMeterHistory(targetMeter.id);
+    decRow = history.find((r) => r.reading_date === '2025-12-01');
+    expect(decRow.previous_reading).toBe(1000);
+    expect(decRow.units_consumed).toBe(200 * mult);
+
+    // 3. Undo the past batch -> Dec 1 must auto-recalculate back to null
+    await billingMeterReadingsService.undoImportBatch(pastBatch.batchId);
+    history = await billingMeterReadingsService.listMeterHistory(targetMeter.id);
+    decRow = history.find((r) => r.reading_date === '2025-12-01');
+    expect(decRow.previous_reading).toBeNull();
+    expect(decRow.units_consumed).toBeNull();
+
+    // Cleanup future batch
+    await billingMeterReadingsService.undoImportBatch(futureBatch.batchId);
   });
 });

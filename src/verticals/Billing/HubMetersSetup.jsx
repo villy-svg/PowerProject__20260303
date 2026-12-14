@@ -581,15 +581,18 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
                     <span className="billing-dir-muted">{subParts.join(' · ')}</span>
                   )}
 
-                  {getMappedMachines(meter).length > 0 && (
-                    <div className="u-flex-wrap-gap-8">
-                      {getMappedMachines(meter).map((machine) => (
-                        <span key={machine} className="badge-base">
-                          {machine}
-                        </span>
-                      ))}
-                    </div>
-                  )}
+                  {(() => {
+                    const mobileMachines = getMappedMachines(meter);
+                    return mobileMachines.length > 0 ? (
+                      <div className="u-flex-wrap-gap-8">
+                        {mobileMachines.map((machine) => (
+                          <span key={machine} className="badge-base">
+                            {machine}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null;
+                  })()}
 
                   <div className="hub-meter-mobile-meta">
                     <span>{meter.unit || 'kWh'} · ×{meter.multiplier ?? 1}</span>
@@ -876,15 +879,18 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
                   placeholder="e.g. CHG-01, CHG-02, SWAP-03"
                 />
               </div>
-              {normalizeMappedMachines(meterForm.mapped_machines_text).length > 0 && (
-                <div className="u-flex-wrap-gap-8">
-                  {normalizeMappedMachines(meterForm.mapped_machines_text).map((machine) => (
-                    <span key={machine} className="badge-base">
-                      {machine}
-                    </span>
-                  ))}
-                </div>
-              )}
+              {(() => {
+                const previewMachines = normalizeMappedMachines(meterForm.mapped_machines_text);
+                return previewMachines.length > 0 ? (
+                  <div className="u-flex-wrap-gap-8">
+                    {previewMachines.map((machine) => (
+                      <span key={machine} className="badge-base">
+                        {machine}
+                      </span>
+                    ))}
+                  </div>
+                ) : null;
+              })()}
             </div>
           </div>
 

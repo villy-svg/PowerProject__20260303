@@ -32,6 +32,34 @@ export const formatReadingTimestamp = (iso) => {
   });
 };
 
+const DELTA_ANOMALY_FLAGS = new Set(['lower_than_previous', 'zero_consumption']);
+
+const computeDeltaFlags = (existingFlags = [], effectiveVal, prevVal, isMeterReset = false) => {
+  const preserved = (Array.isArray(existingFlags) ? existingFlags : []).filter(
+    (f) => !DELTA_ANOMALY_FLAGS.has(f)
+  );
+  if (prevVal === null || prevVal === undefined) return preserved;
+  if (effectiveVal < prevVal && !isMeterReset) {
+    return [...preserved, 'lower_than_previous'];
+  }
+  if (effectiveVal === prevVal) {
+    return [...preserved, 'zero_consumption'];
+  }
+  return preserved;
+};
+
+const sameNullableNumber = (a, b) => {
+  if (a === null || a === undefined) return b === null || b === undefined;
+  if (b === null || b === undefined) return false;
+  return Number(a) === Number(b);
+};
+
+const sameStringArray = (a = [], b = []) =>
+  Array.isArray(a) &&
+  Array.isArray(b) &&
+  a.length === b.length &&
+  a.every((v, idx) => v === b[idx]);
+
 const buildImportResult = ({ batchId, batchLabel, meterCount, rows }) => {
   const dates = rows.map((r) => r.reading_date).sort();
   return {
@@ -358,17 +386,35 @@ export const getDefaultBillingMonthIST = (now = new Date()) => {
   return `${year}-${month}`;
 };
 
+export const BILLING_CYCLE_MODES = [
+  { value: 'first_to_first', label: '1st → 1st Cycle' },
+  { value: 'calendar', label: 'Calendar Month' },
+];
+
 /**
  * Converts a YYYY-MM month string into inclusive { fromDate, toDate } bounds.
+ * - calendar (default): YYYY-MM-01 through YYYY-MM-lastDay
+ * - first_to_first:     YYYY-MM-02 through nextMonth-01 (so the 1st-of-next-month
+ *                       closing reading counts toward this billing month with zero overlap)
  */
-export const getMonthDateBounds = (monthStr = '') => {
+export const getMonthDateBounds = (monthStr = '', cycleMode = 'calendar') => {
   const match = /^(\d{4})-(\d{2})$/.exec(String(monthStr || '').trim());
   if (!match) {
     const fallback = getDefaultBillingMonthIST();
-    return getMonthDateBounds(fallback);
+    return getMonthDateBounds(fallback, cycleMode);
   }
   const year = Number(match[1]);
   const month = Number(match[2]);
+
+  if (cycleMode === 'first_to_first') {
+    const nextYear = month === 12 ? year + 1 : year;
+    const nextMonth = month === 12 ? 1 : month + 1;
+    return {
+      fromDate: `${match[1]}-${match[2]}-02`,
+      toDate: `${String(nextYear).padStart(4, '0')}-${String(nextMonth).padStart(2, '0')}-01`,
+    };
+  }
+
   const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
   return {
     fromDate: `${match[1]}-${match[2]}-01`,
@@ -846,41 +892,15 @@ export const billingMeterReadingsService = {
       String(batchLabel || '').trim() || `Bulk historical import (${validRows.length} rows)`;
     const meterIds = Array.from(new Set(validRows.map((r) => r.data.meter_id).filter(Boolean)));
 
-    // Fetch existing prior readings per meter so previous_reading chains cleanly
-    let existingPriorRows = [];
-    if (isOfflineBypassEnv()) {
-      const idSet = new Set(meterIds);
-      existingPriorRows = getOfflineReadingsRaw().filter(
-        (r) => idSet.has(r.meter_id) && r.status !== 'superseded' && r.status !== 'rejected'
-      );
-    } else if (meterIds.length > 0) {
-      const { data: priorData, error: priorErr } = await supabase
-        .from('billing_meter_readings')
-        .select('meter_id, reading_date, submitted_reading, approved_reading, status')
-        .in('meter_id', meterIds)
-        .not('status', 'in', '(superseded,rejected)')
-        .order('reading_date', { ascending: true })
-        .limit(2000);
-      if (priorErr) throw new Error(priorErr.message || 'Failed to load prior meter readings');
-      existingPriorRows = priorData || [];
-    }
-
-    const priorByMeter = new Map();
-    existingPriorRows.forEach((r) => {
-      if (!priorByMeter.has(r.meter_id)) priorByMeter.set(r.meter_id, []);
-      priorByMeter.get(r.meter_id).push({
-        date: r.reading_date,
-        value: getEffectiveReadingValue(r),
-      });
-    });
-
-    // Sort incoming rows chronologically per meter and compute previous_reading + units_consumed
+    // Sort incoming rows chronologically per meter; recalculateMeterChain computes
+    // previous_reading, units_consumed, and delta anomaly_flags in one single pass
     const sortedRows = [...validRows].sort((a, b) => {
       const meterCmp = String(a.data.meter_id).localeCompare(String(b.data.meter_id));
       if (meterCmp !== 0) return meterCmp;
       return String(a.data.reading_date).localeCompare(String(b.data.reading_date));
     });
 
+    const isApproved = status === 'approved';
     const payloads = sortedRows.map((row) => {
       const {
         meter_id,
@@ -888,35 +908,9 @@ export const billingMeterReadingsService = {
         reading_date,
         reading_value,
         tentative_partner_id,
-        multiplier = 1,
         notes = '',
       } = row.data;
 
-      let previousReading = null;
-      let unitsConsumed = null;
-      const anomalyFlags = [];
-
-      if (entryType !== 'baseline') {
-        const meterHistory = priorByMeter.get(meter_id) || [];
-        const priorCandidates = meterHistory
-          .filter((h) => h.date < reading_date && h.value !== null)
-          .sort((a, b) => String(b.date).localeCompare(String(a.date)));
-        if (priorCandidates.length > 0) {
-          previousReading = priorCandidates[0].value;
-          unitsConsumed = round3((reading_value - previousReading) * multiplier);
-          if (reading_value < previousReading) {
-            anomalyFlags.push('lower_than_previous');
-          } else if (reading_value === previousReading) {
-            anomalyFlags.push('zero_consumption');
-          }
-        }
-      }
-
-      // Add this row to in-memory meterHistory so subsequent rows in the same batch chain from it
-      if (!priorByMeter.has(meter_id)) priorByMeter.set(meter_id, []);
-      priorByMeter.get(meter_id).push({ date: reading_date, value: reading_value });
-
-      const isApproved = status === 'approved';
       return {
         hub_id,
         meter_id,
@@ -924,10 +918,10 @@ export const billingMeterReadingsService = {
         reading_date,
         entry_type: entryType,
         submitted_reading: reading_value,
-        previous_reading: previousReading,
-        units_consumed: unitsConsumed,
+        previous_reading: null,
+        units_consumed: null,
         is_meter_reset: false,
-        anomaly_flags: anomalyFlags,
+        anomaly_flags: [],
         links: [],
         notes: notes || null,
         extra_data: {
@@ -969,12 +963,16 @@ export const billingMeterReadingsService = {
         created_at: nowIso,
       }));
       setOfflineEventsRaw([...createdEvents, ...existingEvents]);
+      const { patches } = await this.recalculateMeterChain(meterIds);
+      const hydratedRows = createdRows.map((r) =>
+        patches.has(r.id) ? { ...r, ...patches.get(r.id) } : r
+      );
 
       return buildImportResult({
         batchId,
         batchLabel: cleanLabel,
         meterCount: meterIds.length,
-        rows: createdRows,
+        rows: hydratedRows,
       });
     }
 
@@ -1011,12 +1009,137 @@ export const billingMeterReadingsService = {
       }
     }
 
+    const { patches } = await this.recalculateMeterChain(meterIds);
+    const hydratedInserted = insertedRows.map((r) =>
+      patches.has(r.id) ? { ...r, ...patches.get(r.id) } : r
+    );
+
     return buildImportResult({
       batchId,
       batchLabel: cleanLabel,
       meterCount: meterIds.length,
-      rows: insertedRows,
+      rows: hydratedInserted,
     });
+  },
+
+  /**
+   * Recalculates previous_reading, units_consumed, and delta anomaly_flags in strict
+   * chronological order for all live readings of the given meters. Ensures out-of-order
+   * historical backfills (e.g. importing Dec before Nov) and batch undos stay accurate.
+   */
+  async recalculateMeterChain(meterIds = []) {
+    const uniqueIds = Array.from(new Set((meterIds || []).filter(Boolean)));
+    if (uniqueIds.length === 0) return { updatedCount: 0, patches: new Map() };
+
+    const nowIso = new Date().toISOString();
+    const idSet = new Set(uniqueIds);
+
+    let multiplierByMeter = new Map();
+    let liveRows = [];
+
+    if (isOfflineBypassEnv()) {
+      getOfflineMetersRaw().forEach((m) => {
+        if (idSet.has(m.id)) multiplierByMeter.set(m.id, Number(m.multiplier ?? 1) || 1);
+      });
+      liveRows = getOfflineReadingsRaw().filter(
+        (r) => idSet.has(r.meter_id) && r.status !== 'superseded' && r.status !== 'rejected'
+      );
+    } else {
+      const [metersRes, readingsRes] = await Promise.all([
+        supabase.from('billing_hub_meters').select('id, multiplier').in('id', uniqueIds),
+        supabase
+          .from('billing_meter_readings')
+          .select(
+            'id, meter_id, reading_date, submitted_at, created_at, entry_type, submitted_reading, approved_reading, previous_reading, units_consumed, is_meter_reset, anomaly_flags, status'
+          )
+          .in('meter_id', uniqueIds)
+          .not('status', 'in', '(superseded,rejected)')
+          .order('reading_date', { ascending: true })
+          .order('submitted_at', { ascending: true })
+          .limit(3000),
+      ]);
+      if (metersRes.error) {
+        throw new Error(metersRes.error.message || 'Failed to load meters for recalculation');
+      }
+      if (readingsRes.error) {
+        throw new Error(readingsRes.error.message || 'Failed to load readings for recalculation');
+      }
+      (metersRes.data || []).forEach((m) => {
+        multiplierByMeter.set(m.id, Number(m.multiplier ?? 1) || 1);
+      });
+      liveRows = readingsRes.data || [];
+    }
+
+    const byMeter = new Map();
+    liveRows.forEach((r) => {
+      if (!byMeter.has(r.meter_id)) byMeter.set(r.meter_id, []);
+      byMeter.get(r.meter_id).push(r);
+    });
+
+    const patches = new Map();
+    byMeter.forEach((rows, meterId) => {
+      const multiplier = multiplierByMeter.get(meterId) || 1;
+      const sorted = [...rows].sort((a, b) => {
+        const dCmp = String(a.reading_date || '').localeCompare(String(b.reading_date || ''));
+        if (dCmp !== 0) return dCmp;
+        const sCmp = String(a.submitted_at || '').localeCompare(String(b.submitted_at || ''));
+        if (sCmp !== 0) return sCmp;
+        return String(a.created_at || '').localeCompare(String(b.created_at || ''));
+      });
+
+      let prevVal = null;
+      sorted.forEach((r) => {
+        const effectiveVal = getEffectiveReadingValue(r);
+        if (effectiveVal === null) return;
+
+        const isBaseline = r.entry_type === 'baseline';
+        const nextPrev = !isBaseline && prevVal !== null ? prevVal : null;
+        const nextUnits =
+          nextPrev !== null ? round3((effectiveVal - nextPrev) * multiplier) : null;
+        const nextFlags = computeDeltaFlags(
+          r.anomaly_flags,
+          effectiveVal,
+          nextPrev,
+          Boolean(r.is_meter_reset)
+        );
+
+        const changed =
+          !sameNullableNumber(r.previous_reading, nextPrev) ||
+          !sameNullableNumber(r.units_consumed, nextUnits) ||
+          !sameStringArray(r.anomaly_flags || [], nextFlags);
+
+        if (changed) {
+          patches.set(r.id, {
+            previous_reading: nextPrev,
+            units_consumed: nextUnits,
+            anomaly_flags: nextFlags,
+            updated_at: nowIso,
+          });
+        }
+        prevVal = effectiveVal;
+      });
+    });
+
+    if (patches.size === 0) return { updatedCount: 0, patches };
+
+    if (isOfflineBypassEnv()) {
+      const updatedAll = getOfflineReadingsRaw().map((r) =>
+        patches.has(r.id) ? { ...r, ...patches.get(r.id) } : r
+      );
+      setOfflineReadingsRaw(updatedAll);
+      return { updatedCount: patches.size, patches };
+    }
+
+    const results = await Promise.all(
+      Array.from(patches.entries()).map(([id, patch]) =>
+        supabase.from('billing_meter_readings').update(patch).eq('id', id)
+      )
+    );
+    const failed = results.find((res) => res.error);
+    if (failed?.error) {
+      throw new Error(failed.error.message || 'Failed to recalculate subsequent meter readings');
+    }
+    return { updatedCount: patches.size, patches };
   },
 
   /**
@@ -1050,9 +1173,11 @@ export const billingMeterReadingsService = {
     if (isOfflineBypassEnv()) {
       const existing = getOfflineReadingsRaw();
       const removedIds = new Set();
+      const affectedMeterIds = new Set();
       const remaining = existing.filter((r) => {
         if (r?.extra_data?.import_batch_id === batchId) {
           removedIds.add(r.id);
+          if (r.meter_id) affectedMeterIds.add(r.meter_id);
           return false;
         }
         return true;
@@ -1061,6 +1186,7 @@ export const billingMeterReadingsService = {
       if (removedIds.size > 0) {
         const remainingEvents = getOfflineEventsRaw().filter((ev) => !removedIds.has(ev.reading_id));
         setOfflineEventsRaw(remainingEvents);
+        await this.recalculateMeterChain(Array.from(affectedMeterIds));
       }
       return { batchId, deletedCount: removedIds.size };
     }
@@ -1069,9 +1195,14 @@ export const billingMeterReadingsService = {
       .from('billing_meter_readings')
       .delete()
       .eq('extra_data->>import_batch_id', batchId)
-      .select('id');
+      .select('id, meter_id');
 
     if (error) throw new Error(error.message || 'Failed to undo import batch');
-    return { batchId, deletedCount: (data || []).length };
+    const deletedRows = data || [];
+    const affectedMeterIds = Array.from(new Set(deletedRows.map((r) => r.meter_id).filter(Boolean)));
+    if (affectedMeterIds.length > 0) {
+      await this.recalculateMeterChain(affectedMeterIds);
+    }
+    return { batchId, deletedCount: deletedRows.length };
   },
 };

@@ -11,17 +11,7 @@ import {
   normalizeMappedMachines,
   getMappedMachines,
 } from '../../services/billing/billingMeterService';
-
-const formatHistoryDate = (iso) => {
-  if (!iso) return '—';
-  return new Date(iso).toLocaleString('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-};
+import { formatReadingTimestamp } from '../../services/billing/billingMeterReadingsService';
 
 /**
  * HubMeterLifecycleModal
@@ -363,15 +353,18 @@ const HubMeterLifecycleModal = ({
                     placeholder="e.g. CHG-01, CHG-02, SWAP-03"
                   />
                 </div>
-                {normalizeMappedMachines(editMachinesText).length > 0 && (
-                  <div className="u-flex-wrap-gap-8">
-                    {normalizeMappedMachines(editMachinesText).map((machine) => (
-                      <span key={machine} className="badge-base">
-                        {machine}
-                      </span>
-                    ))}
-                  </div>
-                )}
+                {(() => {
+                  const previewMachines = normalizeMappedMachines(editMachinesText);
+                  return previewMachines.length > 0 ? (
+                    <div className="u-flex-wrap-gap-8">
+                      {previewMachines.map((machine) => (
+                        <span key={machine} className="badge-base">
+                          {machine}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null;
+                })()}
               </div>
             </>
           ) : activeMode === 'history' ? (
@@ -385,7 +378,7 @@ const HubMeterLifecycleModal = ({
                   <li key={ev.id} className="billing-history-item">
                     <div className="u-flex-between">
                       <span className="badge-base">{ev.extra_data?.action || 'move'}</span>
-                      <span className="billing-dir-muted">{formatHistoryDate(ev.moved_at)}</span>
+                      <span className="billing-dir-muted">{formatReadingTimestamp(ev.moved_at)}</span>
                     </div>
                     <p className="billing-history-route">
                       <strong>Hub:</strong> {ev.from_hub?.name || 'Spare / Unassigned'} → {ev.to_hub?.name || 'Spare / Unassigned'}

@@ -75,6 +75,7 @@ const READINGS = [
 describe('MeterReadingsNavigator (Sub-Runbook 1E)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.removeItem('powerpod_billing_cycle_mode');
     mockListAllActiveMeters.mockResolvedValue(METERS);
     mockListPartners.mockResolvedValue([PARTNER_1]);
     mockListReadings.mockResolvedValue(READINGS);
@@ -150,6 +151,23 @@ describe('MeterReadingsNavigator (Sub-Runbook 1E)', () => {
     await waitFor(() => {
       expect(mockUndoImportBatch).toHaveBeenCalledWith('batch-xyz');
       expect(screen.getByText(/removed 1 reading/i)).toBeInTheDocument();
+    });
+  });
+
+  it('defaults to 1st-to-1st billing cycle bounds (YYYY-MM-02 to nextMonth-01) and updates on month change', async () => {
+    render(<MeterReadingsNavigator defaultLens="by_hub" />);
+
+    const monthInput = await screen.findByLabelText('Billing Month');
+    fireEvent.change(monthInput, { target: { value: '2026-11' } });
+
+    await waitFor(() => {
+      expect(mockListReadings).toHaveBeenCalledWith(
+        expect.objectContaining({
+          fromDate: '2026-11-02',
+          toDate: '2026-12-01',
+        })
+      );
+      expect(screen.getByText('2026-11-02 → 2026-12-01')).toBeInTheDocument();
     });
   });
 });

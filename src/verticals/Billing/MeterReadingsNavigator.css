@@ -77,6 +77,7 @@
   color-scheme: dark;
 }
 
+.meter-nav-cycle-filter { width: 145px; }
 .meter-nav-hub-filter { width: 135px; }
 .meter-nav-partner-filter { width: 165px; }
 .meter-nav-status-filter { width: 150px; }
@@ -132,7 +133,8 @@
 }
 
 .meter-nav-group-title,
-.meter-nav-group-stats {
+.meter-nav-group-stats,
+.meter-undo-banner-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -201,13 +203,6 @@
   color: var(--text-color);
 }
 
-.meter-undo-banner-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.45rem;
-}
-
 .meter-bulk-options-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -229,6 +224,7 @@
     grid-template-columns: 1fr;
   }
   .meter-nav-month-input,
+  .meter-nav-cycle-filter,
   .meter-nav-hub-filter,
   .meter-nav-partner-filter,
   .meter-nav-status-filter {
