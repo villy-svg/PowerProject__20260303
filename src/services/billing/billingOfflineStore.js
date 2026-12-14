@@ -322,7 +322,9 @@ export const setOfflineMetersRaw = (rows) => writeList(BILLING_OFFLINE_KEYS.mete
 export const getOfflineHistoryRaw = () => readList(BILLING_OFFLINE_KEYS.history, 'history');
 export const setOfflineHistoryRaw = (rows) => writeList(BILLING_OFFLINE_KEYS.history, rows);
 export const getOfflineReadingsRaw = () => readList(BILLING_OFFLINE_KEYS.readings, 'readings');
+export const setOfflineReadingsRaw = (rows) => writeList(BILLING_OFFLINE_KEYS.readings, rows);
 export const getOfflineEventsRaw = () => readList(BILLING_OFFLINE_KEYS.events, 'events');
+export const setOfflineEventsRaw = (rows) => writeList(BILLING_OFFLINE_KEYS.events, rows);
 
 export const hydrateOfflineMeter = (meter, hubs = getOfflineHubs(), partners = getOfflinePartners()) => {
   if (!meter) return null;

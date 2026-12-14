@@ -40,10 +40,11 @@ const MeterReadingsBoard = ({
   const canAccess =
     permissions?.canAccessMeterReadings !== false &&
     permissions?.canRead !== false;
+  const isMasterAdmin = user?.roleId === 'master_admin';
   const canManageMeters = Boolean(
     permissions?.canUpdateMeterReadings ||
     permissions?.canDeleteMeterReadings ||
-    user?.roleId === 'master_admin'
+    isMasterAdmin
   );
 
   const [activeTab, setActiveTab] = useState('navigator');
@@ -88,13 +89,24 @@ const MeterReadingsBoard = ({
         rightActions={
           <>
             {resolvedTab === 'navigator' && (
-              <button
-                type="button"
-                className="halo-button master-action-btn"
-                onClick={() => navActionsRef.current?.exportCsv()}
-              >
-                Export CSV
-              </button>
+              <>
+                {isMasterAdmin && (
+                  <button
+                    type="button"
+                    className="halo-button master-action-btn"
+                    onClick={() => navActionsRef.current?.openBulkImport()}
+                  >
+                    Bulk Import
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="halo-button master-action-btn"
+                  onClick={() => navActionsRef.current?.exportCsv()}
+                >
+                  Export CSV
+                </button>
+              </>
             )}
             {canManageMeters && resolvedTab === 'setup' && (
               <>
@@ -114,7 +126,7 @@ const MeterReadingsBoard = ({
                 </button>
               </>
             )}
-            {user?.roleId === 'master_admin' && (
+            {isMasterAdmin && (
               <RBACManageButton
                 user={user}
                 verticalId={billingId}
@@ -147,6 +159,7 @@ const MeterReadingsBoard = ({
         />
       ) : (
         <MeterReadingsNavigator
+          user={user}
           defaultLens="by_hub"
           actionsRef={navActionsRef}
           hideDesktopExport={true}

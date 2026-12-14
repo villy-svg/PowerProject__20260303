@@ -19,6 +19,11 @@ vi.mock('../../services/billing/billingPartnerService', () => ({
   },
 }));
 
+const mockListExistingApprovedKeys = vi.fn();
+const mockListRecentImportBatches = vi.fn();
+const mockBulkImportHistoricalReadings = vi.fn();
+const mockUndoImportBatch = vi.fn();
+
 vi.mock('../../services/billing/billingMeterReadingsService', async (importOriginal) => {
   const actual = await importOriginal();
   return {
@@ -28,6 +33,10 @@ vi.mock('../../services/billing/billingMeterReadingsService', async (importOrigi
       listReadings: (...args) => mockListReadings(...args),
       listMeterHistory: (...args) => mockListMeterHistory(...args),
       listReadingEvents: (...args) => mockListReadingEvents(...args),
+      listExistingApprovedKeys: (...args) => mockListExistingApprovedKeys(...args),
+      listRecentImportBatches: (...args) => mockListRecentImportBatches(...args),
+      bulkImportHistoricalReadings: (...args) => mockBulkImportHistoricalReadings(...args),
+      undoImportBatch: (...args) => mockUndoImportBatch(...args),
       resolvePhotoUrl: vi.fn().mockResolvedValue('https://example.com/signed.jpg'),
     },
   };
@@ -73,6 +82,15 @@ describe('MeterReadingsNavigator (Sub-Runbook 1E)', () => {
     mockListReadingEvents.mockResolvedValue([
       { id: 'e1', reading_id: 'r1', action: 'approved', from_status: 'pending_approval', to_status: 'approved', created_at: '2026-12-05T10:05:00Z' },
     ]);
+    mockListExistingApprovedKeys.mockResolvedValue(new Set());
+    mockListRecentImportBatches.mockResolvedValue([]);
+    mockBulkImportHistoricalReadings.mockResolvedValue({
+      batchId: 'batch-xyz',
+      batchLabel: 'Nov backfill',
+      insertedCount: 1,
+      meterCount: 1,
+    });
+    mockUndoImportBatch.mockResolvedValue({ batchId: 'batch-xyz', deletedCount: 1 });
   });
 
   it('renders KPI strip, switches across By Hub, By Partner, All Readings, and inspects Missing Meters', async () => {
@@ -101,6 +119,37 @@ describe('MeterReadingsNavigator (Sub-Runbook 1E)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Meter History' });
     await waitFor(() => {
       expect(within(dialog).getByText(/Audit Trail \(1\)/i)).toBeInTheDocument();
+    });
+  });
+
+  it('hides Bulk Import for non-master_admin users and enables Bulk Import + Undo banner for master_admin', async () => {
+    const { rerender } = render(
+      <MeterReadingsNavigator user={{ id: 'u1', roleId: 'hub_manager' }} defaultLens="by_hub" />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Whitefield Hub')).toBeInTheDocument();
+    });
+    expect(screen.queryByRole('button', { name: 'Bulk Import' })).not.toBeInTheDocument();
+
+    rerender(
+      <MeterReadingsNavigator user={{ id: 'admin-1', roleId: 'master_admin' }} defaultLens="by_hub" />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bulk Import' }));
+    const modal = await screen.findByRole('dialog', { name: 'Bulk Historical Readings' });
+    fireEvent.change(within(modal).getByLabelText(/Paste Historical Reading Rows/i), {
+      target: { value: 'MTR02,2026-11-30,500' },
+    });
+    fireEvent.click(within(modal).getByRole('button', { name: /Import 1 Reading/i }));
+
+    // Immediate Undo banner appears and undoes the imported batch on click
+    const undoBtn = await screen.findByRole('button', { name: 'Undo Import' });
+    fireEvent.click(undoBtn);
+
+    await waitFor(() => {
+      expect(mockUndoImportBatch).toHaveBeenCalledWith('batch-xyz');
+      expect(screen.getByText(/removed 1 reading/i)).toBeInTheDocument();
     });
   });
 });

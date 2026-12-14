@@ -213,6 +213,45 @@
   font-size: 0.82rem;
 }
 
+/* Shared Bulk Import Modal Primitives (used by HubMeterBulkImportModal & MeterReadingsBulkImportModal) */
+.billing-bulk-hint {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.billing-bulk-preview-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.billing-bulk-preview-table-wrap {
+  max-height: 240px;
+  overflow: auto;
+  border: 1px solid color-mix(in srgb, var(--text-color), transparent 90%);
+  border-radius: var(--radius-button);
+}
+
+.billing-bulk-valid-text {
+  color: var(--status-success);
+  font-weight: 700;
+  font-size: 0.78rem;
+}
+
+.billing-bulk-warn-text {
+  color: var(--status-warning);
+  font-weight: 700;
+  font-size: 0.78rem;
+}
+
+.billing-bulk-error-text {
+  color: var(--status-danger);
+  font-weight: 700;
+  font-size: 0.76rem;
+}
+
 @media screen and (max-width: 1024px) {
   .billing-dir-table-wrap {
     overflow-x: auto;

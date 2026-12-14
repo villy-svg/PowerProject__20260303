@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   normalizeMeterCode,
+  normalizeMappedMachines,
+  getMappedMachines,
   parseBulkMetersText,
   billingMeterService,
 } from './billingMeterService';
@@ -39,6 +41,7 @@ describe('billingMeterService helpers & validation', () => {
     const result = parseBulkMetersText(input, {
       existingActiveCodes: ['EXISTING01'],
       existingSerials: ['SN-99'],
+      defaultHub: { id: 'h1', hub_code: 'BLR01' },
       partnerByCodeMap,
     });
 
@@ -47,6 +50,7 @@ describe('billingMeterService helpers & validation', () => {
     expect(result.errorCount).toBe(4);
 
     expect(result.validRows[0].data).toEqual({
+      hub_id: 'h1',
       meter_code: 'MTR01',
       serial_number: 'SN-01',
       meter_label: 'Bay 01 Charger',
@@ -54,8 +58,10 @@ describe('billingMeterService helpers & validation', () => {
       default_tentative_partner_id: 'p1',
       unit: 'kWh',
       multiplier: 1,
+      mapped_machines: [],
     });
     expect(result.validRows[1].data).toEqual({
+      hub_id: 'h1',
       meter_code: 'MTR02',
       serial_number: 'SN-02',
       meter_label: 'Bay 02 Charger',
@@ -63,12 +69,42 @@ describe('billingMeterService helpers & validation', () => {
       default_tentative_partner_id: null,
       unit: 'kVAh',
       multiplier: 1.5,
+      mapped_machines: [],
     });
 
     expect(result.rows[2].errors[0]).toMatch(/Duplicate code/);
     expect(result.rows[3].errors[0]).toMatch(/already exists/);
     expect(result.rows[4].errors[0]).toMatch(/Unknown partner code/);
     expect(result.rows[5].errors[0]).toMatch(/Multiplier/);
+  });
+
+  it('supports multi-hub bulk paste by Partner with hub_code column and defaultPartner fallback', () => {
+    const hubByCodeMap = new Map([
+      ['ECT', { id: 'h1', hub_code: 'ECT', name: 'Electronic City' }],
+      ['HDI', { id: 'h2', hub_code: 'HDI', name: 'Hoodi' }],
+    ]);
+    const defaultPartner = { id: 'p-inf', partner_code: 'INF', partner_name: 'Indofast Energy' };
+
+    const input = [
+      'hub_code,meter_code,serial_number,meter_label,meter_group,default_partner_code,unit,multiplier',
+      'ECT,MTR01,SN-101,Bay 01,Zone A,,kWh,1',
+      'HDI,MTR01,SN-102,Bay 01,Zone B,,kWh,1',
+      'BADHUB,MTR03,SN-103,Unknown Hub,Zone C,,kWh,1',
+    ].join('\n');
+
+    const result = parseBulkMetersText(input, {
+      hubByCodeMap,
+      defaultPartner,
+    });
+
+    expect(result.hasHubColumn).toBe(true);
+    expect(result.validRows).toHaveLength(2);
+    expect(result.errorCount).toBe(1);
+    expect(result.validRows[0].data.hub_id).toBe('h1');
+    expect(result.validRows[1].data.hub_id).toBe('h2');
+    expect(result.validRows[0].data.default_tentative_partner_id).toBe('p-inf');
+    expect(result.validRows[1].data.default_tentative_partner_id).toBe('p-inf');
+    expect(result.rows[2].errors[0]).toMatch(/Unknown hub code/);
   });
 
   it('blocks moving or sparing a permanently spoilt_retired meter and requires reason on retire', async () => {
@@ -85,5 +121,27 @@ describe('billingMeterService helpers & validation', () => {
     await expect(
       billingMeterService.retireSpoiltMeter({ meter: { id: 'm2', status: 'active' }, retiredReason: '   ' })
     ).rejects.toThrow(/mandatory retirement reason/i);
+  });
+
+  it('normalizes and deduplicates mapped_machines and parses them from bulk meter paste', () => {
+    expect(normalizeMappedMachines(' CHG-01, chg-01 | CHG-02 ; SWAP-03 ')).toEqual([
+      'CHG-01',
+      'CHG-02',
+      'SWAP-03',
+    ]);
+    expect(getMappedMachines({ extra_data: { mapped_machines: ['CHG-01', 'CHG-02'] } })).toEqual([
+      'CHG-01',
+      'CHG-02',
+    ]);
+
+    const parsed = parseBulkMetersText(
+      [
+        'meter_code,serial_number,meter_label,meter_group,default_partner_code,unit,multiplier,mapped_machines',
+        'MTR10,SN-10,Multi Charger,Zone A,,kWh,1,CHG-01 | CHG-02 | CHG-03',
+      ].join('\n'),
+      { defaultHub: { id: 'h1', hub_code: 'BLR01' } }
+    );
+    expect(parsed.validRows).toHaveLength(1);
+    expect(parsed.validRows[0].data.mapped_machines).toEqual(['CHG-01', 'CHG-02', 'CHG-03']);
   });
 });

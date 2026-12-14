@@ -1,12 +1,338 @@
 import { supabase } from '../core/supabaseClient';
+import { getMappedMachines } from './billingMeterService';
 import { isOfflineBypassEnv } from '../core/offlineSnapshotService';
 import {
   getOfflineMetersRaw,
   getOfflineReadingsRaw,
+  setOfflineReadingsRaw,
   getOfflineEventsRaw,
+  setOfflineEventsRaw,
   hydrateOfflineMeter,
   hydrateOfflineReading,
+  makeOfflineId,
 } from './billingOfflineStore';
+
+export const BULK_READINGS_IMPORT_SAMPLE = [
+  'meter_code,reading_date,reading_value,partner_code,notes',
+  '24086908,2026-10-31,13400,INF,Oct closing reading',
+  '24086908,2026-11-30,13825,INF,Nov closing reading',
+  'MTR_ECT_02,2026-11-30,9420,,Backfill from Excel',
+].join('\n');
+
+const round3 = (val) => Math.round(val * 1000) / 1000;
+
+export const formatReadingTimestamp = (iso) => {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
+
+const buildImportResult = ({ batchId, batchLabel, meterCount, rows }) => {
+  const dates = rows.map((r) => r.reading_date).sort();
+  return {
+    batchId,
+    batchLabel,
+    insertedCount: rows.length,
+    meterCount,
+    minDate: dates[0] || null,
+    maxDate: dates[dates.length - 1] || null,
+    rows,
+  };
+};
+
+/**
+ * Normalizes YYYY-MM-DD, DD/MM/YYYY, or DD-MM-YYYY into strict YYYY-MM-DD.
+ * Returns null if the string is not a valid calendar date.
+ */
+export const normalizeImportDate = (raw = '') => {
+  const s = String(raw || '').trim();
+  if (!s) return null;
+
+  let y;
+  let m;
+  let d;
+  const isoMatch = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(s);
+  const dmyMatch = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/.exec(s);
+
+  if (isoMatch) {
+    y = Number(isoMatch[1]);
+    m = Number(isoMatch[2]);
+    d = Number(isoMatch[3]);
+  } else if (dmyMatch) {
+    d = Number(dmyMatch[1]);
+    m = Number(dmyMatch[2]);
+    y = Number(dmyMatch[3]);
+  } else {
+    return null;
+  }
+
+  if (m < 1 || m > 12 || d < 1 || d > 31 || y < 2000 || y > 2100) return null;
+  const check = new Date(Date.UTC(y, m - 1, d));
+  if (
+    check.getUTCFullYear() !== y ||
+    check.getUTCMonth() !== m - 1 ||
+    check.getUTCDate() !== d
+  ) {
+    return null;
+  }
+
+  return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+};
+
+const splitDelimitedLine = (line) => {
+  if (line.includes('\t')) {
+    return line.split('\t').map((c) => c.trim().replace(/^"|"$/g, ''));
+  }
+  const cells = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        cur += '"';
+        i += 1;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === ',' && !inQuotes) {
+      cells.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  cells.push(cur.trim());
+  return cells;
+};
+
+/**
+ * Parses pasted TSV/CSV historical meter readings for one or multiple meters.
+ * Columns: meter_code, reading_date, reading_value, partner_code (optional), notes (optional)
+ */
+export const parseBulkHistoricalReadingsText = (
+  rawText = '',
+  {
+    meters = [],
+    partners = [],
+    existingApprovedKeys = new Set(),
+    entryType = 'admin_backfill',
+    status = 'approved',
+  } = {}
+) => {
+  const lines = String(rawText || '')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  if (lines.length === 0) {
+    return { rows: [], validRows: [], errorCount: 0, uniqueMeterCount: 0 };
+  }
+
+  const meterBySerial = new Map();
+  const meterByHubCode = new Map();
+  const metersByBareCode = new Map();
+  meters.forEach((m) => {
+    const code = m.meter_code ? String(m.meter_code).trim().toUpperCase() : '';
+    const serial = m.serial_number ? String(m.serial_number).trim().toUpperCase() : '';
+    const hubCode = m.hub?.hub_code ? String(m.hub.hub_code).trim().toUpperCase() : '';
+    if (serial) meterBySerial.set(serial, m);
+    if (code) {
+      if (!metersByBareCode.has(code)) metersByBareCode.set(code, []);
+      metersByBareCode.get(code).push(m);
+      if (hubCode) {
+        meterByHubCode.set(`${hubCode}:${code}`, m);
+        meterByHubCode.set(`${hubCode}/${code}`, m);
+      }
+    }
+  });
+
+  const partnerLookup = new Map();
+  const partnerById = new Map();
+  partners.forEach((p) => {
+    if (!p?.id) return;
+    partnerById.set(p.id, p);
+    if (p.partner_code) partnerLookup.set(String(p.partner_code).trim().toUpperCase(), p);
+    if (p.partner_name) partnerLookup.set(String(p.partner_name).trim().toUpperCase(), p);
+  });
+
+  const firstCells = splitDelimitedLine(lines[0]).map((c) => c.toLowerCase());
+  const hasHeader =
+    firstCells[0] === 'meter_code' ||
+    firstCells[0] === 'meter' ||
+    firstCells[1] === 'reading_date' ||
+    firstCells[1] === 'date';
+  const dataLines = hasHeader ? lines.slice(1) : lines;
+
+  const seenKeys = new Set();
+  const rows = dataLines.map((line, idx) => {
+    const lineNumber = idx + (hasHeader ? 2 : 1);
+    const [rawMeter = '', rawDate = '', rawValue = '', rawPartner = '', ...restNotes] =
+      splitDelimitedLine(line);
+    const notes = restNotes.join(', ').trim();
+
+    const errors = [];
+    const warnings = [];
+
+    const meterKey = rawMeter.trim().toUpperCase();
+    let meter = null;
+    if (!meterKey) {
+      errors.push('Meter code is required');
+    } else if (meterByHubCode.has(meterKey)) {
+      meter = meterByHubCode.get(meterKey);
+    } else if (meterBySerial.has(meterKey)) {
+      meter = meterBySerial.get(meterKey);
+    } else {
+      const bareMatches = metersByBareCode.get(meterKey) || [];
+      if (bareMatches.length === 1) {
+        meter = bareMatches[0];
+      } else if (bareMatches.length > 1) {
+        errors.push(`Ambiguous meter "${rawMeter}" across hubs — use HUB_CODE:METER_CODE or serial`);
+      } else {
+        errors.push(`Unknown meter "${rawMeter}"`);
+      }
+    }
+    if (meter && !meter.hub_id) {
+      errors.push('Meter is not assigned to a hub');
+    }
+
+    const readingDate = normalizeImportDate(rawDate);
+    if (!rawDate.trim()) {
+      errors.push('Date is required');
+    } else if (!readingDate) {
+      errors.push(`Invalid date "${rawDate}" (use YYYY-MM-DD or DD/MM/YYYY)`);
+    }
+
+    const cleanedValue = rawValue.replace(/,/g, '').trim();
+    const readingValue = cleanedValue === '' ? NaN : Number(cleanedValue);
+    if (!Number.isFinite(readingValue) || readingValue < 0) {
+      errors.push(`Invalid reading "${rawValue}"`);
+    }
+
+    let partner = null;
+    const partnerKey = rawPartner.trim().toUpperCase();
+    if (partnerKey) {
+      partner = partnerLookup.get(partnerKey) || null;
+      if (!partner) errors.push(`Unknown partner "${rawPartner}"`);
+    } else if (meter) {
+      partner = meter.default_partner || partnerById.get(meter.default_tentative_partner_id) || null;
+      if (!partner) errors.push('Partner required (no default partner on meter)');
+    }
+
+    if (meter && readingDate) {
+      const compositeKey = `${meter.id}|${readingDate}`;
+      if (seenKeys.has(compositeKey)) {
+        errors.push('Duplicate meter + date in paste');
+      } else {
+        seenKeys.add(compositeKey);
+      }
+      if (status === 'approved' && existingApprovedKeys.has(compositeKey)) {
+        errors.push('Approved reading already exists for this date');
+      }
+    }
+
+    return {
+      lineNumber,
+      valid: errors.length === 0,
+      errors,
+      warnings,
+      data: {
+        meter,
+        meter_id: meter?.id || null,
+        hub_id: meter?.hub_id || null,
+        meter_code: meter?.meter_code || rawMeter.trim().toUpperCase(),
+        reading_date: readingDate || rawDate.trim(),
+        reading_value: Number.isFinite(readingValue) ? round3(readingValue) : null,
+        partner,
+        tentative_partner_id: partner?.id || null,
+        partner_name: partner?.partner_name || rawPartner.trim(),
+        unit: meter?.unit || 'kWh',
+        multiplier: Number(meter?.multiplier ?? 1) || 1,
+        notes,
+        preview_previous: null,
+        preview_units: null,
+      },
+    };
+  });
+
+  // Preview chronological delta calculation per meter across valid rows
+  const validRows = rows.filter((r) => r.valid);
+  const byMeter = new Map();
+  validRows.forEach((r) => {
+    if (!byMeter.has(r.data.meter_id)) byMeter.set(r.data.meter_id, []);
+    byMeter.get(r.data.meter_id).push(r);
+  });
+
+  byMeter.forEach((meterRows) => {
+    const sorted = [...meterRows].sort((a, b) =>
+      String(a.data.reading_date).localeCompare(String(b.data.reading_date))
+    );
+    let prev = null;
+    sorted.forEach((row) => {
+      if (entryType !== 'baseline' && prev !== null) {
+        row.data.preview_previous = prev;
+        const delta = round3((row.data.reading_value - prev) * row.data.multiplier);
+        row.data.preview_units = delta;
+        if (row.data.reading_value < prev) {
+          row.warnings.push('Lower than previous reading');
+        }
+      }
+      prev = row.data.reading_value;
+    });
+  });
+
+  return {
+    rows,
+    validRows,
+    errorCount: rows.length - validRows.length,
+    uniqueMeterCount: byMeter.size,
+  };
+};
+
+const summarizeImportBatches = (rows = []) => {
+  const batchMap = new Map();
+  rows.forEach((r) => {
+    const batchId = r?.extra_data?.import_batch_id;
+    if (!batchId) return;
+    if (!batchMap.has(batchId)) {
+      batchMap.set(batchId, {
+        batchId,
+        batchLabel: r.extra_data?.import_batch_label || 'Bulk historical import',
+        importedAt: r.extra_data?.imported_at || r.created_at || r.submitted_at || null,
+        rowCount: 0,
+        meterIds: new Set(),
+        minDate: r.reading_date || null,
+        maxDate: r.reading_date || null,
+      });
+    }
+    const entry = batchMap.get(batchId);
+    entry.rowCount += 1;
+    if (r.meter_id) entry.meterIds.add(r.meter_id);
+    if (r.reading_date && (!entry.minDate || r.reading_date < entry.minDate)) {
+      entry.minDate = r.reading_date;
+    }
+    if (r.reading_date && (!entry.maxDate || r.reading_date > entry.maxDate)) {
+      entry.maxDate = r.reading_date;
+    }
+  });
+
+  return Array.from(batchMap.values())
+    .map((b) => ({
+      batchId: b.batchId,
+      batchLabel: b.batchLabel,
+      importedAt: b.importedAt,
+      rowCount: b.rowCount,
+      meterCount: b.meterIds.size,
+      minDate: b.minDate,
+      maxDate: b.maxDate,
+    }))
+    .sort((a, b) => String(b.importedAt || '').localeCompare(String(a.importedAt || '')));
+};
 
 const IST_TIMEZONE = 'Asia/Kolkata';
 
@@ -117,7 +443,7 @@ export const computeNavigatorMetrics = ({ activeMeters = [], readings = [] } = {
     missingMeters,
     pendingCount,
     anomalyCount,
-    totalApprovedUnits: Math.round(totalApprovedUnits * 1000) / 1000,
+    totalApprovedUnits: round3(totalApprovedUnits),
   };
 };
 
@@ -172,7 +498,7 @@ export const groupMetersByHub = ({ activeMeters = [], readings = [] } = {}) => {
   return Array.from(hubMap.values())
     .map((g) => ({
       ...g,
-      approvedUnits: Math.round(g.approvedUnits * 1000) / 1000,
+      approvedUnits: round3(g.approvedUnits),
       missingCount: g.totalMeters - g.capturedCount,
     }))
     .sort((a, b) => a.hubName.localeCompare(b.hubName));
@@ -246,7 +572,7 @@ export const groupReadingsByPartner = ({ activeMeters = [], readings = [], partn
       meterCount: p.meterIds.size,
       capturedCount: p.capturedMeterIds.size,
       missingCount: Math.max(0, p.meterIds.size - p.capturedMeterIds.size),
-      approvedUnits: Math.round(p.approvedUnits * 1000) / 1000,
+      approvedUnits: round3(p.approvedUnits),
       pendingCount: p.pendingCount,
       anomalyCount: p.anomalyCount,
       readings: p.readings,
@@ -282,6 +608,7 @@ export const buildReadingsCsv = (rows = []) => {
     'Anomalies',
     'WhatsApp Shared',
     'Correction Reason',
+    'Mapped Machines',
   ];
 
   const lines = [
@@ -304,6 +631,7 @@ export const buildReadingsCsv = (rows = []) => {
         Array.isArray(r.anomaly_flags) ? r.anomaly_flags.join(' | ') : '',
         r.shared_to_whatsapp_at ? 'Yes' : 'No',
         r.correction_reason || '',
+        getMappedMachines(r.meter).join(' | '),
       ];
       return cells.map(escapeCsvCell).join(',');
     }),
@@ -315,7 +643,7 @@ export const buildReadingsCsv = (rows = []) => {
 const READING_SELECT = `
   *,
   hub:hubs ( id, name, hub_code, city ),
-  meter:billing_hub_meters ( id, meter_code, meter_label, meter_group, serial_number, unit, multiplier, status ),
+  meter:billing_hub_meters ( id, meter_code, meter_label, meter_group, serial_number, unit, multiplier, status, extra_data ),
   tentative_partner:billing_tentative_partners!billing_meter_readings_tentative_partner_id_fkey ( id, partner_name, partner_code, whatsapp_tag, partner_type ),
   approved_partner:billing_tentative_partners!billing_meter_readings_approved_tentative_partner_id_fkey ( id, partner_name, partner_code, whatsapp_tag, partner_type )
 `;
@@ -458,5 +786,292 @@ export const billingMeterReadingsService = {
       .createSignedUrl(link.url, 3600);
     if (error) throw new Error(error.message || 'Unable to load meter photo');
     return data?.signedUrl || null;
+  },
+
+  /**
+   * Returns a Set of `${meter_id}|${reading_date}` keys for existing approved readings,
+   * used to flag duplicates before a bulk historical import.
+   */
+  async listExistingApprovedKeys(meterIds = []) {
+    if (isOfflineBypassEnv()) {
+      const idSet = meterIds.length > 0 ? new Set(meterIds) : null;
+      return new Set(
+        getOfflineReadingsRaw()
+          .filter((r) => r.status === 'approved' && r.meter_id && (!idSet || idSet.has(r.meter_id)))
+          .map((r) => `${r.meter_id}|${r.reading_date}`)
+      );
+    }
+
+    let query = supabase
+      .from('billing_meter_readings')
+      .select('meter_id, reading_date')
+      .eq('status', 'approved')
+      .limit(2000);
+
+    if (meterIds.length > 0) {
+      query = query.in('meter_id', meterIds);
+    }
+
+    const { data, error } = await query;
+    if (error) throw new Error(error.message || 'Failed to check existing approved readings');
+    return new Set((data || []).map((r) => `${r.meter_id}|${r.reading_date}`));
+  },
+
+  /**
+   * Master-admin bulk historical readings import for one or multiple meters.
+   * Chains previous_reading & units_consumed chronologically per meter (including
+   * existing prior readings in DB), tags every row with a shared import_batch_id
+   * for 1-click Undo, and writes audit events.
+   */
+  async bulkImportHistoricalReadings({
+    validRows = [],
+    entryType = 'admin_backfill',
+    status = 'approved',
+    batchLabel = '',
+    submittedBy = null,
+  } = {}) {
+    if (!Array.isArray(validRows) || validRows.length === 0) {
+      throw new Error('No valid rows to import');
+    }
+    if (!['admin_backfill', 'baseline'].includes(entryType)) {
+      throw new Error('Bulk historical import only supports admin_backfill or baseline entry types');
+    }
+    if (!['approved', 'pending_approval'].includes(status)) {
+      throw new Error('Bulk historical import status must be approved or pending_approval');
+    }
+
+    const nowIso = new Date().toISOString();
+    const batchId = makeOfflineId('batch');
+    const cleanLabel =
+      String(batchLabel || '').trim() || `Bulk historical import (${validRows.length} rows)`;
+    const meterIds = Array.from(new Set(validRows.map((r) => r.data.meter_id).filter(Boolean)));
+
+    // Fetch existing prior readings per meter so previous_reading chains cleanly
+    let existingPriorRows = [];
+    if (isOfflineBypassEnv()) {
+      const idSet = new Set(meterIds);
+      existingPriorRows = getOfflineReadingsRaw().filter(
+        (r) => idSet.has(r.meter_id) && r.status !== 'superseded' && r.status !== 'rejected'
+      );
+    } else if (meterIds.length > 0) {
+      const { data: priorData, error: priorErr } = await supabase
+        .from('billing_meter_readings')
+        .select('meter_id, reading_date, submitted_reading, approved_reading, status')
+        .in('meter_id', meterIds)
+        .not('status', 'in', '(superseded,rejected)')
+        .order('reading_date', { ascending: true })
+        .limit(2000);
+      if (priorErr) throw new Error(priorErr.message || 'Failed to load prior meter readings');
+      existingPriorRows = priorData || [];
+    }
+
+    const priorByMeter = new Map();
+    existingPriorRows.forEach((r) => {
+      if (!priorByMeter.has(r.meter_id)) priorByMeter.set(r.meter_id, []);
+      priorByMeter.get(r.meter_id).push({
+        date: r.reading_date,
+        value: getEffectiveReadingValue(r),
+      });
+    });
+
+    // Sort incoming rows chronologically per meter and compute previous_reading + units_consumed
+    const sortedRows = [...validRows].sort((a, b) => {
+      const meterCmp = String(a.data.meter_id).localeCompare(String(b.data.meter_id));
+      if (meterCmp !== 0) return meterCmp;
+      return String(a.data.reading_date).localeCompare(String(b.data.reading_date));
+    });
+
+    const payloads = sortedRows.map((row) => {
+      const {
+        meter_id,
+        hub_id,
+        reading_date,
+        reading_value,
+        tentative_partner_id,
+        multiplier = 1,
+        notes = '',
+      } = row.data;
+
+      let previousReading = null;
+      let unitsConsumed = null;
+      const anomalyFlags = [];
+
+      if (entryType !== 'baseline') {
+        const meterHistory = priorByMeter.get(meter_id) || [];
+        const priorCandidates = meterHistory
+          .filter((h) => h.date < reading_date && h.value !== null)
+          .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+        if (priorCandidates.length > 0) {
+          previousReading = priorCandidates[0].value;
+          unitsConsumed = round3((reading_value - previousReading) * multiplier);
+          if (reading_value < previousReading) {
+            anomalyFlags.push('lower_than_previous');
+          } else if (reading_value === previousReading) {
+            anomalyFlags.push('zero_consumption');
+          }
+        }
+      }
+
+      // Add this row to in-memory meterHistory so subsequent rows in the same batch chain from it
+      if (!priorByMeter.has(meter_id)) priorByMeter.set(meter_id, []);
+      priorByMeter.get(meter_id).push({ date: reading_date, value: reading_value });
+
+      const isApproved = status === 'approved';
+      return {
+        hub_id,
+        meter_id,
+        tentative_partner_id,
+        reading_date,
+        entry_type: entryType,
+        submitted_reading: reading_value,
+        previous_reading: previousReading,
+        units_consumed: unitsConsumed,
+        is_meter_reset: false,
+        anomaly_flags: anomalyFlags,
+        links: [],
+        notes: notes || null,
+        extra_data: {
+          import_batch_id: batchId,
+          import_batch_label: cleanLabel,
+          imported_at: nowIso,
+          source: 'master_admin_bulk_import',
+        },
+        status,
+        submitted_by: submittedBy,
+        submitted_at: nowIso,
+        approved_reading: isApproved ? reading_value : null,
+        approved_tentative_partner_id: isApproved ? tentative_partner_id : null,
+        approved_by: isApproved ? submittedBy : null,
+        approved_at: isApproved ? nowIso : null,
+      };
+    });
+
+    if (isOfflineBypassEnv()) {
+      const existingReadings = getOfflineReadingsRaw();
+      const createdRows = payloads.map((p) => ({
+        ...p,
+        id: makeOfflineId('reading'),
+        created_at: nowIso,
+        updated_at: nowIso,
+      }));
+      setOfflineReadingsRaw([...createdRows, ...existingReadings]);
+
+      const existingEvents = getOfflineEventsRaw();
+      const createdEvents = createdRows.map((r) => ({
+        id: makeOfflineId('event'),
+        reading_id: r.id,
+        action: 'admin_bulk_backfill',
+        from_status: null,
+        to_status: r.status,
+        actor_id: submittedBy,
+        reason: cleanLabel,
+        extra_data: { import_batch_id: batchId },
+        created_at: nowIso,
+      }));
+      setOfflineEventsRaw([...createdEvents, ...existingEvents]);
+
+      return buildImportResult({
+        batchId,
+        batchLabel: cleanLabel,
+        meterCount: meterIds.length,
+        rows: createdRows,
+      });
+    }
+
+    if (!submittedBy) {
+      throw new Error('Authenticated user ID is required to import readings');
+    }
+
+    const { data: inserted, error } = await supabase
+      .from('billing_meter_readings')
+      .insert(payloads)
+      .select('id, meter_id, reading_date, status, extra_data');
+
+    if (error) {
+      throw new Error(error.message || 'Bulk historical readings import failed');
+    }
+
+    const insertedRows = inserted || [];
+    if (insertedRows.length > 0) {
+      const eventRows = insertedRows.map((r) => ({
+        reading_id: r.id,
+        action: 'admin_bulk_backfill',
+        from_status: null,
+        to_status: r.status,
+        actor_id: submittedBy,
+        reason: cleanLabel,
+        extra_data: { import_batch_id: batchId },
+      }));
+      const { error: evErr } = await supabase
+        .from('billing_meter_reading_events')
+        .insert(eventRows);
+      if (evErr) {
+        // Non-fatal: readings are already persisted; log for diagnostics
+        console.warn('Failed to write bulk import audit events:', evErr.message);
+      }
+    }
+
+    return buildImportResult({
+      batchId,
+      batchLabel: cleanLabel,
+      meterCount: meterIds.length,
+      rows: insertedRows,
+    });
+  },
+
+  /**
+   * Lists recent bulk historical import batches so Master Admin can inspect or undo them.
+   */
+  async listRecentImportBatches(limit = 20) {
+    if (isOfflineBypassEnv()) {
+      const tagged = getOfflineReadingsRaw().filter((r) => r?.extra_data?.import_batch_id);
+      return summarizeImportBatches(tagged).slice(0, limit);
+    }
+
+    const { data, error } = await supabase
+      .from('billing_meter_readings')
+      .select('id, meter_id, reading_date, extra_data, created_at, submitted_at')
+      .not('extra_data->>import_batch_id', 'is', null)
+      .order('created_at', { ascending: false })
+      .limit(1000);
+
+    if (error) throw new Error(error.message || 'Failed to load recent import batches');
+    return summarizeImportBatches(data || []).slice(0, limit);
+  },
+
+  /**
+   * Undoes an entire bulk historical import batch by deleting all readings tagged
+   * with that import_batch_id (cascades cleanly to billing_meter_reading_events).
+   * Restricted to Master Admin at both UI and RLS levels.
+   */
+  async undoImportBatch(batchId) {
+    if (!batchId) throw new Error('Import batch ID is required to undo');
+
+    if (isOfflineBypassEnv()) {
+      const existing = getOfflineReadingsRaw();
+      const removedIds = new Set();
+      const remaining = existing.filter((r) => {
+        if (r?.extra_data?.import_batch_id === batchId) {
+          removedIds.add(r.id);
+          return false;
+        }
+        return true;
+      });
+      setOfflineReadingsRaw(remaining);
+      if (removedIds.size > 0) {
+        const remainingEvents = getOfflineEventsRaw().filter((ev) => !removedIds.has(ev.reading_id));
+        setOfflineEventsRaw(remainingEvents);
+      }
+      return { batchId, deletedCount: removedIds.size };
+    }
+
+    const { data, error } = await supabase
+      .from('billing_meter_readings')
+      .delete()
+      .eq('extra_data->>import_batch_id', batchId)
+      .select('id');
+
+    if (error) throw new Error(error.message || 'Failed to undo import batch');
+    return { batchId, deletedCount: (data || []).length };
   },
 };

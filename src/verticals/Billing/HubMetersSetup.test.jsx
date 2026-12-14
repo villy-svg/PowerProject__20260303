@@ -184,13 +184,14 @@ describe('HubMetersSetup (Sub-Runbook 1B Part 2)', () => {
     );
   });
 
-  it('validates and imports meters via Bulk Paste / CSV modal after selecting a hub', async () => {
+  it('validates and imports meters across multiple hubs by Partner directly from All Hubs', async () => {
     mockBulkImportMeters.mockResolvedValue([
       {
         id: 'm10',
         hub_id: 'h1',
         hub: SAMPLE_HUBS[0],
         meter_code: 'MTR10',
+        serial_number: 'SN-1010',
         meter_label: 'Bay 10 Charger',
         unit: 'kWh',
         multiplier: 1,
@@ -208,24 +209,39 @@ describe('HubMetersSetup (Sub-Runbook 1B Part 2)', () => {
 
     await waitFor(() => expect(screen.getByText('SN-1001')).toBeInTheDocument());
 
-    // Select a specific hub from the Hub filter dropdown so Bulk Import becomes available
-    fireEvent.click(document.getElementById('hub-meters-hub-select'));
-    fireEvent.click(screen.getByRole('option', { name: 'BLR01' }));
-
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Bulk Import' })).toBeInTheDocument());
+    // Bulk Import is immediately available from All Hubs
     fireEvent.click(screen.getByRole('button', { name: 'Bulk Import' }));
     const dialog = screen.getByRole('dialog');
+
+    // Select Default Partner inside the modal and paste multi-hub rows with hub_code
+    fireEvent.click(within(dialog).getByLabelText('Default Partner'));
+    fireEvent.click(screen.getByRole('option', { name: 'BluSmart Mobility (BLUSMART)' }));
+
     fireEvent.change(within(dialog).getByLabelText('Paste Meter Rows'), {
       target: {
-        value: 'meter_code,serial_number,meter_label,meter_group,default_partner_code,unit,multiplier\nMTR10,SN-1010,Bay 10 Charger,Zone B,BLUSMART,kWh,1',
+        value: 'hub_code,meter_code,serial_number,meter_label,meter_group,default_partner_code,unit,multiplier\nBLR01,MTR10,SN-1010,Bay 10 Charger,Zone B,,kWh,1',
       },
     });
 
     expect(within(dialog).getByText('1 Valid')).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Import 1 Meter' }));
 
-    await waitFor(() => expect(mockBulkImportMeters).toHaveBeenCalledTimes(1));
-    expect(screen.getByText('MTR10')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(mockBulkImportMeters).toHaveBeenCalledWith(
+        expect.objectContaining({
+          hubId: null,
+          validRows: [
+            expect.objectContaining({
+              data: expect.objectContaining({
+                hub_id: 'h1',
+                meter_code: 'MTR10',
+                default_tentative_partner_id: 'p1',
+              }),
+            }),
+          ],
+        })
+      )
+    );
   });
 
   it('surfaces Pending-Reading Guard warning and permanently retires a spoilt meter', async () => {

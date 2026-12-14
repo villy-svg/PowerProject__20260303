@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   getMonthDateBounds,
   computeNavigatorMetrics,
@@ -6,10 +6,20 @@ import {
   groupReadingsByPartner,
   isEditedByChecker,
   buildReadingsCsv,
+  normalizeImportDate,
+  parseBulkHistoricalReadingsText,
+  billingMeterReadingsService,
 } from './billingMeterReadingsService';
+import { clearBillingOfflineCaches } from './billingOfflineStore';
+
+const mockIsOfflineBypassEnv = vi.fn(() => false);
 
 vi.mock('../core/supabaseClient', () => ({
   supabase: { from: vi.fn(), storage: { from: vi.fn() } },
+}));
+
+vi.mock('../core/offlineSnapshotService', () => ({
+  isOfflineBypassEnv: () => mockIsOfflineBypassEnv(),
 }));
 
 const HUB_A = { id: 'h1', name: 'Whitefield Hub', hub_code: 'BLR01' };
@@ -117,6 +127,110 @@ describe('billingMeterReadingsService pure analytics & CSV helpers', () => {
 
     const csv = buildReadingsCsv([READINGS[0]]);
     expect(csv).toContain('Reading Date,Hub Code,Hub Name,Meter Code');
-    expect(csv).toContain('2026-12-05,BLR01,Whitefield Hub,MTR01,Bay 01,BluSmart,1000,1200,1210,210,kWh,approved,,Yes,Glare on last digit');
+    expect(csv).toContain('Mapped Machines');
+    expect(csv).toContain('2026-12-05,BLR01,Whitefield Hub,MTR01,Bay 01,BluSmart,1000,1200,1210,210,kWh,approved,,Yes,Glare on last digit,');
+  });
+});
+
+describe('bulk historical readings parser, import & batch undo', () => {
+  beforeEach(() => {
+    mockIsOfflineBypassEnv.mockReturnValue(false);
+    clearBillingOfflineCaches();
+  });
+
+  it('normalizes YYYY-MM-DD and DD/MM/YYYY dates and rejects invalid calendar dates', () => {
+    expect(normalizeImportDate('2026-11-30')).toBe('2026-11-30');
+    expect(normalizeImportDate('30/11/2026')).toBe('2026-11-30');
+    expect(normalizeImportDate('5-1-2026')).toBe('2026-01-05');
+    expect(normalizeImportDate('31/02/2026')).toBeNull();
+    expect(normalizeImportDate('not-a-date')).toBeNull();
+  });
+
+  it('parses multi-meter rows, falls back to default partner, chains preview units, and flags duplicates', () => {
+    const meters = [
+      { id: 'm1', hub_id: 'h1', meter_code: 'MTR01', unit: 'kWh', multiplier: 1, hub: HUB_A, default_partner: PARTNER_1 },
+      { id: 'm2', hub_id: 'h1', meter_code: 'MTR02', unit: 'kVAh', multiplier: 2, hub: HUB_A, default_partner: PARTNER_1 },
+    ];
+    const pasted = [
+      'meter_code,reading_date,reading_value,partner_code,notes',
+      'MTR01,2026-10-31,1000,,Oct closing',
+      'MTR01,30/11/2026,"1,250",BESCOM,Nov closing',
+      'MTR02,2026-11-30,500,,Hub B',
+      'MTR01,2026-11-30,1300,,Duplicate in paste',
+      'MTR02,2026-10-31,450,,Already approved in DB',
+    ].join('\n');
+
+    const result = parseBulkHistoricalReadingsText(pasted, {
+      meters,
+      partners: [PARTNER_1, PARTNER_2],
+      existingApprovedKeys: new Set(['m2|2026-10-31']),
+      status: 'approved',
+    });
+
+    expect(result.validRows).toHaveLength(3);
+    expect(result.errorCount).toBe(2);
+    expect(result.uniqueMeterCount).toBe(2);
+
+    const novMtr01 = result.validRows.find((r) => r.data.meter_code === 'MTR01' && r.data.reading_date === '2026-11-30');
+    expect(novMtr01.data.preview_previous).toBe(1000);
+    expect(novMtr01.data.preview_units).toBe(250);
+    expect(novMtr01.data.partner_name).toBe('BESCOM');
+  });
+
+  it('imports historical readings as a tagged batch and cleanly undoes the entire batch', async () => {
+    mockIsOfflineBypassEnv.mockReturnValue(true);
+    const meters = await billingMeterReadingsService.listAllActiveMeters();
+    const targetMeter = meters[0];
+
+    const parsed = parseBulkHistoricalReadingsText(
+      [
+        'meter_code,reading_date,reading_value,partner_code,notes',
+        `${targetMeter.meter_code},2026-09-30,10000,,Sep baseline`,
+        `${targetMeter.meter_code},2026-10-31,10450,,Oct closing`,
+      ].join('\n'),
+      { meters, partners: [targetMeter.default_partner].filter(Boolean) }
+    );
+
+    expect(parsed.validRows).toHaveLength(2);
+
+    const imported = await billingMeterReadingsService.bulkImportHistoricalReadings({
+      validRows: parsed.validRows,
+      batchLabel: 'Sep-Oct backfill',
+      submittedBy: 'master-admin-1',
+    });
+
+    expect(imported.insertedCount).toBe(2);
+    expect(imported.meterCount).toBe(1);
+    const octRow = imported.rows.find((r) => r.reading_date === '2026-10-31');
+    expect(octRow.previous_reading).toBe(10000);
+    expect(octRow.units_consumed).toBe(450 * (targetMeter.multiplier || 1));
+
+    const batches = await billingMeterReadingsService.listRecentImportBatches();
+    expect(batches).toHaveLength(1);
+    expect(batches[0].batchId).toBe(imported.batchId);
+    expect(batches[0].rowCount).toBe(2);
+
+    const undone = await billingMeterReadingsService.undoImportBatch(imported.batchId);
+    expect(undone.deletedCount).toBe(2);
+
+    const afterBatches = await billingMeterReadingsService.listRecentImportBatches();
+    expect(afterBatches).toHaveLength(0);
+  });
+
+  it('rejects ambiguous bare meter_code across multiple hubs and resolves HUB_CODE:METER_CODE', () => {
+    const parsed = parseBulkHistoricalReadingsText(
+      [
+        'MTR01,2026-11-30,1000',
+        'BLR01:MTR01,2026-11-30,1000',
+        'BLR02:MTR01,2026-11-30,2000',
+      ].join('\n'),
+      { meters: ACTIVE_METERS, partners: [PARTNER_1, PARTNER_2] }
+    );
+
+    expect(parsed.errorCount).toBe(1);
+    expect(parsed.rows[0].errors[0]).toMatch(/Ambiguous meter/i);
+    expect(parsed.validRows).toHaveLength(2);
+    expect(parsed.validRows[0].data.meter_id).toBe('m1');
+    expect(parsed.validRows[1].data.meter_id).toBe('m3');
   });
 });

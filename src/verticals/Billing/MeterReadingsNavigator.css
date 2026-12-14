@@ -183,6 +183,41 @@
   color: var(--text-secondary);
 }
 
+/* Bulk Historical Readings Import Modal & Undo Banner */
+.meter-undo-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.7rem 0.95rem;
+  border-radius: var(--radius-button);
+  border: 1px solid color-mix(in srgb, var(--brand-green), transparent 55%);
+  background: color-mix(in srgb, var(--brand-green), transparent 93%);
+}
+
+.meter-undo-banner-copy {
+  font-size: 0.84rem;
+  color: var(--text-color);
+}
+
+.meter-undo-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.meter-bulk-options-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.meter-bulk-file-input {
+  display: none;
+}
+
 @media screen and (max-width: 1024px) {
   .meter-nav-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -190,6 +225,9 @@
 }
 
 @media screen and (max-width: 768px) {
+  .meter-bulk-options-grid {
+    grid-template-columns: 1fr;
+  }
   .meter-nav-month-input,
   .meter-nav-hub-filter,
   .meter-nav-partner-filter,

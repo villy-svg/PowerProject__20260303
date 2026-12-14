@@ -8,6 +8,8 @@ import {
   billingMeterService,
   METER_UNITS,
   normalizeMeterCode,
+  normalizeMappedMachines,
+  getMappedMachines,
 } from '../../services/billing/billingMeterService';
 
 const formatHistoryDate = (iso) => {
@@ -46,6 +48,7 @@ const HubMeterLifecycleModal = ({
   const [editGroup, setEditGroup] = useState(meter?.meter_group || '');
   const [editUnit, setEditUnit] = useState(meter?.unit || 'kWh');
   const [editMultiplier, setEditMultiplier] = useState(String(meter?.multiplier ?? 1));
+  const [editMachinesText, setEditMachinesText] = useState(getMappedMachines(meter).join(', '));
   const [toHubId, setToHubId] = useState(meter?.hub_id || '');
   const [toPartnerId, setToPartnerId] = useState(meter?.default_tentative_partner_id || '');
   const [handoffReading, setHandoffReading] = useState('');
@@ -70,6 +73,7 @@ const HubMeterLifecycleModal = ({
     setEditGroup(meter.meter_group || '');
     setEditUnit(meter.unit || 'kWh');
     setEditMultiplier(String(meter.multiplier ?? 1));
+    setEditMachinesText(getMappedMachines(meter).join(', '));
     setToHubId(meter.hub_id || '');
     setToPartnerId(meter.default_tentative_partner_id || '');
     setHandoffReading('');
@@ -161,6 +165,8 @@ const HubMeterLifecycleModal = ({
           unit: editUnit || 'kWh',
           multiplier: Number(editMultiplier || 1),
           default_tentative_partner_id: toPartnerId || null,
+          extra_data: meter.extra_data || {},
+          mapped_machines: normalizeMappedMachines(editMachinesText),
         });
       } else if (activeMode === 'move') {
         updated = await billingMeterService.moveMeter({
@@ -344,6 +350,28 @@ const HubMeterLifecycleModal = ({
                     placeholder="None (Operator picks on capture)"
                   />
                 </div>
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="edit-meter-machines">Mapped Machines (comma or | separated)</label>
+                <div className="form-input-container">
+                  <input
+                    id="edit-meter-machines"
+                    type="text"
+                    value={editMachinesText}
+                    onChange={(e) => setEditMachinesText(e.target.value)}
+                    placeholder="e.g. CHG-01, CHG-02, SWAP-03"
+                  />
+                </div>
+                {normalizeMappedMachines(editMachinesText).length > 0 && (
+                  <div className="u-flex-wrap-gap-8">
+                    {normalizeMappedMachines(editMachinesText).map((machine) => (
+                      <span key={machine} className="badge-base">
+                        {machine}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
             </>
           ) : activeMode === 'history' ? (

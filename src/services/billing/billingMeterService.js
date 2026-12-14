@@ -19,10 +19,17 @@ export const METER_UNITS = [
 ];
 
 export const BULK_IMPORT_SAMPLE = [
-  'meter_code,serial_number,meter_label,meter_group,default_partner_code,unit,multiplier',
-  'MTR01,SN-1001,Bay 01 Fast Charger,Zone A,,kWh,1',
-  'MTR02,SN-1002,Bay 02 Fast Charger,Zone A,,kWh,1',
-  'MTR03,SN-1003,Main LT Incomer,Main LT,,kWh,1',
+  'meter_code,serial_number,meter_label,meter_group,default_partner_code,unit,multiplier,mapped_machines',
+  'MTR01,SN-1001,Bay 01 Fast Charger,Zone A,,kWh,1,CHG-01 | CHG-02',
+  'MTR02,SN-1002,Bay 02 Fast Charger,Zone A,,kWh,1,CHG-03',
+  'MTR03,SN-1003,Main LT Incomer,Main LT,,kWh,1,',
+].join('\n');
+
+export const BULK_IMPORT_MULTI_HUB_SAMPLE = [
+  'hub_code,meter_code,serial_number,meter_label,meter_group,default_partner_code,unit,multiplier,mapped_machines',
+  'ECT,MTR01,SN-1001,Bay 01 Fast Charger,Zone A,INF,kWh,1,CHG-01 | CHG-02',
+  'HDI,MTR02,SN-1002,Bay 02 Fast Charger,Zone A,BLUSMART,kWh,1,CHG-03',
+  'HPF,MTR03,SN-1003,Main LT Incomer,Main LT,,kWh,1,',
 ].join('\n');
 
 const AGGREGATE_HUB_CODES = new Set(['ALL', 'MULTI']);
@@ -37,6 +44,31 @@ const normalizeOptionalText = (raw) => {
   const cleaned = String(raw ?? '').trim();
   return cleaned.length > 0 ? cleaned : null;
 };
+
+/**
+ * Normalizes a list or delimited string (comma, pipe, semicolon, newline) of machine IDs/names
+ * into a deduplicated (case-insensitive) array of trimmed non-empty strings.
+ */
+export const normalizeMappedMachines = (input) => {
+  const parts = Array.isArray(input)
+    ? input
+    : String(input ?? '').split(/[,|;\r\n]+/);
+  const seen = new Set();
+  const out = [];
+  parts.forEach((item) => {
+    const clean = String(item ?? '').trim();
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(clean);
+    }
+  });
+  return out;
+};
+
+export const getMappedMachines = (meter) =>
+  normalizeMappedMachines(meter?.extra_data?.mapped_machines || []);
 
 const parseOptionalHandoffReading = (handoffReading) => {
   if (handoffReading === null || handoffReading === undefined || handoffReading === '') {
@@ -134,12 +166,21 @@ const splitRowCells = (line, delimiter) => {
 
 /**
  * Parses Excel/Google Sheets paste (TSV) or CSV text into validated meter rows.
- * Expected column order:
- *   meter_code, serial_number, meter_label, meter_group, default_partner_code, unit, multiplier
+ * Supports both:
+ *   - Multi-hub (8 cols): hub_code, meter_code, serial_number, meter_label, meter_group, default_partner_code, unit, multiplier
+ *   - Single-hub (7 cols): meter_code, serial_number, meter_label, meter_group, default_partner_code, unit, multiplier
  */
 export const parseBulkMetersText = (
   rawText = '',
-  { existingActiveCodes = [], existingSerials = [], partnerByCodeMap = new Map() } = {}
+  {
+    existingActiveCodes = [],
+    existingActiveHubCodeKeys = [],
+    existingSerials = [],
+    hubByCodeMap = new Map(),
+    defaultHub = null,
+    partnerByCodeMap = new Map(),
+    defaultPartner = null,
+  } = {}
 ) => {
   const rawLines = String(rawText || '')
     .split(/\r?\n/)
@@ -147,25 +188,30 @@ export const parseBulkMetersText = (
     .filter(Boolean);
 
   if (rawLines.length === 0) {
-    return { rows: [], validRows: [], errorCount: 0 };
+    return { rows: [], validRows: [], errorCount: 0, hasHubColumn: !defaultHub };
   }
 
   const existingCodeSet = new Set(existingActiveCodes.map((c) => normalizeMeterCode(c)));
+  const existingHubCodeKeySet = new Set(existingActiveHubCodeKeys);
   const existingSerialSet = new Set(
     existingSerials.filter(Boolean).map((s) => String(s).trim().toLowerCase())
   );
-  const seenBatchCodes = new Set();
+  const seenBatchKeys = new Set();
   const seenBatchSerials = new Set();
 
   const firstDelimiter = rawLines[0].includes('\t') ? '\t' : ',';
   const firstCells = splitRowCells(rawLines[0], firstDelimiter);
   const firstHeader = (firstCells[0] || '').toLowerCase().replace(/\s+/g, '_');
-  const hasHeader = firstHeader === 'meter_code' || firstHeader === 'code';
+  const headerHasHub = firstHeader === 'hub_code' || firstHeader === 'hub';
+  const hasHeader = headerHasHub || firstHeader === 'meter_code' || firstHeader === 'code';
+  const hasHubColumn = headerHasHub || !defaultHub;
   const dataLines = hasHeader ? rawLines.slice(1) : rawLines;
 
   const rows = dataLines.map((line, idx) => {
     const delimiter = line.includes('\t') ? '\t' : ',';
     const cells = splitRowCells(line, delimiter);
+    const offset = hasHubColumn ? 1 : 0;
+    const rawHubCode = hasHubColumn ? (cells[0] || '') : '';
     const [
       rawCode = '',
       rawSerial = '',
@@ -174,9 +220,11 @@ export const parseBulkMetersText = (
       rawPartnerCode = '',
       rawUnit = '',
       rawMultiplier = '',
-    ] = cells;
+      rawMappedMachines = '',
+    ] = cells.slice(offset);
 
     const errors = [];
+    const hubCodeClean = normalizeMeterCode(rawHubCode);
     const meter_code = normalizeMeterCode(rawCode);
     const serial_number = normalizeOptionalText(rawSerial);
     const meter_label = String(rawLabel || '').trim();
@@ -185,6 +233,21 @@ export const parseBulkMetersText = (
     const unit = String(rawUnit || '').trim() || 'kWh';
     const multiplierNum = rawMultiplier === '' ? 1 : Number(rawMultiplier);
 
+    let resolvedHub = defaultHub || null;
+    if (hasHubColumn) {
+      if (hubCodeClean) {
+        const matchedHub = hubByCodeMap.get(hubCodeClean);
+        if (!matchedHub) {
+          errors.push(`Unknown hub code "${hubCodeClean}"`);
+          resolvedHub = null;
+        } else {
+          resolvedHub = matchedHub;
+        }
+      } else if (!resolvedHub) {
+        errors.push('Hub Code is required');
+      }
+    }
+
     if (!meter_code) errors.push('Meter Code is required');
     if (!meter_label) errors.push('Meter Label is required');
     if (!Number.isFinite(multiplierNum) || multiplierNum <= 0) {
@@ -192,12 +255,13 @@ export const parseBulkMetersText = (
     }
 
     if (meter_code) {
-      if (existingCodeSet.has(meter_code)) {
+      const scopeKey = `${resolvedHub?.id || '__single__'}::${meter_code}`;
+      if (existingHubCodeKeySet.has(scopeKey) || (!hasHubColumn && existingCodeSet.has(meter_code))) {
         errors.push(`Code "${meter_code}" already active at this hub`);
-      } else if (seenBatchCodes.has(meter_code)) {
+      } else if (seenBatchKeys.has(scopeKey)) {
         errors.push(`Duplicate code "${meter_code}" in paste`);
       } else {
-        seenBatchCodes.add(meter_code);
+        seenBatchKeys.add(scopeKey);
       }
     }
 
@@ -212,32 +276,39 @@ export const parseBulkMetersText = (
       }
     }
 
-    let default_tentative_partner_id = null;
-    let partnerDisplay = '';
+    let default_tentative_partner_id = defaultPartner?.id || null;
+    let partnerDisplay = defaultPartner?.partner_code || defaultPartner?.partner_name || '';
     if (partnerCodeClean) {
       const matched = partnerByCodeMap.get(partnerCodeClean);
       if (!matched) {
         errors.push(`Unknown partner code "${partnerCodeClean}"`);
       } else {
         default_tentative_partner_id = matched.id;
-        partnerDisplay = matched.partner_name;
+        partnerDisplay = matched.partner_code || matched.partner_name;
       }
     }
+
+    const mapped_machines = normalizeMappedMachines(rawMappedMachines);
+
+    const rowData = {
+      ...(resolvedHub?.id ? { hub_id: resolvedHub.id } : {}),
+      meter_code,
+      serial_number,
+      meter_label,
+      meter_group,
+      default_tentative_partner_id,
+      unit,
+      multiplier: Number.isFinite(multiplierNum) && multiplierNum > 0 ? multiplierNum : 1,
+      mapped_machines,
+    };
 
     return {
       lineNumber: idx + (hasHeader ? 2 : 1),
       valid: errors.length === 0,
       errors,
+      hubDisplay: resolvedHub?.hub_code || resolvedHub?.name || '',
       partnerDisplay,
-      data: {
-        meter_code,
-        serial_number,
-        meter_label,
-        meter_group,
-        default_tentative_partner_id,
-        unit,
-        multiplier: Number.isFinite(multiplierNum) && multiplierNum > 0 ? multiplierNum : 1,
-      },
+      data: rowData,
     };
   });
 
@@ -246,6 +317,7 @@ export const parseBulkMetersText = (
     rows,
     validRows,
     errorCount: rows.length - validRows.length,
+    hasHubColumn,
   };
 };
 
@@ -380,11 +452,14 @@ export const billingMeterService = {
     multiplier = 1,
     display_order = 0,
     status = 'active',
+    mapped_machines = [],
+    extra_data = {},
     created_by = null,
   }) {
     const cleanCode = normalizeMeterCode(meter_code);
     const cleanLabel = String(meter_label || '').trim();
     const mult = Number(multiplier);
+    const cleanMachines = normalizeMappedMachines(mapped_machines);
 
     if (status === 'active' && !hub_id) throw new Error('Select a hub for an active meter.');
     if (!cleanCode) throw new Error('Meter code is required.');
@@ -402,6 +477,10 @@ export const billingMeterService = {
       multiplier: mult,
       display_order: Number.isFinite(Number(display_order)) ? Number(display_order) : 0,
       status,
+      extra_data: {
+        ...(extra_data && typeof extra_data === 'object' ? extra_data : {}),
+        mapped_machines: cleanMachines,
+      },
       created_by,
     };
 
@@ -437,23 +516,31 @@ export const billingMeterService = {
     return data;
   },
 
-  async bulkImportMeters({ hubId, validRows = [], startDisplayOrder = 0, createdBy = null }) {
-    if (!hubId) throw new Error('Select a target hub before importing meters.');
+  async bulkImportMeters({ hubId = null, validRows = [], startDisplayOrder = 0, createdBy = null }) {
     if (!validRows.length) throw new Error('No valid meter rows to import.');
 
-    const payload = validRows.map((row, idx) => ({
-      hub_id: hubId,
-      meter_code: row.data.meter_code,
-      serial_number: row.data.serial_number,
-      meter_label: row.data.meter_label,
-      meter_group: row.data.meter_group,
-      default_tentative_partner_id: row.data.default_tentative_partner_id,
-      unit: row.data.unit,
-      multiplier: row.data.multiplier,
-      display_order: startDisplayOrder + idx,
-      status: 'active',
-      created_by: createdBy,
-    }));
+    const payload = validRows.map((row, idx) => {
+      const resolvedHubId = row.data.hub_id || hubId;
+      if (!resolvedHubId) {
+        throw new Error(`Row ${row.lineNumber || idx + 1} is missing a target Hub.`);
+      }
+      return {
+        hub_id: resolvedHubId,
+        meter_code: row.data.meter_code,
+        serial_number: row.data.serial_number,
+        meter_label: row.data.meter_label,
+        meter_group: row.data.meter_group,
+        default_tentative_partner_id: row.data.default_tentative_partner_id,
+        unit: row.data.unit,
+        multiplier: row.data.multiplier,
+        display_order: startDisplayOrder + idx,
+        status: 'active',
+        extra_data: {
+          mapped_machines: normalizeMappedMachines(row.data.mapped_machines),
+        },
+        created_by: createdBy,
+      };
+    });
 
     if (isOfflineBypassEnv()) {
       const nowIso = new Date().toISOString();
@@ -496,6 +583,17 @@ export const billingMeterService = {
       const mult = Number(cleanPatch.multiplier);
       if (!Number.isFinite(mult) || mult <= 0) throw new Error('Multiplier must be greater than 0.');
       cleanPatch.multiplier = mult;
+    }
+    if ('mapped_machines' in cleanPatch) {
+      const baseExtra =
+        cleanPatch.extra_data && typeof cleanPatch.extra_data === 'object'
+          ? cleanPatch.extra_data
+          : {};
+      cleanPatch.extra_data = {
+        ...baseExtra,
+        mapped_machines: normalizeMappedMachines(cleanPatch.mapped_machines),
+      };
+      delete cleanPatch.mapped_machines;
     }
 
     if (isOfflineBypassEnv()) {

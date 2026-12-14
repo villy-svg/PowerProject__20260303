@@ -10,6 +10,8 @@ import {
   billingMeterService,
   METER_UNITS,
   normalizeMeterCode,
+  normalizeMappedMachines,
+  getMappedMachines,
 } from '../../services/billing/billingMeterService';
 import HubMeterBulkImportModal from './HubMeterBulkImportModal';
 import HubMeterLifecycleModal from './HubMeterLifecycleModal';
@@ -36,6 +38,7 @@ const INITIAL_METER_FORM = {
   default_tentative_partner_id: '',
   unit: 'kWh',
   multiplier: '1',
+  mapped_machines_text: '',
 };
 
 /**
@@ -231,6 +234,7 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
             m.hub?.name,
             m.hub?.hub_code,
             m.retired_reason,
+            ...getMappedMachines(m),
           ]
             .filter(Boolean)
             .some((val) => String(val).toLowerCase().includes(q))
@@ -279,15 +283,9 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
     actionsRef,
     () => ({
       openAddModal,
-      openBulkImport: () => {
-        if (selectedHub) {
-          setIsBulkOpen(true);
-        } else {
-          setError('Select a specific hub first to bulk import meters.');
-        }
-      },
+      openBulkImport: () => setIsBulkOpen(true),
     }),
-    [openAddModal, selectedHub]
+    [openAddModal]
   );
 
   const handleAddMeter = async (e) => {
@@ -311,6 +309,7 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
         multiplier: Number(meterForm.multiplier || 1),
         display_order: nextOrder,
         status: isSpare ? 'spare' : 'active',
+        mapped_machines: normalizeMappedMachines(meterForm.mapped_machines_text),
         created_by: user?.id || null,
       });
 
@@ -373,6 +372,7 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
       default_tentative_partner_id: sourceMeter.default_tentative_partner_id || '',
       unit: sourceMeter.unit || 'kWh',
       multiplier: String(sourceMeter.multiplier ?? 1),
+      mapped_machines_text: getMappedMachines(sourceMeter).join(', '),
     });
     setIsAddModalOpen(true);
   };
@@ -477,15 +477,13 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
 
             {(!hideDesktopHeaderActions || isMobile) && (
               <div className="hub-meters-toolbar-actions">
-                {selectedHub && (
-                  <button
-                    type="button"
-                    className="halo-button billing-dir-toolbar-btn"
-                    onClick={() => setIsBulkOpen(true)}
-                  >
-                    Bulk Import
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className="halo-button billing-dir-toolbar-btn"
+                  onClick={() => setIsBulkOpen(true)}
+                >
+                  Bulk Import
+                </button>
 
                 <button
                   type="button"
@@ -583,6 +581,16 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
                     <span className="billing-dir-muted">{subParts.join(' · ')}</span>
                   )}
 
+                  {getMappedMachines(meter).length > 0 && (
+                    <div className="u-flex-wrap-gap-8">
+                      {getMappedMachines(meter).map((machine) => (
+                        <span key={machine} className="badge-base">
+                          {machine}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
                   <div className="hub-meter-mobile-meta">
                     <span>{meter.unit || 'kWh'} · ×{meter.multiplier ?? 1}</span>
                     {meter.default_partner?.partner_code && (
@@ -622,6 +630,7 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
                     meter.meter_group,
                   ].filter(Boolean);
 
+                  const mappedMachines = getMappedMachines(meter);
                   return (
                     <tr key={meter.id} className={meter.status === 'spoilt_retired' ? 'is-muted' : ''}>
                       {isAllHubsView && (
@@ -636,6 +645,15 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
                           <span className="hub-meter-name hub-meter-serial-primary">{primarySerial}</span>
                           {metaParts.length > 0 && (
                             <span className="billing-dir-muted">{metaParts.join(' · ')}</span>
+                          )}
+                          {mappedMachines.length > 0 && (
+                            <div className="u-flex-wrap-gap-8">
+                              {mappedMachines.map((machine) => (
+                                <span key={machine} className="badge-base">
+                                  {machine}
+                                </span>
+                              ))}
+                            </div>
                           )}
                         </div>
                       </td>
@@ -844,6 +862,30 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
                 </div>
               </div>
             </div>
+
+            <div className="form-group">
+              <label htmlFor="meter-machines-input">Mapped Machines (comma or | separated)</label>
+              <div className="form-input-container">
+                <input
+                  id="meter-machines-input"
+                  type="text"
+                  value={meterForm.mapped_machines_text}
+                  onChange={(e) =>
+                    setMeterForm((prev) => ({ ...prev, mapped_machines_text: e.target.value }))
+                  }
+                  placeholder="e.g. CHG-01, CHG-02, SWAP-03"
+                />
+              </div>
+              {normalizeMappedMachines(meterForm.mapped_machines_text).length > 0 && (
+                <div className="u-flex-wrap-gap-8">
+                  {normalizeMappedMachines(meterForm.mapped_machines_text).map((machine) => (
+                    <span key={machine} className="badge-base">
+                      {machine}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="modal-footer">
@@ -862,18 +904,19 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
         </form>
       </TaskModal>
 
-      {/* Bulk Paste / CSV Import Modal */}
+      {/* Bulk Paste / CSV Import Modal (By Hub, By Partner across Hubs, or Multi-Hub Sheet) */}
       <HubMeterBulkImportModal
         isOpen={isBulkOpen}
         onClose={() => setIsBulkOpen(false)}
         hub={selectedHub}
+        hubs={hubs}
         existingMeters={meters}
         allKnownSerials={allKnownSerials}
         partners={partners}
         userId={user?.id || null}
         onImported={(inserted) => {
-          setMeters((prev) => [...prev, ...inserted]);
-          flashSuccess(`Imported ${inserted.length} meter${inserted.length === 1 ? '' : 's'} into ${selectedHub?.name}.`);
+          loadMeters();
+          flashSuccess(`Imported ${inserted.length} meter${inserted.length === 1 ? '' : 's'}.`);
         }}
       />
 

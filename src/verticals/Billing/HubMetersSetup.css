@@ -203,43 +203,12 @@
   font-size: 0.86rem;
 }
 
-.hub-meter-modal-hint {
-  margin: 0;
-  font-size: 0.82rem;
-  color: var(--text-secondary);
-  line-height: 1.45;
-}
-
 .hub-meter-duplicate-btn {
   margin-right: auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-}
-
-.hub-meter-preview-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.hub-meter-preview-table-wrap {
-  overflow-x: auto;
-  max-height: 240px;
-  overflow-y: auto;
-  border: 1px solid color-mix(in srgb, var(--text-color), transparent 90%);
-  border-radius: var(--radius-button);
-}
-
-.hub-meter-valid-text {
-  color: var(--status-success);
-  font-weight: 600;
-}
-
-.hub-meter-error-text {
-  color: var(--status-danger);
-  font-size: 0.76rem;
 }
 
 /* Mobile Card Stack */

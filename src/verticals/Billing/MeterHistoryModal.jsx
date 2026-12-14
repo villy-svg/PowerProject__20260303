@@ -1,22 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import TaskModal from '../../components/modals/TaskModal';
 import StatusMsg from '../../components/ui/StatusMsg';
+import { getMappedMachines } from '../../services/billing/billingMeterService';
 import {
   billingMeterReadingsService,
+  formatReadingTimestamp,
   getEffectivePartner,
   READING_STATUS_BADGE,
 } from '../../services/billing/billingMeterReadingsService';
-
-const formatTimestamp = (iso) => {
-  if (!iso) return '—';
-  return new Date(iso).toLocaleString('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-};
 
 /**
  * MeterHistoryModal (Sub-Runbook 1E Deep Layer)
@@ -96,6 +87,11 @@ const MeterHistoryModal = ({ meter, onClose }) => {
               <span className="badge-base">
                 {meter.unit || 'kWh'} · ×{meter.multiplier ?? 1}
               </span>
+              {getMappedMachines(meter).map((machine) => (
+                <span key={machine} className="badge-base">
+                  {machine}
+                </span>
+              ))}
             </div>
           )}
 
@@ -199,7 +195,7 @@ const MeterHistoryModal = ({ meter, onClose }) => {
                   <li key={ev.id} className="billing-history-item">
                     <div className="u-flex-between">
                       <span className="badge-base">{ev.action}</span>
-                      <span className="billing-dir-muted">{formatTimestamp(ev.created_at)}</span>
+                      <span className="billing-dir-muted">{formatReadingTimestamp(ev.created_at)}</span>
                     </div>
                     {(ev.from_status || ev.to_status) && (
                       <p className="billing-history-route">

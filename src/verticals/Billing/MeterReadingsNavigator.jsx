@@ -5,6 +5,7 @@ import { IconSearch, IconX } from '../../components/ui/Icons';
 import { BoardViewToggle, BoardFilterPill, BoardFilterGroup } from '../../components/ui/board-menu';
 import { useLayoutShell } from '../../app/shells/useLayoutShell';
 import { billingPartnerService } from '../../services/billing/billingPartnerService';
+import { getMappedMachines } from '../../services/billing/billingMeterService';
 import {
   billingMeterReadingsService,
   READING_STATUS_BADGE,
@@ -20,6 +21,7 @@ import {
   buildReadingsCsv,
 } from '../../services/billing/billingMeterReadingsService';
 import MeterHistoryModal from './MeterHistoryModal';
+import MeterReadingsBulkImportModal from './MeterReadingsBulkImportModal';
 import '../../styles/ManagementForms.css';
 import '../../components/ui/SearchBar.css';
 import './BillingDirectory.css';
@@ -50,11 +52,13 @@ const formatUnits = (val) =>
  * Meter History modal, and CSV export. Zero Zoho or Google Sheets calls.
  */
 const MeterReadingsNavigator = ({
+  user = null,
   defaultLens = 'by_hub',
   actionsRef = null,
   hideDesktopExport = false,
 }) => {
   const { isMobile } = useLayoutShell();
+  const isMasterAdmin = user?.roleId === 'master_admin';
 
   const [billingMonth, setBillingMonth] = useState(() => getDefaultBillingMonthIST());
   const [lens, setLens] = useState(defaultLens);
@@ -77,9 +81,14 @@ const MeterReadingsNavigator = ({
   const [search, setSearch] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
 
-  // Expandable hub/partner accordions & history modal
+  // Expandable hub/partner accordions, history modal & master_admin bulk import / undo
   const [expandedIds, setExpandedIds] = useState({});
   const [selectedMeter, setSelectedMeter] = useState(null);
+  const [bulkImportOpen, setBulkImportOpen] = useState(false);
+  const [bulkImportTab, setBulkImportTab] = useState('import');
+  const [lastImportBatch, setLastImportBatch] = useState(null);
+  const [undoingLastBatch, setUndoingLastBatch] = useState(false);
+  const [statusNotice, setStatusNotice] = useState(null);
 
   const fetchNavigatorData = useCallback(async () => {
     const { fromDate, toDate } = getMonthDateBounds(billingMonth);
@@ -160,6 +169,7 @@ const MeterReadingsNavigator = ({
         partner?.partner_code,
         r.submitted_reading,
         r.approved_reading,
+        ...getMappedMachines(r.meter),
       ]
         .filter((v) => v !== null && v !== undefined)
         .some((v) => String(v).toLowerCase().includes(q));
@@ -177,7 +187,13 @@ const MeterReadingsNavigator = ({
         if (hubMatches) return g;
         const matchingMeters = g.meters.filter(({ meter, latestReading }) => {
           const partner = getEffectivePartner(latestReading) || meter.default_partner;
-          return [meter.meter_code, meter.meter_label, meter.meter_group, partner?.partner_name]
+          return [
+            meter.meter_code,
+            meter.meter_label,
+            meter.meter_group,
+            partner?.partner_name,
+            ...getMappedMachines(meter),
+          ]
             .filter(Boolean)
             .some((v) => String(v).toLowerCase().includes(q));
         });
@@ -239,10 +255,54 @@ const MeterReadingsNavigator = ({
     URL.revokeObjectURL(url);
   }, [filteredReadings, billingMonth]);
 
+  const handleOpenBulkImport = useCallback((tab = 'import') => {
+    setBulkImportTab(tab);
+    setBulkImportOpen(true);
+  }, []);
+
+  const handleBulkImported = useCallback(
+    (result) => {
+      setStatusNotice(null);
+      setLastImportBatch(result);
+      loadData();
+    },
+    [loadData]
+  );
+
+  const handleBulkUndone = useCallback(
+    (result) => {
+      setLastImportBatch((prev) => (prev?.batchId === result.batchId ? null : prev));
+      setStatusNotice({
+        type: 'success',
+        text: `Undid "${result.batchLabel || 'import batch'}" — removed ${result.deletedCount} reading${result.deletedCount === 1 ? '' : 's'}.`,
+      });
+      loadData();
+    },
+    [loadData]
+  );
+
+  const handleUndoLastBatch = useCallback(async () => {
+    if (!lastImportBatch?.batchId || undoingLastBatch) return;
+    setError('');
+    setUndoingLastBatch(true);
+    try {
+      const result = await billingMeterReadingsService.undoImportBatch(lastImportBatch.batchId);
+      handleBulkUndone({ ...result, batchLabel: lastImportBatch.batchLabel });
+    } catch (err) {
+      setError(err.message || 'Unable to undo import batch');
+    } finally {
+      setUndoingLastBatch(false);
+    }
+  }, [lastImportBatch, undoingLastBatch, handleBulkUndone]);
+
   useImperativeHandle(
     actionsRef,
-    () => ({ exportCsv: handleExportCsv, refresh: loadData }),
-    [handleExportCsv, loadData]
+    () => ({
+      exportCsv: handleExportCsv,
+      refresh: loadData,
+      openBulkImport: handleOpenBulkImport,
+    }),
+    [handleExportCsv, loadData, handleOpenBulkImport]
   );
 
   const toggleExpand = (id) =>
@@ -253,6 +313,52 @@ const MeterReadingsNavigator = ({
       {error && (
         <div role="alert">
           <StatusMsg msg={{ type: 'error', text: error }} />
+        </div>
+      )}
+
+      {statusNotice && (
+        <div role="status">
+          <StatusMsg msg={statusNotice} />
+        </div>
+      )}
+
+      {isMasterAdmin && lastImportBatch && (
+        <div className="meter-undo-banner" role="status" aria-label="Recent bulk import undo">
+          <div className="meter-undo-banner-copy">
+            <strong>
+              Imported {lastImportBatch.insertedCount} historical reading
+              {lastImportBatch.insertedCount === 1 ? '' : 's'}
+            </strong>{' '}
+            across {lastImportBatch.meterCount} meter
+            {lastImportBatch.meterCount === 1 ? '' : 's'} ({lastImportBatch.batchLabel}).
+          </div>
+          <div className="meter-undo-banner-actions">
+            <button
+              type="button"
+              className="halo-button billing-dir-row-btn billing-dir-danger-btn"
+              disabled={undoingLastBatch}
+              onClick={handleUndoLastBatch}
+            >
+              {undoingLastBatch ? 'Undoing...' : 'Undo Import'}
+            </button>
+            <button
+              type="button"
+              className="halo-button billing-dir-row-btn"
+              disabled={undoingLastBatch}
+              onClick={() => handleOpenBulkImport('batches')}
+            >
+              All Batches
+            </button>
+            <button
+              type="button"
+              className="halo-button billing-dir-row-btn"
+              disabled={undoingLastBatch}
+              onClick={() => setLastImportBatch(null)}
+              aria-label="Dismiss undo banner"
+            >
+              Dismiss
+            </button>
+          </div>
         </div>
       )}
 
@@ -396,14 +502,25 @@ const MeterReadingsNavigator = ({
             </div>
 
             {(!hideDesktopExport || isMobile) && (
-              <button
-                type="button"
-                className="halo-button billing-dir-toolbar-btn"
-                onClick={handleExportCsv}
-                disabled={filteredReadings.length === 0}
-              >
-                Export CSV
-              </button>
+              <>
+                {isMasterAdmin && (
+                  <button
+                    type="button"
+                    className="halo-button billing-dir-toolbar-btn"
+                    onClick={() => handleOpenBulkImport('import')}
+                  >
+                    Bulk Import
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="halo-button billing-dir-toolbar-btn"
+                  onClick={handleExportCsv}
+                  disabled={filteredReadings.length === 0}
+                >
+                  Export CSV
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -753,6 +870,19 @@ const MeterReadingsNavigator = ({
       </section>
 
       <MeterHistoryModal meter={selectedMeter} onClose={() => setSelectedMeter(null)} />
+
+      {isMasterAdmin && (
+        <MeterReadingsBulkImportModal
+          isOpen={bulkImportOpen}
+          onClose={() => setBulkImportOpen(false)}
+          meters={activeMeters}
+          partners={partners}
+          userId={user?.id || null}
+          initialTab={bulkImportTab}
+          onImported={handleBulkImported}
+          onUndone={handleBulkUndone}
+        />
+      )}
     </div>
   );
 };
