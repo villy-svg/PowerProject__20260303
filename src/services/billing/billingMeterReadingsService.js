@@ -391,6 +391,43 @@ export const BILLING_CYCLE_MODES = [
   { value: 'calendar', label: 'Calendar Month' },
 ];
 
+export const BILLING_PERIOD_MODES = [
+  { value: 'month', label: 'Single Month' },
+  { value: 'last_3m', label: 'Last 3 Months' },
+  { value: 'last_6m', label: 'Last 6 Months' },
+  { value: 'all', label: 'All Time' },
+];
+
+const shiftMonthStr = (monthStr, deltaMonths) => {
+  const match = /^(\d{4})-(\d{2})$/.exec(String(monthStr || '').trim());
+  const baseYear = match ? Number(match[1]) : Number(getDefaultBillingMonthIST().slice(0, 4));
+  const baseMonth = match ? Number(match[2]) : Number(getDefaultBillingMonthIST().slice(5, 7));
+  const d = new Date(Date.UTC(baseYear, baseMonth - 1 + deltaMonths, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+};
+
+export const formatBillingMonthLabel = (monthStr = '') => {
+  const match = /^(\d{4})-(\d{2})$/.exec(String(monthStr || '').trim());
+  if (!match) return monthStr || 'Unknown';
+  const d = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, 1));
+  return d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+};
+
+/**
+ * Maps a reading_date (YYYY-MM-DD) to its logical billing month (YYYY-MM).
+ * In 1st-to-1st cycle mode, a reading taken on the 1st of a month closes the
+ * previous month (e.g. 2026-12-01 -> 2026-11, 2027-01-01 -> 2026-12).
+ */
+export const getReadingBillingMonth = (readingDate = '', cycleMode = 'first_to_first') => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(readingDate || '').trim());
+  if (!match) return 'unknown';
+  const monthKey = `${match[1]}-${match[2]}`;
+  if (cycleMode === 'first_to_first' && Number(match[3]) === 1) {
+    return shiftMonthStr(monthKey, -1);
+  }
+  return monthKey;
+};
+
 /**
  * Converts a YYYY-MM month string into inclusive { fromDate, toDate } bounds.
  * - calendar (default): YYYY-MM-01 through YYYY-MM-lastDay
@@ -407,11 +444,10 @@ export const getMonthDateBounds = (monthStr = '', cycleMode = 'calendar') => {
   const month = Number(match[2]);
 
   if (cycleMode === 'first_to_first') {
-    const nextYear = month === 12 ? year + 1 : year;
-    const nextMonth = month === 12 ? 1 : month + 1;
+    const nextMonthKey = shiftMonthStr(`${match[1]}-${match[2]}`, 1);
     return {
       fromDate: `${match[1]}-${match[2]}-02`,
-      toDate: `${String(nextYear).padStart(4, '0')}-${String(nextMonth).padStart(2, '0')}-01`,
+      toDate: `${nextMonthKey}-01`,
     };
   }
 
@@ -420,6 +456,36 @@ export const getMonthDateBounds = (monthStr = '', cycleMode = 'calendar') => {
     fromDate: `${match[1]}-${match[2]}-01`,
     toDate: `${match[1]}-${match[2]}-${String(lastDay).padStart(2, '0')}`,
   };
+};
+
+/**
+ * Resolves inclusive { fromDate, toDate, label } for the Navigator's Period filter.
+ */
+export const getPeriodDateBounds = ({
+  periodMode = 'month',
+  billingMonth = '',
+  cycleMode = 'first_to_first',
+} = {}) => {
+  if (periodMode === 'all') {
+    return { fromDate: null, toDate: null, label: 'All Time' };
+  }
+  const anchorMonth = /^\d{4}-\d{2}$/.test(String(billingMonth || '').trim())
+    ? billingMonth
+    : getDefaultBillingMonthIST();
+
+  if (periodMode === 'last_3m' || periodMode === 'last_6m') {
+    const span = periodMode === 'last_6m' ? -5 : -2;
+    const startBounds = getMonthDateBounds(shiftMonthStr(anchorMonth, span), cycleMode);
+    const endBounds = getMonthDateBounds(anchorMonth, cycleMode);
+    return {
+      fromDate: startBounds.fromDate,
+      toDate: endBounds.toDate,
+      label: `${startBounds.fromDate} → ${endBounds.toDate}`,
+    };
+  }
+
+  const single = getMonthDateBounds(anchorMonth, cycleMode);
+  return { ...single, label: `${single.fromDate} → ${single.toDate}` };
 };
 
 export const getEffectiveReadingValue = (row) => {
@@ -624,6 +690,58 @@ export const groupReadingsByPartner = ({ activeMeters = [], readings = [], partn
       readings: p.readings,
     }))
     .sort((a, b) => b.approvedUnits - a.approvedUnits || a.partnerName.localeCompare(b.partnerName));
+};
+
+/**
+ * Group By Month: Buckets live readings by their logical billing month (respecting 1st-to-1st
+ * vs Calendar cycle) so admins can inspect Partner or Hub consumption trends across months.
+ */
+export const groupReadingsByMonth = ({ readings = [], cycleMode = 'first_to_first' } = {}) => {
+  const monthMap = new Map();
+
+  readings
+    .filter((r) => r.status !== 'superseded')
+    .forEach((r) => {
+      const monthKey = getReadingBillingMonth(r.reading_date, cycleMode);
+      if (!monthMap.has(monthKey)) {
+        monthMap.set(monthKey, {
+          monthKey,
+          monthLabel: formatBillingMonthLabel(monthKey),
+          meterIds: new Set(),
+          hubIds: new Set(),
+          approvedUnits: 0,
+          pendingCount: 0,
+          anomalyCount: 0,
+          readings: [],
+        });
+      }
+      const entry = monthMap.get(monthKey);
+      if (r.meter_id) entry.meterIds.add(r.meter_id);
+      if (r.hub_id) entry.hubIds.add(r.hub_id);
+      if (r.status === 'pending_approval') entry.pendingCount += 1;
+      if (hasAnomalies(r)) entry.anomalyCount += 1;
+      if (r.status === 'approved' && r.units_consumed != null) {
+        entry.approvedUnits += Number(r.units_consumed) || 0;
+      }
+      entry.readings.push(r);
+    });
+
+  return Array.from(monthMap.values())
+    .map((m) => ({
+      monthKey: m.monthKey,
+      monthLabel: m.monthLabel,
+      meterCount: m.meterIds.size,
+      hubCount: m.hubIds.size,
+      approvedUnits: round3(m.approvedUnits),
+      pendingCount: m.pendingCount,
+      anomalyCount: m.anomalyCount,
+      readings: m.readings.sort(
+        (a, b) =>
+          String(b.reading_date || '').localeCompare(String(a.reading_date || '')) ||
+          String(a.meter?.meter_code || '').localeCompare(String(b.meter?.meter_code || ''))
+      ),
+    }))
+    .sort((a, b) => b.monthKey.localeCompare(a.monthKey));
 };
 
 const escapeCsvCell = (val) => {

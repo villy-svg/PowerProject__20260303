@@ -16,17 +16,20 @@ import {
  * or All Readings Ledger. Displays meter profile, chronological value timeline,
  * lazy signed-URL photo lightbox (Hot & Cold storage compatible), and audit events.
  */
-const MeterHistoryModal = ({ meter, onClose }) => {
+const MeterHistoryModal = ({ meter, isMasterAdmin = false, onClose, onRecalculated = null }) => {
   const [history, setHistory] = useState([]);
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [recalculating, setRecalculating] = useState(false);
   const [error, setError] = useState('');
+  const [infoMsg, setInfoMsg] = useState('');
   const [photoPreview, setPhotoPreview] = useState({ url: null, caption: '', loading: false });
 
   useEffect(() => {
     if (!meter?.id) return;
     let cancelled = false;
     setError('');
+    setInfoMsg('');
     setPhotoPreview({ url: null, caption: '', loading: false });
 
     const load = async () => {
@@ -69,6 +72,30 @@ const MeterHistoryModal = ({ meter, onClose }) => {
     }
   };
 
+  const handleRecalculate = async () => {
+    if (!meter?.id || recalculating) return;
+    setError('');
+    setInfoMsg('');
+    setRecalculating(true);
+    try {
+      const { updatedCount } = await billingMeterReadingsService.recalculateMeterChain([meter.id]);
+      if (updatedCount > 0) {
+        const rows = await billingMeterReadingsService.listMeterHistory(meter.id);
+        setHistory(rows);
+        onRecalculated?.();
+      }
+      setInfoMsg(
+        updatedCount > 0
+          ? `Recalculated ${updatedCount} reading${updatedCount === 1 ? '' : 's'} for ${meter.meter_code}.`
+          : 'All readings are already up to date.'
+      );
+    } catch (err) {
+      setError(err.message || 'Unable to recalculate meter readings');
+    } finally {
+      setRecalculating(false);
+    }
+  };
+
   return (
     <TaskModal
       isOpen={Boolean(meter)}
@@ -98,6 +125,12 @@ const MeterHistoryModal = ({ meter, onClose }) => {
           {error && (
             <div role="alert">
               <StatusMsg msg={{ type: 'error', text: error }} />
+            </div>
+          )}
+
+          {infoMsg && (
+            <div role="status">
+              <StatusMsg msg={{ type: 'success', text: infoMsg }} />
             </div>
           )}
 
@@ -177,7 +210,12 @@ const MeterHistoryModal = ({ meter, onClose }) => {
                           )}
                         </td>
                         <td>
-                          <span className={`badge-base ${statusMeta.cls}`}>{statusMeta.label}</span>
+                          <div className="u-flex-wrap-gap-8 u-items-center">
+                            <span className={`badge-base ${statusMeta.cls}`}>{statusMeta.label}</span>
+                            {row.entry_type === 'baseline' && (
+                              <span className="badge-base">Baseline</span>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -211,6 +249,16 @@ const MeterHistoryModal = ({ meter, onClose }) => {
         </div>
 
         <div className="modal-footer">
+          {isMasterAdmin && history.length > 0 && (
+            <button
+              type="button"
+              className="halo-button"
+              disabled={recalculating}
+              onClick={handleRecalculate}
+            >
+              {recalculating ? 'Recalculating...' : 'Recalculate Units'}
+            </button>
+          )}
           <button type="button" className="halo-button" onClick={onClose}>
             Close
           </button>

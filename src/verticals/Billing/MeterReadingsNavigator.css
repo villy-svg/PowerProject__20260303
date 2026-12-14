@@ -77,10 +77,16 @@
   color-scheme: dark;
 }
 
+.meter-nav-period-filter { width: 135px; }
 .meter-nav-cycle-filter { width: 145px; }
 .meter-nav-hub-filter { width: 135px; }
 .meter-nav-partner-filter { width: 165px; }
 .meter-nav-status-filter { width: 150px; }
+
+.meter-nav-apply-btn--pending {
+  border-color: var(--brand-green);
+  background: color-mix(in srgb, var(--brand-green), transparent 84%);
+}
 
 .meter-nav-search-pill {
   width: 215px;
@@ -223,6 +229,7 @@
   .meter-bulk-options-grid {
     grid-template-columns: 1fr;
   }
+  .meter-nav-period-filter,
   .meter-nav-month-input,
   .meter-nav-cycle-filter,
   .meter-nav-hub-filter,

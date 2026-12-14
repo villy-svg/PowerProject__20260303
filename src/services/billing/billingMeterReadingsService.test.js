@@ -1,9 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   getMonthDateBounds,
+  getPeriodDateBounds,
+  getReadingBillingMonth,
   computeNavigatorMetrics,
   groupMetersByHub,
   groupReadingsByPartner,
+  groupReadingsByMonth,
   isEditedByChecker,
   buildReadingsCsv,
   normalizeImportDate,
@@ -100,6 +103,36 @@ describe('billingMeterReadingsService pure analytics & CSV helpers', () => {
       fromDate: '2026-12-02',
       toDate: '2027-01-01',
     });
+    expect(getReadingBillingMonth('2026-12-01', 'first_to_first')).toBe('2026-11');
+    expect(getReadingBillingMonth('2027-01-01', 'first_to_first')).toBe('2026-12');
+    expect(getReadingBillingMonth('2026-12-01', 'calendar')).toBe('2026-12');
+    expect(getPeriodDateBounds({ periodMode: 'all' })).toEqual({
+      fromDate: null,
+      toDate: null,
+      label: 'All Time',
+    });
+    expect(
+      getPeriodDateBounds({ periodMode: 'last_3m', billingMonth: '2026-11', cycleMode: 'first_to_first' })
+    ).toEqual({
+      fromDate: '2026-09-02',
+      toDate: '2026-12-01',
+      label: '2026-09-02 → 2026-12-01',
+    });
+  });
+
+  it('groups readings by logical billing month under 1st-to-1st cycle', () => {
+    const byMonth = groupReadingsByMonth({
+      cycleMode: 'first_to_first',
+      readings: [
+        { ...READINGS[0], id: 'm-oct', reading_date: '2026-11-01', units_consumed: 180 },
+        { ...READINGS[0], id: 'm-nov', reading_date: '2026-12-01', units_consumed: 240 },
+      ],
+    });
+    expect(byMonth).toHaveLength(2);
+    expect(byMonth[0].monthKey).toBe('2026-11');
+    expect(byMonth[0].approvedUnits).toBe(240);
+    expect(byMonth[1].monthKey).toBe('2026-10');
+    expect(byMonth[1].approvedUnits).toBe(180);
   });
 
   it('computes KPI coverage, missing meters, pending, anomalies, and approved units excluding superseded rows', () => {
@@ -291,5 +324,35 @@ describe('bulk historical readings parser, import & batch undo', () => {
 
     // Cleanup future batch
     await billingMeterReadingsService.undoImportBatch(futureBatch.batchId);
+  });
+
+  it('chains accurately when the prior reading is 0 (e.g. Nov 1 = 0 -> Dec 1 = 450)', async () => {
+    mockIsOfflineBypassEnv.mockReturnValue(true);
+    const meters = await billingMeterReadingsService.listAllActiveMeters();
+    const targetMeter = meters[0];
+    const partners = [targetMeter.default_partner].filter(Boolean);
+    const mult = targetMeter.multiplier || 1;
+
+    const parsed = parseBulkHistoricalReadingsText(
+      [
+        `${targetMeter.meter_code},2025-11-01,0,,Nov 1 zero opening`,
+        `${targetMeter.meter_code},2025-12-01,450,,Dec 1 closing`,
+      ].join('\n'),
+      { meters, partners }
+    );
+    expect(parsed.validRows).toHaveLength(2);
+
+    const batch = await billingMeterReadingsService.bulkImportHistoricalReadings({
+      validRows: parsed.validRows,
+      batchLabel: 'Zero opening test',
+      submittedBy: 'master-admin-1',
+    });
+
+    const history = await billingMeterReadingsService.listMeterHistory(targetMeter.id);
+    const decRow = history.find((r) => r.reading_date === '2025-12-01');
+    expect(decRow.previous_reading).toBe(0);
+    expect(decRow.units_consumed).toBe(450 * mult);
+
+    await billingMeterReadingsService.undoImportBatch(batch.batchId);
   });
 });

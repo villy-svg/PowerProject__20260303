@@ -108,13 +108,15 @@ describe('MeterReadingsNavigator (Sub-Runbook 1E)', () => {
     expect(screen.getByText(/Missing \/ Uncaptured Meters/i)).toBeInTheDocument();
     expect(screen.getByText('MTR02')).toBeInTheDocument();
 
-    // Switch to By Partner lens
+    // Switch to By Partner lens and Apply
     fireEvent.click(screen.getByRole('button', { name: 'By Partner' }));
-    expect(screen.getByText('BluSmart')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(await screen.findByText('BluSmart')).toBeInTheDocument();
 
-    // Switch to All Readings Ledger and open Meter History modal
+    // Switch to All Readings Ledger, Apply, and open Meter History modal
     fireEvent.click(screen.getByRole('button', { name: 'All Readings' }));
-    expect(screen.getByText('2026-12-05')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(await screen.findByText('2026-12-05')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'History' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Meter History' });
@@ -154,20 +156,46 @@ describe('MeterReadingsNavigator (Sub-Runbook 1E)', () => {
     });
   });
 
-  it('defaults to 1st-to-1st billing cycle bounds (YYYY-MM-02 to nextMonth-01) and updates on month change', async () => {
+  it('holds filter changes in draft until Apply is clicked, then queries 1st-to-1st bounds', async () => {
     render(<MeterReadingsNavigator defaultLens="by_hub" />);
 
     const monthInput = await screen.findByLabelText('Billing Month');
+    const callsBefore = mockListReadings.mock.calls.length;
     fireEvent.change(monthInput, { target: { value: '2026-11' } });
+    // Draft change alone does not fire a premature query until Apply is clicked
+    expect(mockListReadings).toHaveBeenCalledTimes(callsBefore);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
 
     await waitFor(() => {
-      expect(mockListReadings).toHaveBeenCalledWith(
+      expect(mockListReadings).toHaveBeenLastCalledWith(
         expect.objectContaining({
           fromDate: '2026-11-02',
           toDate: '2026-12-01',
         })
       );
       expect(screen.getByText('2026-11-02 → 2026-12-01')).toBeInTheDocument();
+    });
+  });
+
+  it('switches to By Month, auto-selects All Time, and loads month buckets on Apply', async () => {
+    mockListReadings.mockResolvedValue([
+      { ...READINGS[0], id: 'r-nov', reading_date: '2026-12-01', units_consumed: 310 },
+      { ...READINGS[0], id: 'r-oct', reading_date: '2026-11-01', units_consumed: 190 },
+    ]);
+
+    render(<MeterReadingsNavigator defaultLens="by_hub" />);
+    await waitFor(() => expect(screen.getByText('Whitefield Hub')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('button', { name: 'By Month' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+
+    await waitFor(() => {
+      expect(mockListReadings).toHaveBeenLastCalledWith(
+        expect.objectContaining({ fromDate: null, toDate: null })
+      );
+      expect(screen.getByText('2026-11')).toBeInTheDocument();
+      expect(screen.getByText('2026-10')).toBeInTheDocument();
     });
   });
 });
