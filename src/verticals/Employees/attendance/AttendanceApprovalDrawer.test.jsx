@@ -53,7 +53,7 @@ describe('AttendanceApprovalDrawer', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('renders employee name, compact metadata, semantic status, and full Approve/Reject labels', () => {
+  it('renders single-row cards with employee name, semantic status, and quiet icon actions', () => {
     render(<AttendanceApprovalDrawer {...baseProps} />);
 
     expect(screen.getByText('Kunal')).toBeInTheDocument();
@@ -61,10 +61,10 @@ describe('AttendanceApprovalDrawer', () => {
     expect(screen.getByText('Absent')).toBeInTheDocument();
     expect(screen.getByText('Present (Day)')).toBeInTheDocument();
 
-    const approveButtons = screen.getAllByRole('button', { name: /^approve$/i });
-    const rejectButtons = screen.getAllByRole('button', { name: /^reject$/i });
-    expect(approveButtons).toHaveLength(2);
-    expect(rejectButtons).toHaveLength(2);
+    expect(screen.getByRole('button', { name: /approve request for kunal/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /reject request for kunal/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /approve request for aarav/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /reject request for aarav/i })).toBeInTheDocument();
   });
 
   it('toggles request details when tapping the card summary', async () => {
@@ -80,14 +80,14 @@ describe('AttendanceApprovalDrawer', () => {
     expect(screen.getByText(/Submitted by Riya Sharma/i)).toBeInTheDocument();
   });
 
-  it('approves a single request and calls onActionComplete', async () => {
+  it('approves a single request via its icon action and calls onActionComplete', async () => {
     const user = userEvent.setup();
     editRequestService.approveRequest.mockResolvedValueOnce({ error: null });
 
     render(<AttendanceApprovalDrawer {...baseProps} />);
 
     const kunalCard = screen.getByText('Kunal').closest('article');
-    await user.click(within(kunalCard).getByRole('button', { name: /^approve$/i }));
+    await user.click(within(kunalCard).getByRole('button', { name: /approve request for kunal/i }));
 
     expect(editRequestService.approveRequest).toHaveBeenCalledWith({
       requestId: 'req-1',
@@ -104,7 +104,7 @@ describe('AttendanceApprovalDrawer', () => {
     render(<AttendanceApprovalDrawer {...baseProps} />);
 
     const kunalCard = screen.getByText('Kunal').closest('article');
-    await user.click(within(kunalCard).getByRole('button', { name: /^reject$/i }));
+    await user.click(within(kunalCard).getByRole('button', { name: /reject request for kunal/i }));
 
     const noteInput = screen.getByLabelText(/rejection reason/i);
     await user.type(noteInput, 'Duplicate entry');
@@ -118,13 +118,16 @@ describe('AttendanceApprovalDrawer', () => {
     expect(baseProps.onActionComplete).toHaveBeenCalledTimes(1);
   });
 
-  it('supports Select All and bulk approve', async () => {
+  it('hides per-row icon actions during bulk selection and runs bulk approve', async () => {
     const user = userEvent.setup();
     editRequestService.approveRequest.mockResolvedValue({ error: null });
 
     render(<AttendanceApprovalDrawer {...baseProps} />);
 
     await user.click(screen.getByLabelText(/select all/i));
+
+    // Per-row actions are hidden in bulk mode so only the toolbar bulk bar is visible
+    expect(screen.queryByRole('button', { name: /approve request for kunal/i })).not.toBeInTheDocument();
 
     const bulkApproveBtn = screen.getByRole('button', { name: /approve \(2\)/i });
     await user.click(bulkApproveBtn);
@@ -143,7 +146,7 @@ describe('AttendanceApprovalDrawer', () => {
     render(<AttendanceApprovalDrawer {...baseProps} />);
 
     const kunalCard = screen.getByText('Kunal').closest('article');
-    await user.click(within(kunalCard).getByRole('button', { name: /^approve$/i }));
+    await user.click(within(kunalCard).getByRole('button', { name: /approve request for kunal/i }));
 
     expect(screen.getByText(/Network unavailable/i)).toBeInTheDocument();
     expect(baseProps.onActionComplete).not.toHaveBeenCalled();

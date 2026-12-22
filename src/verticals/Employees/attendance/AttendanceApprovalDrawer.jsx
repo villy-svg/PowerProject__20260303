@@ -25,8 +25,6 @@ import {
   IconArrowLeft,
   IconCheck,
   IconX,
-  IconChevronDown,
-  IconChevronRightSingle,
 } from '../../../components/ui/Icons';
 import { formatAttendanceStatusLabel } from './utils/attendanceStatusMeta';
 import './AttendanceApprovalDrawer.css';
@@ -64,9 +62,17 @@ function formatShiftDate(shiftDate) {
 }
 
 // ---------------------------------------------------------------------------
-// RequestCard — single pending request with borderless tonal layout
+// RequestCard — single-row borderless request item with quiet icon actions
 // ---------------------------------------------------------------------------
-const RequestCard = ({ request, onApprove, onReject, isActing, isSelected, onToggleSelect }) => {
+const RequestCard = ({
+  request,
+  onApprove,
+  onReject,
+  isActing,
+  isSelected,
+  isBulkMode,
+  onToggleSelect,
+}) => {
   const [showRejectNote, setShowRejectNote] = useState(false);
   const [rejectNote, setRejectNote] = useState('');
   const [showDetails, setShowDetails] = useState(false);
@@ -82,9 +88,12 @@ const RequestCard = ({ request, onApprove, onReject, isActing, isSelected, onTog
     request.suggested_status,
     request.suggested_shift_type
   );
+  const statusDisplay = request.suggested_leave_type
+    ? `${readableStatus} (${request.suggested_leave_type})`
+    : readableStatus;
   const statusTone = getStatusTone(request.suggested_status);
   const employeeName = request.employees?.full_name || 'Employee';
-  const metaParts = [formattedDate, request.employees?.emp_code].filter(Boolean);
+  const empCode = request.employees?.emp_code || '';
   const isExpanded = showDetails || showRejectNote;
 
   return (
@@ -105,7 +114,7 @@ const RequestCard = ({ request, onApprove, onReject, isActing, isSelected, onTog
           />
         </label>
 
-        {/* Tappable identity + status summary toggles request details */}
+        {/* Tappable identity + semantic status summary toggles request details */}
         <button
           type="button"
           className="approval-card__summary"
@@ -113,50 +122,45 @@ const RequestCard = ({ request, onApprove, onReject, isActing, isSelected, onTog
           aria-expanded={showDetails}
           aria-label={`${showDetails ? 'Hide' : 'Show'} details for ${employeeName}`}
         >
-          <div className="approval-card__identity">
+          <span className="approval-card__primary">
             <span className="approval-card__name">{employeeName}</span>
-            {metaParts.length > 0 && (
-              <span className="approval-card__meta">{metaParts.join(' · ')}</span>
-            )}
-          </div>
-
-          <div className="approval-card__status-group">
-            {request.suggested_leave_type && (
-              <span className="approval-leave-tag">{request.suggested_leave_type}</span>
-            )}
-            <span className={`approval-status-chip approval-status-chip--${statusTone}`}>
-              {readableStatus}
+            {empCode && <span className="approval-card__code">{empCode}</span>}
+          </span>
+          <span className="approval-card__secondary">
+            <span className={`approval-card__status approval-card__status--${statusTone}`}>
+              {statusDisplay}
             </span>
-            <span className="approval-card__chevron" aria-hidden="true">
-              {showDetails ? (
-                <IconChevronDown size={15} strokeWidth={1.8} />
-              ) : (
-                <IconChevronRightSingle size={15} strokeWidth={1.8} />
-              )}
-            </span>
-          </div>
+            {formattedDate && (
+              <>
+                <span className="approval-card__dot" aria-hidden="true">·</span>
+                <span className="approval-card__date">{formattedDate}</span>
+              </>
+            )}
+          </span>
         </button>
 
-        {/* Primary Approve / Reject controls — hidden while reject reason form is open */}
-        {!showRejectNote && (
+        {/* Quiet inline icon actions — hidden during bulk selection or reject-note entry */}
+        {!showRejectNote && !isBulkMode && (
           <div className="approval-card__actions">
             <button
               type="button"
-              className="approval-action-btn approval-action-btn--approve"
+              className="approval-icon-btn approval-icon-btn--approve"
               onClick={() => onApprove(request)}
               disabled={isActing}
+              title="Approve"
+              aria-label={`Approve request for ${employeeName}`}
             >
-              <IconCheck size={14} strokeWidth={2.2} />
-              <span>{isActing ? 'Saving…' : 'Approve'}</span>
+              <IconCheck size={16} strokeWidth={2.2} />
             </button>
             <button
               type="button"
-              className="approval-action-btn approval-action-btn--reject"
+              className="approval-icon-btn approval-icon-btn--reject"
               onClick={() => setShowRejectNote(true)}
               disabled={isActing}
+              title="Reject"
+              aria-label={`Reject request for ${employeeName}`}
             >
-              <IconX size={14} strokeWidth={2.2} />
-              <span>Reject</span>
+              <IconX size={16} strokeWidth={2} />
             </button>
           </div>
         )}
@@ -169,8 +173,7 @@ const RequestCard = ({ request, onApprove, onReject, isActing, isSelected, onTog
             <div className="approval-card__details">
               <p className="approval-card__detail-row">
                 <span className="approval-card__detail-label">Requested:</span>
-                {readableStatus}
-                {request.suggested_leave_type ? ` (${request.suggested_leave_type})` : ''}
+                {statusDisplay}
               </p>
               {(request.suggested_first_login_time || request.suggested_logout_time) && (
                 <p className="approval-card__detail-row">
@@ -270,6 +273,7 @@ const AttendanceApprovalDrawer = ({
     return selectedIds.filter((id) => validIds.has(id));
   }, [filteredRequests, selectedIds]);
 
+  const isBulkMode = activeSelectedIds.length > 0;
   const isAllSelected =
     filteredRequests.length > 0 && activeSelectedIds.length === filteredRequests.length;
   const isPartiallySelected =
@@ -461,8 +465,8 @@ const AttendanceApprovalDrawer = ({
               </label>
             )}
 
-            {/* Desktop inline bulk actions (mobile wraps cleanly below via media query) */}
-            {activeSelectedIds.length > 0 && (
+            {/* Bulk actions appear only when 1+ items are selected */}
+            {isBulkMode && (
               <div className="approval-toolbar__bulk">
                 <button
                   type="button"
@@ -509,6 +513,7 @@ const AttendanceApprovalDrawer = ({
                 onReject={handleReject}
                 isActing={isActing}
                 isSelected={activeSelectedIds.includes(request.id)}
+                isBulkMode={isBulkMode}
                 onToggleSelect={toggleSelect}
               />
             ))
