@@ -1,0 +1,485 @@
+/* ==========================================================================
+   AttendanceApprovalDrawer.css
+   Decluttered, border-minimalist approval queue for Desktop & Mobile.
+   Follows ui-design-system §2, §7, §9, §14, §15 & AttendanceMobileList.css.
+   ========================================================================== */
+
+.approval-queue {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: clamp(12px, 2vw, 24px) clamp(12px, 2.5vw, 28px);
+}
+
+.approval-queue__inner {
+  max-width: 960px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ── Unified Toolbar (Desktop: Select All + Bulk Actions; Mobile: Back + Select All) ── */
+.approval-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  padding: 2px 4px;
+}
+
+.approval-toolbar__back {
+  display: none; /* Desktop uses MasterPageHeader leftActions */
+}
+
+.approval-toolbar__select-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+  color: var(--text-color);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.approval-toolbar__count {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  opacity: 0.75;
+}
+
+.approval-toolbar__bulk {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.approval-queue .attendance-board__error {
+  margin: 0;
+}
+
+/* ── Request List ── */
+.approval-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.approval-empty {
+  padding: 48px 16px;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  opacity: 0.75;
+}
+
+/* ── Request Card (Borderless Tonal Surface — ui-design-system §15.A & §15.C) ── */
+.approval-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-button, 12px);
+  background: color-mix(in srgb, var(--text-color), transparent 96.5%);
+  transition: background-color 0.16s ease;
+}
+
+.approval-card:hover {
+  background: color-mix(in srgb, var(--text-color), transparent 94.5%);
+}
+
+.approval-card--selected {
+  background: color-mix(in srgb, var(--brand-green), transparent 93%);
+}
+
+.approval-card--selected:hover {
+  background: color-mix(in srgb, var(--brand-green), transparent 91%);
+}
+
+.approval-card__main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+}
+
+.approval-card__checkbox {
+  flex-shrink: 0;
+}
+
+/* Tappable identity + metadata summary */
+.approval-card__summary {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.approval-card__summary:focus-visible {
+  outline: 2px solid var(--brand-green);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.approval-card__identity {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.approval-card__name {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-color);
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.approval-card__meta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  opacity: 0.75;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.approval-card__status-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* Semantic Status Chip — soft tonal wash, zero harsh border (ui-design-system §7) */
+.approval-status-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--chip-tone, var(--text-secondary));
+  background: color-mix(in srgb, var(--chip-tone, var(--text-secondary)), transparent 87%);
+}
+
+.approval-status-chip--success { --chip-tone: var(--status-success); }
+.approval-status-chip--danger  { --chip-tone: var(--status-danger); }
+.approval-status-chip--warning { --chip-tone: var(--status-warning); }
+.approval-status-chip--neutral { --chip-tone: var(--status-neutral); }
+
+.approval-leave-tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.64rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: var(--text-secondary);
+  background: color-mix(in srgb, var(--text-color), transparent 92%);
+  white-space: nowrap;
+}
+
+.approval-card__chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  opacity: 0.55;
+  transition: transform 0.16s ease, opacity 0.16s ease;
+  flex-shrink: 0;
+}
+
+.approval-card--expanded .approval-card__chevron {
+  opacity: 0.9;
+}
+
+/* ── Action Buttons (Clean tonal buttons — no harsh double borders or glow conflict) ── */
+.approval-card__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.approval-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.approval-action-btn:focus-visible {
+  outline: 2px solid var(--brand-green);
+  outline-offset: 2px;
+}
+
+.approval-action-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.approval-action-btn--approve {
+  color: var(--brand-mint, var(--brand-green));
+  background: color-mix(in srgb, var(--brand-green), transparent 86%);
+}
+
+.approval-action-btn--approve:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--brand-green), transparent 76%);
+}
+
+.approval-action-btn--reject {
+  color: var(--status-danger);
+  background: color-mix(in srgb, var(--status-danger), transparent 88%);
+}
+
+.approval-action-btn--reject:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--status-danger), transparent 78%);
+}
+
+.approval-action-btn--ghost {
+  color: var(--text-secondary);
+  background: color-mix(in srgb, var(--text-color), transparent 94%);
+}
+
+.approval-action-btn--ghost:hover:not(:disabled) {
+  color: var(--text-color);
+  background: color-mix(in srgb, var(--text-color), transparent 88%);
+}
+
+/* ── Expanded Details & Reject Reason (Unified inside the card, zero detached borders) ── */
+.approval-card__drawer {
+  padding: 0 14px 12px 44px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.approval-card__details {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg-color), transparent 45%);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--text-color);
+}
+
+.approval-card__detail-row {
+  margin: 0;
+}
+
+.approval-card__detail-label {
+  color: var(--text-secondary);
+  font-weight: 600;
+  margin-right: 6px;
+}
+
+.approval-card__submitter {
+  margin: 4px 0 0;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  opacity: 0.75;
+}
+
+.approval-card__reject-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.approval-card__reject-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.approval-card__reject-input {
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--text-color), transparent 86%);
+  background: color-mix(in srgb, var(--bg-color), transparent 30%);
+  color: var(--text-color);
+  font-family: inherit;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.approval-card__reject-input:focus {
+  outline: none;
+  border-color: var(--status-danger);
+}
+
+.approval-card__reject-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ==========================================================================
+   Mobile Adaptation (<= 768px) — Zero Desktop Impact (ui-design-system §14.G)
+   ========================================================================== */
+@media screen and (max-width: 768px) {
+  .approval-queue {
+    padding: 8px 12px calc(88px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+  }
+
+  .approval-queue__inner {
+    gap: 10px;
+  }
+
+  /* Single clean top strip: Back on left, Select All on right; bulk actions wrap below */
+  .approval-toolbar {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    min-height: 44px;
+    padding: 0;
+  }
+
+  .approval-toolbar__back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 10px 0 4px;
+    border: none;
+    border-radius: var(--radius-button, 10px);
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .approval-toolbar__back:active {
+    background: color-mix(in srgb, var(--text-color), transparent 94%);
+    color: var(--text-color);
+  }
+
+  .approval-toolbar__select-all {
+    min-height: 44px;
+    padding: 0 4px;
+    gap: 8px;
+    font-size: 0.8rem;
+  }
+
+  /* Full-width balanced 2-column bulk action bar when items are selected */
+  .approval-toolbar__bulk {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    flex: 1 0 100%;
+    width: 100%;
+    margin-left: 0;
+    gap: 8px;
+  }
+
+  .approval-toolbar__bulk .approval-action-btn {
+    min-height: 44px;
+    font-size: 0.8rem;
+  }
+
+  /* Compact, scannable 2-row mobile card */
+  .approval-card {
+    border-radius: var(--radius-squircle, 14px);
+  }
+
+  .approval-card__main {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 6px;
+    padding: 10px 12px 12px 6px;
+  }
+
+  .approval-card__checkbox {
+    margin: -4px 0;
+  }
+
+  .approval-card__summary {
+    flex: 1 1 0;
+    min-width: 0;
+    gap: 8px;
+    min-height: 44px;
+  }
+
+  .approval-card__name {
+    font-size: 0.92rem;
+  }
+
+  .approval-card__meta {
+    font-size: 0.7rem;
+  }
+
+  /* Full-width balanced Approve / Reject row — zero awkward indentation */
+  .approval-card__actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+    padding-left: 6px;
+    gap: 8px;
+  }
+
+  .approval-card__actions .approval-action-btn {
+    min-height: 44px;
+    font-size: 0.8rem;
+    border-radius: var(--radius-button, 10px);
+  }
+
+  .approval-card__drawer {
+    padding: 0 12px 12px 12px;
+  }
+
+  .approval-card__reject-input {
+    font-size: 16px; /* Prevents iOS Safari auto-zoom (§14.B) */
+  }
+
+  .approval-card__reject-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .approval-card__reject-actions .approval-action-btn {
+    min-height: 44px;
+    font-size: 0.8rem;
+  }
+}

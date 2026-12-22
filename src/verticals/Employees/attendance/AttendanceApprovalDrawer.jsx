@@ -1,8 +1,8 @@
 /**
  * AttendanceApprovalDrawer.jsx
  *
- * Slide-in approval panel for Editors (Checkers) to review, approve,
- * or reject pending attendance edit requests from Contributors (Makers).
+ * Approval queue for Editors (Checkers) to review, approve, or reject
+ * pending attendance edit requests from Contributors (Makers).
  *
  * Props:
  *   isOpen          - Boolean (controls visibility)
@@ -14,20 +14,57 @@
  *
  * Skill compliance:
  *   rbac-security-system §2 (Editor-level guard in parent Board Shell)
- *   ui-design-system §5 (Overlay pattern)
- *   ui-design-system §2 (halo-button for actions)
+ *   ui-design-system §7, §9, §14, §15 (semantic status tones, border minimalism)
  *   safe-code-modification §2B (BEM naming, no inline styles)
  *   development-best-practices §3 (try/catch + error display)
  */
 
-import React, { useState, useCallback, useRef, useEffect } from 'react';
+import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import { approveRequest, rejectRequest } from '../../../services/employees/editRequestService';
-import '../../../styles/systems/systemLists.css';
-import { IconChevronDown, IconChevronRight } from '../../../components/ui/Icons';
+import {
+  IconArrowLeft,
+  IconCheck,
+  IconX,
+  IconChevronDown,
+  IconChevronRightSingle,
+} from '../../../components/ui/Icons';
 import { formatAttendanceStatusLabel } from './utils/attendanceStatusMeta';
+import './AttendanceApprovalDrawer.css';
+
+// Maps attendance status to the unified 4-color semantic palette (ui-design-system §7)
+function getStatusTone(status) {
+  switch (status) {
+    case 'present':
+      return 'success';
+    case 'week-off':
+      return 'neutral';
+    case 'leave':
+      return 'warning';
+    case 'absent':
+    case 'no-show':
+    case 'no-call-no-show':
+      return 'danger';
+    default:
+      return 'neutral';
+  }
+}
+
+// Formats shift_date (YYYY-MM-DD) concisely — omits year when matching current year
+function formatShiftDate(shiftDate) {
+  if (!shiftDate) return '';
+  const parsed = new Date(`${shiftDate}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return shiftDate;
+  const includeYear = parsed.getFullYear() !== new Date().getFullYear();
+  return parsed.toLocaleDateString('en-IN', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    ...(includeYear ? { year: 'numeric' } : {}),
+  });
+}
 
 // ---------------------------------------------------------------------------
-// RequestCard — renders a single pending request with Approve/Reject actions
+// RequestCard — single pending request with borderless tonal layout
 // ---------------------------------------------------------------------------
 const RequestCard = ({ request, onApprove, onReject, isActing, isSelected, onToggleSelect }) => {
   const [showRejectNote, setShowRejectNote] = useState(false);
@@ -40,146 +77,155 @@ const RequestCard = ({ request, onApprove, onReject, isActing, isSelected, onTog
     setRejectNote('');
   };
 
-  const formattedDate = new Date(request.shift_date + 'T00:00:00')
-    .toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+  const formattedDate = formatShiftDate(request.shift_date);
   const readableStatus = formatAttendanceStatusLabel(
     request.suggested_status,
     request.suggested_shift_type
   );
+  const statusTone = getStatusTone(request.suggested_status);
+  const employeeName = request.employees?.full_name || 'Employee';
+  const metaParts = [formattedDate, request.employees?.emp_code].filter(Boolean);
   const isExpanded = showDetails || showRejectNote;
 
   return (
-    <div className="u-mb-12">
-      <div
-        className={`list-task-row u-h-auto u-pl-12 approval-request-row ${
-          isExpanded ? 'is-expanded approval-request-row--expanded' : ''
-        }`}
-      >
-        {/* CHECKBOX FOR BULK ACTION — label provides 44px mobile hit target around 18px Halo checkbox */}
-        <label className="halo-checkbox-hit approval-request-row__checkbox">
+    <article
+      className={`approval-card${isSelected ? ' approval-card--selected' : ''}${
+        isExpanded ? ' approval-card--expanded' : ''
+      }`}
+    >
+      <div className="approval-card__main">
+        {/* Bulk selection checkbox — 44px mobile hit target around 18px Halo checkbox */}
+        <label className="halo-checkbox-hit approval-card__checkbox">
           <input
             type="checkbox"
             checked={isSelected}
             onChange={() => onToggleSelect(request.id)}
             className="halo-checkbox"
-            aria-label={`Select request for ${request.employees?.full_name || 'employee'}`}
+            aria-label={`Select request for ${employeeName}`}
           />
         </label>
 
-        {/* LEFT SIDE: Identity & Content */}
-        <div className="list-row-main u-flex-1 approval-request-row__main">
-          <div className="list-row-badges">
-            <span className="card-priority priority-high">
-              {formattedDate}
-            </span>
-            {request.employees?.emp_code && (
-              <span className="subtask-tag u-flex">
-                {request.employees.emp_code}
-              </span>
-            )}
-            {request.suggested_leave_type && (
-              <span className="subtask-tag u-flex u-text-brand-purple u-border-brand-purple">
-                {request.suggested_leave_type}
-              </span>
+        {/* Tappable identity + status summary toggles request details */}
+        <button
+          type="button"
+          className="approval-card__summary"
+          onClick={() => setShowDetails((prev) => !prev)}
+          aria-expanded={showDetails}
+          aria-label={`${showDetails ? 'Hide' : 'Show'} details for ${employeeName}`}
+        >
+          <div className="approval-card__identity">
+            <span className="approval-card__name">{employeeName}</span>
+            {metaParts.length > 0 && (
+              <span className="approval-card__meta">{metaParts.join(' · ')}</span>
             )}
           </div>
-          
-          <div className="list-row-content">
-            {request.employees?.full_name} • {readableStatus}
-          </div>
-        </div>
 
-        {/* RIGHT SIDE: Action Controls */}
-        <div className="list-row-controls u-flex-gap-8 u-opacity-100 u-pointer-events-auto approval-request-row__controls">
-          {!showRejectNote && (
-            <>
-              <button
-                type="button"
-                className="halo-button btn-xs btn-approve"
-                onClick={() => onApprove(request)}
-                disabled={isActing}
-              >
-                {isActing ? '...' : '✓ Appr'}
-              </button>
-              <button
-                type="button"
-                className="halo-button btn-xs btn-reject"
-                onClick={() => setShowRejectNote(true)}
-                disabled={isActing}
-              >
-                ✗ Rej
-              </button>
-            </>
-          )}
-          <button
-            type="button"
-            className="action-icon-btn u-text-secondary"
-            onClick={(e) => {
-              e.stopPropagation();
-              setShowDetails(!showDetails);
-            }}
-            title="Toggle Details"
-            aria-label={showDetails ? 'Hide Details' : 'Show Details'}
-          >
-            {showDetails ? <IconChevronDown size={16} /> : <IconChevronRight size={16} />}
-          </button>
-        </div>
+          <div className="approval-card__status-group">
+            {request.suggested_leave_type && (
+              <span className="approval-leave-tag">{request.suggested_leave_type}</span>
+            )}
+            <span className={`approval-status-chip approval-status-chip--${statusTone}`}>
+              {readableStatus}
+            </span>
+            <span className="approval-card__chevron" aria-hidden="true">
+              {showDetails ? (
+                <IconChevronDown size={15} strokeWidth={1.8} />
+              ) : (
+                <IconChevronRightSingle size={15} strokeWidth={1.8} />
+              )}
+            </span>
+          </div>
+        </button>
+
+        {/* Primary Approve / Reject controls — hidden while reject reason form is open */}
+        {!showRejectNote && (
+          <div className="approval-card__actions">
+            <button
+              type="button"
+              className="approval-action-btn approval-action-btn--approve"
+              onClick={() => onApprove(request)}
+              disabled={isActing}
+            >
+              <IconCheck size={14} strokeWidth={2.2} />
+              <span>{isActing ? 'Saving…' : 'Approve'}</span>
+            </button>
+            <button
+              type="button"
+              className="approval-action-btn approval-action-btn--reject"
+              onClick={() => setShowRejectNote(true)}
+              disabled={isActing}
+            >
+              <IconX size={14} strokeWidth={2.2} />
+              <span>Reject</span>
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* EXPANDED SECTIONS */}
+      {/* Expandable details and/or inline rejection reason */}
       {isExpanded && (
-        <div className="expanded-details-panel">
+        <div className="approval-card__drawer">
           {showDetails && (
-            <div className="task-detailed-description u-border-none u-p-0 u-bg-transparent u-m-0">
-              <p>
-                <strong>Suggested:</strong> {readableStatus}
-                <br/>
-                {(request.suggested_first_login_time || request.suggested_logout_time) && (
-                  <>
-                    {request.suggested_first_login_time && `Login: ${new Date(request.suggested_first_login_time).toLocaleTimeString('en-IN')} `}
-                    {request.suggested_logout_time && `| Logout: ${new Date(request.suggested_logout_time).toLocaleTimeString('en-IN')}`}
-                    <br/>
-                  </>
-                )}
-                {request.maker_note && (
-                  <>
-                    <strong>Reason: </strong> {request.maker_note}
-                    <br/>
-                  </>
-                )}
-                <span className="u-text-tertiary u-text-sm-75 u-mt-4 u-block">
-                  Submitted by: {request.requester?.name || request.requester?.email}
-                </span>
+            <div className="approval-card__details">
+              <p className="approval-card__detail-row">
+                <span className="approval-card__detail-label">Requested:</span>
+                {readableStatus}
+                {request.suggested_leave_type ? ` (${request.suggested_leave_type})` : ''}
               </p>
+              {(request.suggested_first_login_time || request.suggested_logout_time) && (
+                <p className="approval-card__detail-row">
+                  <span className="approval-card__detail-label">Timings:</span>
+                  {[
+                    request.suggested_first_login_time &&
+                      `In ${new Date(request.suggested_first_login_time).toLocaleTimeString('en-IN')}`,
+                    request.suggested_logout_time &&
+                      `Out ${new Date(request.suggested_logout_time).toLocaleTimeString('en-IN')}`,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              )}
+              {request.maker_note && (
+                <p className="approval-card__detail-row">
+                  <span className="approval-card__detail-label">Reason:</span>
+                  {request.maker_note}
+                </p>
+              )}
+              {(request.requester?.name || request.requester?.email) && (
+                <p className="approval-card__submitter">
+                  Submitted by {request.requester?.name || request.requester?.email}
+                </p>
+              )}
             </div>
           )}
 
           {showRejectNote && (
-            <div className={`approval-card__reject-note-form ${showDetails ? 'u-mt-12 u-pt-12 u-border-t-dashed' : 'u-mt-0 u-pt-0 u-border-t-none'}`}>
-              <label className="form-label u-text-sm-75" htmlFor={`reject-note-${request.id}`}>
-                Rejection Reason (optional)
+            <div className="approval-card__reject-form">
+              <label className="approval-card__reject-label" htmlFor={`reject-note-${request.id}`}>
+                Rejection reason (optional)
               </label>
               <textarea
                 id={`reject-note-${request.id}`}
-                className="master-input u-w-full u-p-8 u-text-sm u-mt-4 u-mb-8 u-min-h-60 u-box-border"
+                className="approval-card__reject-input"
                 value={rejectNote}
                 onChange={(e) => setRejectNote(e.target.value)}
-                placeholder="Explain the rejection..."
+                placeholder="Add a brief note for the requester..."
                 rows={2}
               />
-              <div className="u-flex-gap-8 u-w-full">
+              <div className="approval-card__reject-actions">
                 <button
                   type="button"
-                  className="halo-button btn-reject u-flex-1"
+                  className="approval-action-btn approval-action-btn--reject"
                   onClick={handleRejectSubmit}
                   disabled={isActing}
                 >
-                  {isActing ? 'Rejecting…' : 'Confirm'}
+                  {isActing ? 'Rejecting…' : 'Confirm Reject'}
                 </button>
                 <button
                   type="button"
-                  className="halo-button u-flex-1"
+                  className="approval-action-btn approval-action-btn--ghost"
                   onClick={() => setShowRejectNote(false)}
+                  disabled={isActing}
                 >
                   Cancel
                 </button>
@@ -188,7 +234,7 @@ const RequestCard = ({ request, onApprove, onReject, isActing, isSelected, onTog
           )}
         </div>
       )}
-    </div>
+    </article>
   );
 };
 
@@ -198,7 +244,7 @@ const RequestCard = ({ request, onApprove, onReject, isActing, isSelected, onTog
 const AttendanceApprovalDrawer = ({
   isOpen,
   selectedCell,
-  pendingRequests,
+  pendingRequests = [],
   currentUser,
   onClose,
   onActionComplete,
@@ -209,17 +255,27 @@ const AttendanceApprovalDrawer = ({
   const selectAllRef = useRef(null);
 
   // If a cell is selected, filter to just that cell's requests; otherwise show all
-  const filteredRequests = selectedCell
-    ? pendingRequests.filter(r =>
+  const filteredRequests = useMemo(() => {
+    if (!selectedCell) return pendingRequests;
+    return pendingRequests.filter(
+      (r) =>
         r.employees?.id === selectedCell.employeeId &&
         r.shift_date === selectedCell.date
-      )
-    : pendingRequests;
+    );
+  }, [pendingRequests, selectedCell]);
 
-  const isAllSelected = filteredRequests.length > 0 && selectedIds.length === filteredRequests.length;
-  const isPartiallySelected = selectedIds.length > 0 && selectedIds.length < filteredRequests.length;
+  // Keep bulk selection consistent even if pendingRequests refreshes externally
+  const activeSelectedIds = useMemo(() => {
+    const validIds = new Set(filteredRequests.map((r) => r.id));
+    return selectedIds.filter((id) => validIds.has(id));
+  }, [filteredRequests, selectedIds]);
 
-  // Sync native indeterminate property for partial bulk selection (modern-web-guidance: checkbox)
+  const isAllSelected =
+    filteredRequests.length > 0 && activeSelectedIds.length === filteredRequests.length;
+  const isPartiallySelected =
+    activeSelectedIds.length > 0 && activeSelectedIds.length < filteredRequests.length;
+
+  // Sync native indeterminate property for partial bulk selection
   useEffect(() => {
     if (selectAllRef.current) {
       selectAllRef.current.indeterminate = isPartiallySelected;
@@ -227,66 +283,70 @@ const AttendanceApprovalDrawer = ({
   }, [isPartiallySelected]);
 
   const toggleSelectAll = () => {
-    if (selectedIds.length === filteredRequests.length) {
+    if (isAllSelected) {
       setSelectedIds([]);
     } else {
-      setSelectedIds(filteredRequests.map(r => r.id));
+      setSelectedIds(filteredRequests.map((r) => r.id));
     }
   };
 
   const toggleSelect = (id) => {
-    if (selectedIds.includes(id)) {
-      setSelectedIds(selectedIds.filter(i => i !== id));
-    } else {
-      setSelectedIds([...selectedIds, id]);
-    }
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
   };
 
   // ---------------------------------------------------------------------------
   // Approve handler — calls service, then triggers board refresh
   // ---------------------------------------------------------------------------
-  const handleApprove = useCallback(async (request) => {
-    setIsActing(true);
-    setActionError(null);
-    try {
-      const { error } = await approveRequest({
-        requestId:  request.id,
-        reviewedBy: currentUser?.id,
-        request,
-      });
-      if (error) throw error;
-      setSelectedIds(prev => prev.filter(id => id !== request.id));
-      onActionComplete();
-    } catch (err) {
-      console.error('[AttendanceApprovalDrawer] handleApprove error:', err);
-      setActionError(err?.message || 'Failed to approve. Please try again.');
-    } finally {
-      setIsActing(false);
-    }
-  }, [currentUser, onActionComplete]);
+  const handleApprove = useCallback(
+    async (request) => {
+      setIsActing(true);
+      setActionError(null);
+      try {
+        const { error } = await approveRequest({
+          requestId: request.id,
+          reviewedBy: currentUser?.id,
+          request,
+        });
+        if (error) throw error;
+        setSelectedIds((prev) => prev.filter((id) => id !== request.id));
+        onActionComplete();
+      } catch (err) {
+        console.error('[AttendanceApprovalDrawer] handleApprove error:', err);
+        setActionError(err?.message || 'Failed to approve. Please try again.');
+      } finally {
+        setIsActing(false);
+      }
+    },
+    [currentUser, onActionComplete]
+  );
 
   // ---------------------------------------------------------------------------
   // Reject handler
   // ---------------------------------------------------------------------------
-  const handleReject = useCallback(async (request, reviewNote) => {
-    setIsActing(true);
-    setActionError(null);
-    try {
-      const { error } = await rejectRequest({
-        requestId:  request.id,
-        reviewedBy: currentUser?.id,
-        reviewNote,
-      });
-      if (error) throw error;
-      setSelectedIds(prev => prev.filter(id => id !== request.id));
-      onActionComplete();
-    } catch (err) {
-      console.error('[AttendanceApprovalDrawer] handleReject error:', err);
-      setActionError(err?.message || 'Failed to reject. Please try again.');
-    } finally {
-      setIsActing(false);
-    }
-  }, [currentUser, onActionComplete]);
+  const handleReject = useCallback(
+    async (request, reviewNote) => {
+      setIsActing(true);
+      setActionError(null);
+      try {
+        const { error } = await rejectRequest({
+          requestId: request.id,
+          reviewedBy: currentUser?.id,
+          reviewNote,
+        });
+        if (error) throw error;
+        setSelectedIds((prev) => prev.filter((id) => id !== request.id));
+        onActionComplete();
+      } catch (err) {
+        console.error('[AttendanceApprovalDrawer] handleReject error:', err);
+        setActionError(err?.message || 'Failed to reject. Please try again.');
+      } finally {
+        setIsActing(false);
+      }
+    },
+    [currentUser, onActionComplete]
+  );
 
   const handleBulkApprove = async () => {
     setIsActing(true);
@@ -294,12 +354,14 @@ const AttendanceApprovalDrawer = ({
     let succeeded = 0;
     let firstError = null;
     try {
-      const requestsToApprove = filteredRequests.filter(r => selectedIds.includes(r.id));
+      const requestsToApprove = filteredRequests.filter((r) =>
+        activeSelectedIds.includes(r.id)
+      );
       for (const request of requestsToApprove) {
         const { error } = await approveRequest({
           requestId: request.id,
           reviewedBy: currentUser?.id,
-          request
+          request,
         });
         if (error) {
           if (!firstError) firstError = error;
@@ -330,12 +392,14 @@ const AttendanceApprovalDrawer = ({
     let succeeded = 0;
     let firstError = null;
     try {
-      const requestsToReject = filteredRequests.filter(r => selectedIds.includes(r.id));
+      const requestsToReject = filteredRequests.filter((r) =>
+        activeSelectedIds.includes(r.id)
+      );
       for (const request of requestsToReject) {
         const { error } = await rejectRequest({
           requestId: request.id,
           reviewedBy: currentUser?.id,
-          reviewNote: 'Bulk Rejected'
+          reviewNote: 'Bulk Rejected',
         });
         if (error) {
           if (!firstError) firstError = error;
@@ -362,53 +426,61 @@ const AttendanceApprovalDrawer = ({
 
   if (!isOpen) return null;
 
+  const showToolbar = Boolean(onClose) || filteredRequests.length > 0;
+
   return (
-    <div className="approval-page-container u-flex-1 u-overflow-y-auto u-px-16 u-py-24">
-      <div>
-        {/* Mobile-visible Back Bar (Desktop uses MasterPageHeader leftActions; MobileHeader omits leftActions) */}
-        {onClose && (
-          <div className="approval-mobile-back-bar">
-            <button
-              type="button"
-              className="halo-button secondary u-flex-center-gap-8"
-              onClick={onClose}
-            >
-              <span>←</span> Back to Board
-            </button>
-          </div>
-        )}
+    <div className="approval-queue">
+      <div className="approval-queue__inner">
+        {/* Unified Toolbar: Mobile Back + Select All + Bulk Actions */}
+        {showToolbar && (
+          <div className="approval-toolbar">
+            {onClose && (
+              <button
+                type="button"
+                className="approval-toolbar__back"
+                onClick={onClose}
+              >
+                <IconArrowLeft size={16} strokeWidth={2} />
+                <span>Board</span>
+              </button>
+            )}
 
-        {/* Bulk Actions Header */}
-        {filteredRequests.length > 0 && (
-          <div className="u-flex-between u-mb-16 u-px-12 approval-bulk-bar">
-            <label className="halo-checkbox-hit approval-bulk-bar__select-all">
-              <input
-                ref={selectAllRef}
-                type="checkbox"
-                checked={isAllSelected}
-                onChange={toggleSelectAll}
-                className="halo-checkbox"
-              />
-              <span className="approval-bulk-bar__label">Select All</span>
-            </label>
+            {filteredRequests.length > 0 && (
+              <label className="halo-checkbox-hit approval-toolbar__select-all">
+                <input
+                  ref={selectAllRef}
+                  type="checkbox"
+                  checked={isAllSelected}
+                  onChange={toggleSelectAll}
+                  className="halo-checkbox"
+                />
+                <span>Select All</span>
+                <span className="approval-toolbar__count">
+                  ({filteredRequests.length})
+                </span>
+              </label>
+            )}
 
-            {selectedIds.length > 0 && (
-              <div className="u-flex-gap-12 approval-bulk-bar__actions">
+            {/* Desktop inline bulk actions (mobile wraps cleanly below via media query) */}
+            {activeSelectedIds.length > 0 && (
+              <div className="approval-toolbar__bulk">
                 <button
                   type="button"
-                  className="halo-button btn-sm btn-approve"
+                  className="approval-action-btn approval-action-btn--approve"
                   onClick={handleBulkApprove}
                   disabled={isActing}
                 >
-                  ✓ Approve ({selectedIds.length})
+                  <IconCheck size={14} strokeWidth={2.2} />
+                  <span>Approve ({activeSelectedIds.length})</span>
                 </button>
                 <button
                   type="button"
-                  className="halo-button btn-sm btn-reject"
+                  className="approval-action-btn approval-action-btn--reject"
                   onClick={handleBulkReject}
                   disabled={isActing}
                 >
-                  ✗ Reject ({selectedIds.length})
+                  <IconX size={14} strokeWidth={2.2} />
+                  <span>Reject ({activeSelectedIds.length})</span>
                 </button>
               </div>
             )}
@@ -417,26 +489,26 @@ const AttendanceApprovalDrawer = ({
 
         {/* Error state */}
         {actionError && (
-          <div className="attendance-board__error u-mb-16">
+          <div className="attendance-board__error">
             <p>⚠ {actionError}</p>
           </div>
         )}
 
         {/* Request list */}
-        <div className="approval-list-body">
+        <div className="approval-list">
           {filteredRequests.length === 0 ? (
-            <div className="u-state-center-muted">
+            <div className="approval-empty">
               <p>No pending requests{selectedCell ? ' for this cell' : ''}.</p>
             </div>
           ) : (
-            filteredRequests.map(request => (
+            filteredRequests.map((request) => (
               <RequestCard
                 key={request.id}
                 request={request}
                 onApprove={handleApprove}
                 onReject={handleReject}
                 isActing={isActing}
-                isSelected={selectedIds.includes(request.id)}
+                isSelected={activeSelectedIds.includes(request.id)}
                 onToggleSelect={toggleSelect}
               />
             ))
