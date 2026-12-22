@@ -1,7 +1,16 @@
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useEffect, useId } from 'react';
 import TaskModal from './TaskModal';
 import { submitProofOfWork } from '../../services/tasks/submissionService';
-import { IconWarning } from '../ui/Icons';
+import { useIsMobile } from '../../hooks/useIsMobile';
+import {
+  IconWarning,
+  IconCamera,
+  IconLock,
+  IconFile,
+  IconCheck,
+  IconX,
+  IconAlertCircle,
+} from '../ui/Icons';
 import './SubmissionModal.css';
 
 /**
@@ -22,16 +31,56 @@ const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25MB per file
 const BATCH_LIMIT = 10;
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
+// Safe object URL helpers (guarded for non-DOM test environments)
+const createPreviewUrl = (file) => {
+  if (!file?.type?.startsWith('image/') || typeof URL?.createObjectURL !== 'function') {
+    return null;
+  }
+  return URL.createObjectURL(file);
+};
+
+const revokePreviewUrl = (url) => {
+  if (url && typeof URL?.revokeObjectURL === 'function') {
+    URL.revokeObjectURL(url);
+  }
+};
+
 const SubmissionModal = ({ isOpen, onClose, task, user, onSubmitSuccess }) => {
   const [comment, setComment] = useState('');
-  const [files, setFiles] = useState([]);
+  // Store { id, file, previewUrl } so blob URLs are created once and revoked cleanly
+  const [fileItems, setFileItems] = useState([]);
+  const [errorMsg, setErrorMsg] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [progress, setProgress] = useState({ current: 0, total: 0, label: '' });
   const [dragActive, setDragActive] = useState(false);
   const fileInputRef = useRef(null);
+  const fileItemsRef = useRef(fileItems);
+  fileItemsRef.current = fileItems;
+
+  const { isMobile } = useIsMobile();
+  const commentId = useId();
 
   // Task is locked if it's already in REVIEW or COMPLETED
   const isLocked = task?.stageId === 'REVIEW' || task?.stageId === 'COMPLETED';
+
+  // Revoke any remaining preview object URLs on unmount to prevent memory leaks on mobile
+  useEffect(() => {
+    return () => {
+      fileItemsRef.current.forEach((item) => revokePreviewUrl(item.previewUrl));
+    };
+  }, []);
+
+  // Clear stale error on reopen, and reset draft comment/photos when switching to a different task
+  useEffect(() => {
+    setErrorMsg('');
+  }, [isOpen]);
+
+  useEffect(() => {
+    fileItemsRef.current.forEach((item) => revokePreviewUrl(item.previewUrl));
+    setComment('');
+    setFileItems([]);
+    setErrorMsg('');
+  }, [task?.id]);
 
   // ─── File Handlers ──────────────────────────────────────────────────────
   const handleFiles = useCallback((newFiles) => {
@@ -39,34 +88,42 @@ const SubmissionModal = ({ isOpen, onClose, task, user, onSubmitSuccess }) => {
     const fileArray = Array.from(newFiles);
 
     // 1. MIME Type Check (Fail-Fast)
-    const invalidFiles = fileArray.filter(f => !ALLOWED_TYPES.includes(f.type));
+    const invalidFiles = fileArray.filter((f) => !ALLOWED_TYPES.includes(f.type));
     if (invalidFiles.length > 0) {
-      alert(`Invalid file type(s) detected: ${invalidFiles.map(f => f.name).join(', ')}. \n\nOnly JPG, PNG, and WEBP are allowed.`);
-      if (fileInputRef.current) fileInputRef.current.value = '';
+      setErrorMsg(`Only JPG, PNG, and WEBP images are allowed (invalid: ${invalidFiles.map((f) => f.name).join(', ')}).`);
       return;
     }
 
     // 2. Batch Limit Check
-    if (files.length + fileArray.length > BATCH_LIMIT) {
-      alert(`Batch limit exceeded. You can only upload a maximum of ${BATCH_LIMIT} images.`);
-      if (fileInputRef.current) fileInputRef.current.value = '';
+    if (fileItemsRef.current.length + fileArray.length > BATCH_LIMIT) {
+      setErrorMsg(`You can upload up to ${BATCH_LIMIT} images per submission.`);
       return;
     }
 
     // 3. Individual Size Check (25MB)
-    const oversizedFiles = fileArray.filter(f => f.size > MAX_FILE_SIZE);
+    const oversizedFiles = fileArray.filter((f) => f.size > MAX_FILE_SIZE);
     if (oversizedFiles.length > 0) {
-      alert("One or more images exceed the 25MB limit. Please select smaller files.");
-      if (fileInputRef.current) fileInputRef.current.value = '';
+      setErrorMsg('One or more images exceed the 25MB limit. Please choose smaller files.');
       return;
     }
 
-    setFiles((prev) => [...prev, ...fileArray]);
-  }, [isLocked, files]);
+    setErrorMsg('');
+    const nextItems = fileArray.map((file, idx) => ({
+      id: `${file.name}-${file.size}-${file.lastModified}-${Date.now()}-${idx}`,
+      file,
+      previewUrl: createPreviewUrl(file),
+    }));
+    setFileItems((prev) => [...prev, ...nextItems]);
+  }, [isLocked]);
 
   const removeFile = useCallback((index) => {
     if (isLocked) return;
-    setFiles((prev) => prev.filter((_, i) => i !== index));
+    setErrorMsg('');
+    setFileItems((prev) => {
+      const target = prev[index];
+      if (target) revokePreviewUrl(target.previewUrl);
+      return prev.filter((_, i) => i !== index);
+    });
   }, [isLocked]);
 
   const handleDragOver = useCallback((e) => {
@@ -99,38 +156,44 @@ const SubmissionModal = ({ isOpen, onClose, task, user, onSubmitSuccess }) => {
 
   // ─── Submit Handler ─────────────────────────────────────────────────────
   const handleSubmit = async (moveToReview = false) => {
-    if (!comment.trim() && files.length === 0) return;
+    if (!comment.trim() && fileItems.length === 0) return;
     if (!task?.id || !user?.id) return;
 
+    const rawFiles = fileItems.map((item) => item.file);
+    setErrorMsg('');
     setSubmitting(true);
-    const totalSteps = files.length + 1;
-    setProgress({ current: 0, total: totalSteps, label: 'Preparing...' });
+    const totalSteps = rawFiles.length + 1;
 
     try {
-      setProgress({ current: 0, total: totalSteps, label: `Compressing ${files.length} file(s)...` });
+      setProgress({
+        current: 0,
+        total: totalSteps,
+        label: rawFiles.length > 0 ? `Optimizing ${rawFiles.length} photo(s)...` : 'Saving...',
+      });
 
       const result = await submitProofOfWork({
         taskId: task.id,
         userId: user.id,
         comment: comment.trim(),
-        files,
+        files: rawFiles,
         moveToReview,
         onProgress: (p) => setProgress(p),
       });
 
       setProgress({ current: totalSteps, total: totalSteps, label: 'Done!' });
 
-      // Reset state
+      // Revoke previews and reset state cleanly
+      fileItems.forEach((item) => revokePreviewUrl(item.previewUrl));
       setComment('');
-      setFiles([]);
+      setFileItems([]);
       setSubmitting(false);
       setProgress({ current: 0, total: 0, label: '' });
 
       if (onSubmitSuccess) onSubmitSuccess(result, moveToReview);
-      onClose();
+      onClose?.();
     } catch (err) {
       console.error('Submission error:', err);
-      alert(`Submission failed: ${err.message}`);
+      setErrorMsg(`Submission failed: ${err?.message || 'Please try again.'}`);
       setSubmitting(false);
       setProgress({ current: 0, total: 0, label: '' });
     }
@@ -143,9 +206,7 @@ const SubmissionModal = ({ isOpen, onClose, task, user, onSubmitSuccess }) => {
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   };
 
-  const isImageFile = (file) => file.type.startsWith('image/');
-
-  const canSubmit = (comment.trim().length > 0 || files.length > 0) && !submitting && !isLocked;
+  const canSubmit = (comment.trim().length > 0 || fileItems.length > 0) && !submitting && !isLocked;
 
   if (!isOpen) return null;
 
@@ -154,182 +215,250 @@ const SubmissionModal = ({ isOpen, onClose, task, user, onSubmitSuccess }) => {
       isOpen={isOpen}
       onClose={submitting ? undefined : onClose}
       title={isLocked ? 'Proof of Work (Locked)' : 'Submit Proof of Work'}
-      className="large-modal"
+      className="large-modal submission-modal"
     >
-      <div className={`master-modal-body ${submitting ? 'is-processing-content' : ''}`}>
+      <div className="master-modal-body">
         <div className="master-modal-scroll-area">
-        {/* Task Context */}
-        {task && (
-          <div className="submission-task-context">
-            <span className="submission-task-label">
-              Task
-            </span>
-            <p className="submission-task-text">
-              {task.text}
-            </p>
-          </div>
-        )}
-
-        {/* Rejection Feedback */}
-        {task?.latestSubmission?.status === 'rejected' && (
-          <div className="rejection-feedback-banner">
-            <div className="rejection-feedback-header">
-              <IconWarning size={14} className="u-text-brand-red" />
-              <strong>Rework Required:</strong>
+          {/* Task Context */}
+          {task && (
+            <div className="submission-task-context">
+              <span className="submission-task-label">Task</span>
+              <p className="submission-task-text">{task.text}</p>
             </div>
-            {task.latestSubmission.rejection_reason}
-          </div>
-        )}
+          )}
 
-        {/* Locked Notice */}
-        {isLocked && (
-          <div className="submission-locked-notice">
-            🔒 This task is in <strong>{task.stageId === 'REVIEW' ? 'Review' : 'Completed'}</strong> — submissions are locked. A manager must review existing proofs before changes can be made.
-          </div>
-        )}
+          {/* Rejection Feedback */}
+          {task?.latestSubmission?.status === 'rejected' && (
+            <div className="rejection-feedback-banner">
+              <div className="rejection-feedback-header">
+                <IconWarning size={14} className="u-text-brand-red" />
+                <strong>Rework Required</strong>
+              </div>
+              <p className="rejection-feedback-body">{task.latestSubmission.rejection_reason}</p>
+            </div>
+          )}
 
-        {/* Comment Section */}
-        <div>
-          <label className="submission-section-label">Comment</label>
-          <textarea
-            className="submission-comment-area"
-            placeholder={isLocked ? 'Submissions locked for this task.' : 'Describe what was done, observations, or issues encountered...'}
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-            disabled={submitting || isLocked}
-          />
-        </div>
-
-        {/* File Upload Zone */}
-        {!isLocked && (
-          <div>
-            <div className="submission-section-header">
-              <label className="submission-section-label">Attachments</label>
-              <span className={`batch-counter ${files.length >= BATCH_LIMIT ? 'counter-red' : files.length >= BATCH_LIMIT - 2 ? 'counter-amber' : 'counter-mint'}`}>
-                {files.length} / {BATCH_LIMIT} images
+          {/* Locked Notice */}
+          {isLocked && (
+            <div className="submission-locked-notice">
+              <IconLock size={15} className="submission-inline-icon" />
+              <span>
+                This task is in <strong>{task.stageId === 'REVIEW' ? 'Review' : 'Completed'}</strong> — submissions are locked until a manager reviews existing proofs.
               </span>
             </div>
-            <div
-              className={`submission-upload-zone ${dragActive ? 'drag-active' : ''} ${submitting ? 'is-upload-processing' : ''}`}
-              onDragOver={handleDragOver}
-              onDragLeave={handleDragLeave}
-              onDrop={handleDrop}
-              onClick={() => !submitting && fileInputRef.current?.click()}
-            >
-              <input
-                ref={fileInputRef}
-                type="file"
-                multiple
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handleFileInputChange}
-                className="hidden-input"
-                disabled={submitting}
-              />
-              <div className="upload-zone-icon">📸</div>
-              <div className="upload-zone-text">
-                {submitting ? (
-                  <strong>Processing... Please wait.</strong>
-                ) : (
-                  <><strong>Click to browse</strong> or drag & drop images here</>
-                )}
-                <br />
-                Images auto-optimized to 300KB (max 10 images)
-              </div>
-            </div>
-          </div>
-        )}
+          )}
 
-        {/* File Preview Strip */}
-        {files.length > 0 && (
-          <div className="submission-file-list">
-            {files.map((file, index) => {
-              const isUploaded = submitting && index < progress.current;
-              const isCurrent = submitting && index === progress.current;
-              
-              return (
-                <div 
-                  className={`submission-file-chip ${isUploaded ? 'is-done-chip' : ''} ${isCurrent ? 'is-uploading-chip' : ''}`} 
-                  key={`${file.name}-${index}`}
+          {/* Inline Validation / Upload Error Banner */}
+          {errorMsg && (
+            <div className="submission-error-banner" role="alert">
+              <IconAlertCircle size={15} className="submission-inline-icon" />
+              <span className="submission-error-text">{errorMsg}</span>
+              <button
+                type="button"
+                className="submission-error-dismiss"
+                onClick={() => setErrorMsg('')}
+                aria-label="Dismiss error"
+              >
+                <IconX size={14} />
+              </button>
+            </div>
+          )}
+
+          {/* Comment Section */}
+          <div className="submission-field">
+            <label htmlFor={commentId} className="submission-section-label">
+              Comment
+            </label>
+            <textarea
+              id={commentId}
+              className="submission-comment-area"
+              enterKeyHint="done"
+              placeholder={
+                isLocked
+                  ? 'Submissions locked for this task.'
+                  : 'Describe what was done, observations, or issues...'
+              }
+              value={comment}
+              onChange={(e) => {
+                setComment(e.target.value);
+                if (errorMsg) setErrorMsg('');
+              }}
+              disabled={submitting || isLocked}
+            />
+          </div>
+
+          {/* File Upload Zone */}
+          {!isLocked && (
+            <div className="submission-field">
+              <div className="submission-section-header">
+                <span className="submission-section-label">Photos</span>
+                <span
+                  className={`batch-counter ${
+                    fileItems.length >= BATCH_LIMIT
+                      ? 'counter-red'
+                      : fileItems.length >= BATCH_LIMIT - 2
+                        ? 'counter-amber'
+                        : 'counter-mint'
+                  }`}
                 >
-                  {isImageFile(file) ? (
-                    <img
-                      className="file-chip-thumbnail"
-                      src={URL.createObjectURL(file)}
-                      alt={file.name}
-                    />
+                  {fileItems.length} / {BATCH_LIMIT}
+                </span>
+              </div>
+              <div
+                className={`submission-upload-zone ${dragActive ? 'drag-active' : ''} ${
+                  fileItems.length > 0 ? 'has-files' : ''
+                } ${submitting ? 'is-submitting' : ''}`}
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+                onClick={() => !submitting && fileInputRef.current?.click()}
+                role="button"
+                tabIndex={submitting ? -1 : 0}
+                onKeyDown={(e) => {
+                  if (!submitting && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    fileInputRef.current?.click();
+                  }
+                }}
+              >
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  multiple
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleFileInputChange}
+                  className="hidden-input"
+                  disabled={submitting}
+                />
+                <div className="upload-zone-icon" aria-hidden="true">
+                  <IconCamera size={fileItems.length > 0 && isMobile ? 18 : 24} />
+                </div>
+                <div className="upload-zone-text">
+                  {submitting ? (
+                    <strong>Uploading photos...</strong>
+                  ) : isMobile ? (
+                    fileItems.length > 0 ? (
+                      <strong>Add more photos</strong>
+                    ) : (
+                      <>
+                        <strong>Tap to add photos</strong>
+                        <span className="upload-zone-subtext">Auto-optimized to 300KB · Max 10</span>
+                      </>
+                    )
                   ) : (
-                    <div className="file-chip-icon">📄</div>
-                  )}
-                  <span className="file-chip-name">{file.name}</span>
-                  <span className="file-chip-size">{formatFileSize(file.size)}</span>
-                  {isUploaded && <span className="success-checkmark">✓</span>}
-                  
-                  {!isLocked && (
-                    <button
-                      className="file-chip-remove"
-                      onClick={(e) => { e.stopPropagation(); removeFile(index); }}
-                      disabled={submitting}
-                      title="Remove file"
-                    >
-                      ×
-                    </button>
+                    <>
+                      <span>
+                        <strong>Click to browse</strong> or drag &amp; drop images here
+                      </span>
+                      <span className="upload-zone-subtext">
+                        JPG, PNG, WEBP up to 25MB · Auto-optimized to 300KB (max 10)
+                      </span>
+                    </>
                   )}
                 </div>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Progress Indicator */}
-        {submitting && progress.total > 0 && (
-          <div className="submission-progress">
-            <div className="submission-progress-bar">
-              <div
-                className="submission-progress-fill"
-                style={{ width: `${(progress.current / progress.total) * 100}%` }}
-              />
+              </div>
             </div>
-            <span className="submission-progress-text">{progress.label}</span>
-          </div>
-        )}
+          )}
 
+          {/* File Preview Strip / Mobile Photo Grid */}
+          {fileItems.length > 0 && (
+            <div className="submission-file-list">
+              {fileItems.map((item, index) => {
+                const isUploaded = submitting && index < progress.current;
+                const isCurrent = submitting && index === progress.current;
+
+                return (
+                  <div
+                    className={`submission-file-chip ${item.previewUrl ? 'is-image-chip' : ''} ${
+                      isUploaded ? 'is-done-chip' : ''
+                    } ${isCurrent ? 'is-uploading-chip' : ''}`}
+                    key={item.id}
+                  >
+                    {item.previewUrl ? (
+                      <img
+                        className="file-chip-thumbnail"
+                        src={item.previewUrl}
+                        alt={item.file.name}
+                      />
+                    ) : (
+                      <div className="file-chip-icon" aria-hidden="true">
+                        <IconFile size={16} />
+                      </div>
+                    )}
+                    <span className="file-chip-name">{item.file.name}</span>
+                    <span className="file-chip-size">{formatFileSize(item.file.size)}</span>
+                    {isUploaded && (
+                      <span className="success-checkmark" aria-label="Uploaded">
+                        <IconCheck size={14} />
+                      </span>
+                    )}
+
+                    {!isLocked && (
+                      <button
+                        type="button"
+                        className="file-chip-remove"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          removeFile(index);
+                        }}
+                        disabled={submitting}
+                        aria-label={`Remove ${item.file.name}`}
+                        title="Remove file"
+                      >
+                        <IconX size={14} />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Progress Indicator */}
+          {submitting && progress.total > 0 && (
+            <div className="submission-progress" role="status" aria-live="polite">
+              <progress
+                className="submission-progress-native"
+                value={progress.current}
+                max={progress.total}
+                aria-label={progress.label}
+              />
+              <span className="submission-progress-text">{progress.label}</span>
+            </div>
+          )}
         </div>
 
         {/* Sticky Actions */}
         <div className="master-modal-footer">
-          <div className="submission-guideline-text">
-            * Images up to 25MB accepted (auto-optimized to 300KB for field sync)
-          </div>
           <div className="submission-actions-group">
             <button
-              className="submission-cancel-btn"
+              type="button"
+              className={`submission-cancel-btn ${isLocked ? 'is-locked-close' : ''}`}
               onClick={onClose}
               disabled={submitting}
-              title={isLocked ? 'Close' : 'Cancel'}
             >
-              <span className="btn-icon">{isLocked ? '✕' : '✕'}</span> 
-              <span className="btn-text">{isLocked ? 'Close' : 'Cancel'}</span>
+              {isLocked ? 'Close' : 'Cancel'}
             </button>
 
             {!isLocked && (
               <>
                 <button
-                  className="halo-button"
+                  type="button"
+                  className="submission-secondary-btn"
                   onClick={() => handleSubmit(false)}
                   disabled={!canSubmit}
                   title="Save proof without moving task stage"
                 >
-                  <span className="btn-icon">📎</span> 
-                  <span className="btn-text">{submitting ? 'Uploading...' : 'Upload Only'}</span>
+                  {submitting ? 'Uploading...' : 'Upload Only'}
                 </button>
                 <button
-                  className="halo-button"
+                  type="button"
+                  className="halo-button submission-primary-btn"
                   onClick={() => handleSubmit(true)}
                   disabled={!canSubmit}
                   title="Save proof and move task to Review"
                 >
-                  <span className="btn-icon">📤</span> 
-                  <span className="btn-text">{submitting ? 'Submitting...' : 'Submit for Review'}</span>
+                  {submitting ? 'Submitting...' : 'Submit for Review'}
                 </button>
               </>
             )}

@@ -6,7 +6,8 @@ import AttendanceLegend from '../AttendanceLegend';
 import CustomSelect from '../../../../components/ui/CustomSelect';
 import RBACManageButton from '../../../../components/ui/RBACManageButton';
 import BoardFilterPill from '../../../../components/ui/board-menu/BoardFilterPill';
-import { IconRefresh, IconChevronLeft, IconChevronRightSingle } from '../../../../components/ui/Icons';
+import { IconRefresh, IconDownload, IconChevronLeft, IconChevronRightSingle } from '../../../../components/ui/Icons';
+import { ATTENDANCE_DATE_PRESETS } from '../utils/attendanceDateUtils';
 
 // TODO(future-rebuild): Complex bulk Schedule Planner header controls (Week Picker,
 // Paintbrush Status/Hub selectors, Save Draft / Submit Plan, Pending Plans button,
@@ -40,14 +41,16 @@ const AttendanceBoardHeader = ({
   parsedStart, parsedEnd, handleRangeChange, handleApplyDates, onApplyPreset,
   page, setPage, hasMore, isBoardLoading, refreshBoard,
   pendingRequestsCount = 0,
+  // Desktop Attendance Export (.xlsx)
+  onDownload, isDownloading = false, canDownload = false, exportCount = 0,
   // Desktop-only Hub Filter (C.1), By-Hub Grouping & Shell Type (B.3)
   hubOptions = [], selectedHubId = '', onHubChange,
   groupByHub = false, onToggleGroupByHub,
   shellType = 'desktop',
   // Permissions
   canApprove, canSuggestEdit,
-  // Employee Search (records-mode SearchBar)
-  searchRecords, recordType, onSearchSelect
+  // Attendance Board Search (records-mode SearchBar)
+  searchRecords, recordType, searchPlaceholder, searchScopeLabel, onSearchSelect, onSearchQueryChange
 }) => {
   const headerLeftActions = (
     <div className="attendance-board__left-actions">
@@ -133,6 +136,26 @@ const AttendanceBoardHeader = ({
             </button>
           )}
 
+          {/* Desktop-only icon-only Download (.xlsx) — mirrors Refresh preset for compact laptop headers */}
+          {shellType !== 'mobile' && onDownload && (
+            <button
+              type="button"
+              className="halo-button attendance-board__download-btn"
+              onClick={onDownload}
+              disabled={!canDownload || isBoardLoading || isDownloading}
+              title={
+                isDownloading
+                  ? 'Preparing attendance export…'
+                  : exportCount > 0
+                    ? `Download attendance for ${exportCount} ${exportCount === 1 ? 'employee' : 'employees'} (.xlsx)`
+                    : 'Download attendance (.xlsx)'
+              }
+              aria-label="Download attendance"
+            >
+              <IconDownload size={16} strokeWidth={1.8} />
+            </button>
+          )}
+
           {/* Icon-only Refresh to save horizontal space on 11"/13" laptop headers */}
           <button
             type="button"
@@ -175,18 +198,16 @@ const AttendanceBoardHeader = ({
         {/* Desktop Quick Date Presets (C.3) — unified segmented control matching BoardViewToggle */}
         {onApplyPreset && (
           <div className="board-view-toggle attendance-board__desktop-presets" role="group" aria-label="Quick date presets">
-            <button type="button" className="board-view-toggle__btn" onClick={() => { onApplyPreset('this-week'); setIsMenuOpen(false); }}>
-              This Week
-            </button>
-            <button type="button" className="board-view-toggle__btn" onClick={() => { onApplyPreset('last-14'); setIsMenuOpen(false); }}>
-              14 Days
-            </button>
-            <button type="button" className="board-view-toggle__btn" onClick={() => { onApplyPreset('this-month'); setIsMenuOpen(false); }}>
-              This Month
-            </button>
-            <button type="button" className="board-view-toggle__btn" onClick={() => { onApplyPreset('last-month'); setIsMenuOpen(false); }}>
-              Last Month
-            </button>
+            {ATTENDANCE_DATE_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className="board-view-toggle__btn"
+                onClick={() => { onApplyPreset(preset.id); setIsMenuOpen(false); }}
+              >
+                {preset.label}
+              </button>
+            ))}
           </div>
         )}
 
@@ -256,7 +277,10 @@ const AttendanceBoardHeader = ({
       setIsMenuOpen={setIsMenuOpen}
       searchRecords={searchRecords}
       recordType={recordType}
+      searchPlaceholder={searchPlaceholder}
+      searchScopeLabel={searchScopeLabel}
       onSearchSelect={onSearchSelect}
+      onSearchQueryChange={onSearchQueryChange}
       hideSearchBar={viewMode === 'pending-requests'}
     />
   );

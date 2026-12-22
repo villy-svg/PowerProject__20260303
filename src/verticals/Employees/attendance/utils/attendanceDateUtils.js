@@ -198,6 +198,27 @@ export function isAfterExitDate(shiftDate, exitDate) {
   return String(shiftDate).slice(0, 10) > String(exitDate).slice(0, 10);
 }
 
+export const ATTENDANCE_DATE_PRESETS = [
+  { id: 'this-week', label: 'This Week' },
+  { id: 'last-14', label: '14 Days' },
+  { id: 'this-month', label: 'This Month' },
+  { id: 'last-month', label: 'Last Month' },
+];
+
+/**
+ * Formats an ISO timestamp string to IST 'HH:MM' (24-hour) deterministically via UTC+5:30 math
+ * (Android-8-safe without relying on Intl timezone tables).
+ */
+export function formatISTTime(isoTimestamp) {
+  if (!isoTimestamp) return '';
+  const ms = Date.parse(isoTimestamp);
+  if (Number.isNaN(ms)) return '';
+  const ist = new Date(ms + IST_OFFSET_MS);
+  const hh = String(ist.getUTCHours()).padStart(2, '0');
+  const mm = String(ist.getUTCMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
 /**
  * Formats an ISO 'YYYY-MM-DD' date into a concise display label (e.g. "1 Dec 2026").
  */

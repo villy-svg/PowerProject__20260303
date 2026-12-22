@@ -57,13 +57,19 @@ export const useTaskController = (props) => {
   const [drillDownId, setDrillDownId] = useState(null);
   const [confirmDialog, setConfirmDialog] = useState({ isOpen: false, title: '', message: '', onConfirm: null });
   const [mergeTaskCluster, setMergeTaskCluster] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Reset live search when switching boards/verticals
+  useEffect(() => {
+    setSearchQuery('');
+  }, [activeVertical]);
 
   // 2. Integration of Sub-Hooks
-  const filtersInfo = useTaskFilters({ ...props, viewMode, drillDownId, showReworkOnly, showMyTasksOnly });
-  const { filteredTasks, hierarchyFilteredTasks, tasksWithDuplicateInfo } = filtersInfo;
+  const filtersInfo = useTaskFilters({ ...props, viewMode, drillDownId, showReworkOnly, showMyTasksOnly, searchQuery });
+  const { filteredTasks, hierarchyFilteredTasks } = filtersInfo;
 
   const selectionInfo = useTaskSelection(tasks);
-  const { selectedTaskIds, setSelectedTaskIds, clearSelection, toggleTaskSelection, selectedTasks, sameStage, commonStageId, toggleStageSelection } = selectionInfo;
+  const { selectedTaskIds, clearSelection, toggleTaskSelection, selectedTasks, sameStage, commonStageId, toggleStageSelection } = selectionInfo;
 
   const permissionsInfo = useTaskPermissions({ ...props });
   const {
@@ -204,14 +210,22 @@ export const useTaskController = (props) => {
     }
   };
 
+  // Shared helper so both full-form save and Magic Task quick-create resolve vertical context identically
+  const buildNewTask = (taskPayload) => {
+    const contextVid = (activeVertical && typeof activeVertical === 'string' && (activeVertical.includes('_') || activeVertical.includes('tasks')))
+      ? activeVertical
+      : (rootVerticalId || activeVertical);
+    return { ...createInitialTask(taskPayload.text, contextVid), ...taskPayload };
+  };
+
   const handleSaveTask = async (formData) => {
     const isEditing = !!(editingTask && editingTask.id);
     if (!formData || (!isEditing && !formData.text)) {
       console.warn('[TaskController] Blocked invalid handleSaveTask call:', { isEditing, formData });
-      return;
+      return false;
     }
-    if (isEditing && (editingTask.isContextOnly || !canUserUpdate)) return;
-    if (!isEditing && !canUserCreate) return;
+    if (isEditing && (editingTask.isContextOnly || !canUserUpdate)) return false;
+    if (!isEditing && !canUserCreate) return false;
 
     setSaving(true);
     try {
@@ -229,15 +243,9 @@ export const useTaskController = (props) => {
           });
         }
       } else {
-        // Pass the activeVertical context (e.g., 'escalation_tasks') rather than the normalized rootVerticalId.
-        // This ensures taskService.addTask can correctly infer the task_board label.
-        const contextVid = (activeVertical && typeof activeVertical === 'string' && (activeVertical.includes('_') || activeVertical.includes('tasks'))) 
-          ? activeVertical 
-          : (rootVerticalId || activeVertical);
-        
         // Destructure files to prevent attempting to save the files array directly to tasks table columns
         const { files, ...taskPayload } = formData;
-        const newTask = { ...createInitialTask(taskPayload.text, contextVid), ...taskPayload };
+        const newTask = buildNewTask(taskPayload);
         
         let createdTask;
         if (addTask) {
@@ -265,6 +273,7 @@ export const useTaskController = (props) => {
         }
       }
       setIsModalOpen(false); setEditingTask(null);
+      return true;
     } catch (err) {
       const msg = err.message || 'Unknown error';
       if (msg.includes('ORPHAN_DETECTED')) {
@@ -279,8 +288,38 @@ export const useTaskController = (props) => {
       } else {
         alert(`Failed to save: ${msg}`);
       }
+      return false;
     }
     finally { setSaving(false); }
+  };
+
+  /**
+   * Direct creation path for Magic Task Creator.
+   * Always inserts a new task (never hijacked by stale editingTask) and rethrows
+   * errors so the caller can preserve the user's draft text and display inline feedback.
+   */
+  const handleQuickCreateTask = async (formData) => {
+    if (!canUserCreate) {
+      throw new Error('You do not have permission to create tasks on this board.');
+    }
+    if (!formData?.text || !formData.text.trim()) {
+      throw new Error('Task summary is required.');
+    }
+
+    setSaving(true);
+    try {
+      const { files: _ignoredFiles, ...taskPayload } = formData;
+      const newTask = buildNewTask(taskPayload);
+
+      if (addTask) {
+        return await addTask(newTask);
+      }
+
+      setTasks(prev => [...prev, newTask]);
+      return newTask;
+    } finally {
+      setSaving(false);
+    }
   };
 
   const executeMerge = async (primaryTaskId) => {
@@ -378,6 +417,7 @@ export const useTaskController = (props) => {
     showDeprioritized, setShowDeprioritized,
     showReworkOnly, setShowReworkOnly,
     showMyTasksOnly, setShowMyTasksOnly,
+    searchQuery, setSearchQuery,
     drillDownId, setDrillDownId,
     drillPath,
     confirmDialog, setConfirmDialog,
@@ -388,6 +428,7 @@ export const useTaskController = (props) => {
     handleInternalDelete,
     handleMoveToParent,
     handleSaveTask,
+    handleQuickCreateTask,
     executeMerge,
     handleClearBoard,
     openAddModal, openEditModal, handleAddSubtask, handleCloneTask,

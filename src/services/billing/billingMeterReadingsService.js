@@ -386,11 +386,6 @@ export const getDefaultBillingMonthIST = (now = new Date()) => {
   return `${year}-${month}`;
 };
 
-export const BILLING_CYCLE_MODES = [
-  { value: 'first_to_first', label: '1st → 1st Cycle' },
-  { value: 'calendar', label: 'Calendar Month' },
-];
-
 export const BILLING_PERIOD_MODES = [
   { value: 'month', label: 'Single Month' },
   { value: 'last_3m', label: 'Last 3 Months' },

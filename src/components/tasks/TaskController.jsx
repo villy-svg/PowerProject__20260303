@@ -16,11 +16,11 @@ import FixTasksButton from '../ui/FixTasksButton';
 import ArchiveTasksButton from '../ui/ArchiveTasksButton';
 import { HUB_VIEWS, resolveAddButtonLabel } from '../../registry/verticalRegistry';
 import { useIsMobile } from '../../hooks/useIsMobile';
-import { IconChevronDown, IconChevronRightSingle } from '../ui/Icons';
 import RBACManageButton from '../ui/RBACManageButton';
 import { REMARK_COLUMNS, REMARKS_VERTICAL_ID, normalizeRemarkGrade } from '../../verticals/Employees/remarksBoard';
 import { useEmployeeStatusMap } from '../../verticals/Employees/useEmployeeStatusMap';
 import { BoardViewToggle, BoardFilterPill, BoardFilterGroup, DataOperationsDropdown } from '../ui/board-menu';
+import MagicTaskCreator from '../../features/magic-task-creator/MagicTaskCreator';
 
 
 
@@ -65,6 +65,7 @@ const TaskController = (props) => {
     drillPath,
     showReworkOnly, setShowReworkOnly,
     showMyTasksOnly, setShowMyTasksOnly,
+    setSearchQuery,
     selectedTaskIds,
     clearSelection,
     toggleTaskSelection,
@@ -80,6 +81,7 @@ const TaskController = (props) => {
     handleInternalDelete,
     handleMoveToParent,
     handleSaveTask,
+    handleQuickCreateTask,
     updateTaskStage,
     executeMerge,
     handleClearBoard,
@@ -132,6 +134,14 @@ const TaskController = (props) => {
 
   // ─── Remarks Manager: kanban columns = remark grade, grouped by employee ─────
   const isRemarksBoard = activeVertical === REMARKS_VERTICAL_ID;
+  const isHubBoard = activeVertical === verticals?.CHARGING_HUBS?.id || HUB_VIEWS.includes(activeVertical);
+  const isMagicCreateEnabled = Boolean(
+    canUserCreate && isHubBoard && !isRemarksBoard && !String(activeVertical || '').includes('daily')
+  );
+  const openAddModalWithDraft = useCallback((draftData) => {
+    setEditingTask(draftData || null);
+    setIsModalOpen(true);
+  }, [setEditingTask, setIsModalOpen]);
   const employeeStatusMap = useEmployeeStatusMap(isRemarksBoard);
   const withGradeStage = (list) => (list || []).map(t => ({ ...t, stageId: normalizeRemarkGrade(t.priority) }));
   const handleGradeChange = (taskId, grade) => {
@@ -208,6 +218,14 @@ const TaskController = (props) => {
         permissions={permissions}
         user={user}
         verticals={verticals}
+        onSearchQueryChange={setSearchQuery}
+        searchPlaceholder={
+          isRemarksBoard
+            ? 'Filter remarks… (try @name or grade)'
+            : isHubBoard
+              ? 'Filter tasks… (try @raju KIA !high)'
+              : 'Filter tasks…'
+        }
         rightActions={
           <>
             {canUserCreate && !activeVertical.includes('daily') && (
@@ -244,8 +262,7 @@ const TaskController = (props) => {
                 onChange={handleSetViewMode}
                 addon={
                   /* Hub grouping toggle — only visible on Hub boards, hidden in tree view */
-                  viewMode !== 'tree' &&
-                  (activeVertical === verticals?.CHARGING_HUBS?.id || HUB_VIEWS.includes(activeVertical)) ? (
+                  viewMode !== 'tree' && isHubBoard ? (
                     <button
                       type="button"
                       aria-pressed={groupByHubs}
@@ -291,7 +308,7 @@ const TaskController = (props) => {
         }
         expandedRight={
           <>
-            {(activeVertical === verticals?.CHARGING_HUBS?.id || HUB_VIEWS.includes(activeVertical)) && (
+            {isHubBoard && (
               <DataOperationsDropdown
                 isOpen={isActionsDropdownOpen}
                 onToggle={setIsActionsDropdownOpen}
@@ -352,6 +369,17 @@ const TaskController = (props) => {
           </>
         }
       />
+
+      {/* Desktop Inline Magic Task Creator — directly below MasterPageHeader */}
+      {isDesktop && isMagicCreateEnabled && (
+        <MagicTaskCreator
+          variant="desktop-bar"
+          activeVertical={activeVertical}
+          onCreateTask={handleQuickCreateTask}
+          onOpenFullForm={openAddModalWithDraft}
+          disabled={saving}
+        />
+      )}
 
       {/* Shared Consolidation Workspace Modals */}
       <WorkspaceModals

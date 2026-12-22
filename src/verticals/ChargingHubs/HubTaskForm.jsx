@@ -14,6 +14,7 @@ import CustomSelect from '../../components/ui/CustomSelect';
 import AnonToggle from '../../components/ui/AnonToggle';
 import { useLayoutShell } from '../../app/shells/useLayoutShell';
 import HubTaskMobileComposer from './HubTaskMobileComposer';
+import MagicTaskCreator from '../../features/magic-task-creator/MagicTaskCreator';
 import './HubTaskForm.css';
 
 /**
@@ -266,7 +267,7 @@ const HubTaskForm = ({ onSubmit, onCancel, loading, initialData = {}, availableT
         let currentId = assigneeId;
         while (currentId) {
           const emp = allEmployees.find(e => e.id === currentId || e.employeeId === currentId);
-          if (emp && emp.manager_id) {
+          if (emp && emp.manager_id && !expandedSet.has(emp.manager_id)) {
             expandedSet.add(emp.manager_id);
             currentId = emp.manager_id;
           } else {
@@ -288,7 +289,7 @@ const HubTaskForm = ({ onSubmit, onCancel, loading, initialData = {}, availableT
 
     const finalTaskText = taskUtils.formatTaskText(formData.text, {
       assetCode: isMultiHub ? 'MULTI' : primaryHub?.hub_code,
-      cityCode: primaryHub?.city || hubs.find(h => h.id === formData.hub_ids[0])?.city,
+      cityCode: primaryHub?.city,
       functionName: formData.function,
       forcePrefix: formData.hub_ids.length > 0
     });
@@ -635,6 +636,35 @@ const HubTaskForm = ({ onSubmit, onCancel, loading, initialData = {}, availableT
         )}
       </div>
 
+      {/* Mobile Magic Bar: directly above Create Task / Create Batch footer */}
+      {isMobile && !initialData?.id && step === 1 && activeTab === 'details' && (
+        <div className="hub-form-mobile-magic">
+          <MagicTaskCreator
+            variant="mobile-tray"
+            activeVertical={activeVertical}
+            onCreateTask={async (payload) => {
+              const saved = await onSubmit(payload);
+              if (saved === false) {
+                throw new Error('Failed to create task. Please try again.');
+              }
+              isSubmitted.current = true;
+              return saved;
+            }}
+            onOpenFullForm={(draftData) => {
+              updateFields({
+                text: draftData.text || '',
+                priority: draftData.priority || 'Medium',
+                assigned_to: draftData.assigned_to || [],
+                hub_ids: draftData.hub_ids || [],
+                city: draftData.city || '',
+                function: draftData.function || '',
+              });
+            }}
+            disabled={loading}
+          />
+        </div>
+      )}
+
       <div className="form-footer sticky">
         {step === 2 ? (
           <>
@@ -683,7 +713,15 @@ const HubTaskForm = ({ onSubmit, onCancel, loading, initialData = {}, availableT
                 className="halo-button save-btn u-ml-auto"
                 disabled={loading}
               >
-                {loading ? 'Saving...' : (initialData?.id ? 'Update Task' : 'Create Batch')}
+                {loading
+                  ? 'Saving...'
+                  : initialData?.id
+                    ? 'Update Task'
+                    : activeVertical === 'escalation_tasks'
+                      ? 'Submit Request'
+                      : formData.hub_ids.length > 1
+                        ? 'Create Batch'
+                        : 'Create Task'}
               </button>
             ) : (
               <button

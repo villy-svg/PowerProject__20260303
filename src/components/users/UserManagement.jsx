@@ -1,6 +1,7 @@
 // @prod-critical
 import React from 'react';
 import MasterPageHeader from '../layout/MasterPageHeader';
+import { useSmartSearch } from '../../features/smart-search/useSmartSearch';
 import UserList from './UserList';
 import UserEditorModal from './UserEditorModal';
 import PermissionSyncModal from './PermissionSyncModal';
@@ -45,7 +46,16 @@ const CATEGORY_META = {
  * Renders a single lifecycle category block with a header and nested role sub-groups.
  * Extracted to keep UserManagement.jsx modular (avoids God Component violation).
  */
-const UserCategorySection = ({ categoryKey, roleGroups, viewMode, onEdit, onDeactivate, onReactivate }) => {
+const UserCategorySection = ({
+  categoryKey,
+  roleGroups,
+  viewMode,
+  onEdit,
+  onDeactivate,
+  onReactivate,
+  currentUserId,
+  activeMasterAdminCount,
+}) => {
   const meta = CATEGORY_META[categoryKey];
   const totalCount = Object.values(roleGroups).reduce((sum, arr) => sum + arr.length, 0);
 
@@ -74,6 +84,8 @@ const UserCategorySection = ({ categoryKey, roleGroups, viewMode, onEdit, onDeac
             onEdit={onEdit}
             onDeactivate={onDeactivate}
             onReactivate={onReactivate}
+            currentUserId={currentUserId}
+            activeMasterAdminCount={activeMasterAdminCount}
           />
         </div>
       ))}
@@ -132,7 +144,19 @@ const UserManagement = ({ currentUser, setActiveVertical, onShowBottomNav }) => 
   const PRESET_EMAIL_SUFFIX = '@preset.local';
   const actualUsers = users.filter(u => !u.email?.endsWith(PRESET_EMAIL_SUFFIX));
   const presetUsers = users.filter(u => u.email?.endsWith(PRESET_EMAIL_SUFFIX));
-  const displayedUsers = profileMode === 'preset' ? presetUsers : actualUsers;
+  const baseDisplayedUsers = profileMode === 'preset' ? presetUsers : actualUsers;
+  const { setSearchQuery, filteredRecords: displayedUsers } = useSmartSearch(
+    baseDisplayedUsers,
+    (u) => [
+      u.linkedEmployee?.full_name,
+      u.linkedEmployee?.emp_code,
+      u.linkedEmployee?.status,
+      u.role_id,
+    ]
+  );
+  const activeMasterAdminCount = actualUsers.filter(
+    u => u.role_id === 'master_admin' && u.is_active !== false
+  ).length;
 
   // ─── Categorize & Group ─────────────────────────────────────────────────
   // Step 1: Classify each user into one of 4 lifecycle categories via a
@@ -222,6 +246,10 @@ const UserManagement = ({ currentUser, setActiveVertical, onShowBottomNav }) => 
         setActiveVertical={setActiveVertical}
         onShowBottomNav={onShowBottomNav}
         hideMenuClose={isMobile}
+        searchRecords={baseDisplayedUsers}
+        recordType="Users"
+        searchPlaceholder="Filter users… (name, email, role, status:active)"
+        onSearchQueryChange={setSearchQuery}
         expandedLeft={
           <div className={isMobile ? "user-mgmt-mobile-menu" : "view-mode-toggle view-mode-toggle--expanded"}>
             {/* Profile Mode Toggle */}
@@ -327,6 +355,8 @@ const UserManagement = ({ currentUser, setActiveVertical, onShowBottomNav }) => 
           onEdit={openEditor}
           onDeactivate={handleDeactivate}
           onReactivate={handleReactivate}
+          currentUserId={currentUser?.id}
+          activeMasterAdminCount={activeMasterAdminCount}
         />
       ))}
 
@@ -361,6 +391,8 @@ const UserManagement = ({ currentUser, setActiveVertical, onShowBottomNav }) => 
           onClose={closeEditor}
           onSave={handleSyncPermissions}
           loading={loading}
+          currentUserId={currentUser?.id}
+          activeMasterAdminCount={activeMasterAdminCount}
         />
       )}
 

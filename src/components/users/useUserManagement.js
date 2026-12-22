@@ -362,6 +362,11 @@ export const useUserManagement = () => {
     const targetUser = users.find(u => u.id === userId);
     if (!targetUser) return;
 
+    const confirmed = window.confirm(
+      `Deactivate ${targetUser.name || targetUser.email}? This will immediately remove all their access.`
+    );
+    if (!confirmed) return;
+
     // Optimistic update
     setUsers(prev => sortUsers(prev.map(u =>
       u.id === userId ? { ...u, is_active: false, role_id: 'vertical_viewer', verticalPermissions: {} } : u

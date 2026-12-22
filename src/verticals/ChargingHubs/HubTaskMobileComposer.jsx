@@ -87,19 +87,6 @@ const HubTaskMobileComposer = ({
         />
       </div>
 
-      {/* Escalation anonymity toggle */}
-      {isEscalation && (
-        <div className="mobile-composer__anon-row">
-          <AnonToggle
-            id="anonymity-toggle"
-            label="Submit Anonymously"
-            description="Your identity will be hidden on the public board."
-            checked={formData.is_anonymous || false}
-            onChange={(val) => updateField('is_anonymous', val)}
-          />
-        </div>
-      )}
-
       {/* 2. 1-Tap Priority Segmented Control (non-escalation tasks) */}
       {!isEscalation && (
         <div className="mobile-composer__section">
@@ -181,16 +168,29 @@ const HubTaskMobileComposer = ({
         {!initialData?.id && (
           <button
             type="button"
-            className={`mobile-composer__chip mobile-composer__chip--photo ${files.length > 0 ? 'is-filled' : ''}`}
+            className={`mobile-composer__chip mobile-composer__chip--photo ${isEscalation ? 'mobile-composer__chip--full' : ''} ${files.length > 0 ? 'is-filled' : ''}`}
             onClick={() => fileInputRef?.current?.click()}
           >
             <span className="mobile-composer__chip-kicker">Photos</span>
             <span className="mobile-composer__photo-value">
-              {files.length > 0 ? `${files.length} attached` : '+ Attach'}
+              {files.length > 0 ? `${files.length} attached` : '+ Attach photos'}
             </span>
           </button>
         )}
       </div>
+
+      {/* Privacy option placed at the bottom of the flow right above Submit */}
+      {isEscalation && (
+        <div className="mobile-composer__anon-row">
+          <AnonToggle
+            id="anonymity-toggle"
+            label="Submit Anonymously"
+            description="Hide your name on the support board."
+            checked={formData.is_anonymous || false}
+            onChange={(val) => updateField('is_anonymous', val)}
+          />
+        </div>
+      )}
 
       {/* Hidden file input for compact Photo chip */}
       {!initialData?.id && (

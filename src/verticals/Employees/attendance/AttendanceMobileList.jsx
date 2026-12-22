@@ -1,12 +1,10 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { IconSun, IconMoon, IconCoffee, IconFile } from '../../../components/ui/Icons';
+import { IconSun, IconMoon, IconCoffee, IconFile, IconChevronRightSingle } from '../../../components/ui/Icons';
 import BaseDropdown from '../../../components/ui/BaseDropdown';
-import {
-  ATTENDANCE_STATUS_META,
-  formatAttendanceStatusLabel,
-} from './utils/attendanceStatusMeta';
+import { ATTENDANCE_STATUS_META } from './utils/attendanceStatusMeta';
 import {
   toISTDateString,
+  formatISTTime,
   getEmployeeJoiningDate,
   getEmployeeExitDate,
   isBeforeJoiningDate,
@@ -25,20 +23,19 @@ function formatDayPill(dateStr) {
   return {
     weekday: date.toLocaleDateString('en-IN', { weekday: 'short' }),
     day: date.getDate(),
-    month: date.toLocaleDateString('en-IN', { month: 'short' }),
   };
 }
 
-function formatTimeShort(isoStr) {
-  if (!isoStr) return '';
-  try {
-    return new Date(isoStr).toLocaleTimeString('en-IN', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true,
-    });
-  } catch {
-    return '';
+/* Compact status labels for sleek phone rows (Sun/Moon icon already communicates Day/Night) */
+function formatCompactStatusLabel(status) {
+  switch (status) {
+    case 'present': return 'Present';
+    case 'week-off': return 'WO';
+    case 'leave': return 'Leave';
+    case 'absent': return 'Absent';
+    case 'no-show': return 'No Show';
+    case 'no-call-no-show': return 'NCNS';
+    default: return '—';
   }
 }
 
@@ -52,10 +49,10 @@ function getStatusBucket(status) {
 
 function renderStatusIcon(status, shiftType) {
   if (status === 'present') {
-    return shiftType === 'night' ? <IconMoon size={14} /> : <IconSun size={14} />;
+    return shiftType === 'night' ? <IconMoon size={12} /> : <IconSun size={12} />;
   }
-  if (status === 'week-off') return <IconCoffee size={14} />;
-  if (status === 'leave') return <IconFile size={14} />;
+  if (status === 'week-off') return <IconCoffee size={12} />;
+  if (status === 'leave') return <IconFile size={12} />;
   return null;
 }
 
@@ -227,6 +224,82 @@ const AttendanceMobileList = ({
     );
   }
 
+  // Shared row renderer for both By-Day roll-call and By-Employee timeline views
+  const renderAttendanceRow = ({
+    rowKey,
+    emp,
+    date,
+    record,
+    status,
+    hasPendingEdit,
+    isPreJoin,
+    isPostExit,
+    joiningDate,
+    exitDate,
+    leftContent,
+    trailingAction = null,
+  }) => {
+    const meta = ATTENDANCE_STATUS_META[status] || ATTENDANCE_STATUS_META['null'];
+    const shiftType = record?.shift_type;
+    const isUnmarked = !status || status === 'null';
+    const isOutOfWindow = isPreJoin || isPostExit;
+    const readableLabel = isOutOfWindow && isUnmarked
+      ? (isPreJoin ? 'Pre-Join' : 'Post-Exit')
+      : formatCompactStatusLabel(status);
+    const outOfWindowTooltip = isPreJoin
+      ? (joiningDate
+        ? `Joined on ${formatJoiningDateLabel(joiningDate)} — attendance cannot be marked before joining date`
+        : 'Attendance cannot be marked before joining date')
+      : (exitDate
+        ? `Exited on ${formatJoiningDateLabel(exitDate)} — attendance cannot be marked after exit date`
+        : 'Attendance cannot be marked after exit date');
+    const shiftHubBadge = resolveNonNativeShiftHub(record, emp, hubMap, {
+      preferCityMulti: false,
+    });
+    const isRowLocked = isOutOfWindow && !hasPendingEdit;
+    const handleActivate = () => onCellClick(emp.id, date);
+
+    return (
+      <div
+        key={rowKey}
+        className={`attendance-list-item ${isOutOfWindow && isUnmarked ? 'attendance-list-item--pre-join' : `${meta.mobileClass}${isOutOfWindow ? ' attendance-list-item--pre-join' : ''}`} ${
+          hasPendingEdit ? 'attendance-list-item--has-pending' : ''
+        }`}
+        onClick={isRowLocked ? undefined : handleActivate}
+        onKeyDown={isRowLocked ? undefined : (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleActivate(); } }}
+        role={isRowLocked ? undefined : 'button'}
+        tabIndex={isRowLocked ? undefined : 0}
+        aria-disabled={isRowLocked ? 'true' : undefined}
+        title={isOutOfWindow ? outOfWindowTooltip : undefined}
+      >
+        <div className="attendance-list-item__emp-col">{leftContent}</div>
+        <div className="attendance-list-item__right">
+          {shiftHubBadge && (
+            <span
+              className={`attendance-list-item__shift-hub-badge ${
+                shiftHubBadge.isMulti ? 'attendance-list-item__shift-hub-badge--multi' : ''
+              }`}
+              title={shiftHubBadge.tooltip}
+            >
+              {shiftHubBadge.code}
+            </span>
+          )}
+          {hasPendingEdit && (
+            <span className="attendance-list-item__pending-dot" title="Pending approval" aria-label="Pending approval" />
+          )}
+          <span className="attendance-list-item__status-label u-flex-center-gap-4">
+            {renderStatusIcon(status, shiftType)}
+            <span>{readableLabel}</span>
+          </span>
+          {trailingAction}
+        </div>
+      </div>
+    );
+  };
+
+  const selectedEmpJoiningDate = selectedEmployee ? getEmployeeJoiningDate(selectedEmployee) : null;
+  const selectedEmpExitDate = selectedEmployee ? getEmployeeExitDate(selectedEmployee) : null;
+
   return (
     <div className="attendance-mobile-list">
       {/* Mode Toggle (Managers only — hidden for single-employee viewers) */}
@@ -259,10 +332,10 @@ const AttendanceMobileList = ({
 
       {mobileMode === 'by-day' ? (
         <>
-          {/* Horizontal Day Strip */}
+          {/* Horizontal Day Strip (month omitted — already shown in top date-range bar) */}
           <div className="attendance-day-strip" role="listbox" aria-label="Select date">
             {dateRange.map((date) => {
-              const { weekday, day, month } = formatDayPill(date);
+              const { weekday, day } = formatDayPill(date);
               const isSelected = date === selectedDay;
               const isToday = date === todayStr;
               return (
@@ -278,7 +351,7 @@ const AttendanceMobileList = ({
                 >
                   <span className="attendance-day-pill__weekday">{weekday}</span>
                   <span className="attendance-day-pill__day">{day}</span>
-                  <span className="attendance-day-pill__month">{month}</span>
+                  {isToday && <span className="attendance-day-pill__today-dot" aria-hidden="true" />}
                 </button>
               );
             })}
@@ -291,16 +364,16 @@ const AttendanceMobileList = ({
               { id: 'present', label: `Present ${dayCounts.present}`, mod: 'attendance-summary-pill--present' },
               { id: 'week-off', label: `WO ${dayCounts['week-off']}`, mod: 'attendance-summary-pill--weekoff' },
               { id: 'leave', label: `Leave ${dayCounts.leave}`, mod: 'attendance-summary-pill--leave' },
-              { id: 'absent', label: `Absent/NS ${dayCounts.absent}`, mod: 'attendance-summary-pill--absent' },
-              { id: 'null', label: `Not Marked ${dayCounts.null}`, mod: 'attendance-summary-pill--null' },
+              { id: 'absent', label: `Absent ${dayCounts.absent}`, mod: 'attendance-summary-pill--absent' },
+              { id: 'null', label: `Unmarked ${dayCounts.null}`, mod: 'attendance-summary-pill--null' },
               ...(dayCounts.pending > 0
-                ? [{ id: 'pending', label: `⚠ Pending ${dayCounts.pending}`, mod: 'attendance-summary-pill--pending' }]
+                ? [{ id: 'pending', label: `Pending ${dayCounts.pending}`, mod: 'attendance-summary-pill--pending' }]
                 : []),
             ].map((chip) => (
               <button
                 key={chip.id}
                 type="button"
-                className={`attendance-summary-pill attendance-summary-pill--interactive ${chip.mod} ${
+                className={`attendance-summary-pill ${chip.mod} ${
                   dayStatusFilter === chip.id ? 'attendance-summary-pill--active' : ''
                 }`}
                 onClick={() => setDayStatusFilter(chip.id)}
@@ -318,91 +391,40 @@ const AttendanceMobileList = ({
               </div>
             ) : (
               filteredDayRows.map(({ emp, record, status, hasPendingEdit, isPreJoin, isPostExit, joiningDate, exitDate }) => {
-                const meta = ATTENDANCE_STATUS_META[status] || ATTENDANCE_STATUS_META['null'];
-                const shiftType = record?.shift_type;
-                const isUnmarked = !status || status === 'null';
-                const isOutOfWindow = isPreJoin || isPostExit;
-                const readableLabel = isOutOfWindow && isUnmarked
-                  ? (isPreJoin ? 'Pre-Join' : 'Post-Exit')
-                  : formatAttendanceStatusLabel(status, shiftType);
-                const outOfWindowTooltip = isPreJoin
-                  ? (joiningDate
-                    ? `Joined on ${formatJoiningDateLabel(joiningDate)} — attendance cannot be marked before joining date`
-                    : 'Attendance cannot be marked before joining date')
-                  : (exitDate
-                    ? `Exited on ${formatJoiningDateLabel(exitDate)} — attendance cannot be marked after exit date`
-                    : 'Attendance cannot be marked after exit date');
-                const loginStr = formatTimeShort(record?.first_login_time);
-                const logoutStr = formatTimeShort(record?.logout_time);
-                const shiftHubBadge = resolveNonNativeShiftHub(record, emp, hubMap, {
-                  preferCityMulti: false,
-                });
+                const loginStr = formatISTTime(record?.first_login_time);
+                const logoutStr = formatISTTime(record?.logout_time);
+                const timeRange = loginStr ? `${loginStr}${logoutStr ? `–${logoutStr}` : ''}` : '';
+                const metaLine = [emp.emp_code, emp.hubs?.hub_code, timeRange].filter(Boolean).join(' · ');
 
-                const isRowLocked = isOutOfWindow && !hasPendingEdit;
-                const handleActivate = () => onCellClick(emp.id, selectedDay);
-
-                return (
-                  <div
-                    key={emp.id}
-                    className={`attendance-list-item attendance-list-item--rollcall ${isOutOfWindow && isUnmarked ? 'attendance-list-item--pre-join' : `${meta.mobileClass}${isOutOfWindow ? ' attendance-list-item--pre-join' : ''}`} ${
-                      hasPendingEdit ? 'attendance-list-item--has-pending' : ''
-                    }`}
-                    onClick={isRowLocked ? undefined : handleActivate}
-                    onKeyDown={isRowLocked ? undefined : (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleActivate(); } }}
-                    role={isRowLocked ? undefined : 'button'}
-                    tabIndex={isRowLocked ? undefined : 0}
-                    aria-disabled={isRowLocked ? 'true' : undefined}
-                    title={isOutOfWindow ? outOfWindowTooltip : undefined}
-                  >
-                    <div className="attendance-list-item__emp-col">
+                return renderAttendanceRow({
+                  rowKey: emp.id,
+                  emp,
+                  date: selectedDay,
+                  record,
+                  status,
+                  hasPendingEdit,
+                  isPreJoin,
+                  isPostExit,
+                  joiningDate,
+                  exitDate,
+                  leftContent: (
+                    <>
                       <div className="attendance-list-item__emp-name">{emp.full_name}</div>
-                      <div className="attendance-list-item__emp-meta">
-                        {emp.emp_code && (
-                          <span className="attendance-list-item__badge">{emp.emp_code}</span>
-                        )}
-                        {emp.hubs?.hub_code && (
-                          <span className="attendance-list-item__badge attendance-list-item__badge--hub">
-                            {emp.hubs.hub_code}
-                          </span>
-                        )}
-                        {loginStr && (
-                          <span className="attendance-list-item__time">
-                            {loginStr}{logoutStr ? ` – ${logoutStr}` : ''}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="attendance-list-item__details">
-                      <span className="attendance-list-item__status-label u-flex-center-gap-4">
-                        {renderStatusIcon(status, shiftType)}
-                        <span>{readableLabel}</span>
-                      </span>
-                      <div className="attendance-list-item__sub-actions">
-                        {shiftHubBadge && (
-                          <span
-                            className={`attendance-list-item__shift-hub-badge ${
-                              shiftHubBadge.isMulti ? 'attendance-list-item__shift-hub-badge--multi' : ''
-                            }`}
-                            title={shiftHubBadge.tooltip}
-                          >
-                            {shiftHubBadge.code}
-                          </span>
-                        )}
-                        {hasPendingEdit && (
-                          <span className="attendance-list-item__pending-badge">⚠ Pending</span>
-                        )}
-                        <button
-                          type="button"
-                          className="attendance-list-item__history-btn"
-                          onClick={(e) => handleOpenEmployeeHistory(emp.id, e)}
-                        >
-                          History →
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
+                      {metaLine && <div className="attendance-list-item__meta-line">{metaLine}</div>}
+                    </>
+                  ),
+                  trailingAction: (
+                    <button
+                      type="button"
+                      className="attendance-list-item__history-btn"
+                      onClick={(e) => handleOpenEmployeeHistory(emp.id, e)}
+                      aria-label={`View ${emp.full_name} history`}
+                      title="View history"
+                    >
+                      <IconChevronRightSingle size={14} strokeWidth={1.8} />
+                    </button>
+                  ),
+                });
               })
             )}
           </div>
@@ -412,12 +434,12 @@ const AttendanceMobileList = ({
           {/* By-Employee Timeline View */}
           {employees.length > 1 && (
             <div className="attendance-mobile-list__selector">
-              <label htmlFor="mobile-employee-select">Select Employee</label>
               <BaseDropdown
                 id="mobile-employee-select"
+                sheetTitle="Select Employee"
                 options={employees.map((emp) => ({
                   value: emp.id,
-                  label: `${emp.full_name}${emp.emp_code ? ` (${emp.emp_code})` : ''}`,
+                  label: `${emp.full_name}${emp.emp_code ? ` · ${emp.emp_code}` : ''}`,
                 }))}
                 value={selectedEmployee?.id || ''}
                 onChange={handleSelectEmployee}
@@ -429,25 +451,23 @@ const AttendanceMobileList = ({
             </div>
           )}
 
-          {/* Readable Summary Chips */}
-          <div className="attendance-summary-pills">
-            <span className="attendance-summary-pill">
-              Days {employeeCounts.total}
+          {/* Compact Single-Row Summary Strip (zero counts stay quiet; fits without clipping) */}
+          <div className="attendance-emp-stats" aria-label="Employee attendance summary">
+            <span className="attendance-emp-stat">{employeeCounts.total}d</span>
+            <span className={`attendance-emp-stat attendance-emp-stat--present${employeeCounts.present === 0 ? ' attendance-emp-stat--zero' : ''}`}>
+              {employeeCounts.present} P
             </span>
-            <span className="attendance-summary-pill attendance-summary-pill--present">
-              Present {employeeCounts.present}
+            <span className={`attendance-emp-stat attendance-emp-stat--weekoff${employeeCounts.weekOff === 0 ? ' attendance-emp-stat--zero' : ''}`}>
+              {employeeCounts.weekOff} WO
             </span>
-            <span className="attendance-summary-pill attendance-summary-pill--weekoff">
-              WO {employeeCounts.weekOff}
+            <span className={`attendance-emp-stat attendance-emp-stat--leave${employeeCounts.leave === 0 ? ' attendance-emp-stat--zero' : ''}`}>
+              {employeeCounts.leave} L
             </span>
-            <span className="attendance-summary-pill attendance-summary-pill--leave">
-              Leave {employeeCounts.leave}
+            <span className={`attendance-emp-stat attendance-emp-stat--absent${employeeCounts.absent === 0 ? ' attendance-emp-stat--zero' : ''}`}>
+              {employeeCounts.absent} A
             </span>
-            <span className="attendance-summary-pill attendance-summary-pill--absent">
-              Absent/NS {employeeCounts.absent}
-            </span>
-            <span className="attendance-summary-pill attendance-summary-pill--null">
-              Not Marked {employeeCounts.nullCount}
+            <span className={`attendance-emp-stat${employeeCounts.nullCount === 0 ? ' attendance-emp-stat--zero' : ''}`}>
+              {employeeCounts.nullCount} —
             </span>
           </div>
 
@@ -455,48 +475,22 @@ const AttendanceMobileList = ({
             {selectedEmployee && dateRange.map((date) => {
               const record = getCellData(selectedEmployee.id, date);
               const status = record?.attendance_status || 'null';
-              const meta = ATTENDANCE_STATUS_META[status] || ATTENDANCE_STATUS_META['null'];
-              const hasPendingEdit = !!record?.has_pending_edit;
-              const shiftType = record?.shift_type;
-              const joiningDate = getEmployeeJoiningDate(selectedEmployee);
-              const exitDate = getEmployeeExitDate(selectedEmployee);
-              const isPreJoin = isBeforeJoiningDate(date, joiningDate);
-              const isPostExit = isAfterExitDate(date, exitDate);
-              const isOutOfWindow = isPreJoin || isPostExit;
-              const isUnmarked = !status || status === 'null';
-              const readableLabel = isOutOfWindow && isUnmarked
-                ? (isPreJoin ? 'Pre-Join' : 'Post-Exit')
-                : formatAttendanceStatusLabel(status, shiftType);
-              const outOfWindowTooltip = isPreJoin
-                ? (joiningDate
-                  ? `Joined on ${formatJoiningDateLabel(joiningDate)} — attendance cannot be marked before joining date`
-                  : 'Attendance cannot be marked before joining date')
-                : (exitDate
-                  ? `Exited on ${formatJoiningDateLabel(exitDate)} — attendance cannot be marked after exit date`
-                  : 'Attendance cannot be marked after exit date');
-              const loginStr = formatTimeShort(record?.first_login_time);
-              const logoutStr = formatTimeShort(record?.logout_time);
-              const shiftHubBadge = resolveNonNativeShiftHub(record, selectedEmployee, hubMap, {
-                preferCityMulti: false,
-              });
+              const loginStr = formatISTTime(record?.first_login_time);
+              const logoutStr = formatISTTime(record?.logout_time);
 
-              const isRowLocked = isOutOfWindow && !hasPendingEdit;
-              const handleActivate = () => onCellClick(selectedEmployee.id, date);
-
-              return (
-                <div
-                  key={date}
-                  className={`attendance-list-item ${isOutOfWindow && isUnmarked ? 'attendance-list-item--pre-join' : `${meta.mobileClass}${isOutOfWindow ? ' attendance-list-item--pre-join' : ''}`} ${
-                    hasPendingEdit ? 'attendance-list-item--has-pending' : ''
-                  }`}
-                  onClick={isRowLocked ? undefined : handleActivate}
-                  onKeyDown={isRowLocked ? undefined : (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleActivate(); } }}
-                  role={isRowLocked ? undefined : 'button'}
-                  tabIndex={isRowLocked ? undefined : 0}
-                  aria-disabled={isRowLocked ? 'true' : undefined}
-                  title={isOutOfWindow ? outOfWindowTooltip : undefined}
-                >
-                  <div className="attendance-list-item__emp-col">
+              return renderAttendanceRow({
+                rowKey: date,
+                emp: selectedEmployee,
+                date,
+                record,
+                status,
+                hasPendingEdit: !!record?.has_pending_edit,
+                isPreJoin: isBeforeJoiningDate(date, selectedEmpJoiningDate),
+                isPostExit: isAfterExitDate(date, selectedEmpExitDate),
+                joiningDate: selectedEmpJoiningDate,
+                exitDate: selectedEmpExitDate,
+                leftContent: (
+                  <>
                     <div className="attendance-list-item__date">
                       {formatFullDate(date)}
                       {date === todayStr && (
@@ -504,36 +498,13 @@ const AttendanceMobileList = ({
                       )}
                     </div>
                     {loginStr && (
-                      <div className="attendance-list-item__time">
-                        {loginStr}{logoutStr ? ` – ${logoutStr}` : ''}
+                      <div className="attendance-list-item__meta-line">
+                        {loginStr}{logoutStr ? `–${logoutStr}` : ''}
                       </div>
                     )}
-                  </div>
-                  <div className="attendance-list-item__details">
-                    <span className="attendance-list-item__status-label u-flex-center-gap-4">
-                      {renderStatusIcon(status, shiftType)}
-                      <span>{readableLabel}</span>
-                    </span>
-                    {(shiftHubBadge || hasPendingEdit) && (
-                      <div className="attendance-list-item__sub-actions">
-                        {shiftHubBadge && (
-                          <span
-                            className={`attendance-list-item__shift-hub-badge ${
-                              shiftHubBadge.isMulti ? 'attendance-list-item__shift-hub-badge--multi' : ''
-                            }`}
-                            title={shiftHubBadge.tooltip}
-                          >
-                            {shiftHubBadge.code}
-                          </span>
-                        )}
-                        {hasPendingEdit && (
-                          <span className="attendance-list-item__pending-badge">⚠ Pending</span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
+                  </>
+                ),
+              });
             })}
           </div>
         </>

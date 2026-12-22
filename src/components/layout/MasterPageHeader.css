@@ -257,12 +257,8 @@
   overflow-y: auto;
 }
 
-/* Shared base styling for sub-tray option buttons & quick-action list buttons */
-.sub-tray-option-btn,
-.expanded-actions-list .halo-button,
-.expanded-actions-list .csv-import-btn,
-.expanded-actions-list .csv-download-btn,
-.expanded-actions-list button {
+/* Shared base styling for sub-tray option buttons */
+.sub-tray-option-btn {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -280,14 +276,14 @@
 }
 
 .sub-tray-option-btn:not(.locked):hover,
-.sub-tray-option-btn.active,
-.expanded-actions-list .halo-button:hover,
-.expanded-actions-list .csv-import-btn:hover,
-.expanded-actions-list .csv-download-btn:hover,
-.expanded-actions-list button:hover {
+.sub-tray-option-btn.active {
   background: color-mix(in srgb, var(--brand-green), transparent 92%);
   border-color: color-mix(in srgb, var(--brand-green), transparent 80%);
   color: var(--brand-green);
+}
+
+.sub-tray-option-btn.active {
+  font-weight: 600;
 }
 
 .sub-tray-option-btn.locked,
@@ -299,18 +295,6 @@
 .sub-tray-lock-icon {
   opacity: 0.7;
   flex-shrink: 0;
-}
-
-.sub-tray-option-btn.active {
-  font-weight: 600;
-}
-
-/* Primary quick-action button label (replaces inline flex styles in MobileHeader.jsx) */
-.sub-tray-option-btn.primary-action-btn .option-label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: 600;
 }
 
 .sub-tray-option-btn .active-dot {
@@ -342,75 +326,6 @@
   margin-top: 4px;
   padding-top: 8px;
   border-top: 1px solid var(--border-color);
-}
-
-/* Quick Actions Data Operations Style matching .sub-tray-option-btn */
-.mobile-sub-tray-expanded-actions {
-  width: 100%;
-}
-
-/* Section label inside the quick-actions mobile tray (e.g. "Data Operations") */
-.sub-tray-section-title {
-  margin: 12px 0 6px 4px;
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  color: var(--brand-green);
-  opacity: 0.8;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-}
-
-.expanded-actions-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 100%;
-}
-
-.expanded-actions-list .csv-import-wrapper {
-  width: 100%;
-}
-
-/* Quick-action button overrides (base layout & hover colors shared with .sub-tray-option-btn above) */
-.expanded-actions-list .halo-button,
-.expanded-actions-list .csv-import-btn,
-.expanded-actions-list .csv-download-btn,
-.expanded-actions-list button {
-  text-transform: none;
-  letter-spacing: normal;
-  box-shadow: none;
-  backdrop-filter: none;
-  min-height: 44px;
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.expanded-actions-list .halo-button:hover,
-.expanded-actions-list .csv-import-btn:hover,
-.expanded-actions-list .csv-download-btn:hover,
-.expanded-actions-list button:hover {
-  box-shadow: 0 0 10px color-mix(in srgb, var(--brand-green), transparent 90%);
-}
-
-.expanded-actions-list .halo-button::after,
-.expanded-actions-list .csv-import-btn::after,
-.expanded-actions-list .csv-download-btn::after {
-  content: "→";
-  font-size: 1rem;
-  color: inherit;
-  opacity: 0.6;
-  transition: transform 0.2s ease;
-}
-
-.expanded-actions-list .halo-button:hover::after,
-.expanded-actions-list .csv-import-btn:hover::after,
-.expanded-actions-list .csv-download-btn:hover::after {
-  transform: translateX(2px);
-  opacity: 1;
-}
-
-/* Ensure inner input tags or other elements are hidden or styled correctly */
-.expanded-actions-list .halo-button input[type="file"] {
-  display: none;
 }
 
 /* .data-operations-wrapper, .actions-dropdown-*, and .data-ops-* styles are canonically managed in src/components/ui/board-menu/BoardMenu.css */

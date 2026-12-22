@@ -5,6 +5,7 @@ import FunctionCSVDownload from './FunctionCSVDownload';
 import FunctionCSVImport from './FunctionCSVImport';
 import MasterPageHeader from '../../components/layout/MasterPageHeader';
 import { BoardViewToggle, DataOperationsDropdown } from '../../components/ui/board-menu';
+import { useSmartSearch } from '../../features/smart-search/useSmartSearch';
 
 const HubFunctionManagement = ({ user = {}, permissions = {}, setActiveVertical, onShowBottomNav }) => {
   const [functions, setFunctions] = useState([]);
@@ -15,6 +16,7 @@ const HubFunctionManagement = ({ user = {}, permissions = {}, setActiveVertical,
   const [statusMsg, setStatusMsg] = useState({ type: '', text: '' });
   const [isActionsDropdownOpen, setIsActionsDropdownOpen] = useState(false);
   const [viewMode, setViewMode] = useState('grid');
+  const { searchQuery, setSearchQuery, filteredRecords: filteredFunctions } = useSmartSearch(functions);
 
   const fetchFunctions = async () => {
     setLoading(true);
@@ -109,6 +111,10 @@ const HubFunctionManagement = ({ user = {}, permissions = {}, setActiveVertical,
         setActiveVertical={setActiveVertical}
         onShowBottomNav={onShowBottomNav}
         hideMenuClose={true}
+        searchRecords={functions}
+        recordType="Functions"
+        searchPlaceholder="Filter hub functions… (name, code)"
+        onSearchQueryChange={setSearchQuery}
         rightActions={
           permissions.canCreate && (
             <button className="halo-button master-action-btn" onClick={() => handleOpenModal()}>
@@ -149,7 +155,7 @@ const HubFunctionManagement = ({ user = {}, permissions = {}, setActiveVertical,
 
       {viewMode === 'grid' ? (
         <div className="hubs-grid">
-          {functions.map(fn => (
+          {filteredFunctions.map(fn => (
             <div key={fn.id} className="hub-card">
               {/* Top row: function code badge + action buttons */}
               <div className="hub-card-top-row">
@@ -169,9 +175,9 @@ const HubFunctionManagement = ({ user = {}, permissions = {}, setActiveVertical,
               <p className="hub-city">{fn.description || 'No description provided.'}</p>
             </div>
           ))}
-          {functions.length === 0 && !loading && (
+          {filteredFunctions.length === 0 && !loading && (
             <div className="empty-state">
-              <p>No functional categories found. Create your first function to get started!</p>
+              <p>{searchQuery ? `No hub functions match "${searchQuery}".` : 'No functional categories found. Create your first function to get started!'}</p>
             </div>
           )}
         </div>
@@ -187,7 +193,7 @@ const HubFunctionManagement = ({ user = {}, permissions = {}, setActiveVertical,
               </tr>
             </thead>
             <tbody>
-              {functions.map(fn => (
+              {filteredFunctions.map(fn => (
                 <tr key={fn.id}>
                   <td className="name-cell">{fn.name}</td>
                   <td><code className="code-font">{fn.function_code || '—'}</code></td>

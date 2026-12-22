@@ -1,112 +1,283 @@
 /* ==========================================================================
    SubmissionModal.css — Proof of Work Modal (Halo/Glassmorphism System)
-   Follows: UI Design System §5 (Modals), §12 (Apple Premium Standards)
+   Follows: UI Design System §5 (Modals), §12 (Apple Standards), §14 (Mobile), §15 (Minimalism)
    ========================================================================== */
 /* systemModals.css is canonically imported once in globalTheme.css */
-/* ─── Modal Body Layout ─────────────────────────────────────────────────── */
 
-/* ─── Section Labels ────────────────────────────────────────────────────── */
+/* ─── Field & Section Labels ────────────────────────────────────────────── */
+.submission-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
 .submission-section-label {
   font-weight: 700;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.5px;
   color: var(--brand-mint);
-  opacity: 0.8;
-  margin-bottom: 0.25rem;
+  opacity: 0.85;
 }
+
+.submission-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.submission-inline-icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* ─── Task Context ──────────────────────────────────────────────────────── */
+.submission-task-context {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.submission-task-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  opacity: 0.5;
+}
+
+.submission-task-text {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-color);
+  line-height: 1.4;
+}
+
+/* ─── Banners (Rejection, Locked, Inline Error) ─────────────────────────── */
+.rejection-feedback-banner,
+.submission-error-banner {
+  background: color-mix(in srgb, var(--status-danger), transparent 90%);
+  border: 1px solid color-mix(in srgb, var(--status-danger), transparent 45%);
+  border-radius: var(--radius-button);
+  color: var(--status-danger);
+}
+
+.rejection-feedback-banner {
+  padding: 12px 14px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.rejection-feedback-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.rejection-feedback-body {
+  margin: 0;
+}
+
+.submission-locked-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--status-warning), transparent 90%);
+  border: 1px solid color-mix(in srgb, var(--status-warning), transparent 55%);
+  border-radius: var(--radius-button);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--status-warning);
+  line-height: 1.45;
+}
+
+.submission-error-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.submission-error-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.submission-error-dismiss {
+  background: transparent;
+  border: none;
+  color: inherit;
+  opacity: 0.7;
+  cursor: pointer;
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: opacity 0.15s ease;
+}
+
+.submission-error-dismiss:hover {
+  opacity: 1;
+}
+
 /* ─── Comment Textarea ──────────────────────────────────────────────────── */
 .submission-comment-area {
   width: 100%;
-  min-height: 120px;
-  padding: clamp(12px, 2vw, 16px);
+  min-height: 112px;
+  padding: clamp(12px, 2vw, 14px);
   background: var(--halo-bg);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-button);
   color: var(--text-color);
   font-family: var(--font-main);
   font-size: 0.9rem;
-  line-height: 1.6;
+  line-height: 1.55;
   resize: vertical;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  box-sizing: border-box;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
 }
+
 .submission-comment-area::placeholder {
   color: var(--text-color);
-  opacity: 0.35;
+  opacity: 0.38;
 }
+
+/* Border only on focus (no glow+border conflict per UI Design System §15.B) */
 .submission-comment-area:focus {
   outline: none;
   border-color: var(--brand-mint);
-  box-shadow: 0 0 0 3px rgba(112, 243, 218, 0.15);
+  background: color-mix(in srgb, var(--brand-mint), transparent 96%);
 }
+
 /* ─── File Upload Zone ──────────────────────────────────────────────────── */
 .submission-upload-zone {
-  border: 2px dashed var(--border-color);
+  border: 1.5px dashed var(--border-color);
   border-radius: var(--radius-button);
-  padding: clamp(1.5rem, 3vw, 2.5rem);
+  padding: clamp(1.25rem, 2.5vw, 2rem);
   text-align: center;
   cursor: pointer;
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: border-color 0.2s ease, background-color 0.2s ease;
   background: var(--halo-bg);
-  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
 }
+
 .submission-upload-zone:hover,
+.submission-upload-zone:focus-visible,
 .submission-upload-zone.drag-active {
+  outline: none;
   border-color: var(--brand-mint);
-  box-shadow: 0 0 20px var(--halo-glow);
   background: color-mix(in srgb, var(--brand-mint), transparent 95%);
 }
-.submission-upload-zone input[type="file"] {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  cursor: pointer;
+
+.submission-upload-zone.is-submitting {
+  opacity: 0.6;
+  pointer-events: none;
 }
+
 .upload-zone-icon {
-  font-size: 2rem;
-  opacity: 0.3;
-  margin-bottom: 0.5rem;
+  color: var(--brand-mint);
+  opacity: 0.65;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
+
 .upload-zone-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   font-size: 0.85rem;
-  opacity: 0.5;
-  line-height: 1.5;
+  color: var(--text-color);
+  opacity: 0.72;
+  line-height: 1.45;
 }
+
 .upload-zone-text strong {
   color: var(--brand-mint);
-  opacity: 1;
+  font-weight: 700;
 }
-/* ─── File Preview Strip ────────────────────────────────────────────────── */
+
+.upload-zone-subtext {
+  font-size: 0.72rem;
+  opacity: 0.65;
+}
+
+.submission-upload-zone .hidden-input {
+  display: none;
+}
+
+/* ─── Batch Counter ─────────────────────────────────────────────────────── */
+.batch-counter {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--halo-bg);
+  border: 1px solid var(--border-color);
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+
+.batch-counter.counter-mint {
+  color: var(--brand-mint);
+  border-color: color-mix(in srgb, var(--brand-mint), transparent 65%);
+}
+
+.batch-counter.counter-amber {
+  color: var(--status-warning);
+  border-color: color-mix(in srgb, var(--status-warning), transparent 55%);
+}
+
+.batch-counter.counter-red {
+  color: var(--status-danger);
+  border-color: color-mix(in srgb, var(--status-danger), transparent 45%);
+}
+
+/* ─── File Preview Strip (Desktop) ──────────────────────────────────────── */
 .submission-file-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: 0.65rem;
 }
+
 .submission-file-chip {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 8px 12px;
+  padding: 6px 10px;
   background: var(--halo-bg);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-button);
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--text-color);
-  max-width: 200px;
+  max-width: 210px;
   overflow: hidden;
   animation: chipSlideIn 0.2s ease-out;
 }
+
 @keyframes chipSlideIn {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.95);
+    transform: translate3d(0, 6px, 0) scale(0.96);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
+
 .submission-file-chip .file-chip-thumbnail {
   width: 32px;
   height: 32px;
@@ -115,6 +286,7 @@
   border: 1px solid var(--border-color);
   flex-shrink: 0;
 }
+
 .submission-file-chip .file-chip-icon {
   width: 32px;
   height: 32px;
@@ -123,9 +295,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1rem;
   flex-shrink: 0;
 }
+
 .submission-file-chip .file-chip-name {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -133,86 +305,39 @@
   flex: 1;
   min-width: 0;
 }
+
 .submission-file-chip .file-chip-size {
   font-size: 0.65rem;
-  opacity: 0.5;
+  opacity: 0.55;
   white-space: nowrap;
 }
+
 .submission-file-chip .file-chip-remove {
-  background: none;
+  background: transparent;
   border: none;
   color: var(--text-color);
-  opacity: 0.4;
+  opacity: 0.5;
   cursor: pointer;
-  font-size: 1.1rem;
-  padding: 0;
-  line-height: 1;
-  transition: opacity 0.15s, color 0.15s;
+  padding: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  transition: opacity 0.15s ease, color 0.15s ease;
   flex-shrink: 0;
 }
+
 .submission-file-chip .file-chip-remove:hover {
   opacity: 1;
-  color: var(--priority-urgent);
+  color: var(--status-danger);
 }
-/* ─── Submit Button Area ────────────────────────────────────────────────── */
 
-.submission-guideline-text {
-  font-size: 0.65rem;
-  font-weight: 600;
-  color: var(--text-color);
-  opacity: 0.4;
-  letter-spacing: 0.3px;
-  line-height: 1.4;
-}
-.submission-cancel-btn {
-  background: transparent;
-  border: 1px solid var(--border-color);
-  color: var(--text-color);
-  opacity: 0.6;
-  padding: 10px 20px;
-  border-radius: var(--radius-button);
-  font-weight: 600;
-  font-size: 0.85rem;
-  cursor: pointer;
-  transition: opacity 0.2s;
-  font-family: inherit;
-}
-.submission-cancel-btn:hover {
-  opacity: 1;
-}
-/* ─── Progress Indicator ────────────────────────────────────────────────── */
-.submission-progress {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 12px 16px;
-  background: var(--halo-bg);
-  border: 1px solid color-mix(in srgb, var(--brand-mint), transparent 70%);
-  border-radius: var(--radius-button);
-  animation: progressPulse 1.5s ease-in-out infinite;
-}
-@keyframes progressPulse {
-  0%, 100% { box-shadow: 0 0 5px var(--halo-glow); }
-  50% { box-shadow: 0 0 20px var(--halo-glow); }
-}
-.submission-progress-bar {
-  flex: 1;
-  height: 4px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--text-color), transparent 90%);
-  overflow: hidden;
-}
-.submission-progress-fill {
-  height: 100%;
-  background: var(--brand-mint);
-  border-radius: 2px;
-  transition: width 0.3s ease;
-}
-/* ─── Halo Scan & Success Animations ────────────────────────────────────── */
+/* ─── Upload Progress & Chip States ─────────────────────────────────────── */
 .is-uploading-chip {
   position: relative;
   overflow: hidden;
 }
+
 .is-uploading-chip::after {
   content: '';
   position: absolute;
@@ -223,165 +348,279 @@
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(112, 243, 218, 0.2),
+    color-mix(in srgb, var(--brand-mint), transparent 78%),
     transparent
   );
   animation: haloScan 1.5s infinite linear;
 }
+
 @keyframes haloScan {
   0% { left: -100%; }
   100% { left: 200%; }
 }
+
 .submission-file-chip.is-done-chip {
   border-color: var(--brand-mint);
   background: color-mix(in srgb, var(--brand-mint), transparent 92%);
-  animation: successPop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
-@keyframes successPop {
-  0% { transform: scale(0.9); opacity: 0; }
-  100% { transform: scale(1); opacity: 1; }
-}
+
 .success-checkmark {
   color: var(--brand-mint);
-  font-weight: 900;
-  margin-left: 4px;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
 }
+
+.submission-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 10px 14px;
+  background: var(--halo-bg);
+  border: 1px solid color-mix(in srgb, var(--brand-mint), transparent 70%);
+  border-radius: var(--radius-button);
+}
+
+.submission-progress-native {
+  flex: 1;
+  height: 4px;
+  border: none;
+  border-radius: 2px;
+  overflow: hidden;
+  appearance: none;
+  background: color-mix(in srgb, var(--text-color), transparent 90%);
+}
+
+.submission-progress-native::-webkit-progress-bar {
+  background: color-mix(in srgb, var(--text-color), transparent 90%);
+  border-radius: 2px;
+}
+
+.submission-progress-native::-webkit-progress-value {
+  background: var(--brand-mint);
+  border-radius: 2px;
+  transition: width 0.25s ease;
+}
+
+.submission-progress-native::-moz-progress-bar {
+  background: var(--brand-mint);
+  border-radius: 2px;
+}
+
 .submission-progress-text {
   font-size: 0.75rem;
   font-weight: 700;
   color: var(--brand-mint);
   white-space: nowrap;
 }
-/* ─── Batch Counter ─────────────────────────────────────────────────────── */
-.batch-counter {
-  font-size: 0.75rem;
-  font-weight: 800;
-  padding: 2px 8px;
-  border-radius: 12px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-color);
-  transition: all 0.3s ease;
-}
-.batch-counter.counter-mint {
-  color: var(--brand-mint);
-  border-color: rgba(112, 243, 218, 0.3);
-}
-.batch-counter.counter-amber {
-  color: var(--priority-medium);
-  border-color: color-mix(in srgb, var(--status-warning), transparent 60%);
-}
-.batch-counter.counter-red {
-  color: var(--priority-urgent);
-  border-color: rgba(239, 68, 68, 0.5);
-  animation: counterPanic 0.4s ease infinite;
-}
-@keyframes counterPanic {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.05); }
-}
 
-/* ─── Locked Notice ─────────────────────────────────────────────────────── */
-.submission-locked-notice {
-  padding: 12px 16px;
-  background: color-mix(in srgb, var(--priority-medium), transparent 90%);
-  border: 1px solid color-mix(in srgb, var(--priority-medium), transparent 60%);
-  border-radius: var(--radius-button);
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--priority-medium);
-  line-height: 1.5;
-}
+/* ─── Footer Actions ────────────────────────────────────────────────────── */
 .submission-actions-group {
   display: flex;
-  gap: 0.75rem;
+  align-items: center;
+  gap: 0.65rem;
   justify-content: flex-end;
-  flex: 1;
+  width: 100%;
 }
 
-.submission-actions-group .btn-icon {
-  display: none; /* Text only on large screens */
+.submission-cancel-btn,
+.submission-secondary-btn {
+  background: transparent;
+  border: 1px solid var(--border-color);
+  color: var(--text-color);
+  padding: 8px 16px;
+  border-radius: var(--radius-button);
+  font-weight: 600;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: opacity 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+  font-family: inherit;
+  white-space: nowrap;
 }
 
-.submission-actions-group .btn-text {
-  font-size: 0.8rem; /* Reduced font size on large screens */
-  font-weight: 700;
+.submission-cancel-btn {
+  opacity: 0.65;
+  margin-right: auto;
 }
 
-.master-modal-footer .submission-actions-group button,
-.master-modal-footer .submission-actions-group .halo-button {
-  padding: 8px 16px; /* Reduced vertical padding */
+.submission-cancel-btn:hover:not(:disabled) {
+  opacity: 1;
+}
+
+.submission-secondary-btn {
+  opacity: 0.9;
+}
+
+.submission-secondary-btn:hover:not(:disabled) {
+  border-color: var(--brand-mint);
+  background: var(--halo-bg);
+}
+
+.submission-secondary-btn:disabled,
+.submission-cancel-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.submission-modal .master-modal-footer .submission-primary-btn {
+  padding: 8px 16px;
+  font-size: 0.8rem;
   min-height: unset;
+  white-space: nowrap;
 }
 
-/* ─── Responsive ────────────────────────────────────────────────────────── */
-@media (max-width: 600px) {
-  .submission-file-chip {
+/* ─── Tablet & Mobile Adaptations (≤768px) — Zero Desktop Impact ────────── */
+@media screen and (max-width: 768px) {
+  /* Enforce ≥16px input floor to prevent iOS Safari auto-zoom */
+  .submission-comment-area {
+    font-size: max(1rem, 1em);
+    resize: none;
+    min-height: 96px;
+  }
+
+  .submission-error-dismiss {
+    min-width: 44px;
+    min-height: 44px;
+    margin: -10px -10px -10px 0;
+  }
+}
+
+/* ─── Phone Adaptations (≤480px) — Clean, Focused Thumb-Zone UI ─────────── */
+@media screen and (max-width: 480px) {
+  .submission-task-text {
+    font-size: 0.88rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .submission-upload-zone {
+    padding: 16px 14px;
+  }
+
+  /* Compact single-row "Add more photos" strip once photos are attached */
+  .submission-upload-zone.has-files {
+    flex-direction: row;
+    padding: 10px 14px;
+    min-height: 44px;
+    gap: 8px;
+  }
+
+  /* Clean square photo thumbnail grid instead of desktop filename pills */
+  .submission-file-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    gap: 10px;
+  }
+
+  .submission-file-chip.is-image-chip {
+    position: relative;
+    max-width: none;
+    width: 100%;
+    aspect-ratio: 1;
+    padding: 0;
+    border-radius: var(--radius-button);
+    overflow: hidden;
+  }
+
+  .submission-file-chip.is-image-chip .file-chip-thumbnail {
+    width: 100%;
+    height: 100%;
+    border: none;
+    border-radius: 0;
+  }
+
+  .submission-file-chip.is-image-chip .file-chip-name,
+  .submission-file-chip.is-image-chip .file-chip-size {
+    display: none;
+  }
+
+  .submission-file-chip.is-image-chip .success-checkmark {
+    position: absolute;
+    left: 6px;
+    bottom: 6px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--bg-color);
+    justify-content: center;
+    border: 1px solid var(--brand-mint);
+  }
+
+  /* 44px invisible touch hit-area on corner remove button for clean thumb taps */
+  .submission-file-chip.is-image-chip .file-chip-remove {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    opacity: 1;
+    color: var(--text-color);
+    background: transparent;
+  }
+
+  .submission-file-chip.is-image-chip .file-chip-remove svg {
+    background: color-mix(in srgb, var(--bg-color), transparent 18%);
+    border: 1px solid var(--border-color);
+    border-radius: 50%;
+    padding: 4px;
+    width: 22px;
+    height: 22px;
+    position: absolute;
+    top: 5px;
+    right: 5px;
+  }
+
+  .submission-file-chip:not(.is-image-chip) {
+    grid-column: 1 / -1;
     max-width: 100%;
   }
-  
-  .submission-actions-group {
+
+  .submission-file-chip:not(.is-image-chip) .file-chip-remove {
+    min-width: 44px;
+    min-height: 44px;
+    margin: -6px -10px -6px 0;
+  }
+
+  /* Header already has a 44×44 close button — hide redundant Cancel on phone */
+  .submission-cancel-btn:not(.is-locked-close) {
+    display: none;
+  }
+
+  .submission-cancel-btn.is-locked-close {
+    width: 100%;
+    margin-right: 0;
+    min-height: 44px;
+  }
+
+  /* Clean 2-action thumb-zone row that never clips on 360px phones */
+  .submission-modal .master-modal-footer .submission-actions-group {
     flex-direction: row;
     width: 100%;
-    justify-content: space-between;
-    gap: 0.4rem;
+    gap: 10px;
   }
 
-  .submission-actions-group .btn-text {
-    display: inline;
-    font-size: 0.76rem;
-    font-weight: 700;
-    white-space: nowrap;
-  }
-
-  .master-modal-footer .submission-actions-group button,
-  .master-modal-footer .submission-actions-group .halo-button {
+  .submission-modal .master-modal-footer .submission-secondary-btn,
+  .submission-modal .master-modal-footer .submission-primary-btn {
     width: auto;
-    flex: 1;
-    padding: 10px 6px;
     min-width: 0;
-    min-height: 40px;
-    margin: 0;
-    font-size: 0.76rem;
+    min-height: 44px;
+    padding: 10px 14px;
+    font-size: 0.78rem;
+  }
+
+  .submission-modal .master-modal-footer .submission-secondary-btn {
+    flex: 0 1 auto;
+  }
+
+  .submission-modal .master-modal-footer .submission-primary-btn {
+    flex: 1;
   }
 }
 
-/* ─── Refactored Classes (Replacing Inline Styles) ─── */
-.submission-task-context {
-  margin-bottom: 1rem;
-}
-.submission-task-label {
-  font-size: 0.7rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  opacity: 0.5;
-}
-.submission-task-text {
-  margin: 4px 0 0;
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: var(--text-color);
-}
-.submission-section-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 0.25rem;
-}
-.rejection-feedback-banner {
-  background: color-mix(in srgb, var(--priority-urgent), transparent 90%);
-  border: 1px solid var(--priority-urgent);
-  padding: 12px;
-  border-radius: 8px;
-  margin-bottom: 16px;
-  color: var(--priority-urgent);
-}
-.rejection-feedback-header {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 4px;
-}
-.hidden-input {
-  display: none;
+/* Compact textarea height while soft keyboard is open on phones */
+body[data-keyboard="open"] .submission-comment-area {
+  min-height: 76px;
 }

@@ -411,9 +411,19 @@ function AppShell({ verticals, verticalList }) {
     );
   }
 
-  // Security gate: Block inactive users from entering the layout or fetching any further workspace data
-  if (user.isActive === false) {
+  // Security gate: Block inactive real users from entering the layout or fetching any further workspace data.
+  // If a Master Admin is impersonating an inactive user, show PendingActivation with an exit-impersonation button
+  // so they are never locked out of their own session.
+  if (realUser?.isActive === false) {
     return <PendingActivation onLogout={handleLogout} />;
+  }
+  if (impersonatedUser?.isActive === false) {
+    return (
+      <PendingActivation
+        onLogout={handleLogout}
+        onStopImpersonating={() => handleImpersonate(null)}
+      />
+    );
   }
 
   // Profile gate: Block users who registered without a name until they provide one.

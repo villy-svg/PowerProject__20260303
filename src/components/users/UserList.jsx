@@ -7,7 +7,15 @@ import { IconEdit, IconLock, IconZap } from '../ui/Icons';
  * Renders the collection of users in either a standard list (table) or responsive grid.
  * Displays each user's active/inactive status and provides Deactivate/Reactivate actions.
  */
-const UserList = ({ users = [], viewMode, onEdit, onDeactivate, onReactivate }) => {
+const UserList = ({
+  users = [],
+  viewMode,
+  onEdit,
+  onDeactivate,
+  onReactivate,
+  currentUserId,
+  activeMasterAdminCount = Infinity,
+}) => {
 
   // Reusable status badge element (glowing dot)
   const StatusBadge = ({ isActive }) =>
@@ -18,24 +26,41 @@ const UserList = ({ users = [], viewMode, onEdit, onDeactivate, onReactivate }) 
     );
 
   // Reusable toggle action button
-  const ToggleStatusBtn = ({ user }) =>
-    user.is_active !== false ? (
-      <button
-        className="icon-btn icon-btn--danger"
-        onClick={() => onDeactivate && onDeactivate(user.id)}
-        title="Deactivate this user — removes all access"
-      >
-        <IconLock size={18} />
-      </button>
-    ) : (
+  const ToggleStatusBtn = ({ user }) => {
+    if (user.is_active !== false) {
+      const isSelf = Boolean(currentUserId && user.id === currentUserId);
+      const isLastMasterAdmin =
+        user.role_id === 'master_admin' && activeMasterAdminCount <= 1;
+      const blockedReason = isSelf
+        ? 'Protected: You cannot deactivate your own account.'
+        : isLastMasterAdmin
+          ? 'Protected: Cannot deactivate the last active Master Admin.'
+          : null;
+
+      return (
+        <button
+          className="icon-btn icon-btn--danger"
+          onClick={() => !blockedReason && onDeactivate && onDeactivate(user.id)}
+          disabled={Boolean(blockedReason)}
+          title={blockedReason || 'Deactivate this user — removes all access'}
+          aria-label={blockedReason || `Deactivate ${user.name}`}
+        >
+          <IconLock size={18} />
+        </button>
+      );
+    }
+
+    return (
       <button
         className="icon-btn icon-btn--success"
         onClick={() => onReactivate && onReactivate(user.id)}
         title="Reactivate this user — restores base access only"
+        aria-label={`Reactivate ${user.name}`}
       >
         <IconZap size={18} />
       </button>
     );
+  };
 
   const mapVerticalLabel = (label) => {
     if (!label) return '';

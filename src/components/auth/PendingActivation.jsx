@@ -3,7 +3,7 @@ import React from 'react';
 import powerLogo from '../../assets/powerpod-logo.png';
 import './PendingActivation.css';
 
-const PendingActivation = ({ onLogout }) => {
+const PendingActivation = ({ onLogout, onStopImpersonating }) => {
   return (
     <div className="pending-activation-container">
       <div className="pending-activation-card">
@@ -44,7 +44,13 @@ const PendingActivation = ({ onLogout }) => {
           </div>
         </div>
 
-        <button onClick={onLogout} className="halo-button logout-btn">
+        {onStopImpersonating && (
+          <button type="button" onClick={onStopImpersonating} className="halo-button logout-btn">
+            Exit Impersonation
+          </button>
+        )}
+
+        <button type="button" onClick={onLogout} className="halo-button logout-btn">
           Sign Out & Return
         </button>
       </div>

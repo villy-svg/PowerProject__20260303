@@ -9,8 +9,12 @@ import './TaskModal.css';
  * Rendered via a React Portal at document.body to prevent nested event conflicts.
  */
 const TaskModal = ({ isOpen, onClose, title, children, className = '' }) => {
-  // Register with Android hardware back button stack when open
-  useBackButtonClose(isOpen, onClose);
+  const canClose = typeof onClose === 'function';
+
+  // Guard back-button & overlay dismissal when parent locks closing (e.g., mid-upload)
+  useBackButtonClose(isOpen, () => {
+    if (canClose) onClose();
+  });
 
   if (!isOpen) return null;
 
@@ -18,7 +22,7 @@ const TaskModal = ({ isOpen, onClose, title, children, className = '' }) => {
     <div
       className={`task-modal-overlay ${className}`}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget && canClose) onClose();
       }}
     >
       <div className="task-modal-content" onClick={(e) => e.stopPropagation()}>
@@ -28,7 +32,8 @@ const TaskModal = ({ isOpen, onClose, title, children, className = '' }) => {
             id="close-task-modal"
             type="button"
             className="close-modal-btn" 
-            onClick={onClose}
+            onClick={() => canClose && onClose()}
+            disabled={!canClose}
             aria-label="Close Modal"
           >
             &times;

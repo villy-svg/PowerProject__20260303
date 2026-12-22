@@ -23,6 +23,7 @@ import AttendanceApprovalDrawer from './attendance/AttendanceApprovalDrawer';
 import AttendanceSuggestEditModal from './attendance/AttendanceSuggestEditModal';
 import SingleEmployeeBulkUpdateModal from './attendance/SingleEmployeeBulkUpdateModal';
 import AttendanceBoardHeader from './attendance/components/AttendanceBoardHeader';
+import { filterRecordsBySmartSearch } from '../../features/smart-search/smartSearchFilter';
 import AttendanceMobileBar from './attendance/components/AttendanceMobileBar';
 import {
   toISTDateString,
@@ -39,6 +40,7 @@ import {
   formatUnmarkedAttendanceClipboardText,
   copyTextToClipboard,
 } from './attendance/utils/unmarkedAttendanceCopyUtils';
+import { exportAttendanceBoardToXlsx } from './attendance/utils/attendanceExportUtils';
 import './EmployeeAttendanceBoard.css';
 import './attendance/AttendanceMobileList.css';
 import { useLayoutShell } from '../../app/shells/useLayoutShell';
@@ -108,15 +110,82 @@ const EmployeeAttendanceBoard = ({
     setPage(1);
   }, [setPage]);
 
-  // Normalize active employees for records-mode SearchBar (searchable by name, emp_code, dept_code, hub_code)
+  // Build Attendance Board search index (employee + hub/dept + attendance statuses in active date range)
+  // Omits raw employee email so SearchBar displays board attendance summary instead of employee directory records.
   const searchRecords = useMemo(() => {
     const source = allEmployees.length > 0 ? allEmployees : employees;
-    return source.map(emp => ({
-      ...emp,
-      dept_code: emp.departments?.dept_code || '',
-      hub_code: emp.hubs?.hub_code || '',
-    }));
-  }, [allEmployees, employees]);
+    const days = Array.isArray(dateRange) ? dateRange : [];
+    return source.map(emp => {
+      let present = 0;
+      let weekOff = 0;
+      let leave = 0;
+      let absent = 0;
+      let pending = 0;
+      let unmarked = 0;
+      const statusTokens = new Set();
+
+      days.forEach((date) => {
+        const rec = getCellData(emp.id, date);
+        const st = rec?.attendance_status || 'null';
+        if (rec?.has_pending_edit) {
+          pending++;
+          statusTokens.add('pending');
+        }
+        if (st === 'present') {
+          present++;
+          statusTokens.add('present');
+          if (rec?.shift_type) statusTokens.add(rec.shift_type);
+        } else if (st === 'week-off') {
+          weekOff++;
+          statusTokens.add('week-off');
+          statusTokens.add('wo');
+        } else if (st === 'leave') {
+          leave++;
+          statusTokens.add('leave');
+        } else if (st === 'absent' || st === 'no-show' || st === 'no-call-no-show') {
+          absent++;
+          statusTokens.add('absent');
+          statusTokens.add(st);
+        } else {
+          unmarked++;
+          statusTokens.add('not marked');
+          statusTokens.add('unmarked');
+        }
+      });
+
+      const summaryParts = [];
+      if (emp.emp_code) summaryParts.push(emp.emp_code);
+      if (present) summaryParts.push(`${present}P`);
+      if (weekOff) summaryParts.push(`${weekOff}WO`);
+      if (leave) summaryParts.push(`${leave}L`);
+      if (absent) summaryParts.push(`${absent}A`);
+      if (pending) summaryParts.push(`${pending} Pending`);
+      if (summaryParts.length === (emp.emp_code ? 1 : 0) && unmarked) {
+        summaryParts.push(`${unmarked} Unmarked`);
+      }
+
+      const hubCode = emp.hubs?.hub_code || '';
+      const hubName = emp.hubs?.name || '';
+      const deptCode = emp.departments?.dept_code || '';
+
+      return {
+        id: emp.id,
+        full_name: emp.full_name,
+        dept_code: deptCode,
+        hub_code: hubCode,
+        // Shows compact emp_code + attendance summary in SearchBar secondary line (emp_code omitted so description renders)
+        description: summaryParts.join(' · '),
+        search_text: [
+          emp.full_name,
+          emp.emp_code,
+          hubCode,
+          hubName,
+          deptCode,
+          ...statusTokens,
+        ].filter(Boolean).join(' '),
+      };
+    });
+  }, [allEmployees, employees, dateRange, getCellData]);
 
   // Desktop: apply search, Hub filter, and optional By-Hub sort (paginated 50/page)
   const desktopOrderedPool = useMemo(() => {
@@ -139,32 +208,42 @@ const EmployeeAttendanceBoard = ({
     });
   }, [employees, allEmployees, selectedHubId, groupByHub]);
 
+  const [searchQuery, setSearchQuery] = useState('');
+
   const desktopFilteredEmployees = useMemo(() => {
     if (searchedEmployee) return [searchedEmployee];
+    if (searchQuery.trim()) {
+      return filterRecordsBySmartSearch(desktopOrderedPool, searchQuery);
+    }
     if (!selectedHubId && !groupByHub) return employees;
     const startIdx = (page - 1) * 50;
     return desktopOrderedPool.slice(startIdx, startIdx + 50);
-  }, [employees, desktopOrderedPool, searchedEmployee, selectedHubId, groupByHub, page]);
+  }, [employees, desktopOrderedPool, searchedEmployee, searchQuery, selectedHubId, groupByHub, page]);
 
   const desktopHasMore = useMemo(() => {
-    if (searchedEmployee) return false;
+    if (searchedEmployee || searchQuery.trim()) return false;
     if (!selectedHubId && !groupByHub) return hasMore;
     return page * 50 < desktopOrderedPool.length;
-  }, [desktopOrderedPool.length, searchedEmployee, selectedHubId, groupByHub, page, hasMore]);
+  }, [desktopOrderedPool.length, searchedEmployee, searchQuery, selectedHubId, groupByHub, page, hasMore]);
 
   const mobileEmployees = useMemo(() => {
     const base = allEmployees.length > 0 ? allEmployees : employees;
+    if (searchQuery.trim()) {
+      return filterRecordsBySmartSearch(base, searchQuery);
+    }
     if (!searchedEmployee) return base;
     const alreadyPresent = base.some(e => e.id === searchedEmployee.id);
     return alreadyPresent ? base : [searchedEmployee, ...base];
-  }, [allEmployees, employees, searchedEmployee]);
+  }, [allEmployees, employees, searchedEmployee, searchQuery]);
 
   const displayedEmployees = shellType === 'mobile' ? mobileEmployees : desktopFilteredEmployees;
 
-  const handleSearchSelect = useCallback((emp) => {
-    if (!emp) return;
-    setSearchedEmployee(emp);
-  }, []);
+  const handleSearchSelect = useCallback((item) => {
+    if (!item) return;
+    // Resolve full employee record (with hubs, joining_date, exit_date) from board pool
+    const fullEmp = allEmployees.find(e => e.id === item.id) || employees.find(e => e.id === item.id) || item;
+    setSearchedEmployee(fullEmp);
+  }, [allEmployees, employees]);
 
   const handleMobileSelectEmployee = useCallback((empId) => {
     if (!empId) {
@@ -183,6 +262,14 @@ const EmployeeAttendanceBoard = ({
   // --- Desktop Copy Unmarked Attendances (2+ days old, Editor+ on feature & vertical) ---
   const [copiedDate, setCopiedDate] = useState(null);
   const copyTimeoutRef = useRef(null);
+
+  // --- Desktop Attendance Export (.xlsx) ---
+  const [isDownloading, setIsDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState(null);
+
+  useEffect(() => {
+    setDownloadError(null);
+  }, [startDate, endDate, selectedHubId, searchedEmployee]);
 
   useEffect(() => {
     return () => {
@@ -231,6 +318,46 @@ const EmployeeAttendanceBoard = ({
     }
   }, [canCopyUnmarked, todayStr, copySourceEmployees, getCellData]);
 
+  const handleDownloadAttendance = useCallback(async () => {
+    if (isDownloading || isBoardLoading || copySourceEmployees.length === 0 || !Array.isArray(dateRange) || dateRange.length === 0) {
+      return;
+    }
+    setIsDownloading(true);
+    setDownloadError(null);
+    try {
+      const selectedHubOption = selectedHubId
+        ? hubOptions.find((opt) => opt.value === selectedHubId)
+        : null;
+      await exportAttendanceBoardToXlsx({
+        employees: copySourceEmployees,
+        dateRange,
+        getCellData,
+        hubMap,
+        startDate,
+        endDate,
+        hubLabel: selectedHubOption?.label || '',
+        employeeName: searchedEmployee?.full_name || '',
+      });
+    } catch (err) {
+      console.error('[EmployeeAttendanceBoard] handleDownloadAttendance error:', err);
+      setDownloadError(err?.message || 'Failed to download attendance report.');
+    } finally {
+      setIsDownloading(false);
+    }
+  }, [
+    isDownloading,
+    isBoardLoading,
+    copySourceEmployees,
+    dateRange,
+    getCellData,
+    hubMap,
+    startDate,
+    endDate,
+    selectedHubId,
+    hubOptions,
+    searchedEmployee,
+  ]);
+
   // --- Modals & Cell Selection ---
   const [selectedCell, setSelectedCell] = useState(null);
 
@@ -244,7 +371,7 @@ const EmployeeAttendanceBoard = ({
 
     // Block marking attendance outside the employee's employment window (allow Editors to review legacy pending edits)
     if (isBeforeJoiningDate(date, joiningDate) || isAfterExitDate(date, exitDate)) {
-      if (canApprove && record.has_pending_edit) {
+      if (canApprove && record?.has_pending_edit) {
         setSelectedCell({ employeeId: empId, date, record, employeeName, joiningDate, exitDate });
         setViewMode('pending-requests');
       }
@@ -252,7 +379,7 @@ const EmployeeAttendanceBoard = ({
     }
 
     setSelectedCell({ employeeId: empId, date, record, employeeName, joiningDate, exitDate });
-    if (canApprove && record.has_pending_edit) {
+    if (canApprove && record?.has_pending_edit) {
       setViewMode('pending-requests');
     }
   }, [getCellData, canApprove, displayedEmployees, allEmployees]);
@@ -281,7 +408,7 @@ const EmployeeAttendanceBoard = ({
   };
 
   const handleApplyDates = () => {
-    if (!inputStart || !inputEnd) return;
+    if (!inputStart || !inputEnd || inputEnd < inputStart) return;
     setStartDate(inputStart);
     setEndDate(inputEnd);
     setPage(1);
@@ -353,12 +480,19 @@ const EmployeeAttendanceBoard = ({
         shellType={shellType}
         isBoardLoading={isBoardLoading}
         refreshBoard={refreshBoard}
+        onDownload={handleDownloadAttendance}
+        isDownloading={isDownloading}
+        canDownload={copySourceEmployees.length > 0 && Array.isArray(dateRange) && dateRange.length > 0}
+        exportCount={copySourceEmployees.length}
         pendingRequestsCount={pendingRequests.length}
         canApprove={canApprove}
         canSuggestEdit={canSuggestEdit}
         searchRecords={searchRecords}
-        recordType="Employee"
+        recordType="Attendance"
+        searchPlaceholder="Filter attendance… (name, code, hub)"
+        searchScopeLabel="Attendance Board"
         onSearchSelect={handleSearchSelect}
+        onSearchQueryChange={setSearchQuery}
       />
 
       {/* Mobile-Only Inline Control Strip (MobileHeader intentionally omits leftActions/rightActions) */}
@@ -408,9 +542,9 @@ const EmployeeAttendanceBoard = ({
       )}
 
       {/* Error state */}
-      {viewMode === 'attendance' && error && (
+      {viewMode === 'attendance' && (error || downloadError) && (
         <div className="attendance-board__error">
-          <p>⚠ {error}</p>
+          <p>⚠ {error || downloadError}</p>
         </div>
       )}
 

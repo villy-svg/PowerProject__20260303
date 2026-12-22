@@ -70,10 +70,12 @@ const MobileBottomNav = ({
     return null;
   }
 
+  const rootVerticalId = resolveVerticalRootId(activeVertical, verticals);
+
   return (
     <>
       {showOverlay && <div className="bottom-nav-backdrop" onClick={onCloseOverlay} />}
-      {isSearchOpen && <div className="bottom-nav-backdrop" onClick={() => setIsSearchOpen(false)} />}
+      {!showOverlay && isBottomNavExpanded && <div className="bottom-nav-backdrop" onClick={() => setIsSearchOpen(false)} />}
       <nav className={`bottom-nav ${(!isEffectivelyVisible && !showOverlay) ? 'bottom-nav-hidden' : ''} ${showOverlay ? 'overlay-mode' : ''} ${isBottomNavExpanded ? 'has-search' : ''}`}>
         {!showOverlay && hasSearch && isSearchOpen && (
           <div className="bottom-nav-search-wrapper">
@@ -81,6 +83,8 @@ const MobileBottomNav = ({
               context={activeVertical ? 'board' : 'dashboard'}
               records={searchProps?.records}
               recordType={searchProps?.recordType || 'Record'}
+              placeholder={searchProps?.placeholder}
+              scopeLabel={searchProps?.scopeLabel}
               onSelect={(record) => {
                 if (searchProps?.onSelect) {
                   searchProps.onSelect(record);
@@ -94,7 +98,6 @@ const MobileBottomNav = ({
         )}
         <div className="bottom-nav-container">
           {navItems.map((item) => {
-            const rootVerticalId = resolveVerticalRootId(activeVertical, verticals);
             const isActive = rootVerticalId === item.id || activeVertical === item.id;
             return (
               <button

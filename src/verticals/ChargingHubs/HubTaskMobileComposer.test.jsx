@@ -94,12 +94,21 @@ describe('HubTaskMobileComposer', () => {
     expect(screen.getByText('Parent Task')).toBeInTheDocument();
   });
 
-  it('adapts cleanly for escalation tasks (shows AnonToggle, hides Priority & Function)', () => {
+  it('adapts cleanly for escalation tasks (full-width Photos row, AnonToggle at bottom, hides Priority & Function)', () => {
     const props = baseProps({ activeVertical: 'escalation_tasks' });
-    render(<HubTaskMobileComposer {...props} />);
+    const { container } = render(<HubTaskMobileComposer {...props} />);
 
     expect(screen.getByText('Submit Anonymously')).toBeInTheDocument();
     expect(screen.queryByRole('radiogroup', { name: 'Priority' })).not.toBeInTheDocument();
     expect(screen.queryByText('Function')).not.toBeInTheDocument();
+
+    // Photos chip spans full width so there is no half-width orphan in the 2-column grid
+    const photoChip = screen.getByRole('button', { name: /Photos/i });
+    expect(photoChip.className).toContain('mobile-composer__chip--full');
+
+    // Privacy toggle sits below the chips grid, right above Submit
+    const chipsGrid = container.querySelector('.mobile-composer__chips-grid');
+    const anonRow = container.querySelector('.mobile-composer__anon-row');
+    expect(chipsGrid.compareDocumentPosition(anonRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

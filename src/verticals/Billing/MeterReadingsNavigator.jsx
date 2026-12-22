@@ -8,7 +8,6 @@ import { billingPartnerService } from '../../services/billing/billingPartnerServ
 import { getMappedMachines } from '../../services/billing/billingMeterService';
 import {
   billingMeterReadingsService,
-  BILLING_CYCLE_MODES,
   BILLING_PERIOD_MODES,
   READING_STATUS_BADGE,
   getDefaultBillingMonthIST,
@@ -575,94 +574,16 @@ const MeterReadingsNavigator = ({
 
       {/* Middle Layer — Unified Navigation Card */}
       <section className="billing-dir-card">
-        <div className="billing-dir-toolbar billing-dir-toolbar--divided u-mb-12">
+        {/* Row 1: Group By + Search */}
+        <div className="billing-dir-toolbar u-mb-12">
           <div className="billing-dir-toolbar-group">
+            <span className="meter-nav-bar-label">Group</span>
             <BoardViewToggle
               options={LENS_OPTIONS}
               value={draft.lens}
               onChange={handleDraftLensChange}
               ariaLabel="Group readings by"
             />
-
-            <div className="form-input-container billing-dir-compact-select meter-nav-period-filter">
-              <BaseDropdown
-                id="meter-nav-period-mode"
-                value={draft.periodMode}
-                onChange={(val) => setDraft((prev) => ({ ...prev, periodMode: val || 'month' }))}
-                options={BILLING_PERIOD_MODES}
-                mode="single"
-                searchable={false}
-                sheetTitle="Period"
-                placeholder="Single Month"
-              />
-            </div>
-
-            {draft.periodMode === 'month' && (
-              <div className="form-input-container billing-dir-compact-select meter-nav-month-input">
-                <input
-                  type="month"
-                  aria-label="Billing Month"
-                  value={draft.billingMonth}
-                  onChange={(e) =>
-                    e.target.value &&
-                    setDraft((prev) => ({ ...prev, billingMonth: e.target.value }))
-                  }
-                />
-              </div>
-            )}
-
-            <div className="form-input-container billing-dir-compact-select meter-nav-cycle-filter">
-              <BaseDropdown
-                id="meter-nav-cycle-mode"
-                value={draft.cycleMode}
-                onChange={(val) =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    cycleMode: val === 'calendar' ? 'calendar' : 'first_to_first',
-                  }))
-                }
-                options={BILLING_CYCLE_MODES}
-                mode="single"
-                searchable={false}
-                sheetTitle="Billing Cycle"
-                placeholder="1st → 1st Cycle"
-              />
-            </div>
-
-            <div className="form-input-container billing-dir-compact-select meter-nav-hub-filter">
-              <BaseDropdown
-                id="meter-nav-hub-filter"
-                value={draft.hubFilter}
-                onChange={(val) => setDraft((prev) => ({ ...prev, hubFilter: val || '' }))}
-                options={hubFilterOptions}
-                mode="single"
-                searchable={true}
-                sheetTitle="Filter by Hub"
-                placeholder="All Hubs"
-              />
-            </div>
-
-            <div className="form-input-container billing-dir-compact-select meter-nav-partner-filter">
-              <BaseDropdown
-                id="meter-nav-partner-filter"
-                value={draft.partnerFilter}
-                onChange={(val) => setDraft((prev) => ({ ...prev, partnerFilter: val || '' }))}
-                options={partnerFilterOptions}
-                mode="single"
-                searchable={true}
-                sheetTitle="Filter by Partner"
-                placeholder="All Partners"
-              />
-            </div>
-
-            <button
-              type="button"
-              className={`halo-button billing-dir-toolbar-btn ${hasPendingChanges ? 'meter-nav-apply-btn--pending' : ''}`}
-              disabled={loading}
-              onClick={handleApplyFilters}
-            >
-              {loading ? 'Applying...' : 'Apply'}
-            </button>
           </div>
 
           <div className="billing-dir-toolbar-group">
@@ -714,6 +635,88 @@ const MeterReadingsNavigator = ({
               </>
             )}
           </div>
+        </div>
+
+        {/* Row 2: Filter By + Explicit Apply */}
+        <div className="meter-nav-filter-bar billing-dir-toolbar--divided u-mb-12">
+          <div className="billing-dir-toolbar-group">
+            <span className="meter-nav-bar-label">Filter</span>
+
+            <div className="form-input-container billing-dir-compact-select meter-nav-period-filter">
+              <BaseDropdown
+                id="meter-nav-period-mode"
+                value={draft.periodMode}
+                onChange={(val) => setDraft((prev) => ({ ...prev, periodMode: val || 'month' }))}
+                options={BILLING_PERIOD_MODES}
+                mode="single"
+                searchable={false}
+                sheetTitle="Period"
+                placeholder="Single Month"
+              />
+            </div>
+
+            {draft.periodMode === 'month' && (
+              <div className="form-input-container billing-dir-compact-select meter-nav-month-input">
+                <input
+                  type="month"
+                  aria-label="Billing Month"
+                  value={draft.billingMonth}
+                  onChange={(e) =>
+                    e.target.value &&
+                    setDraft((prev) => ({ ...prev, billingMonth: e.target.value }))
+                  }
+                />
+              </div>
+            )}
+
+            <div className="form-input-container billing-dir-compact-select meter-nav-hub-filter">
+              <BaseDropdown
+                id="meter-nav-hub-filter"
+                value={draft.hubFilter}
+                onChange={(val) => setDraft((prev) => ({ ...prev, hubFilter: val || '' }))}
+                options={hubFilterOptions}
+                mode="single"
+                searchable={true}
+                sheetTitle="Filter by Hub"
+                placeholder="All Hubs"
+              />
+            </div>
+
+            <div className="form-input-container billing-dir-compact-select meter-nav-partner-filter">
+              <BaseDropdown
+                id="meter-nav-partner-filter"
+                value={draft.partnerFilter}
+                onChange={(val) => setDraft((prev) => ({ ...prev, partnerFilter: val || '' }))}
+                options={partnerFilterOptions}
+                mode="single"
+                searchable={true}
+                sheetTitle="Filter by Partner"
+                placeholder="All Partners"
+              />
+            </div>
+
+            <BoardFilterPill
+              active={draft.cycleMode === 'first_to_first'}
+              onClick={() =>
+                setDraft((prev) => ({
+                  ...prev,
+                  cycleMode: prev.cycleMode === 'first_to_first' ? 'calendar' : 'first_to_first',
+                }))
+              }
+              title="Toggle 1st-to-1st billing cycle vs Calendar month"
+            >
+              1st → 1st
+            </BoardFilterPill>
+          </div>
+
+          <button
+            type="button"
+            className={`halo-button billing-dir-toolbar-btn ${hasPendingChanges ? 'meter-nav-apply-btn--pending' : ''}`}
+            disabled={loading}
+            onClick={handleApplyFilters}
+          >
+            {loading ? 'Applying...' : 'Apply'}
+          </button>
         </div>
 
         {/* Ledger Extra Filters */}

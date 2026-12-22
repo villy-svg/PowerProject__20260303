@@ -234,12 +234,7 @@
 .data-ops-trigger__label,
 .actions-dropdown-container .filters-row-toggle p {
   margin: 0;
-  font-size: var(--menu-control-font-size, 0.75rem);
-  font-weight: var(--menu-control-font-weight, 700);
-  letter-spacing: var(--menu-control-letter-spacing, 0.5px);
-  text-transform: uppercase;
   color: inherit;
-  line-height: 1;
 }
 
 @media (hover: hover) {
@@ -259,28 +254,28 @@
   color: var(--text-color);
 }
 
-.actions-dropdown-container .data-ops-trigger.data-ops-trigger--compact {
+.actions-dropdown-container .data-ops-trigger--compact {
   min-width: var(--menu-control-height, 36px);
   padding: 0 11px;
   gap: 6px;
   opacity: 0.85;
 }
 
-.actions-dropdown-container .data-ops-trigger.data-ops-trigger--compact:hover,
-.actions-dropdown-container .data-ops-trigger.data-ops-trigger--compact.is-open {
+.actions-dropdown-container .data-ops-trigger--compact:hover,
+.actions-dropdown-container .data-ops-trigger--compact.is-open {
   opacity: 1;
 }
 
 /* Active filter state: keep the same clean bordered surface as sibling buttons, accent icon & count in brand green */
-.actions-dropdown-container .data-ops-trigger.data-ops-trigger--compact.has-active {
+.actions-dropdown-container .data-ops-trigger--compact.has-active {
   background: transparent;
   border-color: color-mix(in srgb, var(--brand-green), transparent 55%);
   color: var(--brand-green);
   opacity: 1;
 }
 
-.actions-dropdown-container .data-ops-trigger.data-ops-trigger--compact.has-active:hover,
-.actions-dropdown-container .data-ops-trigger.data-ops-trigger--compact.has-active.is-open {
+.actions-dropdown-container .data-ops-trigger--compact.has-active:hover,
+.actions-dropdown-container .data-ops-trigger--compact.has-active.is-open {
   background: color-mix(in srgb, var(--brand-mint), transparent 90%);
   border-color: transparent;
   color: var(--brand-mint);
@@ -471,33 +466,6 @@
 .actions-dropdown-menu .clear-board-btn:hover {
   background: color-mix(in srgb, var(--status-danger), transparent 94%);
   color: color-mix(in srgb, var(--status-danger), transparent 10%);
-}
-
-/* Inside Mobile Quick Actions Sheet (.expanded-actions-list), always flatten and show menu items */
-.expanded-actions-list .data-operations-wrapper,
-.expanded-actions-list .actions-dropdown-container {
-  display: block;
-  width: 100%;
-}
-
-.expanded-actions-list .data-ops-trigger,
-.expanded-actions-list .filters-row-toggle {
-  display: none;
-}
-
-.expanded-actions-list .actions-dropdown-menu,
-.expanded-actions-list .actions-dropdown-menu.is-closed {
-  display: flex;
-  position: relative;
-  top: auto;
-  right: auto;
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  padding: 0;
-  margin-top: 0;
-  width: 100%;
-  backdrop-filter: none;
 }
 
 /* ── 4. Mobile & Tablet Responsive Alignment (≤1024px & ≤768px) ──────────── */

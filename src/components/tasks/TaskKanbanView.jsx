@@ -2,7 +2,7 @@ import React, { useState, useCallback, useEffect } from 'react';
 import TaskCard from './TaskCard';
 import { 
   IconClock, 
-  IconZap, 
+  IconActivity, 
   IconEye, 
   IconCheck, 
   IconArchive,
@@ -55,7 +55,8 @@ const KanbanColumn = ({
   expandedTaskId,
   toggleExpanded,
   setExpandedTaskId,
-  TaskTileComponent
+  TaskTileComponent,
+  isMobile = false
 }) => {
   const { isDragOver, dropProps } = useKanbanDnd({
     stageId: stage.id,
@@ -98,7 +99,12 @@ const KanbanColumn = ({
       </div>
 
       <div className="task-drop-zone">
-        {stageTasks.map((task) => (
+        {isMobile && stageTasks.length === 0 ? (
+          <div className="kanban-empty-state">
+            <span>No tasks in this stage</span>
+          </div>
+        ) : (
+          stageTasks.map((task) => (
           <div
             key={task.id}
             className={`task-card-container ${task.isSubTask ? 'is-subtask-render' : ''}`}
@@ -142,7 +148,8 @@ const KanbanColumn = ({
               )}
             </TaskCard>
           </div>
-        ))}
+          ))
+        )}
       </div>
     </div>
   );
@@ -154,13 +161,14 @@ const KanbanColumn = ({
  * Styled like the primary BottomNav for consistency.
  */
 const StageNavigationTray = ({ stageList, activeStageId, setActiveStageId, filteredTasks }) => {
+  // Compact 14px icons matching CentralisedTaskBoard (Track Requests) mobile stage tray
   const getStageIcon = (id) => {
     switch (id) {
-      case 'BACKLOG': return <IconClock size={20} />;
-      case 'IN_PROGRESS': return <IconZap size={18} />;
-      case 'REVIEW': return <IconEye size={20} />;
-      case 'COMPLETED': return <IconCheck size={20} />;
-      case 'DEPRIORITIZED': return <IconArchive size={20} />;
+      case 'BACKLOG': return <IconClock size={14} />;
+      case 'IN_PROGRESS': return <IconActivity size={14} />;
+      case 'REVIEW': return <IconEye size={14} />;
+      case 'COMPLETED': return <IconCheck size={14} />;
+      case 'DEPRIORITIZED': return <IconArchive size={14} />;
       default: return null;
     }
   };
@@ -175,6 +183,7 @@ const StageNavigationTray = ({ stageList, activeStageId, setActiveStageId, filte
           return (
             <button 
               key={stage.id}
+              type="button"
               className={`stage-nav-item ${isActive ? 'active' : ''}`}
               onClick={() => setActiveStageId(stage.id)}
               style={{ '--stage-accent': stage.color }}
@@ -394,6 +403,7 @@ const TaskKanbanView = ({
           toggleExpanded={toggleExpanded}
           setExpandedTaskId={setExpandedTaskId}
           TaskTileComponent={TaskTileComponent}
+          isMobile={isMobile}
         />
       );
     });
@@ -466,25 +476,46 @@ const TaskKanbanView = ({
   return (
     <div className="kanban-view-container">
       {permissions.canViewKanbanHierarchy && (drillDownId || drillPath.length > 0) && (
-        <div className="drill-breadcrumb">
-          <button 
-            onClick={() => setDrillDownId(null)}
-            className="breadcrumb-root-btn"
-          >
-            {boardLabel || label || 'Board'}
-          </button>
-          {drillPath.map((node, idx) => (
-            <React.Fragment key={node.id}>
-              <span>/</span>
-              <button 
-                onClick={() => setDrillDownId(node.id)}
-                className={`breadcrumb-node-btn${idx === drillPath.length - 1 ? ' breadcrumb-node-btn--active' : ''}`}
+        isMobile ? (() => {
+          // Compact pill back button on mobile matching Track Requests (CentralisedTaskBoard)
+          const currentParent = drillPath[drillPath.length - 1] || (tasks || []).find(t => t.id === drillDownId);
+          const backTargetId = drillPath.length > 1
+            ? drillPath[drillPath.length - 2].id
+            : (currentParent?.parentTask || null);
+          return (
+            <div className="kanban-drill-breadcrumb-mobile">
+              <button
+                type="button"
+                className="kanban-drill-back-btn"
+                onClick={() => setDrillDownId(backTargetId)}
               >
-                {node.text}
+                ← Back to {currentParent?.text || boardLabel || label || 'Board'}
               </button>
-            </React.Fragment>
-          ))}
-        </div>
+            </div>
+          );
+        })() : (
+          <div className="drill-breadcrumb">
+            <button 
+              type="button"
+              onClick={() => setDrillDownId(null)}
+              className="breadcrumb-root-btn"
+            >
+              {boardLabel || label || 'Board'}
+            </button>
+            {drillPath.map((node, idx) => (
+              <React.Fragment key={node.id}>
+                <span>/</span>
+                <button 
+                  type="button"
+                  onClick={() => setDrillDownId(node.id)}
+                  className={`breadcrumb-node-btn${idx === drillPath.length - 1 ? ' breadcrumb-node-btn--active' : ''}`}
+                >
+                  {node.text}
+                </button>
+              </React.Fragment>
+            ))}
+          </div>
+        )
       )}
 
       {groupByEmployee ? (

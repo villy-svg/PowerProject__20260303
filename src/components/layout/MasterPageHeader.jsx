@@ -52,13 +52,16 @@ const MasterPageHeader = ({
   // Optional records-mode search props
   searchRecords,
   recordType,
+  searchPlaceholder,
+  searchScopeLabel,
   onSearchSelect,
   onSearchEdit,
   onSearchGoTo,
+  onSearchQueryChange,
   hideSearchBar,
 }) => {
   const { shellType } = useLayoutShell();
-  const { setSearchProps } = useAppNavigation();
+  const { setSearchProps, isMobileMenuOpen, setIsMobileMenuOpen } = useAppNavigation();
 
   // Keep latest search callbacks in refs so unmemoized parent handlers never
   // re-trigger context updates or cause infinite render loops on mobile.
@@ -89,6 +92,8 @@ const MasterPageHeader = ({
       setSearchProps({
         records: searchRecords,
         recordType,
+        placeholder: searchPlaceholder,
+        scopeLabel: searchScopeLabel,
         onSelect: hasOnSelect ? stableOnSelect : undefined,
         onEdit: hasOnEdit ? stableOnEdit : undefined,
         onGoTo: hasOnGoTo ? stableOnGoTo : undefined,
@@ -100,6 +105,8 @@ const MasterPageHeader = ({
   }, [
     searchRecords,
     recordType,
+    searchPlaceholder,
+    searchScopeLabel,
     hasOnSelect,
     hasOnEdit,
     hasOnGoTo,
@@ -121,9 +128,8 @@ const MasterPageHeader = ({
     isSubSidebarOpen,
     onSidebarToggle,
     isTaskModalOpen,
-    isSidebarOpen,
-    controlledIsMenuOpen,
-    controlledSetIsMenuOpen,
+    controlledIsMenuOpen: shellType === 'mobile' ? isMobileMenuOpen : controlledIsMenuOpen,
+    controlledSetIsMenuOpen: shellType === 'mobile' ? setIsMobileMenuOpen : controlledSetIsMenuOpen,
   });
 
   // Sync tray visibility upstream (for BulkActionBar, etc.)
@@ -152,9 +158,12 @@ const MasterPageHeader = ({
         hideMenuClose={hideMenuClose}
         searchRecords={searchRecords}
         recordType={recordType}
+        searchPlaceholder={searchPlaceholder}
+        searchScopeLabel={searchScopeLabel}
         onSearchSelect={onSearchSelect}
         onSearchEdit={onSearchEdit}
         onSearchGoTo={onSearchGoTo}
+        onSearchQueryChange={onSearchQueryChange}
         hideSearchBar={hideSearchBar}
       />
     );
@@ -165,8 +174,6 @@ const MasterPageHeader = ({
       title={title}
       expandedLeft={expandedLeft}
       expandedRight={expandedRight}
-      isMenuOpen={headerState.isMenuOpen}
-      setIsMenuOpen={headerState.setIsMenuOpen}
       isScrollVisible={headerState.isScrollVisible}
       isSubSidebarOpen={isSubSidebarOpen}
       onSidebarToggle={onSidebarToggle}
@@ -190,9 +197,12 @@ const MasterPageHeader = ({
       verticals={verticals}
       searchRecords={searchRecords}
       recordType={recordType}
+      searchPlaceholder={searchPlaceholder}
+      searchScopeLabel={searchScopeLabel}
       onSearchSelect={onSearchSelect}
       onSearchEdit={onSearchEdit}
       onSearchGoTo={onSearchGoTo}
+      onSearchQueryChange={onSearchQueryChange}
       hideSearchBar={hideSearchBar}
     />
   );

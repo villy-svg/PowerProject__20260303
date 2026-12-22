@@ -30,7 +30,9 @@ const UserEditorModal = (props) => {
     setExpandedVertical,
     onClose,
     onSave,
-    loading
+    loading,
+    currentUserId,
+    activeMasterAdminCount = Infinity,
   } = props;
 
   const { shellType } = useLayoutShell();
@@ -47,6 +49,19 @@ const UserEditorModal = (props) => {
   const masterMeta = roleScope === 'master'
     ? (MASTER_ROLE_ACCESS[roleLevel] || MASTER_ROLE_ACCESS.viewer)
     : null;
+
+  const isSelfMasterAdmin = Boolean(
+    currentUserId && user.id === currentUserId && user.role_id === 'master_admin'
+  );
+  const isLastMasterAdmin =
+    user.role_id === 'master_admin' && user.is_active !== false && activeMasterAdminCount <= 1;
+  const wouldDemoteProtectedMaster =
+    (isSelfMasterAdmin || isLastMasterAdmin) && (roleScope !== 'master' || roleLevel !== 'admin');
+  const demotionBlockReason = isSelfMasterAdmin
+    ? 'Protected: Master Admins cannot demote their own account.'
+    : isLastMasterAdmin
+      ? 'Protected: Cannot demote the last active Master Admin account.'
+      : null;
 
   return (
     <div className="sys-modal-overlay">
@@ -296,9 +311,18 @@ const UserEditorModal = (props) => {
             </div>
           )}
 
+          {wouldDemoteProtectedMaster && demotionBlockReason && (
+            <p className="selection-warning">⚠️ {demotionBlockReason}</p>
+          )}
+
           <div className="modal-actions">
             <button type="button" className="halo-button cancel-btn" onClick={onClose}>Cancel</button>
-            <button type="submit" className="halo-button save-btn" disabled={loading}>
+            <button
+              type="submit"
+              className="halo-button save-btn"
+              disabled={loading || wouldDemoteProtectedMaster}
+              title={wouldDemoteProtectedMaster ? demotionBlockReason : ''}
+            >
               {loading ? 'Saving...' : 'Sync & Harden Permissions'}
             </button>
           </div>

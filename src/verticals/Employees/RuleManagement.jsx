@@ -15,6 +15,7 @@ import './RuleManagement.css';
 import CategoryFormModal from './CategoryFormModal';
 import SubCategoryFormModal from './SubCategoryFormModal';
 import RuleFormModal from './RuleFormModal';
+import { useSmartSearch } from '../../features/smart-search/useSmartSearch';
 
 const formatEffectiveDate = (dateStr) =>
   new Date(dateStr).toLocaleDateString('en-IN', {
@@ -83,7 +84,7 @@ const RuleManagement = ({ user, permissions = {}, setActiveVertical, onShowBotto
   );
 
   // ── Filtered rules for Rules tab ────────────────────────────
-  const visibleRules = useMemo(
+  const baseVisibleRules = useMemo(
     () =>
       rules.filter((r) => {
         const matchesCat = filterCatId === 'all' || r.category_id === filterCatId;
@@ -91,6 +92,11 @@ const RuleManagement = ({ user, permissions = {}, setActiveVertical, onShowBotto
         return matchesCat && matchesActive;
       }),
     [rules, filterCatId, showInactive]
+  );
+
+  const { setSearchQuery, filteredRecords: visibleRules } = useSmartSearch(
+    baseVisibleRules,
+    (r) => [categoryById.get(r.category_id)?.name]
   );
 
   // ── Unified modal helpers ───────────────────────────────────
@@ -142,6 +148,10 @@ const RuleManagement = ({ user, permissions = {}, setActiveVertical, onShowBotto
         description="Create and manage employee rules, regulations, categories, and sub-categories."
         setActiveVertical={setActiveVertical}
         onShowBottomNav={onShowBottomNav}
+        searchRecords={rules}
+        recordType="Rules"
+        searchPlaceholder="Filter rules… (title, category, status:active)"
+        onSearchQueryChange={setSearchQuery}
         canAdd={canCreate}
         addLabel={currentCreateMeta.label}
         onAddClick={handleOpenCreateModal}

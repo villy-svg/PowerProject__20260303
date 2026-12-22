@@ -4,6 +4,7 @@ This rule is **mandatory on every run that creates or edits files**. No file-edi
 
 ## 1. CSS Post-Edit Audit (Redundancies & Bloat)
 - Inspect every modified `.css` / `.scss` file for duplicate selectors, repeated property declarations, dead/overridden rules, excessive selector specificity, unnecessary `!important`, and hardcoded values that duplicate design tokens or existing global/shared classes.
+- **UI Visual Budget Check (UI edits only)**: Verify max 1 `.halo-button` per footer/bar, max 1 border layer per form control, zero duplicated helper/disclaimer copy, no idle infinite animations, and phone-safe footers (`>= 44px` targets, `>= 16px` inputs, no sticky disclaimers).
 - Remove redundancies and bloat before finalizing.
 
 ## 2. JSX / TSX Post-Edit Audit (Redundancies, Bloat & Inline Styling)

@@ -172,7 +172,9 @@ export const MASTER_ROLE_ACCESS = {
       'Permanently delete employee documents & Force Checkout on Live Attendance',
       'View & resolve Orphan Attendance tasks; access Sandbox Mode & Dev Tools',
     ],
-    cannot: [],
+    cannot: [
+      'Cannot deactivate, demote, delete, or ban their own account or the last active Master Admin',
+    ],
     summary: 'Complete system authority. Grant only to top-level administrators.',
   },
 };
@@ -399,7 +401,7 @@ export const RAW_CONTEXT = {
     viewer: {
       can: [
         'View YOUR OWN historical attendance records only',
-        'See personal attendance status breakdown',
+        'See personal attendance status breakdown & download your own attendance (.xlsx) on Desktop',
       ],
       cannot: [
         'View other employees\' attendance, suggest edits for others, act as Maker on Unmarked Attendance closure tasks, or approve edits',
@@ -409,6 +411,7 @@ export const RAW_CONTEXT = {
     contributor: {
       can: [
         'View attendance records for YOURSELF + YOUR DOWNWARD REPORTING TREE (reportees) only',
+        'Download scoped attendance reports (.xlsx) for your visible team on Desktop',
         'Suggest edits to attendance records for your team (Maker — requires Checker approval)',
         'Act as Maker on assigned Unmarked Attendance / Week-Off closure tasks for direct reportees',
       ],
@@ -419,7 +422,7 @@ export const RAW_CONTEXT = {
     },
     editor: {
       can: [
-        'View attendance records ORG-WIDE (all active employees)',
+        'View & download attendance records (.xlsx on Desktop) ORG-WIDE (all active employees)',
         'Review & approve/reject pending attendance edits & closure tasks (Checker — no self-approval)',
         'Directly correct attendance records',
         'Copy unmarked attendances for 2+ day old dates on Desktop (requires Editor+ on both Employees vertical & Attendance Board)',
@@ -432,7 +435,7 @@ export const RAW_CONTEXT = {
     },
     admin: {
       can: [
-        'Full CRUD org-wide — view, directly correct, approve/reject, and delete attendance entries',
+        'Full CRUD org-wide — view, download (.xlsx on Desktop), directly correct, approve/reject, and delete attendance entries',
         'Copy unmarked attendances for 2+ day old dates on Desktop (when Employees vertical is Editor+)',
         'Act as Maker or Checker on Unmarked Attendance / Week-Off closure tasks',
       ],
@@ -889,8 +892,6 @@ const CONTEXT_ALIASES = {
   'escalation board': 'Escalation Task Board',
   'daily task templates': 'Daily Task Template',
   'employee list': 'Employees List',
-  'billing': 'Billing',
-  'meter readings': 'Meter Readings',
   'meter_readings': 'Meter Readings',
   'zoho invoicing': 'Zoho Draft Invoicing',
   'zoho_invoicing': 'Zoho Draft Invoicing',

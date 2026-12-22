@@ -15,7 +15,8 @@ description: MANDATORY post-edit audit, bug-hunt, and fast automated Vite + Reac
 For every stylesheet created or modified:
 1. **Redundancies**: Check for duplicate selectors, repeated property declarations within or across blocks, overridden/dead rules, and styles already provided by global/shared utility or component classes.
 2. **Bloat**: Check for overly deep/specific selectors, unnecessary `!important` overrides, unused newly added classes, and hardcoded colors/spacing/radii that should use design system CSS variables.
-3. **Remediate**: Consolidate or remove redundant/bloated rules without breaking existing cascade or dynamic class names.
+3. **UI Visual Budget (UI edits only)**: Confirm max 1 `.halo-button` per footer/action bar, max 1 border layer per form control (no box-in-a-box), zero duplicated helper/disclaimer copy, no idle infinite animations, and phone-safe footers (`>= 44px` targets, `>= 16px` inputs, no sticky disclaimers).
+4. **Remediate**: Consolidate or remove redundant/bloated rules without breaking existing cascade or dynamic class names.
 
 ## Step 2: JSX / TSX Post-Edit Audit (`.jsx`, `.tsx`)
 For every JSX/TSX file created or modified:

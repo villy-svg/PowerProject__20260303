@@ -62,9 +62,12 @@ const MobileHeader = ({
   // Optional records-mode props
   searchRecords,
   recordType,
+  searchPlaceholder,
+  searchScopeLabel,
   onSearchSelect,
   onSearchEdit,
   onSearchGoTo,
+  onSearchQueryChange,
   hideSearchBar,
 }) => {
   const hasExpandedContent = !!(expandedLeft || expandedRight || SidebarComponent);
@@ -75,16 +78,14 @@ const MobileHeader = ({
     setIsMobileMenuOpen: setIsMenuOpen,
     isMobileBoardSubTrayOpen: isBoardSubTrayOpen,
     setIsMobileBoardSubTrayOpen: setIsBoardSubTrayOpen,
-    isMobileAddTrayOpen,
-    setIsMobileAddTrayOpen,
     showBottomNavOverlay,
   } = useAppNavigation();
 
   // No-op body scroll lock: Mobile menu is now inline and scrolls naturally with the page.
 
   // ─── Compute available boards for active vertical ─────────────────
+  const hubId = verticals?.CHARGING_HUBS?.id || 'CHARGING_HUBS';
   const getBoardsForActiveVertical = () => {
-    const hubId = verticals?.CHARGING_HUBS?.id || 'CHARGING_HUBS';
     const empId = verticals?.EMPLOYEES?.id || 'EMPLOYEES';
     const billingId = verticals?.BILLING?.id || 'BILLING';
     const clientId = verticals?.CLIENTS?.id || 'CLIENTS';
@@ -136,7 +137,7 @@ const MobileHeader = ({
   const boards = getBoardsForActiveVertical();
 
   // ─── Compute header visibility ────────────────────────────────────
-  const isHeaderHidden = !isScrollVisible && !isMenuOpen && !isSubSidebarOpen && !isSidebarOpen && !isBoardSubTrayOpen && !isMobileAddTrayOpen;
+  const isHeaderHidden = !isScrollVisible && !isMenuOpen && !isSubSidebarOpen && !isSidebarOpen && !isBoardSubTrayOpen;
 
   return (
     <>
@@ -154,9 +155,12 @@ const MobileHeader = ({
             context="board"
             records={searchRecords}
             recordType={recordType}
+            placeholder={searchPlaceholder}
+            scopeLabel={searchScopeLabel}
             onSelect={onSearchSelect}
             onEdit={onSearchEdit}
             onGoTo={onSearchGoTo}
+            onQueryChange={onSearchQueryChange}
           />
         )}
       </header>
@@ -184,13 +188,10 @@ const MobileHeader = ({
       )}
 
       {/* SUB-TRAY BACKDROP MASK */}
-      {(isBoardSubTrayOpen || isMobileAddTrayOpen) && (
-        <div 
-          className="sub-tray-backdrop" 
-          onClick={() => {
-            setIsBoardSubTrayOpen(false);
-            setIsMobileAddTrayOpen(false);
-          }} 
+      {isBoardSubTrayOpen && boards.length > 0 && (
+        <div
+          className="sub-tray-backdrop"
+          onClick={() => setIsBoardSubTrayOpen(false)}
         />
       )}
 
@@ -210,7 +211,6 @@ const MobileHeader = ({
           <div className="mobile-board-sub-tray-content custom-scrollbar">
             {boards.map(board => {
               const isLocked = Boolean(board.locked);
-              const hubId = verticals?.CHARGING_HUBS?.id || 'CHARGING_HUBS';
               const isActive = !isLocked && (
                 activeVertical === board.id ||
                 (board.id === 'hub_tasks' && activeVertical === hubId)
@@ -242,49 +242,8 @@ const MobileHeader = ({
         </div>
       )}
 
-      {/* QUICK ACTIONS FLOATING SUB-TRAY SHEET */}
-      {isMobileAddTrayOpen && (
-        <div className={`mobile-board-sub-tray mobile-add-sub-tray ${isHeaderHidden ? 'tray-hidden' : ''}`}>
-          <div className="mobile-board-sub-tray-header">
-            <h4>Quick Actions</h4>
-            <button 
-              className="sub-tray-close-btn"
-              onClick={() => setIsMobileAddTrayOpen(false)}
-              title="Close Quick Actions"
-            >
-              ✕
-            </button>
-          </div>
-          <div className="mobile-board-sub-tray-content custom-scrollbar">
-            {/* Create New Task Action Button */}
-            <button
-              className="sub-tray-option-btn primary-action-btn"
-              onClick={() => {
-                onAddClick();
-                setIsMobileAddTrayOpen(false);
-              }}
-            >
-              <span className="option-label">
-                <IconPlus size={16} />
-                {addLabel || 'Create New Task'}
-              </span>
-            </button>
-
-            {/* Contextual Data Operations */}
-            {expandedRight && (
-              <div className="mobile-sub-tray-expanded-actions">
-                <div className="sub-tray-section-title">Data Operations</div>
-                <div className="expanded-actions-list">
-                  {expandedRight}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
       {/* MOBILE ACTION TRAY (bottom pill bar) */}
-      <div className={`mobile-action-tray ${(isScrollVisible || isMenuOpen || isSubSidebarOpen || isSidebarOpen || isBoardSubTrayOpen || isMobileAddTrayOpen) ? '' : 'tray-hidden'}`}>
+      <div className={`mobile-action-tray ${isHeaderHidden ? 'tray-hidden' : ''}`}>
         <div className="bottom-nav-container mobile-action-tray-container">
           {/* Home / Switch Vertical */}
           <button
@@ -293,7 +252,6 @@ const MobileHeader = ({
             onClick={() => { 
               if (onShowBottomNav) onShowBottomNav(); 
               setIsBoardSubTrayOpen(false);
-              setIsMobileAddTrayOpen(false);
               setIsMenuOpen(false);
             }}
           >
@@ -310,7 +268,6 @@ const MobileHeader = ({
               if (boards.length === 0) return;
               const nextState = !isBoardSubTrayOpen;
               setIsBoardSubTrayOpen(nextState);
-              setIsMobileAddTrayOpen(false);
               if (nextState) setIsMenuOpen(false);
             }}
             title="Select Board"
@@ -329,7 +286,6 @@ const MobileHeader = ({
               const nextMenuState = !isMenuOpen;
               setIsMenuOpen(nextMenuState);
               setIsBoardSubTrayOpen(false);
-              setIsMobileAddTrayOpen(false);
               if (nextMenuState && onSidebarToggle) onSidebarToggle(false);
             }}
             title="Toggle Filters"
@@ -340,20 +296,19 @@ const MobileHeader = ({
             <span className="nav-label">Filters</span>
           </button>
 
-          {/* Add Button */}
+          {/* Add Button — directly opens the Add Task / Add Record modal */}
           <button
-            className={`nav-item mobile-tray-btn mobile-add-btn ${(isTaskModalOpen || isMobileAddTrayOpen) ? 'active' : ''} ${!canAdd ? 'disabled' : ''}`}
+            className={`nav-item mobile-tray-btn mobile-add-btn ${isTaskModalOpen ? 'active' : ''} ${!canAdd ? 'disabled' : ''}`}
             onClick={() => {
               if (!canAdd) return;
-              const nextAddTrayState = !isMobileAddTrayOpen;
-              setIsMobileAddTrayOpen(nextAddTrayState);
               setIsBoardSubTrayOpen(false);
               setIsMenuOpen(false);
+              if (onAddClick) onAddClick();
             }}
-            title="Add / Actions"
+            title={addLabel || 'Add'}
           >
             <div className="icon-wrapper">
-              <IconPlus size={16} strokeWidth={(isTaskModalOpen || isMobileAddTrayOpen) ? 2.2 : 1.8} />
+              <IconPlus size={16} strokeWidth={isTaskModalOpen ? 2.2 : 1.8} />
             </div>
             <span className="nav-label">Add</span>
           </button>

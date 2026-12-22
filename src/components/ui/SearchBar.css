@@ -44,6 +44,55 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-green), transparent 84%);
 }
 
+.search-input-pill.has-active-filter {
+  border-color: color-mix(in srgb, var(--brand-green), transparent 45%);
+}
+
+.search-active-pill {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 18px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--brand-green), transparent 86%);
+  color: var(--brand-green);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.6rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.search-token-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.search-token-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 18px;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-color);
+  color: var(--text-color);
+  opacity: 0.85;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.62rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.search-token-chip--priority {
+  border-color: color-mix(in srgb, var(--status-warning), transparent 45%);
+  color: var(--status-warning);
+}
+
 /* ── Search icon ─────────────────────────────────────────── */
 .pill-icon {
   flex-shrink: 0;

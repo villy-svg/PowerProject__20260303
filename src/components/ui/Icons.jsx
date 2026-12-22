@@ -35,18 +35,19 @@ export const IconEdit = (props) => (
   </IconBase>
 );
 
-export const IconDelete = (props) => (
-  <IconBase {...props}>
-    <line x1="18" y1="6" x2="6" y2="18" />
-    <line x1="6" y1="6" x2="18" y2="18" />
-  </IconBase>
-);
-
 export const IconUpload = (props) => (
   <IconBase {...props}>
     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
     <polyline points="17 8 12 3 7 8" />
     <line x1="12" y1="3" x2="12" y2="15" />
+  </IconBase>
+);
+
+export const IconDownload = (props) => (
+  <IconBase {...props}>
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+    <polyline points="7 10 12 15 17 10" />
+    <line x1="12" y1="15" x2="12" y2="3" />
   </IconBase>
 );
 
@@ -105,6 +106,8 @@ export const IconX = (props) => (
     <line x1="6" y1="6" x2="18" y2="18" />
   </IconBase>
 );
+
+export const IconDelete = IconX;
 
 export const IconChevronDown = (props) => (
   <IconBase {...props}>
@@ -213,11 +216,7 @@ export const IconArchive = (props) => (
   </IconBase>
 );
 
-export const IconChevronRightSingle = (props) => (
-  <IconBase {...props}>
-    <polyline points="9 18 15 12 9 6" />
-  </IconBase>
-);
+export const IconChevronRightSingle = IconArrowRight;
 
 export const IconCopy = (props) => (
   <IconBase {...props}>

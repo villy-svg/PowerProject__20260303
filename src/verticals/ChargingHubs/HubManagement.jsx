@@ -14,6 +14,7 @@ import { useLayoutShell } from '../../app/shells/useLayoutShell';
 import HubManagementDesktop from './HubManagementDesktop';
 import HubManagementMobile from './HubManagementMobile';
 import { DataOperationsDropdown } from '../../components/ui/board-menu';
+import { useSmartSearch } from '../../features/smart-search/useSmartSearch';
 
 // Error boundary component
 class HubManagementErrorBoundary extends React.Component {
@@ -192,6 +193,7 @@ const HubManagement = ({ user = {}, permissions = {}, isSubSidebarOpen, setIsSub
   };
 
   const { shellType } = useLayoutShell();
+  const { setSearchQuery, filteredRecords: filteredHubsWithDuplicateInfo } = useSmartSearch(hubsWithDuplicateInfo);
 
   return (
     <>
@@ -203,6 +205,10 @@ const HubManagement = ({ user = {}, permissions = {}, isSubSidebarOpen, setIsSub
         isSubSidebarOpen={isSubSidebarOpen}
         onSidebarToggle={setIsSubSidebarOpen}
         hideMenuClose={true}
+        searchRecords={hubs}
+        recordType="Hubs"
+        searchPlaceholder="Filter hubs… (code, name, city, status:active)"
+        onSearchQueryChange={setSearchQuery}
         rightActions={
           <>
             {permissions.canCreate && (
@@ -242,7 +248,7 @@ const HubManagement = ({ user = {}, permissions = {}, isSubSidebarOpen, setIsSub
 
       {shellType === 'desktop' ? (
         <HubManagementDesktop
-          hubsWithDuplicateInfo={hubsWithDuplicateInfo}
+          hubsWithDuplicateInfo={filteredHubsWithDuplicateInfo}
           loading={loading}
           permissions={permissions}
           onEdit={handleOpenModal}
@@ -250,7 +256,7 @@ const HubManagement = ({ user = {}, permissions = {}, isSubSidebarOpen, setIsSub
         />
       ) : (
         <HubManagementMobile
-          hubsWithDuplicateInfo={hubsWithDuplicateInfo}
+          hubsWithDuplicateInfo={filteredHubsWithDuplicateInfo}
           loading={loading}
           permissions={permissions}
           onEdit={handleOpenModal}

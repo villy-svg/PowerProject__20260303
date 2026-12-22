@@ -97,7 +97,16 @@ vi.mock('./app/contexts/MobileLongPressContext', () => ({
 }));
 
 vi.mock('./app/shells/LayoutShell', () => ({
-  default: ({ user }) => <div data-testid="layout-shell">Welcome {user?.name}</div>,
+  default: ({ user, onImpersonate }) => (
+    <div data-testid="layout-shell">
+      Welcome {user?.name}
+      {onImpersonate && (
+        <button type="button" onClick={() => onImpersonate('inactive-user-99')}>
+          Impersonate Inactive
+        </button>
+      )}
+    </div>
+  ),
 }));
 
 vi.mock('./app/shells/ContentRouter', () => ({
@@ -344,5 +353,41 @@ describe('App boot & cloud database connection resilience', () => {
 
     expect(screen.queryByText('Connecting to Cloud Database...')).not.toBeInTheDocument();
     expect(screen.getByTestId('login-screen')).toBeInTheDocument();
+  });
+
+  it('allows Master Admin to exit impersonation when impersonating an inactive user', async () => {
+    mockGetSession.mockResolvedValueOnce(MOCK_SESSION);
+    mockFetchUserProfile.mockResolvedValueOnce(MOCK_USER);
+
+    renderApp();
+
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    expect(screen.getByTestId('layout-shell')).toHaveTextContent('Welcome Alex Engineer');
+
+    // Impersonate an inactive user
+    mockFetchUserProfile.mockResolvedValueOnce({
+      ...MOCK_USER,
+      id: 'inactive-user-99',
+      name: 'Inactive User',
+      roleId: 'vertical_viewer',
+      isActive: false,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Impersonate Inactive' }));
+
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    expect(screen.getByText('Account Pending Activation')).toBeInTheDocument();
+    const exitBtn = screen.getByRole('button', { name: 'Exit Impersonation' });
+    expect(exitBtn).toBeInTheDocument();
+
+    fireEvent.click(exitBtn);
+
+    expect(screen.getByTestId('layout-shell')).toHaveTextContent('Welcome Alex Engineer');
   });
 });

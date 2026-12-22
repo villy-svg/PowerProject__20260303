@@ -6,6 +6,11 @@ import { hierarchyService } from '../../services/rules/hierarchyService';
 import { getBoardLabelForVertical } from '../../constants/taskBoards';
 import { MANAGER_SENIORITY_THRESHOLD } from '../../constants/roles';
 import { resolvePriorityLabel } from '../../registry/verticalRegistry';
+import {
+  parseSmartSearchQuery,
+  matchesTaskSmartSearch,
+  matchesRecordSmartSearch,
+} from '../../features/smart-search/smartSearchFilter';
 import { IconSearch, IconX, IconEdit, IconArrowRight } from './Icons';
 import './SearchBar.css';
 
@@ -30,22 +35,54 @@ import './SearchBar.css';
  *   recordType {string}  Optional — label for display ("Employee", "Client", etc.)
  *   onSelect   {fn}      Optional — called with the selected record when clicked
  */
-const SearchBar = ({ context = 'dashboard', records = null, recordType = 'Record', onSelect, onEdit, onGoTo }) => {
+const SearchBar = ({
+  context = 'dashboard',
+  records = null,
+  recordType = 'Record',
+  placeholder = '',
+  scopeLabel: customScopeLabel = '',
+  onSelect,
+  onEdit,
+  onGoTo,
+  onQueryChange,
+}) => {
   const [query, setQuery] = useState('');
   const [isFocused, setIsFocused] = useState(false);
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const inputRef = useRef(null);
   const containerRef = useRef(null);
+  const onQueryChangeRef = useRef(onQueryChange);
 
   const { tasks } = useTaskBoard();
   const { user } = useAuth();
   const { activeVertical, setActiveVertical } = useAppNavigation();
 
+  const isAutoFilterMode = typeof onQueryChange === 'function';
+
+  useEffect(() => {
+    onQueryChangeRef.current = onQueryChange;
+  });
+
+  const [prevVertical, setPrevVertical] = useState(activeVertical);
+  if (prevVertical !== activeVertical) {
+    setPrevVertical(activeVertical);
+    setQuery('');
+    setDebouncedQuery('');
+  }
+
   // ── Debounce ──────────────────────────────────────────────────────────────
   useEffect(() => {
-    const handler = setTimeout(() => setDebouncedQuery(query.trim()), 280);
+    const delay = isAutoFilterMode ? 180 : 280;
+    const handler = setTimeout(() => setDebouncedQuery(query.trim()), delay);
     return () => clearTimeout(handler);
-  }, [query]);
+  }, [query, isAutoFilterMode]);
+
+  // ── Emit debounced query to live auto-filter consumers ────────────────────
+  useEffect(() => {
+    if (typeof onQueryChangeRef.current === 'function') {
+      onQueryChangeRef.current(debouncedQuery);
+    }
+  }, [debouncedQuery]);
 
   // ── Close on outside click ────────────────────────────────────────────────
   useEffect(() => {
@@ -63,45 +100,22 @@ const SearchBar = ({ context = 'dashboard', records = null, recordType = 'Record
   // so record-scoped views never fall back to task search.
   const isRecordsMode = Array.isArray(records);
 
-  // ── Records search ────────────────────────────────────────────────────────
+  const parsedQuery = useMemo(() => parseSmartSearchQuery(debouncedQuery), [debouncedQuery]);
+
+  // ── Records search (dropdown mode) ────────────────────────────────────────
   const recordResults = useMemo(() => {
-    if (!isRecordsMode || !debouncedQuery) return [];
-    const lowerQ = debouncedQuery.toLowerCase();
+    if (isAutoFilterMode || !isRecordsMode || !parsedQuery.isActive) return [];
     return records
-      .filter(rec => {
-        // Try common identifier fields across verticals (including tutorials: title, description, category, slide text)
-        return (
-          (rec.full_name   || '').toLowerCase().includes(lowerQ) ||
-          (rec.name        || '').toLowerCase().includes(lowerQ) ||
-          (rec.title       || '').toLowerCase().includes(lowerQ) ||
-          (rec.description || '').toLowerCase().includes(lowerQ) ||
-          (rec.category    || '').toLowerCase().includes(lowerQ) ||
-          (rec.search_text || '').toLowerCase().includes(lowerQ) ||
-          (rec.email       || '').toLowerCase().includes(lowerQ) ||
-          (rec.emp_code    || '').toLowerCase().includes(lowerQ) ||
-          (rec.badge_id    || '').toLowerCase().includes(lowerQ) ||
-          (rec.phone       || '').toLowerCase().includes(lowerQ) ||
-          (rec.company_name|| '').toLowerCase().includes(lowerQ) ||
-          (rec.contact_name|| '').toLowerCase().includes(lowerQ) ||
-          (rec.role_code   || '').toLowerCase().includes(lowerQ) ||
-          (rec.dept_code   || '').toLowerCase().includes(lowerQ) ||
-          (rec.hub_code    || '').toLowerCase().includes(lowerQ)
-        );
-      })
+      .filter((rec) => matchesRecordSmartSearch(rec, parsedQuery))
       .slice(0, 12);
-  }, [isRecordsMode, records, debouncedQuery]);
+  }, [isAutoFilterMode, isRecordsMode, records, parsedQuery]);
 
-  // ── Task search (Sphere-aware) ────────────────────────────────────────────
+  // ── Task search (Sphere-aware, dropdown mode) ─────────────────────────────
   const taskResults = useMemo(() => {
-    if (isRecordsMode || !debouncedQuery || !tasks?.length || !user) return [];
+    if (isAutoFilterMode || isRecordsMode || !parsedQuery.isActive || !tasks?.length || !user) return [];
 
-    const lowerQuery = debouncedQuery.toLowerCase();
-
-    // 1. Text match
-    let candidates = tasks.filter(task =>
-      (task.text        || '').toLowerCase().includes(lowerQuery) ||
-      (task.description || '').toLowerCase().includes(lowerQuery)
-    );
+    // 1. Smart text/token match
+    let candidates = tasks.filter((task) => matchesTaskSmartSearch(task, parsedQuery));
 
     // 2. Board scoping (board context only)
     if (context === 'board' && activeVertical) {
@@ -128,50 +142,61 @@ const SearchBar = ({ context = 'dashboard', records = null, recordType = 'Record
 
     // 4. Strip context-only (hierarchy-anchor) tasks to prevent data leakage
     return sphereFiltered.filter(t => !t.isContextOnly).slice(0, 12);
-  }, [isRecordsMode, debouncedQuery, tasks, user, context, activeVertical]);
+  }, [isAutoFilterMode, isRecordsMode, parsedQuery, tasks, user, context, activeVertical]);
 
   // ── Unified results ───────────────────────────────────────────────────────
   const searchResults = isRecordsMode ? recordResults : taskResults;
 
   // ── Helpers ───────────────────────────────────────────────────────────────
+  const closeAndReset = () => {
+    setIsFocused(false);
+    setQuery('');
+    setDebouncedQuery('');
+  };
+
   const handleResultClick = (item) => {
     if (isRecordsMode) {
       onSelect?.(item);
     } else {
       if (item.verticalId) setActiveVertical(item.verticalId);
     }
-    setIsFocused(false);
-    setQuery('');
+    closeAndReset();
   };
 
   const handleEditClick = (e, item) => {
     e.stopPropagation();
     onEdit?.(item);
-    setIsFocused(false);
-    setQuery('');
+    closeAndReset();
   };
 
   const handleGoToClick = (e, item) => {
     e.stopPropagation();
     onGoTo?.(item);
-    setIsFocused(false);
-    setQuery('');
+    closeAndReset();
   };
 
   const handleClear = () => {
     setQuery('');
     setDebouncedQuery('');
+    if (typeof onQueryChangeRef.current === 'function') {
+      onQueryChangeRef.current('');
+    }
     inputRef.current?.focus();
   };
 
-  const showDropdown = isFocused && debouncedQuery.length > 0;
-  const scopeLabel = isRecordsMode
-    ? `${recordType} records`
-    : context === 'board' ? 'this board' : 'all boards';
+  const showDropdown = !isAutoFilterMode && isFocused && debouncedQuery.length > 0;
+  const isFilterActive = isAutoFilterMode && debouncedQuery.length > 0;
+  const scopeLabel = customScopeLabel || (
+    isRecordsMode
+      ? `${recordType} records`
+      : context === 'board' ? 'this board' : 'all boards'
+  );
 
-  const placeholderText = isRecordsMode
-    ? `Search ${recordType.toLowerCase()} records…`
-    : `Search tasks in ${context === 'board' ? 'this board' : 'all boards'}…`;
+  const placeholderText = placeholder || (
+    isRecordsMode
+      ? `Search ${recordType.toLowerCase()} records…`
+      : `Search tasks in ${context === 'board' ? 'this board' : 'all boards'}…`
+  );
 
   return (
     <div
@@ -180,7 +205,7 @@ const SearchBar = ({ context = 'dashboard', records = null, recordType = 'Record
       role="search"
     >
       {/* Input */}
-      <div className={`search-input-pill ${isFocused ? 'pill-focused' : ''}`}>
+      <div className={`search-input-pill ${isFocused ? 'pill-focused' : ''} ${isFilterActive ? 'has-active-filter' : ''}`}>
         <IconSearch size={14} className="pill-icon" />
         <input
           ref={inputRef}
@@ -190,12 +215,24 @@ const SearchBar = ({ context = 'dashboard', records = null, recordType = 'Record
           value={query}
           onChange={e => setQuery(e.target.value)}
           onFocus={() => setIsFocused(true)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && query) {
+              e.preventDefault();
+              handleClear();
+            }
+          }}
           aria-label="Search"
           autoComplete="off"
           spellCheck={false}
         />
+        {isFilterActive && (
+          <span className="search-active-pill" aria-live="polite">
+            Filtered
+          </span>
+        )}
         {query && (
           <button
+            type="button"
             className="search-clear-btn"
             onClick={handleClear}
             tabIndex={-1}
@@ -205,6 +242,17 @@ const SearchBar = ({ context = 'dashboard', records = null, recordType = 'Record
           </button>
         )}
       </div>
+
+      {/* Active smart-filter token chips (shown when @, !, #, or key:value tokens are active) */}
+      {isFilterActive && parsedQuery.chips.length > 0 && (
+        <div className="search-token-strip" aria-label="Active search filters">
+          {parsedQuery.chips.map((chip, idx) => (
+            <span key={`${chip.type}-${chip.label}-${idx}`} className={`search-token-chip search-token-chip--${chip.type}`}>
+              {chip.label}
+            </span>
+          ))}
+        </div>
+      )}
 
       {/* Dropdown */}
       {showDropdown && (
@@ -224,7 +272,7 @@ const SearchBar = ({ context = 'dashboard', records = null, recordType = 'Record
             </>
           ) : (
             <div className="search-no-results">
-              No {isRecordsMode ? `${recordType.toLowerCase()} records` : 'tasks'} found
+              No {customScopeLabel ? `matches in ${customScopeLabel}` : (isRecordsMode ? `${recordType.toLowerCase()} records` : 'tasks')} found
             </div>
           )}
         </div>
@@ -265,6 +313,7 @@ function RecordResult({ rec, query, onClick, onEdit, onGoTo }) {
     <li className="search-result-item" role="option" onClick={onClick}>
       {onGoTo && (
         <button
+          type="button"
           className="search-result-goto-btn"
           onClick={onGoTo}
           title="Go to Card"
@@ -284,6 +333,7 @@ function RecordResult({ rec, query, onClick, onEdit, onGoTo }) {
           {metaText && <span className="result-badge">{metaText}</span>}
           {onEdit && (
             <button
+              type="button"
               className="search-result-edit-btn"
               onClick={onEdit}
               title="Edit Record"

@@ -42,9 +42,12 @@ const DesktopHeader = ({
   // Optional records-mode props (for records managers)
   searchRecords,
   recordType,
+  searchPlaceholder,
+  searchScopeLabel,
   onSearchSelect,
   onSearchEdit,
   onSearchGoTo,
+  onSearchQueryChange,
   hideSearchBar,
 }) => {
   const hasExpandedContent = !!(expandedLeft || expandedRight);
@@ -69,9 +72,12 @@ const DesktopHeader = ({
           context="board"
           records={searchRecords}
           recordType={recordType}
+          placeholder={searchPlaceholder}
+          scopeLabel={searchScopeLabel}
           onSelect={onSearchSelect}
           onEdit={onSearchEdit}
           onGoTo={onSearchGoTo}
+          onQueryChange={onSearchQueryChange}
         />
       )}
 
@@ -81,6 +87,7 @@ const DesktopHeader = ({
           <div className="master-header-left">
             {hasExpandedContent && (
               <button
+                type="button"
                 className={`halo-button menu-trigger-btn ${isMenuOpen ? 'active' : ''}`}
                 onClick={() => setIsMenuOpen(!isMenuOpen)}
               >

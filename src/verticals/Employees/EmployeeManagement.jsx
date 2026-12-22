@@ -20,6 +20,7 @@ import { hasHighRemarks } from './remarkRules';
 import RBACManageButton from '../../components/ui/RBACManageButton';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { BoardViewToggle, BoardFilterPill, DataOperationsDropdown } from '../../components/ui/board-menu';
+import { useSmartSearch } from '../../features/smart-search/useSmartSearch';
 import {
   createBankUpdateRequest,
   createStatusChangeRequest,
@@ -199,7 +200,7 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
     return [...byId, ...byBadge.filter(t => !seen.has(t.id))];
   };
 
-  const filteredEmployees = useMemo(() => employees.filter(emp => {
+  const baseFilteredEmployees = useMemo(() => employees.filter(emp => {
     // Restrict viewer to their own record only
     if (permissions?.level === 'viewer' && user?.roleId !== 'master_admin') {
       if (emp.id !== user?.employeeId) return false;
@@ -224,6 +225,8 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
     return matchesStatus && matchesRole && matchesHub && matchesDept;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [employees, permissions?.level, user?.roleId, user?.employeeId, ui.showInactive, statusMap, filters, remarksByKey, missingDocFilters]);
+
+  const { setSearchQuery, filteredRecords: filteredEmployees } = useSmartSearch(baseFilteredEmployees);
 
   const activeEmps = useMemo(
     () => filteredEmployees.filter(emp => emp.status === 'Active'),
@@ -574,6 +577,8 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
         activeVertical={activeVertical}
         searchRecords={employees}
         recordType="Employees"
+        searchPlaceholder="Filter employees… (name, code, hub, status:active)"
+        onSearchQueryChange={setSearchQuery}
         onSearchSelect={handleOpenView}
         onSearchEdit={handleOpenEdit}
         onSearchGoTo={handleOpenGoTo}

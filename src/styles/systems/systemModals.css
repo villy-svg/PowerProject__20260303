@@ -1,5 +1,14 @@
 /* systemModals.css - Shared Modal Internal Layouts */
 
+/* Constrains inner modal scroll area + sticky footer inside .task-modal-body */
+.master-modal-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .master-modal-scroll-area {
   flex: 1;
   min-height: 0;
@@ -27,6 +36,10 @@
   box-shadow: 0 -10px 30px color-mix(in srgb, var(--bg-color), transparent 50%);
 }
 
+.master-modal-footer button {
+  min-width: 100px;
+}
+
 @media screen and (max-width: 768px) {
   .master-modal-footer {
     padding-bottom: max(0.75rem, calc(0.65rem + env(safe-area-inset-bottom, 0px)));
@@ -49,12 +62,9 @@
   .master-modal-footer button.halo-button,
   .master-modal-footer button {
     width: 100%;
+    min-width: 0;
     margin: 0;
   }
-}
-
-.master-modal-footer button {
-  min-width: 100px;
 }
 
 /* ─── Unified Modal Overlay & Card Shell (replaces .edit-modal-overlay, .emp-status-modal-overlay, etc.) ─── */

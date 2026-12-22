@@ -33,10 +33,10 @@
   gap: 12px; /* Spacing between cards */
 }
 
-/* KANBAN MOBILE STAGE NAVIGATION TRAY (Top-Fixed Style) */
+/* KANBAN MOBILE STAGE NAVIGATION TRAY (Compact style matching Track Requests / CentralisedTaskBoard) */
 .stage-navigation-tray {
   display: none; /* Hidden on desktop */
-  padding: 0;
+  padding: 0 12px;
   background: color-mix(in srgb, var(--bg-color), transparent 10%);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
@@ -44,20 +44,23 @@
   z-index: 50;
   border-bottom: 1px solid var(--border-color);
   margin-bottom: 8px;
+  margin-left: -12px;
+  margin-right: -12px;
 }
 
 .stage-nav-container {
   display: flex;
-  height: 68px;
+  height: 46px;
   width: 100%;
   justify-content: space-around;
   align-items: center;
-  padding: 0 4px;
+  padding: 0 2px;
 }
 
-.stage-nav-item {
+.stage-navigation-tray .stage-nav-item {
   flex: 1;
-  min-width: 0; /* Allow shrinking below content size */
+  min-width: 0; /* Allow shrinking below global 44px button min-width */
+  min-height: 40px; /* Ergonomic touch height inside 46px tray */
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -66,20 +69,21 @@
   border: none;
   color: var(--text-color);
   opacity: 0.5;
-  gap: 2px;
+  gap: 1px;
   cursor: pointer;
   transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-  min-height: 44px;
-  border-radius: 12px;
-  margin: 2px;
+  border-radius: 10px;
+  margin: 1px;
+  padding: 0 2px;
   position: relative;
+  box-shadow: none;
 }
 
 .stage-nav-item .stage-icon-wrapper {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 8px;
+  padding: 4px;
   border-radius: 50%;
   transition: all 0.3s ease;
   position: relative;
@@ -87,14 +91,15 @@
 
 .stage-badge-count {
   position: absolute;
-  top: 4px;
-  right: 2px;
+  top: -2px;
+  right: -4px;
   background: var(--stage-accent);
   color: var(--bg-color);
-  font-size: 0.6rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.58rem;
   font-weight: 800;
-  min-width: 15px;
-  height: 15px;
+  min-width: 14px;
+  height: 14px;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -104,23 +109,21 @@
 }
 
 .stage-nav-label {
-  font-size: 0.62rem;
+  font-size: 0.58rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.3px;
+  letter-spacing: 0.2px;
   transition: all 0.2s ease;
-  white-space: nowrap;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.05;
+  max-width: 76px;
 }
 
-/* Active State */
-.stage-nav-item.active {
+/* Active State — clean color accent matching Track Requests */
+.stage-navigation-tray .stage-nav-item.active {
   opacity: 1;
   color: var(--stage-accent);
-}
-
-.stage-nav-item.active .stage-icon-wrapper {
-  background: color-mix(in srgb, var(--text-color), transparent 95%);
-  box-shadow: 0 0 15px -8px var(--stage-accent);
 }
 
 /* Responsive Refinements */
@@ -135,10 +138,12 @@
     display: block;
   }
 
+  /* Match Track Requests full-width phone fit (remove redundant 16px side padding) */
   .kanban-board {
     overflow-x: hidden;
-    padding-left: 16px;
-    padding-right: 16px;
+    margin-top: 0;
+    padding-left: 0;
+    padding-right: 0;
     gap: 0;
   }
 
@@ -158,9 +163,60 @@
     animation: stageFadeSlideIn 0.3s ease forwards;
   }
 
+  .kanban-board .task-drop-zone {
+    min-height: auto;
+  }
+
   /* Hide stage headers on mobile since the tray or card grade badge provides the label */
   .kanban-stage-halo .stage-header {
     display: none;
+  }
+
+  /* Empty stage placeholder matching Track Requests */
+  .kanban-empty-state {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100px;
+    border: 1px dashed var(--border-color);
+    border-radius: var(--radius-button);
+    opacity: 0.4;
+    font-size: 0.75rem;
+  }
+
+  /* Sub-Option 1: Hide bulk-selection checkbox on mobile cards to match Track Requests */
+  .kanban-board .task-selection-area {
+    display: none;
+  }
+
+  /* Collapse empty card header when selection checkbox is hidden and no subtask badges exist */
+  .kanban-board .task-card-master.is-expanded .card-header-row:not(:has(.task-hierarchy-badges)),
+  .kanban-board .task-card-master.selected .card-header-row:not(:has(.task-hierarchy-badges)) {
+    display: none;
+    min-height: 0;
+    margin-bottom: 0;
+  }
+
+  /* Compact pill back button on mobile drill-down matching Track Requests */
+  .kanban-drill-breadcrumb-mobile {
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+  }
+
+  .kanban-drill-back-btn {
+    background: var(--halo-bg);
+    border: 1px solid var(--brand-green);
+    color: var(--brand-green);
+    border-radius: var(--radius-pill, 40px);
+    padding: 6px 14px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   /* Ensure 44px minimum touch target on collapsible headers (§14.B) */
@@ -186,44 +242,6 @@
 
   .kanban-board.kanban-employee-board .task-drop-zone {
     min-height: 0;
-  }
-}
-
-/* Ultra-Compact Viewport Refinements (iPhone SE, small screens) */
-@media screen and (max-width: 400px) {
-  .stage-nav-item {
-    margin: 1px;
-  }
-  .stage-nav-label {
-    font-size: 0.58rem;
-    letter-spacing: 0;
-  }
-  .stage-nav-item .stage-icon-wrapper .standard-icon {
-    width: 18px;
-    height: 18px;
-  }
-  .stage-nav-item .stage-icon-wrapper {
-    padding: 6px;
-  }
-  .stage-badge-count {
-    top: 2px;
-    right: 0;
-    min-width: 14px;
-    height: 14px;
-    font-size: 0.55rem;
-  }
-}
-
-@media screen and (max-width: 340px) {
-  .stage-nav-container {
-    padding: 0 2px;
-  }
-  .stage-nav-label {
-    font-size: 0.52rem;
-  }
-  .stage-nav-item .stage-icon-wrapper .standard-icon {
-    width: 16px;
-    height: 16px;
   }
 }
 

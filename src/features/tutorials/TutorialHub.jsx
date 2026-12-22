@@ -11,6 +11,7 @@ import {
   updateStartupTutorialsConfig,
 } from '../../services/core/systemSettingsService';
 import { buildRuleFlow, parseRuleSlides } from './tutorialUtils';
+import { useSmartSearch } from '../smart-search/useSmartSearch';
 import { useQuery } from '@tanstack/react-query';
 import { IconEdit, IconPlus, IconTrash } from '../../components/ui/Icons';
 export { TUTORIAL_FLOWS, parseRuleSlides };
@@ -211,8 +212,6 @@ const TutorialHub = ({ user, permissions, setActiveVertical, onShowBottomNav }) 
     }
   }, [allFlows, activeFlow]);
 
-  const categories = useMemo(() => Array.from(new Set(allFlows.map(f => f.category))), [allFlows]);
-
   // Normalize tutorial flows for records-mode SearchBar (matches title, description, category, and slide content)
   const tutorialSearchRecords = useMemo(() => {
     return allFlows.map(flow => {
@@ -226,6 +225,10 @@ const TutorialHub = ({ user, permissions, setActiveVertical, onShowBottomNav }) 
       };
     });
   }, [allFlows]);
+
+  const { setSearchQuery, filteredRecords: filteredFlows } = useSmartSearch(tutorialSearchRecords);
+
+  const categories = useMemo(() => Array.from(new Set(filteredFlows.map(f => f.category))), [filteredFlows]);
 
   const handleSearchSelect = useCallback((record) => {
     if (!record) return;
@@ -249,6 +252,8 @@ const TutorialHub = ({ user, permissions, setActiveVertical, onShowBottomNav }) 
         onShowBottomNav={onShowBottomNav}
         searchRecords={tutorialSearchRecords}
         recordType="Tutorial"
+        searchPlaceholder="Filter tutorials… (title, category, topic)"
+        onSearchQueryChange={setSearchQuery}
         onSearchSelect={handleSearchSelect}
         onSearchEdit={isMasterAdmin ? handleSearchEdit : undefined}
         expandedLeft={
@@ -310,7 +315,7 @@ const TutorialHub = ({ user, permissions, setActiveVertical, onShowBottomNav }) 
               </button>
             </div>
             <div className="category-flows-grid">
-              {allFlows.filter(f => f.category === category).map(flow => (
+              {filteredFlows.filter(f => f.category === category).map(flow => (
                 <div 
                   key={flow.id} 
                   className="tutorial-flow-card"

@@ -9,8 +9,6 @@ const mockNavState = {
   setIsMobileMenuOpen: vi.fn(),
   isMobileBoardSubTrayOpen: false,
   setIsMobileBoardSubTrayOpen: vi.fn(),
-  isMobileAddTrayOpen: false,
-  setIsMobileAddTrayOpen: vi.fn(),
   showBottomNavOverlay: false,
   searchProps: null,
   isSearchOpen: false,
@@ -108,6 +106,29 @@ describe('MobileHeader inline SearchBar', () => {
     );
 
     expect(screen.queryByRole('search')).not.toBeInTheDocument();
+  });
+
+  it('calls onAddClick directly when tapping +Add in bottom bar without opening a Quick Actions menu', () => {
+    const onAddClick = vi.fn();
+
+    render(
+      <MobileHeader
+        title="Hub Task Board"
+        isScrollVisible={true}
+        canAdd={true}
+        onAddClick={onAddClick}
+        addLabel="Add Task"
+        activeVertical="hub_tasks"
+        verticals={{ CHARGING_HUBS: { id: 'CHARGING_HUBS' } }}
+        expandedRight={<button type="button">Export Tasks</button>}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /add/i }));
+
+    expect(onAddClick).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Quick Actions')).not.toBeInTheDocument();
+    expect(screen.queryByText('Data Operations')).not.toBeInTheDocument();
   });
 });
 

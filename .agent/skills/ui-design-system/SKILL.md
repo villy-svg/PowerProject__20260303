@@ -52,11 +52,11 @@ The **primary interactive element** throughout the app.
 
 ### Usage
 ```jsx
-<button className="halo-button">Export</button>
+<button className="halo-button">Submit for Review</button>
 <button className="halo-button">+ New</button>
 ```
 
-**Rule**: All primary action buttons (header actions, modal confirms, etc.) MUST use `.halo-button`. Do NOT use solid-fill buttons for primary actions.
+**Rule (1-Primary-CTA)**: Max **1** `.halo-button` per modal footer or action group — reserved strictly for the primary action (e.g., `+ New`, `Submit for Review`). Secondary actions (`Cancel`, `Upload Only`, `Export`, `Import`) MUST use quiet ghost/neutral outline buttons with no glow. Do NOT use solid-fill buttons for primary actions.
 
 ---
 
@@ -77,11 +77,11 @@ All infrastructure/system metadata MUST be neutralized to avoid visual noise.
 - **Usage**: Hub codes, Function codes, Assignee status, Department/Role names.
 
 ### C. The "Semantic Priority" Rule
-Only task status/priority indicators are allowed to use vibrant colors.
-- **Urgent**: `#ef4444` (Red)
-- **High**: `#f97316` (Orange)
-- **Medium**: `#eab308` (Yellow)
-- **Low**: `#22c55e` (Green)
+Only task status/priority indicators are allowed to use vibrant colors — always via the §7 CSS tokens (never hardcoded hex):
+- **Urgent**: `var(--status-danger)` (Rose)
+- **High**: `var(--status-warning)` (Amber)
+- **Medium**: `var(--status-neutral)` (Blue)
+- **Low**: `var(--status-success)` (Emerald)
 - **Rule**: These MUST still share the technical typography and geometry of the Neutral badges to maintain alignment.
 
 ### D. Implementation (CSS Classes)
@@ -167,44 +167,24 @@ This palette strictly maps to the following domains:
 **Rule**: Do NOT use `#ef4444` directly; it has been deprecated for being too aggressive visually.
 ---
 
-## 8. General Rules Summary
-| Rule | Policy |
-|------|--------|
-| Hardcoded hex colors | ❌ Prohibited — use CSS variables |
-| Changing color themes | 🔒 Requires explicit user permission |
-| Button style for actions | ✅ `.halo-button` always |
-| Badge backgrounds | ✅ Semi-transparent (rgba) only |
-| Selected states | ✅ Halo border + subtle tint (no solid fills) |
-| Introducing new color palettes | 🔒 Requires explicit user permission |
-| Assignee badges on generic cards | ❌ Only render in vertical-specific tile components (e.g., `HubTaskTile`) |
----
+## 9. Standard Form Styling (Single-Border Minimalism)
+Forms MUST stay flat and scannable with **at most 1 border layer per control** (never a bordered box inside another bordered box).
 
-## 9. Standard Form Styling (Block-in-a-Box)
-All management forms (Add/Edit wizards) MUST follow the **"Block-in-a-Box"** architecture to ensure visual parity with the global design system.
+### A. Form Groups (`.form-group`)
+- Use `.form-group` for spacing and label-to-control grouping (`display: flex; flex-direction: column; gap: 6px;`) — **no outer border or card chrome** (especially on mobile `<= 768px`).
+- Rely on whitespace (`16px` vertical gap) and tonal layering (§15.A) instead of wrapping every field in a box.
 
-### A. Form Blocks (`.form-group`)
-Every label + input pair MUST be wrapped in a `.form-group` block.
-- **Background**: `rgba(255, 255, 255, 0.02)`
-- **Border**: `1px solid var(--border-color)`
-- **Radius**: `12px`
-- **Padding**: `14px`
-- **Interaction**: On focus-within, the block background intensifies and the border lights up in brand-green.
-
-### B. Inner Value Box (`.form-input-container`)
-The actual input, select, or selector MUST be nested within a secondary container.
-- **Background**: `var(--halo-bg)`
-- **Border**: `1px solid var(--border-color)`
-- **Radius**: `8px`
-- **Min-Height**: `44px`
-- **Typography**: `font-weight: 600`, `font-size: 0.95rem`.
-- **Value Highlight**: Select values should be highlighted in `var(--brand-green)`.
+### B. Interactive Controls (`.form-input-container`, `input`, `textarea`, `select`)
+- Put the single subtle border (`1px solid var(--border-color)`) on the interactive control itself.
+- **Background**: `var(--halo-bg)`, **Radius**: `var(--radius-button)`, **Min-Height**: `44px`.
+- **Focus**: Highlight border to `var(--brand-mint)` / `var(--brand-green)` with **no stacked glow** (§15.B).
+- **Mobile (`<= 768px`)**: Always `font-size: max(1rem, 1em)` (`>= 16px`) to prevent iOS Safari auto-zoom.
 
 ### C. Layout & Density
-- **Grids**: Use `.form-row-grid` for 2-column layouts with a consistent `16px` gap (matches block spacing).
-- **Separation**: The `.vertical-task-form` container uses a `16px` gap between blocks.
-- **Labels**: Labels must be uppercase, technical, and neutralized (`opacity: 0.5`, `font-weight: 800`).
+- **Grids**: Use `.form-row-grid` (`16px` gap) on desktop; single column on mobile (`<= 768px`).
+- **Labels**: Compact technical labels (`0.72rem`, `font-weight: 700`, `opacity: 0.75`).
 
-**Rule**: All new forms MUST inherit from `ManagementForms.css`. Never use primitive `rgba(255,255,255,0.05)` for input backgrounds; always use the `form-input-container` wrapper.
+**Rule**: Inherit base tokens from `ManagementForms.css`. Never nest bordered cards around bordered inputs.
 
 ---
 
@@ -221,12 +201,8 @@ To maintain the premium dark aesthetic, ALL dropdown (`<select>`) elements MUST 
 ```css
 /* Import the master system in your component CSS */
 @import '../../styles/DropdownSystem.css';
-
-/* Apply to the select element */
-.my-custom-form select {
-  @extend .master-dropdown; /* Or simply apply the class in JSX */
-}
 ```
+Apply the `.master-dropdown` class directly to `<select>` elements in JSX.
 
 **Rule**: All dropdowns in management forms (Clients, Employees, Hubs) MUST use `.master-dropdown`. Never leave dropdown options to default browser styling (white background).
 
@@ -278,16 +254,19 @@ Avoid aggressive saturations. Use colors functionally (to signify status), not s
 
 ---
 
-## 13. General Rules Summary (Updated)
+## 13. General Rules Summary
 | Rule | Policy |
 |------|--------|
-| Prohibited Colors | ❌ Hardcoded Hex, Neon/Aggressive Saturations |
-| Corner Radius | ✅ `var(--radius-squircle)` (24px) for major cards |
-| Action Buttons | ✅ `.halo-button` with `blur` and `shadow` |
+| Prohibited Colors | ❌ Hardcoded Hex, Neon/Aggressive Saturations — always use CSS variables |
+| Theme / Palette Changes | 🔒 Requires explicit user permission |
+| Corner Radius | ✅ `var(--radius-squircle)` (24px) for major cards, `var(--radius-button)` (12px) for controls |
+| Action Buttons | ✅ Max 1 `.halo-button` per footer/bar (primary CTA only); secondary actions use quiet ghost/outline buttons; no solid fills |
+| Badge Backgrounds | ✅ Semi-transparent / `color-mix()` only |
+| Selected States | ✅ Halo border or subtle tint (no solid fills, never both border + glow) |
 | Spacing & Fonts | ✅ `clamp()` for fluid responsiveness |
-| Depth | ✅ `backdrop-filter` and `shadow-premium` |
-| Main Area Buttons | ❌ No solid fills. Use `.halo-button` (glass) or icon-only actions. |
-| Layout Consistency| ✅ Must be tested at 1024px (11") and 1280px (13") |
+| Depth | ✅ `backdrop-filter` and `var(--shadow-premium)` |
+| Assignee Badges | ❌ Only render in vertical-specific tile components (e.g., `HubTaskTile`) |
+| Layout Consistency | ✅ Must be tested at 1024px (11") and 1280px (13") |
 
 ---
 
@@ -366,9 +345,10 @@ These four values define a strict tonal step-ladder from darkest to lightest. Ap
   3. A semantic divider is genuinely required (e.g., modal header/body split).
 - When a border IS used, default to `1px solid rgba(255, 255, 255, 0.06)` (near-invisible satin edge) — not `var(--border-color)` at full opacity unless the context demands visibility.
 
-### D. Cognitive Clutter Prevention
-- **One visual cue per surface**: Choose the strongest signal — color, glow, border, or shadow — and let that single cue carry the meaning. Stacking multiple signals on one element is noise.
-- **Inactive elements should be invisible**: Nav items, metadata badges, and labels at rest should feel like they belong to the background. Only highlight them on hover/active.
-- **Motion discipline**: Do not animate elements that are not being interacted with. Background pulsing, floating elements, or continuous animations add cognitive load.
-- **Whitespace over decoration**: When uncertain whether to add a visual element, choose whitespace instead.
+### D. Hard Visual Cleanliness Limits (Anti-Clutter Gate)
+- **Max 1 primary CTA**: Only 1 `.halo-button` per modal footer or action bar; secondary actions stay quiet (ghost/neutral outline).
+- **Max 1 border layer**: Never stack nested borders around form inputs or cards.
+- **Zero duplicate copy**: State helper/limit notes once (in context) — never repeat disclaimers in sticky footers.
+- **No idle animations**: Never animate resting badges, counters, or background elements (no infinite pulse/bounce).
+- **Phone footer discipline (`<= 480px`)**: Single-row `>= 44px` actions, no footer disclaimers, and omit redundant `Cancel` when the modal header already has a `×` close button.
 

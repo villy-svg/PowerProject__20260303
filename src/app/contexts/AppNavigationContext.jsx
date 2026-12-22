@@ -78,7 +78,6 @@ export function AppNavigationProvider({ verticals = {}, children }) {
   // back button handler can dismiss them without prop drilling.
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMobileBoardSubTrayOpen, setIsMobileBoardSubTrayOpen] = useState(false);
-  const [isMobileAddTrayOpen, setIsMobileAddTrayOpen] = useState(false);
 
   // ── Exit App Modal ────────────────────────────────────────────────────────
   const [showExitModal, setShowExitModal] = useState(false);
@@ -120,6 +119,8 @@ export function AppNavigationProvider({ verticals = {}, children }) {
       if (
         recordsEqual(prev.records, nextVal.records) &&
         prev.recordType === nextVal.recordType &&
+        prev.placeholder === nextVal.placeholder &&
+        prev.scopeLabel === nextVal.scopeLabel &&
         prev.onSelect === nextVal.onSelect &&
         prev.onEdit === nextVal.onEdit &&
         prev.onGoTo === nextVal.onGoTo &&
@@ -145,7 +146,6 @@ export function AppNavigationProvider({ verticals = {}, children }) {
     // Close all mobile overlays whenever the active vertical changes
     setIsMobileMenuOpen(false);
     setIsMobileBoardSubTrayOpen(false);
-    setIsMobileAddTrayOpen(false);
     setShowBottomNavOverlay(false);
     setIsSearchOpen(false);
 
@@ -186,7 +186,7 @@ export function AppNavigationProvider({ verticals = {}, children }) {
    * native listener on every state change.
    */
   const backHandlerRef = useRef();
-  backHandlerRef.current = useCallback(() => {
+  backHandlerRef.current = () => {
     // Priority -1: dismiss top-most open modal / dropdown interceptor first
     if (backInterceptorsRef.current.length > 0) {
       const topInterceptor = backInterceptorsRef.current[backInterceptorsRef.current.length - 1];
@@ -213,10 +213,6 @@ export function AppNavigationProvider({ verticals = {}, children }) {
       setIsMobileBoardSubTrayOpen(false);
       return;
     }
-    if (isMobileAddTrayOpen) {
-      setIsMobileAddTrayOpen(false);
-      return;
-    }
     if (showBottomNavOverlay) {
       setShowBottomNavOverlay(false);
       return;
@@ -236,27 +232,31 @@ export function AppNavigationProvider({ verticals = {}, children }) {
 
     // Step 3: Dashboard → show Exit App confirmation modal
     setShowExitModal(true);
-  }, [
-    isSearchOpen, isSidebarOpen, isMobileMenuOpen, isMobileBoardSubTrayOpen, isMobileAddTrayOpen,
-    showBottomNavOverlay, activeVertical, setActiveVertical,
-  ]);
+  };
 
   // Register Capacitor back-button listener on native platforms only
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
 
+    let cancelled = false;
     let listenerHandle = null;
 
     // @capacitor/app must be imported dynamically to remain web-safe
     import('@capacitor/app').then(({ App }) => {
+      if (cancelled) return;
       App.addListener('backButton', () => {
         backHandlerRef.current?.();
       }).then(handle => {
-        listenerHandle = handle;
+        if (cancelled) {
+          handle?.remove();
+        } else {
+          listenerHandle = handle;
+        }
       });
     });
 
     return () => {
+      cancelled = true;
       listenerHandle?.remove();
     };
   }, []); // Empty deps: listener is registered once; ref keeps handler current
@@ -277,8 +277,6 @@ export function AppNavigationProvider({ verticals = {}, children }) {
     setIsMobileMenuOpen,
     isMobileBoardSubTrayOpen,
     setIsMobileBoardSubTrayOpen,
-    isMobileAddTrayOpen,
-    setIsMobileAddTrayOpen,
     // Exit App modal
     showExitModal,
     setShowExitModal,
@@ -295,7 +293,6 @@ export function AppNavigationProvider({ verticals = {}, children }) {
     showBottomNavOverlay,
     isMobileMenuOpen,
     isMobileBoardSubTrayOpen,
-    isMobileAddTrayOpen,
     showExitModal,
     searchProps,
     setSearchProps,
@@ -329,14 +326,15 @@ export function useAppNavigation() {
  */
 export function useBackButtonClose(isOpen, onClose) {
   const ctx = useContext(AppNavigationContext);
+  const registerBackInterceptor = ctx?.registerBackInterceptor;
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const idRef = useRef(`back_${Math.random().toString(36).slice(2, 9)}`);
 
   useEffect(() => {
-    if (!isOpen || !ctx?.registerBackInterceptor) return undefined;
-    return ctx.registerBackInterceptor(idRef.current, () => {
+    if (!isOpen || !registerBackInterceptor) return undefined;
+    return registerBackInterceptor(idRef.current, () => {
       onCloseRef.current?.();
     });
-  }, [isOpen, ctx]);
+  }, [isOpen, registerBackInterceptor]);
 }

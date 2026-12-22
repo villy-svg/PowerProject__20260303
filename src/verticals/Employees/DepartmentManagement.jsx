@@ -7,6 +7,7 @@ import { IconChevronDown } from '../../components/ui/Icons';
 import DepartmentCSVDownload from './DepartmentCSVDownload';
 import DepartmentCSVImport from './DepartmentCSVImport';
 import { BoardViewToggle, DataOperationsDropdown } from '../../components/ui/board-menu';
+import { useSmartSearch } from '../../features/smart-search/useSmartSearch';
 
 const DepartmentManagement = ({ permissions = {}, setActiveVertical, onShowBottomNav }) => {
   const [departments, setDepartments] = useState([]);
@@ -17,6 +18,7 @@ const DepartmentManagement = ({ permissions = {}, setActiveVertical, onShowBotto
   const [statusMsg, setStatusMsg] = useState({ type: '', text: '' });
   const [isActionsDropdownOpen, setIsActionsDropdownOpen] = useState(false);
   const [viewMode, setViewMode] = useState('grid');
+  const { searchQuery, setSearchQuery, filteredRecords: filteredDepartments } = useSmartSearch(departments);
 
   const fetchDepartments = async (showLoading = false) => {
     if (showLoading) setLoading(true);
@@ -110,6 +112,10 @@ const DepartmentManagement = ({ permissions = {}, setActiveVertical, onShowBotto
         description="Define and manage organization departments for employee tracking."
         setActiveVertical={setActiveVertical}
         onShowBottomNav={onShowBottomNav}
+        searchRecords={departments}
+        recordType="Departments"
+        searchPlaceholder="Filter departments… (name, code)"
+        onSearchQueryChange={setSearchQuery}
         rightActions={
           permissions.canCreate && (
             <button className="halo-button master-action-btn" onClick={() => handleOpenModal()}>
@@ -148,7 +154,7 @@ const DepartmentManagement = ({ permissions = {}, setActiveVertical, onShowBotto
 
       {viewMode === 'grid' ? (
         <div className="hubs-grid">
-          {departments.map(dept => (
+          {filteredDepartments.map(dept => (
             <div key={dept.id} className="hub-card">
               <div className="hub-card-top-row">
                 <span className="hub-code-tag">{dept.dept_code || 'NO CODE'}</span>
@@ -161,9 +167,9 @@ const DepartmentManagement = ({ permissions = {}, setActiveVertical, onShowBotto
               <p className="hub-city">{dept.description || 'No description provided'}</p>
             </div>
           ))}
-          {departments.length === 0 && !loading && (
+          {filteredDepartments.length === 0 && !loading && (
             <div className="empty-state">
-              <p>No departments found. Create your first department to get started!</p>
+              <p>{searchQuery ? `No departments match "${searchQuery}".` : 'No departments found. Create your first department to get started!'}</p>
             </div>
           )}
         </div>
@@ -179,7 +185,7 @@ const DepartmentManagement = ({ permissions = {}, setActiveVertical, onShowBotto
               </tr>
             </thead>
             <tbody>
-              {departments.map(dept => (
+              {filteredDepartments.map(dept => (
                 <tr key={dept.id}>
                   <td className="name-cell">{dept.name}</td>
                   <td><code className="code-font">{dept.dept_code || '—'}</code></td>

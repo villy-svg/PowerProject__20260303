@@ -3,6 +3,7 @@ import { useDuplicateDetection } from '../../../hooks/useDuplicateDetection';
 import { hierarchyService } from '../../../services/rules/hierarchyService';
 import { taskUtils } from '../../../utils/taskUtils';
 import { getBoardLabelForVertical } from '../../../constants/taskBoards';
+import { parseSmartSearchQuery, matchesTaskSmartSearch } from '../../smart-search/smartSearchFilter';
 
 /**
  * useTaskFilters Hook
@@ -19,7 +20,8 @@ export const useTaskFilters = ({
   viewMode,
   drillDownId,
   showReworkOnly,
-  showMyTasksOnly
+  showMyTasksOnly,
+  searchQuery = ''
 }) => {
   // 1. Duplicate Detection
   const tasksWithDuplicateInfo = useDuplicateDetection(tasks, {
@@ -33,6 +35,8 @@ export const useTaskFilters = ({
     hierarchyService.filterTasksByHierarchy(user, tasksWithDuplicateInfo, activeVertical, verticals, permissions),
     [user, tasksWithDuplicateInfo, activeVertical, verticals, permissions]
   );
+
+  const parsedSearch = useMemo(() => parseSmartSearchQuery(searchQuery), [searchQuery]);
 
   // 3. Metadata & Context Filtering (includes Review Descendant calculation)
   const filteredTasks = useMemo(() => {
@@ -95,7 +99,9 @@ export const useTaskFilters = ({
       }
 
       // 0.1 Kanban-Specific Visibility
-      if (viewMode === 'kanban') {
+      // When a live smart-search query is active, surface matching child tasks (e.g. KIA under MULTI)
+      // instead of hiding them under collapsed parents.
+      if (viewMode === 'kanban' && !parsedSearch.isActive) {
         if (permissions.canViewKanbanHierarchy) {
           if (drillDownId === null) {
             if (t.parentTask !== null && t.parentTask !== undefined && t.parentTask !== "") return false;
@@ -129,9 +135,14 @@ export const useTaskFilters = ({
         if (!isMe) return false;
       }
 
+      // 5. Smart Search Auto-Filter
+      if (parsedSearch.isActive && !matchesTaskSmartSearch(t, parsedSearch)) {
+        return false;
+      }
+
       return true;
     });
-  }, [hierarchyFilteredTasks, viewMode, drillDownId, permissions.canViewKanbanHierarchy, filters, rootVerticalId, activeVertical, user, showReworkOnly, showMyTasksOnly]);
+  }, [hierarchyFilteredTasks, viewMode, drillDownId, permissions.canViewKanbanHierarchy, filters, rootVerticalId, activeVertical, user, showReworkOnly, showMyTasksOnly, parsedSearch]);
 
   return {
     tasksWithDuplicateInfo,

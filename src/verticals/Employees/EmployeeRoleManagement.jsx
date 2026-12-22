@@ -8,6 +8,7 @@ import { IconChevronDown } from '../../components/ui/Icons';
 import EmployeeRoleCSVDownload from './EmployeeRoleCSVDownload';
 import EmployeeRoleCSVImport from './EmployeeRoleCSVImport';
 import { BoardViewToggle, DataOperationsDropdown } from '../../components/ui/board-menu';
+import { useSmartSearch } from '../../features/smart-search/useSmartSearch';
 
 const EmployeeRoleManagement = ({ permissions = {}, setActiveVertical, onShowBottomNav }) => {
   const [roles, setRoles] = useState([]);
@@ -18,6 +19,7 @@ const EmployeeRoleManagement = ({ permissions = {}, setActiveVertical, onShowBot
   const [statusMsg, setStatusMsg] = useState({ type: '', text: '' });
   const [isActionsDropdownOpen, setIsActionsDropdownOpen] = useState(false);
   const [viewMode, setViewMode] = useState('grid');
+  const { searchQuery, setSearchQuery, filteredRecords: filteredRoles } = useSmartSearch(roles);
 
   const fetchRoles = async (showLoading = false) => {
     if (showLoading) setLoading(true);
@@ -113,6 +115,10 @@ const EmployeeRoleManagement = ({ permissions = {}, setActiveVertical, onShowBot
         description="Define and manage specific job roles for the employee vertical."
         setActiveVertical={setActiveVertical}
         onShowBottomNav={onShowBottomNav}
+        searchRecords={roles}
+        recordType="Roles"
+        searchPlaceholder="Filter roles… (name, code)"
+        onSearchQueryChange={setSearchQuery}
         rightActions={
           permissions.canCreate && (
             <button className="halo-button master-action-btn" onClick={() => handleOpenModal()}>
@@ -151,7 +157,7 @@ const EmployeeRoleManagement = ({ permissions = {}, setActiveVertical, onShowBot
 
       {viewMode === 'grid' ? (
         <div className="hubs-grid">
-          {roles.map(role => (
+          {filteredRoles.map(role => (
             <div key={role.id} className="hub-card">
               <div className="hub-card-top-row">
                 <div className="u-flex-center-gap-8">
@@ -167,9 +173,9 @@ const EmployeeRoleManagement = ({ permissions = {}, setActiveVertical, onShowBot
               <p className="hub-city">{role.description || 'No description provided'}</p>
             </div>
           ))}
-          {roles.length === 0 && !loading && (
+          {filteredRoles.length === 0 && !loading && (
             <div className="empty-state">
-              <p>No roles found. Create your first employee role to get started!</p>
+              <p>{searchQuery ? `No roles match "${searchQuery}".` : 'No roles found. Create your first employee role to get started!'}</p>
             </div>
           )}
         </div>
@@ -186,7 +192,7 @@ const EmployeeRoleManagement = ({ permissions = {}, setActiveVertical, onShowBot
               </tr>
             </thead>
             <tbody>
-              {roles.map(role => (
+              {filteredRoles.map(role => (
                 <tr key={role.id}>
                   <td className="name-cell">{role.name}</td>
                   <td><code className="code-font">{role.role_code || '—'}</code></td>

@@ -54,12 +54,12 @@
   text-transform: uppercase;
   letter-spacing: 0.5px;
   cursor: pointer;
+  border: none;
   border-bottom: 2px solid transparent;
   transition: all 0.2s ease;
   color: var(--text-color);
   opacity: 0.5;
   background: transparent;
-  border: none;
   font-family: inherit;
   display: flex;
   align-items: center;
@@ -197,6 +197,17 @@
 .orch-assignee-select {
   flex: 0 0 240px;
   max-width: 100%;
+}
+
+/* Mobile Magic Bar wrapper (mounted exclusively when isMobile === true, up to 768px) */
+.hub-form-mobile-magic {
+  padding: 8px 16px 4px 16px;
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-color);
+}
+
+.hub-form-mobile-magic .magic-task-creator--mobile-tray {
+  margin: 0;
 }
 
 /* Mobile Overrides for HubTaskForm (consolidated at end so cascade wins cleanly) */

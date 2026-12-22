@@ -9,23 +9,22 @@
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  gap: 0.75rem;
-  padding: 0.75rem 0.75rem calc(88px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+  gap: 0.55rem;
+  padding: 0.25rem 0.75rem calc(88px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
 }
 
 body[data-keyboard="open"] .attendance-mobile-list {
   padding-bottom: 12px;
 }
 
-/* Segmented Mode Toggle: By Day | By Employee (loading/empty states merged into .sys-center-state) */
+/* Segmented Mode Toggle: borderless tonal track + soft active fill (ui-design-system §15) */
 .attendance-mobile-mode-toggle {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  padding: 4px;
-  border-radius: var(--radius-button, 12px);
-  background: var(--halo-bg);
-  border: 1px solid var(--border-color);
+  gap: 3px;
+  padding: 3px;
+  border-radius: var(--radius-button, 10px);
+  background: color-mix(in srgb, var(--text-color), transparent 96%);
   flex-shrink: 0;
 }
 
@@ -35,305 +34,341 @@ body[data-keyboard="open"] .attendance-mobile-list {
   border-radius: 8px;
   background: transparent;
   color: var(--text-secondary);
+  font-family: inherit;
   font-size: 0.76rem;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
+.attendance-mobile-mode-toggle__btn:focus-visible {
+  outline: 2px solid var(--brand-green);
+  outline-offset: -2px;
+}
+
 .attendance-mobile-mode-toggle__btn--active {
-  background: color-mix(in srgb, var(--brand-green), transparent 82%);
+  background: color-mix(in srgb, var(--brand-green), transparent 86%);
   color: var(--brand-green);
+  font-weight: 700;
 }
 
-/* Horizontal Day Strip & Summary Filter Pills (scroll-strip & hidden scrollbar inherited from systemCards.css) */
-.attendance-day-strip,
-.attendance-summary-pills {
-  padding: 2px 0;
-}
-
+/* Horizontal Day Strip (scroll-strip & hidden scrollbar inherited from systemCards.css) */
 .attendance-day-strip {
-  gap: 6px;
+  padding: 1px 0;
+  gap: 4px;
 }
 
 .attendance-day-pill {
-  flex: 0 0 54px;
-  min-height: 58px;
+  flex: 0 0 46px;
+  min-height: 46px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 1px;
-  padding: 6px 4px;
+  padding: 4px;
   border-radius: 10px;
-  border: 1px solid var(--border-color);
-  background: var(--halo-bg);
+  border: none;
+  background: transparent;
   color: var(--text-color);
   cursor: pointer;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.attendance-day-pill--today {
-  border-color: color-mix(in srgb, var(--brand-green), transparent 45%);
+.attendance-day-pill--today .attendance-day-pill__day {
+  color: var(--brand-green);
 }
 
 .attendance-day-pill--active {
-  border-color: var(--brand-green);
-  background: color-mix(in srgb, var(--brand-green), transparent 80%);
+  background: color-mix(in srgb, var(--brand-green), transparent 86%);
   color: var(--brand-green);
 }
 
 .attendance-day-pill__weekday {
-  font-size: 0.6rem;
-  font-weight: 700;
+  font-size: 0.58rem;
+  font-weight: 600;
   text-transform: uppercase;
-  opacity: 0.75;
+  opacity: 0.55;
+}
+
+.attendance-day-pill--active .attendance-day-pill__weekday {
+  opacity: 0.9;
 }
 
 .attendance-day-pill__day {
-  font-size: 0.95rem;
-  font-weight: 800;
-  line-height: 1.1;
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.15;
 }
 
-.attendance-day-pill__month {
-  font-size: 0.58rem;
-  font-weight: 600;
-  opacity: 0.65;
-  text-transform: uppercase;
+.attendance-day-pill__today-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--brand-green);
+  margin-top: 1px;
 }
 
-/* Employee Selector (By Employee mode) */
+/* Employee Selector (By Employee mode) — sleek tonal pill instead of raw unstyled green text */
 .attendance-mobile-list__selector {
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-button, 10px);
+  background: color-mix(in srgb, var(--text-color), transparent 96%);
   flex-shrink: 0;
 }
 
-.attendance-mobile-list__selector label {
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  opacity: 0.7;
+.attendance-mobile-list__selector .custom-select-container {
+  width: 100%;
 }
 
-/* Summary / Filter Pills */
+.attendance-mobile-list__selector .custom-select-container .custom-select-trigger {
+  min-height: 44px;
+  color: var(--text-color);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+/* Compact By-Employee summary bar (fits 1 line cleanly; zero counts stay muted) */
+.attendance-emp-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 4px;
+  flex-shrink: 0;
+}
+
+.attendance-emp-stat {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--stat-tone, var(--text-secondary));
+  white-space: nowrap;
+}
+
+.attendance-emp-stat--present { --stat-tone: var(--brand-green); }
+.attendance-emp-stat--weekoff { --stat-tone: var(--status-neutral); }
+.attendance-emp-stat--leave   { --stat-tone: var(--status-warning); }
+.attendance-emp-stat--absent  { --stat-tone: var(--status-danger); }
+
+.attendance-emp-stat--zero {
+  --stat-tone: var(--text-secondary);
+  opacity: 0.35;
+  font-weight: 500;
+}
+
+/* Quiet Status Filter & Summary Chips — inactive elements blend in, active carries single tint (§15.D) */
 .attendance-summary-pills {
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.25rem;
   margin: 0;
+  padding: 1px 0;
 }
 
 .attendance-summary-pill {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.4rem 0.75rem;
+  gap: 0.3rem;
+  padding: 0.35rem 0.65rem;
   min-height: 30px;
-  border-radius: 20px;
-  background: var(--halo-bg);
-  border: 1px solid var(--border-color);
-  color: var(--text-color);
+  border-radius: 16px;
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-family: inherit;
   font-size: 0.72rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
   white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
 }
 
-.attendance-summary-pill--interactive {
-  cursor: pointer;
+.attendance-summary-pill--present { --pill-tone: var(--brand-green); }
+.attendance-summary-pill--absent  { --pill-tone: var(--status-danger); }
+.attendance-summary-pill--weekoff { --pill-tone: var(--status-neutral); }
+.attendance-summary-pill--leave   { --pill-tone: var(--status-warning); }
+.attendance-summary-pill--pending { --pill-tone: var(--status-warning); }
+
+.attendance-summary-pill--null {
+  opacity: 0.65;
 }
 
 .attendance-summary-pill--active {
-  background: color-mix(in srgb, var(--brand-green), transparent 80%);
-  border-color: var(--brand-green);
-  color: var(--brand-green);
+  background: color-mix(in srgb, var(--pill-tone, var(--brand-green)), transparent 86%);
+  color: var(--pill-tone, var(--brand-green));
+  font-weight: 700;
+  opacity: 1;
 }
 
-/* Semantic summary pill tones — unified via --pill-tone */
-.attendance-summary-pill--present,
-.attendance-summary-pill--absent,
-.attendance-summary-pill--weekoff,
-.attendance-summary-pill--leave,
-.attendance-summary-pill--pending {
-  color: var(--pill-tone);
-  border-color: color-mix(in srgb, var(--pill-tone), transparent 45%);
-}
-.attendance-summary-pill--present { --pill-tone: var(--brand-green); }
-.attendance-summary-pill--absent  { --pill-tone: var(--status-danger); }
-.attendance-summary-pill--weekoff,
-.attendance-summary-pill--leave   { --pill-tone: var(--brand-blue); }
-.attendance-summary-pill--pending { --pill-tone: var(--status-warning); }
-.attendance-summary-pill--null    { color: var(--text-color); opacity: 0.75; }
-
-/* List Items */
+/* Sleek borderless tonal rows (§15.A & §15.C — tonal lift, zero card border noise) */
 .attendance-mobile-list__items {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.25rem;
 }
 
 .attendance-list-item {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
-  min-height: 54px;
-  padding: 0.75rem 0.9rem;
-  border-radius: var(--radius-button, 12px);
-  background: var(--halo-bg);
-  border: 1px solid var(--border-color);
+  gap: 8px;
+  min-height: 44px;
+  padding: 0.42rem 0.65rem;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text-color), transparent 97.5%);
+  border: none;
   cursor: pointer;
+  transition: background-color 0.15s ease;
 }
 
-/* Semantic row tones (single --att-tone drives both row tint & status label color) */
+/* Semantic row tones — whisper-light wash so text stays crisp */
 .attendance-list-item--present,
 .attendance-list-item--week-off,
 .attendance-list-item--leave,
 .attendance-list-item--absent,
 .attendance-list-item--no-show,
 .attendance-list-item--no-call-no-show {
-  background: color-mix(in srgb, var(--att-tone), transparent var(--att-bg-mix, 88%));
+  background: color-mix(in srgb, var(--att-tone), transparent var(--att-bg-mix, 94%));
 }
 .attendance-list-item--present  { --att-tone: var(--brand-green); }
-.attendance-list-item--week-off,
-.attendance-list-item--leave    { --att-tone: var(--brand-blue); }
+.attendance-list-item--week-off { --att-tone: var(--status-neutral); }
+.attendance-list-item--leave    { --att-tone: var(--status-warning); }
 .attendance-list-item--absent,
 .attendance-list-item--no-show,
-.attendance-list-item--no-call-no-show { --att-tone: var(--status-danger); --att-bg-mix: 90%; }
+.attendance-list-item--no-call-no-show { --att-tone: var(--status-danger); --att-bg-mix: 95%; }
 
 .attendance-list-item--has-pending {
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--status-warning), transparent 40%);
+  box-shadow: inset 2px 0 0 var(--status-warning);
 }
 
 /* Pre-joining locked row — non-tappable */
 .attendance-list-item--pre-join {
-  background: color-mix(in srgb, var(--text-color), transparent 97%);
-  opacity: 0.5;
+  background: color-mix(in srgb, var(--text-color), transparent 98.5%);
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
 .attendance-list-item__emp-col {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 1px;
   min-width: 0;
   flex: 1;
 }
 
 .attendance-list-item__emp-name {
-  font-weight: 700;
-  font-size: 0.88rem;
+  font-weight: 600;
+  font-size: 0.84rem;
+  line-height: 1.25;
   color: var(--text-color);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.attendance-list-item__emp-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-/* Shared micro-badge typography & geometry (ui-design-system §3) */
-.attendance-list-item__badge,
-.attendance-list-item__today-tag,
-.attendance-list-item__pending-badge,
-.attendance-list-item__shift-hub-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+/* Single-line dot-separated metadata (replaces stacked multi-badge clutter) */
+.attendance-list-item__meta-line {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 0.6rem;
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
-  padding: 2px 6px;
-  border-radius: 4px;
-  white-space: nowrap;
-}
-
-.attendance-list-item__badge {
-  background: color-mix(in srgb, var(--text-color), transparent 90%);
-  color: var(--text-color);
-  opacity: 0.85;
-}
-
-.attendance-list-item__badge--hub {
-  background: color-mix(in srgb, var(--brand-green), transparent 86%);
-  color: var(--brand-green);
-  opacity: 1;
-}
-
-.attendance-list-item__time {
-  font-size: 0.68rem;
+  font-size: 0.64rem;
+  font-weight: 500;
+  line-height: 1.2;
   color: var(--text-secondary);
+  opacity: 0.78;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .attendance-list-item__date {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  font-weight: 600;
+  font-size: 0.84rem;
+  line-height: 1.25;
+}
+
+/* Shared micro-badge typography & geometry (ui-design-system §3) */
+.attendance-list-item__today-tag,
+.attendance-list-item__shift-hub-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.58rem;
   font-weight: 700;
-  font-size: 0.88rem;
+  line-height: 1;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  padding: 2px 5px;
+  border-radius: 4px;
+  white-space: nowrap;
 }
 
 .attendance-list-item__today-tag {
-  background: color-mix(in srgb, var(--brand-green), transparent 82%);
+  background: color-mix(in srgb, var(--brand-green), transparent 86%);
   color: var(--brand-green);
 }
 
-.attendance-list-item__details {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
+/* Single horizontal right cluster: optional shift-hub / pending dot + status + sleek chevron */
+.attendance-list-item__right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   flex-shrink: 0;
 }
 
 .attendance-list-item__status-label {
-  font-weight: 800;
-  font-size: 0.76rem;
-  text-transform: uppercase;
+  font-weight: 700;
+  font-size: 0.72rem;
+  letter-spacing: 0.2px;
   white-space: nowrap;
-  color: var(--att-tone, inherit);
+  color: var(--att-tone, var(--text-secondary));
 }
 
-.attendance-list-item__sub-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.attendance-list-item__pending-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--status-warning);
+  flex-shrink: 0;
 }
 
 .attendance-list-item__history-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 36px;
+  margin-right: -4px;
+  padding: 0;
   border: none;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 0.68rem;
-  font-weight: 700;
-  padding: 2px 4px;
+  opacity: 0.55;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
-.attendance-list-item__pending-badge {
-  color: var(--status-warning);
-  background: color-mix(in srgb, var(--status-warning), transparent 85%);
+.attendance-list-item__history-btn:active {
+  opacity: 1;
+  color: var(--brand-green);
 }
 
 /* Non-native / multi-hub shift badge on mobile roll-call & timeline cards */
 .attendance-list-item__shift-hub-badge {
   color: var(--status-warning);
-  background: color-mix(in srgb, var(--status-warning), transparent 84%);
-  border: 1px solid color-mix(in srgb, var(--status-warning), transparent 55%);
+  background: color-mix(in srgb, var(--status-warning), transparent 88%);
 }
 
 .attendance-list-item__shift-hub-badge--multi {
   color: var(--status-neutral);
-  background: color-mix(in srgb, var(--status-neutral), transparent 82%);
-  border-color: color-mix(in srgb, var(--status-neutral), transparent 50%);
+  background: color-mix(in srgb, var(--status-neutral), transparent 86%);
 }

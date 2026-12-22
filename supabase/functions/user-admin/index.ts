@@ -65,6 +65,49 @@ const json = (body: unknown, status = 200) =>
 const err = (message: string, code: string, status = 400) =>
   json({ success: false, error: message, code }, status);
 
+const assertSafeAdminTarget = async (
+  targetUserId: string,
+  callerId: string,
+  actionLabel: string
+): Promise<Response | null> => {
+  if (targetUserId === callerId) {
+    return err(`Protected: You cannot ${actionLabel} your own account.`, "SELF_ACTION_FORBIDDEN", 400);
+  }
+
+  const { data: targetProfile, error: targetErr } = await supabaseAdmin
+    .from("user_profiles")
+    .select("role_id, is_active")
+    .eq("id", targetUserId)
+    .maybeSingle();
+
+  if (targetErr) {
+    return err(`Failed to verify target profile: ${targetErr.message}`, "TARGET_LOOKUP_FAILED", 500);
+  }
+
+  if (targetProfile?.role_id === "master_admin" && targetProfile?.is_active === true) {
+    const { count, error: countErr } = await supabaseAdmin
+      .from("user_profiles")
+      .select("id", { count: "exact", head: true })
+      .eq("role_id", "master_admin")
+      .eq("is_active", true)
+      .neq("id", targetUserId);
+
+    if (countErr) {
+      return err(`Failed to verify Master Admin floor: ${countErr.message}`, "FLOOR_CHECK_FAILED", 500);
+    }
+
+    if ((count ?? 0) === 0) {
+      return err(
+        `Protected: Cannot ${actionLabel} the last active Master Admin account.`,
+        "LAST_MASTER_ADMIN_PROTECTED",
+        400
+      );
+    }
+  }
+
+  return null;
+};
+
 // ── Main Handler ─────────────────────────────────────────────────────────────
 serve(async (req: Request) => {
   // CORS preflight
@@ -85,16 +128,16 @@ serve(async (req: Request) => {
     const { data: { user: caller }, error: authError } = await callerClient.auth.getUser();
     if (authError || !caller) return err("Invalid or expired token", "UNAUTHORIZED", 401);
 
-    // ── Step 2: Verify caller is master_admin ──────────────────────────────
+    // ── Step 2: Verify caller is an ACTIVE master_admin ────────────────────
     // We query via the service-role client (bypasses RLS) for a reliable check.
     const { data: profile, error: profileError } = await supabaseAdmin
       .from("user_profiles")
-      .select("role_id, name")
+      .select("role_id, name, is_active")
       .eq("id", caller.id)
       .single();
 
-    if (profileError || profile?.role_id !== "master_admin") {
-      return err("Forbidden: Master Admin access required", "FORBIDDEN", 403);
+    if (profileError || profile?.role_id !== "master_admin" || profile?.is_active !== true) {
+      return err("Forbidden: Active Master Admin access required", "FORBIDDEN", 403);
     }
 
     // ── Step 3: Parse body ─────────────────────────────────────────────────
@@ -175,6 +218,9 @@ serve(async (req: Request) => {
         const { userId } = params;
         if (!userId) return err("Missing param: userId", "MISSING_PARAM");
 
+        const guardFailure = await assertSafeAdminTarget(userId, caller.id, "delete");
+        if (guardFailure) return guardFailure;
+
         // Step 1: Wipe all public-schema data (audit log written inside RPC)
         const { error: purgeErr } = await supabaseAdmin.rpc("purge_user", {
           p_target_id: userId,
@@ -230,6 +276,9 @@ serve(async (req: Request) => {
       case "ban_user": {
         const { userId } = params;
         if (!userId) return err("Missing param: userId", "MISSING_PARAM");
+
+        const guardFailure = await assertSafeAdminTarget(userId, caller.id, "ban");
+        if (guardFailure) return guardFailure;
 
         // 876600h ≈ 100 years — effectively permanent
         const { error: banErr } = await supabaseAdmin.auth.admin.updateUserById(userId, {

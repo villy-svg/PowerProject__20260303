@@ -67,6 +67,26 @@
   color: var(--text-secondary);
 }
 
+/* Two-row toolbar: Row 1 Group + Search, Row 2 Filter + Apply */
+.meter-nav-bar-label {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+  margin-right: 0.15rem;
+}
+
+.meter-nav-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid color-mix(in srgb, var(--text-color), transparent 94%);
+}
+
 /* Width sizing for shared .billing-dir-compact-select filters */
 .meter-nav-month-input {
   width: 145px;
@@ -78,7 +98,6 @@
 }
 
 .meter-nav-period-filter { width: 135px; }
-.meter-nav-cycle-filter { width: 145px; }
 .meter-nav-hub-filter { width: 135px; }
 .meter-nav-partner-filter { width: 165px; }
 .meter-nav-status-filter { width: 150px; }
@@ -231,7 +250,6 @@
   }
   .meter-nav-period-filter,
   .meter-nav-month-input,
-  .meter-nav-cycle-filter,
   .meter-nav-hub-filter,
   .meter-nav-partner-filter,
   .meter-nav-status-filter {

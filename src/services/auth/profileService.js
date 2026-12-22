@@ -57,63 +57,98 @@ export const profileService = {
       };
     }
 
+    // Helper: fetch base profile, vertical access, and feature access in parallel
+    const fetchProfileAndAccess = async () => {
+      const [
+        { data: fetchedProfile, error: fetchedProfileError },
+        { data: fetchedVAccess },
+        { data: fetchedFAccess },
+      ] = await Promise.all([
+        supabase.from('user_profiles').select('*').eq('id', userId).maybeSingle(),
+        supabase.from('vertical_access').select('*').eq('user_id', userId),
+        supabase.from('feature_access').select('*').eq('user_id', userId),
+      ]);
+      if (fetchedProfileError) throw fetchedProfileError;
+      return {
+        fetchedProfile,
+        fetchedVAccess,
+        fetchedFAccess,
+      };
+    };
+
     // 1. Fetch base profile, vertical access, and feature access in parallel (all keyed by userId)
     // Reduces blocking boot waterfall by eliminating a full sequential round-trip.
-    const [
-      { data: initialProfile, error: pError },
-      { data: vAccess },
-      { data: fAccess },
-    ] = await Promise.all([
-      supabase.from('user_profiles').select('*').eq('id', userId).maybeSingle(),
-      supabase.from('vertical_access').select('*').eq('user_id', userId),
-      supabase.from('feature_access').select('*').eq('user_id', userId),
-    ]);
+    let {
+      fetchedProfile: profile,
+      fetchedVAccess: effectiveVAccess,
+      fetchedFAccess: effectiveFAccess,
+    } = await fetchProfileAndAccess();
 
-    if (pError) throw pError;
-
-    let profile = initialProfile;
-
-    // FALLBACK: If the trigger failed silently, profile may be missing.
+    // FALLBACK: If initial profile read is null, it may be a transient stale-JWT / RLS race
+    // (e.g. tab resume or token refresh) OR a genuinely missing profile from a failed signup trigger.
+    // NEVER use .upsert() here — ON CONFLICT DO UPDATE would silently overwrite an existing
+    // active/master_admin profile with role_id='vertical_viewer' and is_active=false.
     if (!profile) {
-      console.warn(`Profile missing for user ${userId} — trigger may have failed. Attempting recovery.`);
-      const { data: newUser } = await supabase.auth.getUser();
-      const user = newUser?.user;
+      console.warn(`Profile missing on initial read for user ${userId} — verifying session and retrying.`);
+      const { data: authData, error: authUserError } = await supabase.auth.getUser();
+      const authUser = authData?.user;
 
-      // 1. Check if profile exists under a different casing or orphaned email
-      const { data: existingByEmail } = await supabase
-        .from('user_profiles')
-        .select('id')
-        .ilike('email', user?.email)
-        .maybeSingle();
-
-      const { data: recovered, error: upsertError } = await supabase
-        .from('user_profiles')
-        .upsert({
-          id: userId,
-          email: user?.email,
-          name: user?.user_metadata?.name || user?.email?.split('@')[0] || 'User',
-          role_id: 'vertical_viewer',
-          is_active: false
-        })
-        .select()
-        .single();
-
-      if (upsertError) {
-        console.error('Profile recovery failed:', upsertError.message);
-        throw new Error('Your profile could not be loaded. Please sign out and sign back in.');
+      if (authUserError || !authUser || authUser.id !== userId) {
+        throw new Error('Your session could not be verified. Please retry or sign in again.');
       }
-      profile = recovered;
+
+      // Retry profile + access reads once now that auth session is verified fresh
+      ({
+        fetchedProfile: profile,
+        fetchedVAccess: effectiveVAccess,
+        fetchedFAccess: effectiveFAccess,
+      } = await fetchProfileAndAccess());
+
+      if (!profile) {
+        // Truly missing profile — use INSERT (never UPSERT) so an existing row can never be overwritten
+        const { data: recovered, error: insertError } = await supabase
+          .from('user_profiles')
+          .insert({
+            id: userId,
+            email: authUser.email,
+            name: authUser.user_metadata?.name || authUser.email?.split('@')[0] || 'User',
+            role_id: 'vertical_viewer',
+            is_active: false
+          })
+          .select()
+          .single();
+
+        if (insertError) {
+          // 23505 = unique_violation: row already exists (e.g. concurrent signup trigger) — re-read safely
+          if (insertError.code === '23505') {
+            ({
+              fetchedProfile: profile,
+              fetchedVAccess: effectiveVAccess,
+              fetchedFAccess: effectiveFAccess,
+            } = await fetchProfileAndAccess());
+            if (!profile) {
+              console.error('Profile re-fetch after conflict returned empty.');
+              throw new Error('Your profile could not be loaded. Please sign out and sign back in.');
+            }
+          } else {
+            console.error('Profile recovery failed:', insertError.message);
+            throw new Error('Your profile could not be loaded. Please sign out and sign back in.');
+          }
+        } else {
+          profile = recovered;
+        }
+      }
     }
 
     // 2. Build vertical permissions map: { [vertical_id]: { level, features: {} } }
     const vPermsMap = {};
-    (vAccess || []).forEach(v => {
+    (effectiveVAccess || []).forEach(v => {
       const vid = (v.vertical_id || '').toUpperCase();
       if (vid) vPermsMap[vid] = { level: v.access_level, features: {} };
     });
 
     // 3. Add feature-level access into the vertical map
-    (fAccess || []).forEach(f => {
+    (effectiveFAccess || []).forEach(f => {
       if (vPermsMap[(f.vertical_id || '').toUpperCase()]) {
         vPermsMap[(f.vertical_id || '').toUpperCase()].features[f.feature_id] = f.access_level;
       }
@@ -222,7 +257,7 @@ export const profileService = {
       seniority: seniority,
       reporteeUserIds: reporteeUserIds,
       reporteeEmployeeIds: reporteeEmployeeIds,
-      assignedVerticals: Array.from(new Set((vAccess || []).map(v => (v.vertical_id || '').toUpperCase()).filter(Boolean))),
+      assignedVerticals: Array.from(new Set((effectiveVAccess || []).map(v => (v.vertical_id || '').toUpperCase()).filter(Boolean))),
       verticalPermissions: vPermsMap,
       baseCapabilities: rolePerms?.permissions || {},
       bankDetails: employeeData ? {

@@ -46,8 +46,9 @@
   letter-spacing: var(--menu-control-letter-spacing, 0.5px);
 }
 
-/* Icon-only Refresh button (matches 36px neutral icon preset of RBAC & MENU) */
-.attendance-board__wrapper .master-header-actions-row .attendance-board__refresh-btn.halo-button {
+/* Icon-only Refresh & Download buttons (match 36px neutral icon preset of RBAC & MENU) */
+.attendance-board__wrapper .master-header-actions-row .attendance-board__refresh-btn.halo-button,
+.attendance-board__wrapper .master-header-actions-row .attendance-board__download-btn.halo-button {
   width: var(--menu-control-height, 36px);
   min-width: var(--menu-control-height, 36px);
   height: var(--menu-control-height, 36px);
@@ -62,7 +63,8 @@
   box-shadow: none;
 }
 
-.attendance-board__wrapper .master-header-actions-row .attendance-board__refresh-btn.halo-button:hover:not(:disabled) {
+.attendance-board__wrapper .master-header-actions-row .attendance-board__refresh-btn.halo-button:hover:not(:disabled),
+.attendance-board__wrapper .master-header-actions-row .attendance-board__download-btn.halo-button:hover:not(:disabled) {
   color: var(--text-color);
   background: color-mix(in srgb, var(--text-color), transparent 90%);
   border: 1px solid transparent;
@@ -70,8 +72,14 @@
   transform: none;
 }
 
-/* Override global .standard-icon { opacity: 0.6 } so standalone icon stays crisp */
-.attendance-board__refresh-btn .standard-icon {
+.attendance-board__wrapper .master-header-actions-row .attendance-board__download-btn.halo-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Override global .standard-icon { opacity: 0.6 } so standalone icons stay crisp */
+.attendance-board__refresh-btn .standard-icon,
+.attendance-board__download-btn .standard-icon {
   opacity: 1;
   flex-shrink: 0;
 }
@@ -172,7 +180,7 @@
     gap: 8px;
   }
 
-  .attendance-board__wrapper .master-header-actions-row .halo-button:not(.attendance-board__refresh-btn):not(.rbac-manage-btn) {
+  .attendance-board__wrapper .master-header-actions-row .halo-button:not(.attendance-board__refresh-btn):not(.attendance-board__download-btn):not(.rbac-manage-btn) {
     min-width: auto;
     padding: 0 12px;
     gap: 6px;
@@ -456,57 +464,83 @@
 }
 
 @media screen and (max-width: 768px) {
+  /* Option B: Single lightweight tonal strip (zero borders, zero glow, zero blur — ui-design-system §15) */
   .attendance-mobile-bar {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding: 0 12px 10px;
-    border-bottom: 1px solid color-mix(in srgb, var(--border-color), transparent 40%);
+    padding: 0 12px 6px;
     flex-shrink: 0;
   }
 
-  .attendance-mobile-bar__range,
-  .attendance-mobile-bar__actions {
+  .attendance-mobile-bar__row {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     width: 100%;
   }
 
-  /* Shared mobile bar button base (44px HIG touch target + uniform 0.75rem typography; inherits flex centering from .halo-button) */
-  .attendance-mobile-bar__nav-btn.halo-button,
-  .attendance-mobile-bar__icon-btn.halo-button,
-  .attendance-mobile-bar__range-trigger.halo-button,
-  .attendance-mobile-bar__btn.halo-button,
-  .attendance-mobile-bar__picker-btn.halo-button {
+  /* Unified tonal date-range stepper (replaces 3 separate bordered halo boxes) */
+  .attendance-mobile-bar__range {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    height: 44px;
+    border-radius: var(--radius-button, 10px);
+    background: color-mix(in srgb, var(--text-color), transparent 96%);
+    transition: background-color 0.15s ease;
+  }
+
+  .attendance-mobile-bar__range--open {
+    background: color-mix(in srgb, var(--brand-green), transparent 90%);
+  }
+
+  .attendance-mobile-bar__nav-btn,
+  .attendance-mobile-bar__range-trigger,
+  .attendance-mobile-bar__icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     height: 44px;
     min-height: 44px;
-    font-size: var(--menu-control-font-size, 0.75rem);
-    font-weight: var(--menu-control-font-weight, 700);
+    border: none;
+    background: transparent;
+    color: var(--text-color);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: opacity 0.15s ease, color 0.15s ease, transform 0.15s ease;
+  }
+
+  .attendance-mobile-bar__nav-btn {
+    flex: 0 0 32px;
+    width: 32px;
+    padding: 0;
+    opacity: 0.7;
+  }
+
+  .attendance-mobile-bar__nav-btn:active,
+  .attendance-mobile-bar__icon-btn:active {
+    transform: scale(0.92);
+    opacity: 1;
+  }
+
+  .attendance-mobile-bar__range-trigger {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 2px;
+    gap: 3px;
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.1px;
     white-space: nowrap;
   }
 
-  .attendance-mobile-bar__nav-btn.halo-button,
-  .attendance-mobile-bar__icon-btn.halo-button {
-    flex: 0 0 44px;
-    width: 44px;
-    min-width: 44px;
-    max-width: 44px;
-    padding: 0;
-  }
-
-  .attendance-mobile-bar__range-trigger.halo-button {
-    flex: 1 1 auto;
-    min-width: 0;
-    width: auto;
-    padding: 0 12px;
-    gap: 6px;
-    color: var(--text-color);
-  }
-
-  .attendance-mobile-bar__range-trigger--open.halo-button {
-    border-color: var(--brand-green);
+  .attendance-mobile-bar__range--open .attendance-mobile-bar__range-trigger,
+  .attendance-mobile-bar__range--open .attendance-mobile-bar__nav-btn {
     color: var(--brand-green);
+    opacity: 1;
   }
 
   .attendance-mobile-bar__range-text {
@@ -516,100 +550,293 @@
   }
 
   .attendance-mobile-bar__range-caret {
-    font-size: 0.6rem;
-    opacity: 0.7;
+    flex-shrink: 0;
+    opacity: 0.6;
+    transition: transform 0.2s ease, opacity 0.2s ease;
   }
 
-  .attendance-mobile-bar__picker-panel {
+  .attendance-mobile-bar__range-caret--open {
+    transform: rotate(180deg);
+    opacity: 1;
+  }
+
+  /* Compact borderless right-aligned icon actions (matches LiveAttendanceTab mobile pattern) */
+  .attendance-mobile-bar__actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .attendance-mobile-bar__icon-btn {
+    position: relative;
+    width: 38px;
+    min-width: 38px;
+    padding: 0;
+    border-radius: var(--radius-button, 10px);
+    opacity: 0.72;
+  }
+
+  .attendance-mobile-bar__icon-btn .standard-icon,
+  .attendance-mobile-bar__nav-btn .standard-icon {
+    opacity: 1;
+    flex-shrink: 0;
+  }
+
+  .attendance-mobile-bar__icon-btn--primary {
+    color: var(--brand-green);
+    opacity: 0.95;
+  }
+
+  .attendance-mobile-bar__icon-btn--approval {
+    color: var(--status-warning);
+    opacity: 1;
+  }
+
+  .attendance-mobile-bar__icon-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  .attendance-mobile-bar__icon-btn--loading .standard-icon {
+    animation: spin 0.8s linear infinite;
+  }
+
+  .attendance-mobile-bar__badge {
+    position: absolute;
+    top: 6px;
+    right: 2px;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 3px;
+    border-radius: 8px;
+    background: var(--status-warning);
+    color: var(--bg-color);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.58rem;
+    font-weight: 800;
+    line-height: 15px;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  /* Portaled Date Range Bottom Sheet (adaptive-ui-strategy §9A/§9B & ui-design-system §9/§15.D) */
+  .attendance-date-sheet__backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-modal, 5000);
+    display: flex;
+    align-items: flex-end;
+    background: color-mix(in srgb, var(--bg-color), transparent 35%);
+    overscroll-behavior: contain;
+  }
+
+  body[data-keyboard="open"] .attendance-date-sheet__backdrop {
+    top: var(--visual-viewport-top, 0px);
+    height: var(--visual-viewport-height, 100dvh);
+    bottom: auto;
+  }
+
+  .attendance-date-sheet {
+    width: 100%;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding: 12px;
-    border-radius: var(--radius-button, 12px);
-    background: var(--halo-bg);
-    border: 1px solid var(--border-color);
+    gap: 16px;
+    padding: 10px 16px calc(18px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+    border-radius: var(--radius-squircle, 18px) var(--radius-squircle, 18px) 0 0;
+    background: var(--bg-color);
+    border-top: 1px solid color-mix(in srgb, var(--text-color), transparent 90%);
+    box-sizing: border-box;
   }
 
-  .attendance-mobile-bar__presets {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
+  .attendance-date-sheet__handle {
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--text-color), transparent 80%);
+    margin: 0 auto -4px;
   }
 
-  .attendance-mobile-bar__preset-chip {
-    min-height: 44px;
-    padding: 6px 8px;
-    border-radius: 8px;
-    border: 1px solid var(--border-color);
-    background: transparent;
+  .attendance-date-sheet__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .attendance-date-sheet__heading {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .attendance-date-sheet__title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.25;
     color: var(--text-color);
-    font-size: var(--menu-control-font-size, 0.75rem);
-    font-weight: var(--menu-control-font-weight, 700);
+  }
+
+  .attendance-date-sheet__subtitle {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    opacity: 0.75;
+  }
+
+  .attendance-date-sheet__close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin: -8px -10px -8px 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
     cursor: pointer;
-    white-space: nowrap;
   }
 
-  .attendance-mobile-bar__preset-chip:active {
-    border-color: var(--brand-green);
-    color: var(--brand-green);
-  }
-
-  .attendance-mobile-bar__date-inputs {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+  .attendance-date-sheet__section {
+    display: flex;
+    flex-direction: column;
     gap: 8px;
   }
 
-  .attendance-mobile-bar__date-field {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    font-size: 0.68rem;
+  .attendance-date-sheet__section-label,
+  .attendance-date-sheet__divider span {
+    font-size: 0.64rem;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.4px;
+    letter-spacing: 0.6px;
     color: var(--text-secondary);
   }
 
-  .attendance-mobile-bar__native-date {
+  .attendance-date-sheet__section-label {
+    opacity: 0.65;
+  }
+
+  .attendance-date-sheet__presets {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+
+  .attendance-date-sheet__preset-chip {
+    min-height: 44px;
+    padding: 6px 4px;
+    border-radius: var(--radius-button, 10px);
+    border: none;
+    background: color-mix(in srgb, var(--text-color), transparent 95%);
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .attendance-date-sheet__preset-chip--active {
+    background: color-mix(in srgb, var(--brand-green), transparent 86%);
+    color: var(--brand-green);
+    font-weight: 700;
+  }
+
+  .attendance-date-sheet__preset-chip:active {
+    background: color-mix(in srgb, var(--brand-green), transparent 82%);
+    color: var(--brand-green);
+  }
+
+  /* Clear horizontal divider separating instant presets from custom range entry */
+  .attendance-date-sheet__divider {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 2px 0 -4px;
+  }
+
+  .attendance-date-sheet__divider::before,
+  .attendance-date-sheet__divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: color-mix(in srgb, var(--text-color), transparent 92%);
+  }
+
+  .attendance-date-sheet__divider span {
+    opacity: 0.6;
+    white-space: nowrap;
+  }
+
+  /* Directional From → To layout */
+  .attendance-date-sheet__inputs {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: end;
+    gap: 8px;
+  }
+
+  .attendance-date-sheet__arrow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 44px;
+    color: var(--text-secondary);
+    opacity: 0.5;
+  }
+
+  /* Single-border minimalism (§9): no outer box; border sits only on the input itself */
+  .attendance-date-sheet__field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  .attendance-date-sheet__date-input {
     width: 100%;
     min-height: 44px;
-    padding: 6px 8px;
-    border-radius: 8px;
+    padding: 8px 10px;
+    border-radius: var(--radius-button, 10px);
     border: 1px solid var(--border-color);
-    background: var(--bg-color);
+    background: var(--halo-bg);
     color: var(--text-color);
     color-scheme: dark;
     font-family: inherit;
     font-size: 16px; /* Prevents iOS Safari auto-zoom (§14.B) */
-    font-weight: 600;
+    font-weight: 500;
     box-sizing: border-box;
+    outline: none;
   }
 
-  .attendance-mobile-bar__picker-actions {
-    display: flex;
-    gap: 8px;
-  }
-
-  .attendance-mobile-bar__picker-btn.halo-button {
-    flex: 1;
-  }
-
-  .attendance-mobile-bar__picker-btn--apply.halo-button {
+  .attendance-date-sheet__date-input:focus {
     border-color: var(--brand-green);
-    color: var(--brand-green);
   }
 
-  .attendance-mobile-bar__btn.halo-button {
-    flex: 1 1 0;
-    min-width: 0;
-    width: auto;
-    padding: 0 10px;
-    gap: 4px;
+  .attendance-date-sheet__footer {
+    display: flex;
+    padding-top: 2px;
   }
 
-  .attendance-mobile-bar__btn--approval.halo-button {
-    color: var(--status-warning);
+  .attendance-date-sheet__apply.halo-button {
+    width: 100%;
+    min-height: 44px;
+    height: 44px;
+    font-size: 0.78rem;
+  }
+
+  /* Quieter resting tone when custom dates haven't changed yet */
+  .attendance-date-sheet__apply--idle.halo-button {
+    opacity: 0.7;
+    box-shadow: none;
   }
 
   /* ── Mobile Attendance Approval Queue (ui-design-system §2, §7, §14, §15) ── */
