@@ -238,6 +238,37 @@ describe('MeterReviewDrawer', () => {
     expect(billingMeterReadingsService.resolvePhotoUrl).toHaveBeenCalledTimes(1);
   });
 
+  it('Reject reveals a focused reason box and submits the rejection with that reason', async () => {
+    mockReviewReading.mockResolvedValue({ ...SAMPLE_PENDING, status: 'rejected' });
+
+    render(
+      <MeterReviewDrawer
+        reading={SAMPLE_PENDING}
+        queue={[SAMPLE_PENDING]}
+        partners={PARTNERS}
+        user={{ id: 'editor-1', roleId: 'editor' }}
+        onClose={vi.fn()}
+      />
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /^Reject$/i }));
+    const reason = await screen.findByLabelText(/Rejection reason/i);
+    await waitFor(() => expect(reason).toHaveFocus());
+
+    // Empty reason is blocked
+    fireEvent.click(screen.getByRole('button', { name: /Confirm Reject/i }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(mockReviewReading).not.toHaveBeenCalled();
+
+    fireEvent.change(reason, { target: { value: 'Duplicate entry' } });
+    fireEvent.click(screen.getByRole('button', { name: /Confirm Reject/i }));
+    await waitFor(() =>
+      expect(mockReviewReading).toHaveBeenCalledWith(
+        expect.objectContaining({ decision: 'rejected', reason: 'Duplicate entry' })
+      )
+    );
+  });
+
   it('shows simple usage summary, and Meter Reset toggle state', async () => {
     render(
       <MeterReviewDrawer

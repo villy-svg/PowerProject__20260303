@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import TaskModal from '../../components/modals/TaskModal';
 import BaseDropdown from '../../components/ui/BaseDropdown';
 import StatusMsg from '../../components/ui/StatusMsg';
@@ -82,6 +82,7 @@ const MeterReviewDrawer = ({
   // Reject / Request Revision / Re-open inline prompt mode
   const [actionMode, setActionMode] = useState(null); // 'revision_requested' | 'rejected' | 'reopen' | null
   const [actionReason, setActionReason] = useState('');
+  const reasonPanelRef = useRef(null);
 
   // Async submission state
   const [submitting, setSubmitting] = useState(false);
@@ -362,6 +363,19 @@ const MeterReviewDrawer = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [reading, isPending, submitting, selfBlocked, isUnlistedFlag, actionMode, handleDecision]);
 
+  // Reject / Request Revision / Re-open open an inline reason box at the bottom of the form.
+  // Bring it into view and focus it so the click visibly does something (esp. on phones).
+  useEffect(() => {
+    if (!actionMode) return undefined;
+    const frame = requestAnimationFrame(() => {
+      const panel = reasonPanelRef.current;
+      if (!panel) return;
+      panel.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      panel.querySelector('textarea')?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [actionMode]);
+
   if (!reading) return null;
 
   const statusMeta = READING_STATUS_BADGE[reading.status] || { label: reading.status, cls: '' };
@@ -371,7 +385,7 @@ const MeterReviewDrawer = ({
 
   // Shared inline reason panel for Request Revision, Reject, and Master Admin Re-open
   const renderReasonPanel = ({ id, label, placeholder, confirmClass, confirmLabel, busyLabel, onConfirm }) => (
-    <div className="meter-review-reason-panel">
+    <div className="meter-review-reason-panel" ref={reasonPanelRef}>
       <label htmlFor={id} className="meter-review-field-label">
         {label}
       </label>
