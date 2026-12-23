@@ -34,6 +34,7 @@ export const HUB_NAV_ITEMS = [
  */
 export const BILLING_NAV_ITEMS = [
   { id: 'meter_readings', label: 'Meter Readings', permissionKey: 'canAccessMeterReadings' },
+  { id: 'meter_setup',    label: 'Meter Setup',    permissionKey: 'canAccessMeterSetup' },
   { id: 'zoho_invoicing', label: 'Zoho Draft Invoicing', permissionKey: 'canAccessZohoInvoicing', locked: true },
 ];
 
@@ -68,6 +69,7 @@ export const VERTICAL_FEATURES = {
   ],
   BILLING: [
     { id: 'canAccessMeterReadings', label: 'Meter Readings' },
+    { id: 'canAccessMeterSetup', label: 'Meter Setup' },
     { id: 'canAccessZohoInvoicing', label: 'Zoho Draft Invoicing', locked: true }
   ],
   DATA_MANAGER: [

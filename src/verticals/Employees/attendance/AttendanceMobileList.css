@@ -29,13 +29,13 @@ body[data-keyboard="open"] .attendance-mobile-list {
 }
 
 .attendance-mobile-mode-toggle__btn {
-  min-height: 36px;
+  min-height: 38px;
   border: none;
   border-radius: 8px;
   background: transparent;
   color: var(--text-secondary);
   font-family: inherit;
-  font-size: 0.76rem;
+  font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
   outline: none;
@@ -145,8 +145,9 @@ body[data-keyboard="open"] .attendance-mobile-list {
 
 .attendance-emp-stat {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 0.68rem;
+  font-size: 0.74rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: var(--stat-tone, var(--text-secondary));
   white-space: nowrap;
 }
@@ -165,9 +166,9 @@ body[data-keyboard="open"] .attendance-mobile-list {
 /* Quiet Status Filter & Summary Chips — inactive elements blend in, active carries single tint (§15.D) */
 .attendance-summary-pills {
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.35rem;
   margin: 0;
-  padding: 1px 0;
+  padding: 2px 0;
 }
 
 .attendance-summary-pill {
@@ -175,15 +176,16 @@ body[data-keyboard="open"] .attendance-mobile-list {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  padding: 0.35rem 0.65rem;
-  min-height: 30px;
-  border-radius: 16px;
+  padding: 0.4rem 0.75rem;
+  min-height: 34px;
+  border-radius: 18px;
   background: transparent;
   border: none;
   color: var(--text-secondary);
   font-family: inherit;
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
@@ -197,7 +199,13 @@ body[data-keyboard="open"] .attendance-mobile-list {
 .attendance-summary-pill--pending { --pill-tone: var(--status-warning); }
 
 .attendance-summary-pill--null {
-  opacity: 0.65;
+  opacity: 0.72;
+}
+
+/* Mute empty buckets so non-zero counts are immediately scannable without visual noise */
+.attendance-summary-pill--zero {
+  opacity: 0.38;
+  font-weight: 500;
 }
 
 .attendance-summary-pill--active {
@@ -207,28 +215,33 @@ body[data-keyboard="open"] .attendance-mobile-list {
   opacity: 1;
 }
 
-/* Sleek borderless tonal rows (§15.A & §15.C — tonal lift, zero card border noise) */
+/* Calm borderless tonal rows (§15.A & §15.C — tonal lift, breathable rhythm, zero border noise) */
 .attendance-mobile-list__items {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.4rem;
 }
 
 .attendance-list-item {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0.42rem 0.65rem;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--text-color), transparent 97.5%);
+  gap: 12px;
+  min-height: 54px;
+  padding: 0.65rem 0.85rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text-color), transparent 96.5%);
   border: none;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
   transition: background-color 0.15s ease;
 }
 
-/* Semantic row tones — whisper-light wash so text stays crisp */
+.attendance-list-item:not(.attendance-list-item--pre-join):active {
+  background: color-mix(in srgb, var(--text-color), transparent 92.5%);
+}
+
+/* Semantic row tones — serene whisper wash (present stays extra-calm so large lists never overstimulate) */
 .attendance-list-item--present,
 .attendance-list-item--week-off,
 .attendance-list-item--leave,
@@ -237,7 +250,7 @@ body[data-keyboard="open"] .attendance-mobile-list {
 .attendance-list-item--no-call-no-show {
   background: color-mix(in srgb, var(--att-tone), transparent var(--att-bg-mix, 94%));
 }
-.attendance-list-item--present  { --att-tone: var(--brand-green); }
+.attendance-list-item--present  { --att-tone: var(--brand-green); --att-bg-mix: 96%; }
 .attendance-list-item--week-off { --att-tone: var(--status-neutral); }
 .attendance-list-item--leave    { --att-tone: var(--status-warning); }
 .attendance-list-item--absent,
@@ -255,17 +268,18 @@ body[data-keyboard="open"] .attendance-mobile-list {
   cursor: not-allowed;
 }
 
+/* Left column: Tier 1A (Identity) + Tier 3 (Quiet Emp/Hub metadata) */
 .attendance-list-item__emp-col {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 3px;
   min-width: 0;
   flex: 1;
 }
 
 .attendance-list-item__emp-name {
   font-weight: 600;
-  font-size: 0.84rem;
+  font-size: 0.94rem;
   line-height: 1.25;
   color: var(--text-color);
   white-space: nowrap;
@@ -273,14 +287,14 @@ body[data-keyboard="open"] .attendance-mobile-list {
   text-overflow: ellipsis;
 }
 
-/* Single-line dot-separated metadata (replaces stacked multi-badge clutter) */
+/* Quiet dot-separated identity metadata (code · hub) — recedes calmly behind employee name */
 .attendance-list-item__meta-line {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 0.64rem;
+  font-size: 0.72rem;
   font-weight: 500;
-  line-height: 1.2;
+  line-height: 1.25;
   color: var(--text-secondary);
-  opacity: 0.78;
+  opacity: 0.56;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -291,8 +305,9 @@ body[data-keyboard="open"] .attendance-mobile-list {
   align-items: center;
   gap: 6px;
   font-weight: 600;
-  font-size: 0.84rem;
+  font-size: 0.94rem;
   line-height: 1.25;
+  color: var(--text-color);
 }
 
 /* Shared micro-badge typography & geometry (ui-design-system §3) */
@@ -302,7 +317,7 @@ body[data-keyboard="open"] .attendance-mobile-list {
   align-items: center;
   justify-content: center;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 0.58rem;
+  font-size: 0.6rem;
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.3px;
@@ -317,20 +332,63 @@ body[data-keyboard="open"] .attendance-mobile-list {
   color: var(--brand-green);
 }
 
-/* Single horizontal right cluster: optional shift-hub / pending dot + status + sleek chevron */
+/* Right cluster: Tier 1B (Clear Status) + Tier 2 (Operational Time / Shift Hub) + quiet chevron */
 .attendance-list-item__right {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-shrink: 0;
+}
+
+.attendance-list-item__status-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.attendance-list-item__status-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .attendance-list-item__status-label {
   font-weight: 700;
-  font-size: 0.72rem;
-  letter-spacing: 0.2px;
+  font-size: 0.9rem;
+  line-height: 1.2;
+  letter-spacing: 0.1px;
   white-space: nowrap;
   color: var(--att-tone, var(--text-secondary));
+}
+
+/* Override global .standard-icon { opacity: 0.6 } so status icons stay crisp alongside text */
+.attendance-list-item__status-label .standard-icon {
+  opacity: 1;
+  flex-shrink: 0;
+}
+
+.attendance-list-item__status-label--unmarked {
+  font-weight: 500;
+  opacity: 0.45;
+}
+
+.attendance-list-item__status-sub {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.attendance-list-item__time-range {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  color: var(--text-secondary);
+  opacity: 0.76;
+  white-space: nowrap;
 }
 
 .attendance-list-item__pending-dot {
@@ -345,16 +403,17 @@ body[data-keyboard="open"] .attendance-mobile-list {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 36px;
-  margin-right: -4px;
+  width: 32px;
+  min-height: 44px;
+  margin-right: -6px;
   padding: 0;
   border: none;
   background: transparent;
   color: var(--text-secondary);
-  opacity: 0.55;
+  opacity: 0.38;
   cursor: pointer;
   flex-shrink: 0;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .attendance-list-item__history-btn:active {

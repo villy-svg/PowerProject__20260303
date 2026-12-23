@@ -15,7 +15,6 @@
 
 .meter-capture-topbar__hub,
 .meter-capture-topbar__meta,
-.meter-capture-chips,
 .meter-capture-row__top,
 .meter-capture-row__sub,
 .meter-capture-row__stats,
@@ -155,37 +154,16 @@
   opacity: 0.72;
 }
 
-/* Hub Picker */
-.meter-capture-hub-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 0.65rem;
+/* Hub Picker (reuses .bd-mobile-sheet-list--grid from DropdownSystem.css) */
+.meter-capture-hub-matrix {
+  padding: 0;
 }
 
-.meter-capture-hub-option {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.4rem;
-  min-height: 64px;
-  padding: 0.75rem 0.9rem;
-  border-radius: var(--radius-button);
-  border: 1px solid var(--border-color);
-  background: var(--halo-bg);
-  color: var(--text-color);
-  cursor: pointer;
-  text-align: left;
-  transition: border-color 0.2s ease, background 0.2s ease;
-}
-
-.meter-capture-hub-option.is-selected {
-  border: 2px solid var(--brand-green);
-  background: color-mix(in srgb, var(--brand-green), transparent 86%);
-}
-
-.meter-capture-hub-name {
-  font-size: 0.9rem;
-  font-weight: 600;
+@media screen and (min-width: 640px) {
+  .meter-capture-hub-matrix .bd-option-group-items,
+  .meter-capture-hub-matrix:not(:has(.bd-option-group)) {
+    grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  }
 }
 
 /* Meter List & Toolbar */
@@ -195,28 +173,6 @@
 
 .meter-capture-toolbar {
   gap: 0.65rem;
-}
-
-.meter-capture-chips {
-  gap: 0.45rem;
-}
-
-.meter-capture-chip {
-  min-height: 36px;
-  padding: 0.35rem 0.75rem;
-  border-radius: var(--radius-button);
-  border: 1px solid var(--border-color);
-  background: transparent;
-  color: var(--text-color);
-  font-size: 0.8rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.meter-capture-chip.is-active {
-  border: 2px solid var(--brand-green);
-  color: var(--brand-green);
-  background: var(--halo-bg);
 }
 
 .meter-capture-search-row {
@@ -559,7 +515,6 @@
     font-size: 16px;
   }
 
-  .meter-capture-chip,
   .meter-capture-ghost-btn--sm {
     min-height: 44px;
   }

@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useImperativeHandle } from 'react';
 import MasterPageHeader from '../../components/layout/MasterPageHeader';
 import BaseDropdown from '../../components/ui/BaseDropdown';
 import StatusMsg from '../../components/ui/StatusMsg';
 import { IconSearch, IconX } from '../../components/ui/Icons';
 import { BoardViewToggle, BoardFilterPill } from '../../components/ui/board-menu';
+import { useLayoutShell } from '../../app/shells/useLayoutShell';
 import BillingAccessDenied from './BillingAccessDenied';
 import {
   billingPartnerService,
@@ -24,21 +25,59 @@ const PARTNER_FILTER_PILLS = [
   { value: 'both', label: 'Both' },
 ];
 
+const PARTNER_TYPE_LABELS = {
+  client: 'Client',
+  vendor: 'Vendor',
+  both: 'Client & Vendor',
+};
+
 /**
  * BillingPartnerManagement
  *
- * Configuration management page for Billing Partners / Accounts
- * (`billing_tentative_partners`), supporting Client, Vendor, and Both
- * relationship types with safe archive/restore (never hard-delete).
+ * Accounts / Partners Directory (`billing_tentative_partners`), supporting
+ * Client, Vendor, and Both relationship types with safe archive/restore.
+ * - `embedded={true}`: rendered as the Billing -> Accounts root directory
+ *   (read-only for Viewer/Contributor/Editor; full CRUD for Billing/Master Admins).
+ * - `embedded={false}`: standalone Configuration management page (Admin only).
  */
-const BillingPartnerManagement = ({ user, permissions, setActiveVertical, onShowBottomNav }) => {
-  const canManage = Boolean(permissions?.canAccessConfig || user?.roleId === 'master_admin');
+const BillingPartnerManagement = ({
+  user,
+  permissions,
+  setActiveVertical,
+  onShowBottomNav,
+  embedded = false,
+  actionsRef = null,
+}) => {
+  const { isMobile } = useLayoutShell();
+  const canManage = Boolean(
+    permissions?.canAccessConfig ||
+    permissions?.canDeleteMeterReadings ||
+    permissions?.canDeleteMeterSetup ||
+    user?.roleId === 'master_admin'
+  );
+  const canView = embedded
+    ? Boolean(
+        canManage ||
+        ((permissions?.canAccessMeterReadings !== false || permissions?.canAccessMeterSetup !== false) &&
+          permissions?.canRead !== false)
+      )
+    : canManage;
 
   const [partners, setPartners] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [updatingId, setUpdatingId] = useState(null);
   const [error, setError] = useState('');
+  const [mobileAddOpen, setMobileAddOpen] = useState(false);
+  const [expandedPartnerId, setExpandedPartnerId] = useState(null);
+
+  useImperativeHandle(
+    actionsRef,
+    () => ({
+      toggleAddForm: () => setMobileAddOpen((prev) => !prev),
+    }),
+    []
+  );
 
   // Quick-add form state
   const [partnerName, setPartnerName] = useState('');
@@ -68,10 +107,10 @@ const BillingPartnerManagement = ({ user, permissions, setActiveVertical, onShow
   }, []);
 
   useEffect(() => {
-    if (canManage) {
+    if (canView) {
       loadPartners();
     }
-  }, [canManage, loadPartners]);
+  }, [canView, loadPartners]);
 
   const handleNameChange = (value) => {
     setPartnerName(value);
@@ -99,6 +138,7 @@ const BillingPartnerManagement = ({ user, permissions, setActiveVertical, onShow
       setPartnerType('client');
       setCodeTouched(false);
       setTagTouched(false);
+      if (isMobile) setMobileAddOpen(false);
     } catch (err) {
       setError(err.message || 'Failed to add partner');
     } finally {
@@ -148,29 +188,41 @@ const BillingPartnerManagement = ({ user, permissions, setActiveVertical, onShow
     });
   }, [partners, showArchived, typeFilter, search]);
 
-  if (!canManage) {
+  if (!canView) {
     return (
-      <BillingAccessDenied message="Only Billing Administrators or Master Admins can manage Partners." />
+      <BillingAccessDenied
+        message={
+          embedded
+            ? 'You do not have permission to view Billing Accounts. Contact your Master Admin to request Billing access.'
+            : 'Only Billing Administrators or Master Admins can manage Partners.'
+        }
+      />
     );
   }
 
   return (
-    <div className="billing-partner-mgmt">
-      <MasterPageHeader
-        title="Partner & Account Directory"
-        description="Manage invoiced clients, vendors, and dual-relationship partners for Billing & Meter Readings"
-        setActiveVertical={setActiveVertical}
-        onShowBottomNav={onShowBottomNav}
-        rightActions={
-          <button
-            type="button"
-            className="halo-button master-action-btn"
-            onClick={() => setActiveVertical('configuration')}
-          >
-            ← Back to Configuration
-          </button>
-        }
-      />
+    <div className={embedded ? 'billing-partner-mgmt billing-partner-mgmt--embedded' : 'billing-partner-mgmt'}>
+      {!embedded && (
+        <MasterPageHeader
+          title="Partner & Account Directory"
+          description="Manage invoiced clients, vendors, and dual-relationship partners for Billing & Meter Readings"
+          hideSearchBar={true}
+          canAdd={canManage}
+          onAddClick={() => setMobileAddOpen((prev) => !prev)}
+          addLabel="Add Partner"
+          setActiveVertical={setActiveVertical}
+          onShowBottomNav={onShowBottomNav}
+          rightActions={
+            <button
+              type="button"
+              className="halo-button master-action-btn"
+              onClick={() => setActiveVertical('configuration')}
+            >
+              ← Back to Configuration
+            </button>
+          }
+        />
+      )}
 
       {error && (
         <div role="alert">
@@ -178,7 +230,8 @@ const BillingPartnerManagement = ({ user, permissions, setActiveVertical, onShow
         </div>
       )}
 
-      <form className="billing-dir-card billing-dir-quick-form" onSubmit={handleAddPartner}>
+      {canManage && (!isMobile || mobileAddOpen) && (
+        <form className="billing-dir-card billing-dir-quick-form" onSubmit={handleAddPartner}>
         <div className="billing-partner-form-grid">
           <div className="form-group">
             <label htmlFor="billing-partner-name">Partner Name *</label>
@@ -251,6 +304,7 @@ const BillingPartnerManagement = ({ user, permissions, setActiveVertical, onShow
           </button>
         </div>
       </form>
+      )}
 
       <section className="billing-dir-card">
         <div className="billing-dir-toolbar u-mb-12">
@@ -293,7 +347,7 @@ const BillingPartnerManagement = ({ user, permissions, setActiveVertical, onShow
               onClick={() => setShowArchived((prev) => !prev)}
               title={showArchived ? 'Hide archived partners' : 'Include archived partners'}
             >
-              Show Archived
+              {isMobile ? 'Archived' : 'Show Archived'}
             </BoardFilterPill>
           </div>
         </div>
@@ -304,6 +358,70 @@ const BillingPartnerManagement = ({ user, permissions, setActiveVertical, onShow
           <p className="billing-dir-empty">
             No partners match the current filter. Add your first partner above.
           </p>
+        ) : isMobile ? (
+          <div className="billing-partner-mobile-list">
+            {filteredPartners.map((partner) => {
+              const isExpanded = canManage && expandedPartnerId === partner.id;
+              return (
+                <div
+                  key={partner.id}
+                  className={`billing-partner-mobile-card ${!partner.is_active ? 'is-muted' : ''}`}
+                >
+                  <button
+                    type="button"
+                    className="billing-partner-mobile-card__head"
+                    aria-expanded={canManage ? isExpanded : undefined}
+                    onClick={() =>
+                      canManage &&
+                      setExpandedPartnerId((prev) => (prev === partner.id ? null : partner.id))
+                    }
+                  >
+                    <div className="billing-partner-mobile-card__top">
+                      <strong className="billing-partner-name">{partner.partner_name}</strong>
+                      <span className="badge-base">
+                        {PARTNER_TYPE_LABELS[partner.partner_type] || 'Client'}
+                      </span>
+                    </div>
+
+                    <div className="billing-partner-mobile-card__meta">
+                      <span className="billing-dir-mono">{partner.partner_code}</span>
+                      <span>·</span>
+                      <span className="billing-partner-tag">{partner.whatsapp_tag}</span>
+                      {!partner.is_active && <span className="badge-base">Archived</span>}
+                    </div>
+                  </button>
+
+                  {isExpanded && (
+                    <div className="billing-partner-mobile-card__actions">
+                      <div className="form-input-container billing-dir-inline-select billing-partner-mobile-type">
+                        <BaseDropdown
+                          id={`partner-type-mobile-${partner.id}`}
+                          value={partner.partner_type || 'client'}
+                          onChange={(val) => handleChangeType(partner, val)}
+                          options={PARTNER_TYPES}
+                          mode="single"
+                          searchable={false}
+                          showCheckbox={true}
+                          displayMode="compact"
+                          disabled={updatingId === partner.id}
+                          sheetTitle={`Relationship — ${partner.partner_name}`}
+                          placeholder="Select..."
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        className="halo-button billing-dir-row-btn billing-partner-mobile-archive-btn"
+                        disabled={updatingId === partner.id}
+                        onClick={() => handleToggleActive(partner)}
+                      >
+                        {partner.is_active ? 'Archive' : 'Restore'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         ) : (
           <div className="billing-dir-table-wrap">
             <table className="billing-dir-table">
@@ -314,7 +432,7 @@ const BillingPartnerManagement = ({ user, permissions, setActiveVertical, onShow
                   <th>Code</th>
                   <th>WhatsApp Tag</th>
                   <th>Status</th>
-                  <th>Action</th>
+                  {canManage && <th>Action</th>}
                 </tr>
               </thead>
               <tbody>
@@ -324,22 +442,28 @@ const BillingPartnerManagement = ({ user, permissions, setActiveVertical, onShow
                     <tr key={partner.id} className={!partner.is_active ? 'is-muted' : ''}>
                       <td className="billing-partner-name">{partner.partner_name}</td>
                       <td className="billing-partner-type-cell">
-                        <div className="form-input-container billing-dir-inline-select">
-                          <BaseDropdown
-                            id={`partner-type-${partner.id}`}
-                            value={partner.partner_type || 'client'}
-                            onChange={(val) => handleChangeType(partner, val)}
-                            options={PARTNER_TYPES}
-                            mode="single"
-                            searchable={false}
-                            showCheckbox={true}
-                            displayMode="compact"
-                            disabled={updatingId === partner.id}
-                            dropdownDirection={openUpward ? 'up' : 'down'}
-                            sheetTitle={`Relationship — ${partner.partner_name}`}
-                            placeholder="Select..."
-                          />
-                        </div>
+                        {canManage ? (
+                          <div className="form-input-container billing-dir-inline-select">
+                            <BaseDropdown
+                              id={`partner-type-${partner.id}`}
+                              value={partner.partner_type || 'client'}
+                              onChange={(val) => handleChangeType(partner, val)}
+                              options={PARTNER_TYPES}
+                              mode="single"
+                              searchable={false}
+                              showCheckbox={true}
+                              displayMode="compact"
+                              disabled={updatingId === partner.id}
+                              dropdownDirection={openUpward ? 'up' : 'down'}
+                              sheetTitle={`Relationship — ${partner.partner_name}`}
+                              placeholder="Select..."
+                            />
+                          </div>
+                        ) : (
+                          <span className="badge-base">
+                            {PARTNER_TYPE_LABELS[partner.partner_type] || 'Client'}
+                          </span>
+                        )}
                       </td>
                       <td>
                         <span className="badge-base">{partner.partner_code}</span>
@@ -352,17 +476,19 @@ const BillingPartnerManagement = ({ user, permissions, setActiveVertical, onShow
                           {partner.is_active ? 'Active' : 'Archived'}
                         </span>
                       </td>
-                      <td>
-                        <button
-                          type="button"
-                          className="halo-button billing-dir-row-btn"
-                          disabled={updatingId === partner.id}
-                          onClick={() => handleToggleActive(partner)}
-                          title={partner.is_active ? 'Archive partner' : 'Restore partner'}
-                        >
-                          {partner.is_active ? 'Archive' : 'Restore'}
-                        </button>
-                      </td>
+                      {canManage && (
+                        <td>
+                          <button
+                            type="button"
+                            className="halo-button billing-dir-row-btn"
+                            disabled={updatingId === partner.id}
+                            onClick={() => handleToggleActive(partner)}
+                            title={partner.is_active ? 'Archive partner' : 'Restore partner'}
+                          >
+                            {partner.is_active ? 'Archive' : 'Restore'}
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}

@@ -106,4 +106,39 @@ describe('AttendanceMobileList — sleek tiles', () => {
     expect(screen.getByText('0 L').className).toContain('attendance-emp-stat--zero');
     expect(screen.getByText('0 A').className).toContain('attendance-emp-stat--zero');
   });
+
+  it('separates shift time from identity metadata and mutes zero-count filter chips', () => {
+    render(
+      <AttendanceMobileList
+        employees={EMPLOYEES}
+        dateRange={DATE_RANGE}
+        getCellData={(empId) => (
+          empId === 'e1'
+            ? {
+                attendance_status: 'present',
+                shift_type: 'day',
+                first_login_time: '2026-12-20T04:39:00.000Z', // 10:09 IST
+                logout_time: '2026-12-20T14:35:00.000Z',      // 20:05 IST
+              }
+            : { attendance_status: 'null' }
+        )}
+        hubMap={new Map()}
+        isLoading={false}
+        onCellClick={vi.fn()}
+      />
+    );
+
+    // Identity metadata stays clean on the left without shift times concatenated
+    expect(screen.getByText('EMP001 · BLR1')).toBeTruthy();
+    // Shift time is paired with status in the right column
+    expect(screen.getByText('10:09–20:05').className).toContain('attendance-list-item__time-range');
+    // Unmarked status stays visually quiet
+    expect(screen.getByText('—').closest('.attendance-list-item__status-label').className)
+      .toContain('attendance-list-item__status-label--unmarked');
+    // Zero-count status filter chips are muted while populated chips stay crisp
+    expect(screen.getByRole('button', { name: 'Present 1' }).className)
+      .not.toContain('attendance-summary-pill--zero');
+    expect(screen.getByRole('button', { name: 'Leave 0' }).className)
+      .toContain('attendance-summary-pill--zero');
+  });
 });

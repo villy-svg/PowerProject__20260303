@@ -7,8 +7,10 @@ const mockListPartners = vi.fn();
 const mockCreatePartner = vi.fn();
 const mockUpdatePartner = vi.fn();
 
+const mockUseLayoutShell = vi.fn(() => ({ isMobile: false }));
+
 vi.mock('../../app/shells/useLayoutShell', () => ({
-  useLayoutShell: () => ({ isMobile: false }),
+  useLayoutShell: () => mockUseLayoutShell(),
 }));
 
 vi.mock('../../services/billing/billingPartnerService', async (importOriginal) => {
@@ -36,6 +38,7 @@ vi.mock('../../components/layout/MasterPageHeader', () => ({
 describe('BillingPartnerManagement', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUseLayoutShell.mockReturnValue({ isMobile: false });
   });
 
   it('blocks users without config or master_admin access', () => {
@@ -162,5 +165,26 @@ describe('BillingPartnerManagement', () => {
     // Archive BluSmart via Halo button
     fireEvent.click(within(bluSmartRow).getByRole('button', { name: 'Archive' }));
     await waitFor(() => expect(mockUpdatePartner).toHaveBeenCalledWith('1', { is_active: false }));
+  });
+
+  it('renders read-only Accounts directory when embedded for non-admin Billing users and uses mobile cards on phone', async () => {
+    mockUseLayoutShell.mockReturnValue({ isMobile: true });
+    mockListPartners.mockResolvedValue([
+      { id: '1', partner_name: 'BluSmart', partner_code: 'BLUSMART', whatsapp_tag: '#BluSmart', partner_type: 'client', is_active: true },
+    ]);
+
+    render(
+      <BillingPartnerManagement
+        embedded={true}
+        user={{ id: 'u2', roleId: 'vertical_viewer' }}
+        permissions={{ canAccessMeterReadings: true, canRead: true, canAccessConfig: false }}
+        setActiveVertical={vi.fn()}
+      />
+    );
+
+    await waitFor(() => expect(screen.getByText('BluSmart')).toBeInTheDocument());
+    expect(screen.getByText('#BluSmart')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '+ Add Partner' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument();
   });
 });

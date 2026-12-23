@@ -48,6 +48,7 @@ const ClientServiceManagement = lazy(() => import('../../verticals/Clients/Clien
 const DataManagerWorkspace = lazy(() => import('../../verticals/DataManager/DataManagerWorkspace'));
 const ZohoInvoicingBoard = lazy(() => import('../../verticals/Billing/ZohoInvoicingBoard'));
 const MeterReadingsBoard = lazy(() => import('../../verticals/Billing/MeterReadingsBoard'));
+const MeterSetupBoard = lazy(() => import('../../verticals/Billing/MeterSetupBoard'));
 const BillingAccountsOverview = lazy(() => import('../../verticals/Billing/BillingAccountsOverview'));
 const BillingPartnerManagement = lazy(() => import('../../verticals/Billing/BillingPartnerManagement'));
 const LeaveDashboard = lazy(() =>
@@ -459,6 +460,13 @@ const ContentRouter = ({
       )}
       {activeVertical === 'meter_readings' && (
         <MeterReadingsBoard
+          user={user}
+          permissions={permissions}
+          verticals={verticals}
+        />
+      )}
+      {activeVertical === 'meter_setup' && (
+        <MeterSetupBoard
           user={user}
           permissions={permissions}
           verticals={verticals}

@@ -82,6 +82,35 @@ describe('useRBAC', () => {
     expect(result.current.level).toBe('contributor');
   });
 
+  it('computes independent Meter Setup RBAC and keeps BILLING root readable for Setup-only users', () => {
+    const setupOnlyUser = {
+      roleId: 'vertical_editor',
+      verticalPermissions: {
+        BILLING: {
+          level: 'editor',
+          features: {
+            canAccessMeterReadings: 'none',
+            canAccessMeterSetup: 'editor',
+            canAccessZohoInvoicing: 'none',
+          },
+        },
+      },
+    };
+
+    const { result: setupPerms } = renderHook(() => useRBAC(setupOnlyUser, 'meter_setup', VERTICALS));
+    expect(setupPerms.current.canAccessMeterSetup).toBe(true);
+    expect(setupPerms.current.canCreateMeterSetup).toBe(true);
+    expect(setupPerms.current.canUpdateMeterSetup).toBe(true);
+    expect(setupPerms.current.canDeleteMeterSetup).toBe(false);
+    expect(setupPerms.current.canAccessMeterReadings).toBe(false);
+    expect(setupPerms.current.level).toBe('editor');
+
+    const { result: billingRootPerms } = renderHook(() => useRBAC(setupOnlyUser, 'BILLING', VERTICALS));
+    expect(billingRootPerms.current.canRead).toBe(true);
+    expect(billingRootPerms.current.canAccessMeterSetup).toBe(true);
+    expect(billingRootPerms.current.canAccessMeterReadings).toBe(false);
+  });
+
   it('grants master_admin full Meter Readings CRUD flags', () => {
     const masterAdmin = {
       roleId: 'master_admin',
@@ -93,6 +122,10 @@ describe('useRBAC', () => {
     expect(result.current.canCreateMeterReadings).toBe(true);
     expect(result.current.canUpdateMeterReadings).toBe(true);
     expect(result.current.canDeleteMeterReadings).toBe(true);
+    expect(result.current.canAccessMeterSetup).toBe(true);
+    expect(result.current.canCreateMeterSetup).toBe(true);
+    expect(result.current.canUpdateMeterSetup).toBe(true);
+    expect(result.current.canDeleteMeterSetup).toBe(true);
   });
 
   it('grants canAccessConfig on billing_partner_management to BILLING vertical_admin and blocks non-admin editors', () => {

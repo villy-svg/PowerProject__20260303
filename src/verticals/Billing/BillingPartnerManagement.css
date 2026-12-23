@@ -46,6 +46,78 @@
   color: var(--brand-green);
 }
 
+.billing-partner-mgmt--embedded {
+  max-width: none;
+  padding: 0;
+  overflow: visible;
+}
+
+.billing-partner-mobile-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.billing-partner-mobile-card {
+  border-radius: var(--radius-button);
+  border: 1px solid color-mix(in srgb, var(--text-color), transparent 91%);
+  background: color-mix(in srgb, var(--text-color), transparent 97%);
+  overflow: hidden;
+}
+
+.billing-partner-mobile-card.is-muted {
+  opacity: 0.62;
+}
+
+.billing-partner-mobile-card__head {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.7rem 0.85rem;
+  background: transparent;
+  border: none;
+  color: var(--text-color);
+  text-align: left;
+  cursor: pointer;
+}
+
+.billing-partner-mobile-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.billing-partner-mobile-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.billing-partner-mobile-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.85rem 0.7rem;
+  border-top: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
+}
+
+.billing-partner-mobile-type {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+.billing-partner-mobile-archive-btn {
+  flex: 0 0 auto;
+  width: auto;
+  padding: 0 0.85rem;
+}
+
 /* Small laptop / tablet landscape (11" & 13" responsiveness) */
 @media screen and (max-width: 1024px) {
   .billing-partner-form-grid {
@@ -59,13 +131,44 @@
 }
 
 @media screen and (max-width: 768px) {
+  .billing-partner-mgmt--embedded > .billing-dir-card {
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+  }
+
+  .billing-partner-mgmt .board-view-toggle {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .billing-partner-mgmt .board-view-toggle-btn {
+    padding: 0.45rem 0.25rem;
+    font-size: 0.72rem;
+    justify-content: center;
+  }
+
   .billing-partner-search-row {
     width: 100%;
+    flex-wrap: nowrap;
   }
 
   .billing-partner-search-pill {
-    flex: 1;
+    flex: 1 1 0%;
     min-width: 0;
+    min-height: 44px;
+  }
+
+  .billing-partner-search-row .board-filter-pill {
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 44px;
+  }
+
+  .billing-partner-mobile-card__actions .billing-partner-mobile-archive-btn {
+    width: auto;
   }
 }
 

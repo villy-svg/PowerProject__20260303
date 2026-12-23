@@ -9,8 +9,10 @@ const mockListMeterHistory = vi.fn();
 const mockListReadingEvents = vi.fn();
 const mockListPartners = vi.fn();
 
+const mockUseLayoutShell = vi.fn(() => ({ isMobile: false }));
+
 vi.mock('../../app/shells/useLayoutShell', () => ({
-  useLayoutShell: () => ({ isMobile: false }),
+  useLayoutShell: () => mockUseLayoutShell(),
 }));
 
 vi.mock('../../services/billing/billingPartnerService', () => ({
@@ -75,6 +77,7 @@ const READINGS = [
 describe('MeterReadingsNavigator (Sub-Runbook 1E)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUseLayoutShell.mockReturnValue({ isMobile: false });
     localStorage.removeItem('powerpod_billing_cycle_mode');
     mockListAllActiveMeters.mockResolvedValue(METERS);
     mockListPartners.mockResolvedValue([PARTNER_1]);
@@ -98,7 +101,7 @@ describe('MeterReadingsNavigator (Sub-Runbook 1E)', () => {
     render(<MeterReadingsNavigator defaultLens="by_hub" />);
 
     await waitFor(() => {
-      expect(screen.getByText('1 / 2 (50%)')).toBeInTheDocument();
+      expect(screen.getByText('1 / 2')).toBeInTheDocument();
       expect(screen.getAllByText('250 kWh')).toHaveLength(2);
       expect(screen.getByText('Whitefield Hub')).toBeInTheDocument();
     });
@@ -197,5 +200,35 @@ describe('MeterReadingsNavigator (Sub-Runbook 1E)', () => {
       expect(screen.getByText('2026-11')).toBeInTheDocument();
       expect(screen.getByText('2026-10')).toBeInTheDocument();
     });
+  });
+
+  it('collapses filter wall & bulk actions behind Filters toggle on mobile and switches lenses in 1 tap', async () => {
+    mockUseLayoutShell.mockReturnValue({ isMobile: true });
+    render(<MeterReadingsNavigator user={{ roleId: 'master_admin' }} defaultLens="by_hub" />);
+
+    await waitFor(() => expect(screen.getByText('Whitefield Hub')).toBeInTheDocument());
+
+    // Filter controls & bulk actions are tucked away by default on phone
+    expect(screen.queryByRole('button', { name: 'Apply' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Bulk Import' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Export CSV' })).not.toBeInTheDocument();
+
+    // Compact 1-tap lens switching without opening Filters
+    fireEvent.click(screen.getByRole('button', { name: 'Partner' }));
+    expect(await screen.findByText('BluSmart')).toBeInTheDocument();
+
+    // Tapping Filters reveals Apply, Export CSV, and Bulk Import
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    expect(screen.getByRole('button', { name: 'Apply' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Export CSV' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Bulk Import' })).toBeInTheDocument();
+
+    // Pending Approvals & Anomalies render as Attendance-style icon buttons
+    const pendingBtn = screen.getByRole('button', { name: /Pending Approvals/i });
+    const anomalyBtn = screen.getByRole('button', { name: /Anomalies Flagged/i });
+    fireEvent.click(pendingBtn);
+    expect(pendingBtn).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(anomalyBtn);
+    expect(anomalyBtn).toHaveAttribute('aria-pressed', 'true');
   });
 });

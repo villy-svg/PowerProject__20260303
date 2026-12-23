@@ -114,6 +114,7 @@ export function resolveVerticalLabels(activeVertical, verticals = {}) {
     employee_leave_wallet:  { label: 'Employees', boardLabel: 'Leave Manager' },
     attendance_self_service:    { label: 'Employees', boardLabel: 'Current Attendance' },
     meter_readings:         { label: 'Accounts',  boardLabel: 'Meter Readings' },
+    meter_setup:            { label: 'Accounts',  boardLabel: 'Meter Setup' },
     zoho_invoicing:         { label: 'Accounts',  boardLabel: 'Zoho Draft Invoicing' },
     client_tasks:           { label: 'Clients',   boardLabel: 'Client Task Board' },
     leads_funnel:           { label: 'Clients',   boardLabel: 'Client Task Board' },

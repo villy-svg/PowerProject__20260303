@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import StatusMsg from '../../components/ui/StatusMsg';
+import { BoardViewToggle } from '../../components/ui/board-menu';
 import {
   IconCamera,
   IconCheck,
@@ -135,6 +136,22 @@ const MeterReadingCapture = ({ user = null }) => {
     () => hubs.find((h) => h.id === confirmedHubId) || null,
     [hubs, confirmedHubId]
   );
+
+  const draftedHub = useMemo(
+    () => hubs.find((h) => h.id === hubDraftId) || null,
+    [hubs, hubDraftId]
+  );
+
+  // Group hubs by city for the compact hub-code matrix (mirrors HubSelector in tasks)
+  const groupedHubs = useMemo(() => {
+    const groups = new Map();
+    hubs.forEach((hub) => {
+      const city = hub.city || 'Other';
+      if (!groups.has(city)) groups.set(city, []);
+      groups.get(city).push(hub);
+    });
+    return Array.from(groups.entries()).sort(([a], [b]) => a.localeCompare(b));
+  }, [hubs]);
 
   const partnerById = useMemo(() => {
     const map = new Map();
@@ -420,41 +437,65 @@ const MeterReadingCapture = ({ user = null }) => {
   if (bootError) {
     return (
       <div className="meter-capture-shell">
-        <StatusMsg type="error" message={bootError} />
+        <StatusMsg msg={{ type: 'error', text: bootError }} />
       </div>
     );
   }
 
-  // ── STEP 0: One-Time Hub Confirmation ───────────────────────────────────
+  // ── STEP 0: One-Time Hub Confirmation (Compact Hub-Code Matrix) ─────────
   if (pickingHub || !confirmedHub) {
+    const showCityHeaders = groupedHubs.length > 1;
     return (
       <div className="meter-capture-shell">
         <section className="meter-capture-card" aria-label="Confirm working hub">
           <div className="meter-capture-card__header">
             <h2 className="meter-capture-title">Confirm Your Hub</h2>
             <p className="meter-capture-subtitle">
-              Select the hub you are capturing meters at. We will remember this hub on your device and show only its active meters.
+              Tap your hub code. We will remember it on this device and show only its active meters.
             </p>
           </div>
 
-          <div className="meter-capture-hub-grid" role="radiogroup" aria-label="Physical hubs">
-            {hubs.map((hub) => {
-              const selected = hubDraftId === hub.id;
-              return (
-                <button
-                  key={hub.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  className={`meter-capture-hub-option ${selected ? 'is-selected' : ''}`}
-                  onClick={() => setHubDraftId(hub.id)}
-                >
-                  <span className="meter-capture-code-badge">{hub.hub_code || 'HUB'}</span>
-                  <span className="meter-capture-hub-name">{hub.name}</span>
-                </button>
+          <div
+            className="bd-mobile-sheet-list--grid meter-capture-hub-matrix"
+            role="radiogroup"
+            aria-label="Physical hubs"
+          >
+            {groupedHubs.map(([city, cityHubs]) => {
+              const tiles = cityHubs.map((hub) => {
+                const selected = hubDraftId === hub.id;
+                const code = hub.hub_code || hub.name;
+                return (
+                  <button
+                    key={hub.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    title={hub.name}
+                    aria-label={hub.name && hub.name !== code ? `${code} — ${hub.name}` : code}
+                    className={`custom-dropdown-option ${selected ? 'selected' : ''}`}
+                    onClick={() => setHubDraftId(hub.id)}
+                  >
+                    <span className="hub-code">{code}</span>
+                  </button>
+                );
+              });
+
+              return showCityHeaders ? (
+                <div className="bd-option-group" key={city}>
+                  <div className="bd-option-group-header">{city}</div>
+                  <div className="bd-option-group-items">{tiles}</div>
+                </div>
+              ) : (
+                <React.Fragment key={city}>{tiles}</React.Fragment>
               );
             })}
           </div>
+
+          {draftedHub && (
+            <p className="meter-capture-subtitle">
+              Selected: <strong>{draftedHub.name}</strong> ({draftedHub.hub_code || 'HUB'})
+            </p>
+          )}
 
           <div className="meter-capture-actions">
             {confirmedHub && (
@@ -529,35 +570,27 @@ const MeterReadingCapture = ({ user = null }) => {
         </div>
       )}
 
-      {shareFeedback && <StatusMsg type={shareFeedback.type} message={shareFeedback.message} />}
-      {hubError && <StatusMsg type="error" message={hubError} />}
+      {shareFeedback && <StatusMsg msg={{ type: shareFeedback.type, text: shareFeedback.message }} />}
+      {hubError && <StatusMsg msg={{ type: 'error', text: hubError }} />}
 
       {/* ── STEP 1: Select Meter Number First ─────────────────────────────── */}
       {step === 'list' && (
         <section className="meter-capture-section" aria-label="Hub meter checklist">
           <div className="meter-capture-toolbar">
-            <div className="meter-capture-chips" role="tablist" aria-label="Meter capture filter">
-              {FILTER_TABS.map((tab) => {
+            <BoardViewToggle
+              options={FILTER_TABS.map((tab) => {
                 const count =
                   tab.id === 'remaining'
                     ? remainingCount
                     : tab.id === 'captured'
                       ? capturedCount
                       : meters.length;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={listFilter === tab.id}
-                    className={`meter-capture-chip ${listFilter === tab.id ? 'is-active' : ''}`}
-                    onClick={() => setListFilter(tab.id)}
-                  >
-                    {tab.label} ({count})
-                  </button>
-                );
+                return { value: tab.id, label: `${tab.label} (${count})` };
               })}
-            </div>
+              value={listFilter}
+              onChange={setListFilter}
+              ariaLabel="Meter capture filter"
+            />
 
             <div className="meter-capture-search-row">
               <div className="meter-capture-search">
@@ -947,7 +980,7 @@ const MeterReadingCapture = ({ user = null }) => {
             />
           </div>
 
-          {formError && <StatusMsg type="error" message={formError} />}
+          {formError && <StatusMsg msg={{ type: 'error', text: formError }} />}
 
           <div className="meter-capture-actions">
             <button

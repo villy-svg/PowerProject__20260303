@@ -2,10 +2,13 @@ import { describe, it, expect } from 'vitest';
 import { normalizeContextName, resolveTooltipContent } from './rbacCatalog';
 
 describe('rbacCatalog — Billing & Meter Readings backfill guards', () => {
-  it('resolves Billing and Meter Readings aliases without generic fallback', () => {
+  it('resolves Billing, Meter Readings, and Meter Setup aliases without generic fallback', () => {
     expect(normalizeContextName('billing')).toBe('Billing');
     expect(normalizeContextName('meter readings')).toBe('Meter Readings');
     expect(normalizeContextName('meter_readings')).toBe('Meter Readings');
+    expect(normalizeContextName('meter setup')).toBe('Meter Setup');
+    expect(normalizeContextName('meter_setup')).toBe('Meter Setup');
+    expect(normalizeContextName('hub meters setup')).toBe('Meter Setup');
   });
 
   it('documents baseline & historical backfill as Admin-only on Billing and Meter Readings', () => {
@@ -18,5 +21,21 @@ describe('rbacCatalog — Billing & Meter Readings backfill guards', () => {
       expect(editor.cannot.some((line) => /backfill/i.test(line))).toBe(true);
       expect(admin.can.some((line) => /baseline.*backfill/i.test(line))).toBe(true);
     }
+  });
+
+  it('keeps Master Viewer, Billing Contributor, and Meter Readings Admin tooltips aligned with actual guards', () => {
+    const masterViewer = resolveTooltipContent({ tooltipType: 'master', level: 'viewer' });
+    expect(masterViewer.can.some((line) => /Billing/i.test(line))).toBe(true);
+
+    const masterAdmin = resolveTooltipContent({ tooltipType: 'master', level: 'admin' });
+    expect(masterAdmin.can.some((line) => /bulk-import historical Meter Readings/i.test(line))).toBe(true);
+
+    const billingContributor = resolveTooltipContent({ level: 'contributor', contextName: 'Billing' });
+    expect(billingContributor.can.some((line) => /Add, bulk-import, and duplicate new hub meters/i.test(line))).toBe(true);
+    expect(billingContributor.cannot.some((line) => /Edit, reorder, move, or retire existing hub meters/i.test(line))).toBe(true);
+
+    const meterReadingsAdmin = resolveTooltipContent({ level: 'admin', contextName: 'Meter Readings' });
+    expect(meterReadingsAdmin.can.some((line) => /Bulk Import/i.test(line))).toBe(false);
+    expect(meterReadingsAdmin.cannot.some((line) => /Bulk-import historical meter readings \(Master Admin only\)/i.test(line))).toBe(true);
   });
 });

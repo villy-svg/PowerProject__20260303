@@ -2,6 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import MeterReadingsBoard from './MeterReadingsBoard';
+import MeterSetupBoard from './MeterSetupBoard';
 import BillingAccountsOverview from './BillingAccountsOverview';
 import BillingSubSidebar from './BillingSubSidebar';
 import WorkspaceSubSidebar from '../../app/shells/WorkspaceSubSidebar';
@@ -64,6 +65,18 @@ vi.mock('./MeterReadingCapture', () => ({
   default: () => <div data-testid="meter-capture-view">Operator Capture</div>,
 }));
 
+vi.mock('./HubMetersSetup', () => ({
+  default: () => <div data-testid="hub-meters-setup-view">Hub Meters Setup</div>,
+}));
+
+vi.mock('./BillingPartnerManagement', () => ({
+  default: ({ embedded }) => (
+    <div data-testid={embedded ? 'accounts-partner-directory' : 'partner-management-page'}>
+      Accounts Partner Directory
+    </div>
+  ),
+}));
+
 vi.mock('../../components/ui/RBACManageButton', () => ({
   default: ({ label, featureId }) => (
     <button type="button" data-testid="rbac-manage-btn" data-feature-id={featureId || ''}>
@@ -73,9 +86,10 @@ vi.mock('../../components/ui/RBACManageButton', () => ({
 }));
 
 describe('Billing Accounts, Meter Readings & Sub-Sidebar Alignment', () => {
-  it('unlocks BILLING vertical while keeping Zoho Draft Invoicing locked', () => {
+  it('unlocks BILLING vertical with Meter Readings and Meter Setup while keeping Zoho Draft Invoicing locked', () => {
     expect(isVerticalForceLocked('BILLING')).toBe(false);
     expect(isFeatureLocked('canAccessMeterReadings')).toBe(false);
+    expect(isFeatureLocked('canAccessMeterSetup')).toBe(false);
     expect(isFeatureLocked('canAccessZohoInvoicing')).toBe(true);
   });
 
@@ -89,27 +103,35 @@ describe('Billing Accounts, Meter Readings & Sub-Sidebar Alignment', () => {
       label: 'Accounts',
       boardLabel: 'Meter Readings',
     });
+    expect(resolveVerticalLabels('meter_setup', verticals)).toEqual({
+      label: 'Accounts',
+      boardLabel: 'Meter Setup',
+    });
     expect(resolveHeaderClickTarget('meter_readings', verticals, {})).toBe('BILLING');
+    expect(resolveHeaderClickTarget('meter_setup', verticals, {})).toBe('BILLING');
   });
 
-  it('resolves Meter Readings and Billing in rbacCatalog without generic fallback', () => {
+  it('resolves Meter Readings, Meter Setup, and Billing in rbacCatalog without generic fallback', () => {
     expect(normalizeContextName('Meter Readings')).toBe('Meter Readings');
     expect(normalizeContextName('meter_readings')).toBe('Meter Readings');
+    expect(normalizeContextName('Meter Setup')).toBe('Meter Setup');
+    expect(normalizeContextName('meter_setup')).toBe('Meter Setup');
     expect(normalizeContextName('Billing')).toBe('Billing');
   });
 
-  it('renders BillingAccountsOverview as default root page with Master Admin RBAC button', () => {
+  it('renders BillingAccountsOverview as the Accounts & Partners directory with Master Admin RBAC button', () => {
     render(
       <BillingAccountsOverview
         user={{ roleId: 'master_admin' }}
-        permissions={{ canAccessMeterReadings: true, canRead: true, canAccessConfig: true }}
+        permissions={{ canAccessMeterReadings: true, canAccessMeterSetup: true, canRead: true, canAccessConfig: true }}
         setActiveVertical={vi.fn()}
         verticals={{ BILLING: { id: 'BILLING' } }}
       />
     );
     expect(screen.getByText('Accounts')).toBeInTheDocument();
+    expect(screen.getByTestId('accounts-partner-directory')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Open Meter Readings' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Manage Partners' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Meter Setup' })).toBeInTheDocument();
     expect(screen.getByTestId('rbac-manage-btn')).toBeInTheDocument();
   });
 
@@ -137,24 +159,43 @@ describe('Billing Accounts, Meter Readings & Sub-Sidebar Alignment', () => {
     expect(screen.getByTestId('rbac-manage-btn')).toHaveAttribute('data-feature-id', 'canAccessMeterReadings');
   });
 
-  it('aligns BillingSubSidebar with shared .sub-sidebar-nav-list, disables locked Zoho, and removes footer RBAC button', () => {
+  it('aligns BillingSubSidebar with shared .sub-sidebar-nav-list, respects independent Meter Setup RBAC, and disables locked Zoho', () => {
     const setActiveVertical = vi.fn();
-    render(
+    const { rerender } = render(
       <BillingSubSidebar
         activeVertical="meter_readings"
         setActiveVertical={setActiveVertical}
-        permissions={{ canAccessMeterReadings: true, canAccessZohoInvoicing: true }}
+        permissions={{
+          canAccessMeterReadings: true,
+          canAccessMeterSetup: true,
+          canAccessZohoInvoicing: true,
+        }}
       />
     );
 
     const meterBtn = screen.getByRole('button', { name: 'Meter Readings' });
+    const setupBtn = screen.getByRole('button', { name: 'Meter Setup' });
     const zohoBtn = screen.getByRole('button', { name: 'Zoho Draft Invoicing' });
 
     expect(meterBtn).toBeEnabled();
     expect(meterBtn).toHaveClass('sub-sidebar-nav-btn', 'active');
+    expect(setupBtn).toBeEnabled();
     expect(zohoBtn).toBeDisabled();
     expect(zohoBtn).toHaveClass('sub-sidebar-nav-btn', 'locked');
     expect(screen.queryByTestId('rbac-manage-btn')).not.toBeInTheDocument();
+
+    rerender(
+      <BillingSubSidebar
+        activeVertical="meter_readings"
+        setActiveVertical={setActiveVertical}
+        permissions={{
+          canAccessMeterReadings: true,
+          canAccessMeterSetup: false,
+          canAccessZohoInvoicing: true,
+        }}
+      />
+    );
+    expect(screen.queryByRole('button', { name: 'Meter Setup' })).not.toBeInTheDocument();
   });
 
   it('generates clean uppercase partner codes and WhatsApp-searchable hashtags', () => {
@@ -228,13 +269,13 @@ describe('Billing Accounts, Meter Readings & Sub-Sidebar Alignment', () => {
     };
 
     render(<Harness />);
-    expect(screen.getByTestId('meter-navigator-by_partner')).toBeInTheDocument();
+    expect(screen.getByTestId('accounts-partner-directory')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Meter Readings' }));
     expect(screen.getByTestId('meter-navigator-by_hub')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Accounts' }));
-    expect(screen.getByTestId('meter-navigator-by_partner')).toBeInTheDocument();
+    expect(screen.getByTestId('accounts-partner-directory')).toBeInTheDocument();
   });
 
   it('forwards mobile bottom-bar props to MasterPageHeader for both Accounts and Meter Readings', () => {
@@ -289,7 +330,8 @@ describe('Billing Accounts, Meter Readings & Sub-Sidebar Alignment', () => {
     );
   });
 
-  it('shows Hub Meters Setup tab only for Editor+ and hides it for Contributor/Viewer', () => {
+  it('keeps Hub Meters Setup out of MeterReadingsBoard tabs for all roles and hides the task search bar', () => {
+    mockMasterPageHeaderProps.mockClear();
     const { rerender } = render(
       <MeterReadingsBoard
         user={{ roleId: 'vertical_contributor' }}
@@ -306,6 +348,9 @@ describe('Billing Accounts, Meter Readings & Sub-Sidebar Alignment', () => {
     expect(screen.queryByRole('button', { name: 'Hub Meters Setup' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Capture' })).toBeInTheDocument();
     expect(screen.getByTestId('meter-capture-view')).toBeInTheDocument();
+    expect(mockMasterPageHeaderProps).toHaveBeenLastCalledWith(
+      expect.objectContaining({ hideSearchBar: true })
+    );
 
     rerender(
       <MeterReadingsBoard
@@ -320,8 +365,57 @@ describe('Billing Accounts, Meter Readings & Sub-Sidebar Alignment', () => {
         }}
       />
     );
-    expect(screen.getByRole('button', { name: 'Hub Meters Setup' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Hub Meters Setup' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Capture' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Navigator' })).toBeInTheDocument();
+  });
+
+  it('renders MeterSetupBoard with independent canAccessMeterSetup RBAC and hides task search bar', () => {
+    const { rerender } = render(
+      <MeterSetupBoard
+        user={{ roleId: 'vertical_viewer' }}
+        verticals={{ BILLING: { id: 'BILLING' } }}
+        permissions={{ canAccessMeterSetup: false, canRead: true }}
+      />
+    );
+    expect(screen.getByText('Access Restricted')).toBeInTheDocument();
+
+    mockMasterPageHeaderProps.mockClear();
+    rerender(
+      <MeterSetupBoard
+        user={{ roleId: 'vertical_viewer' }}
+        verticals={{ BILLING: { id: 'BILLING' } }}
+        permissions={{
+          canAccessMeterSetup: true,
+          canReadMeterSetup: true,
+          canCreateMeterSetup: false,
+          canUpdateMeterSetup: false,
+        }}
+      />
+    );
+    expect(screen.getByText('Meter Setup')).toBeInTheDocument();
+    expect(screen.getByTestId('hub-meters-setup-view')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Add Meter/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Bulk Import/i })).not.toBeInTheDocument();
+    expect(mockMasterPageHeaderProps).toHaveBeenLastCalledWith(
+      expect.objectContaining({ hideSearchBar: true, canAdd: false })
+    );
+
+    rerender(
+      <MeterSetupBoard
+        user={{ roleId: 'master_admin' }}
+        verticals={{ BILLING: { id: 'BILLING' } }}
+        permissions={{
+          canAccessMeterSetup: true,
+          canReadMeterSetup: true,
+          canCreateMeterSetup: true,
+          canUpdateMeterSetup: true,
+        }}
+      />
+    );
+    expect(screen.getByRole('button', { name: /Add Meter/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Bulk Import/i })).toBeInTheDocument();
+    expect(screen.getByTestId('rbac-manage-btn')).toHaveAttribute('data-feature-id', 'canAccessMeterSetup');
   });
 
   it('hides Capture tab for Viewer role (read-only Navigator only)', () => {

@@ -49,10 +49,10 @@ function getStatusBucket(status) {
 
 function renderStatusIcon(status, shiftType) {
   if (status === 'present') {
-    return shiftType === 'night' ? <IconMoon size={12} /> : <IconSun size={12} />;
+    return shiftType === 'night' ? <IconMoon size={15} /> : <IconSun size={15} />;
   }
-  if (status === 'week-off') return <IconCoffee size={12} />;
-  if (status === 'leave') return <IconFile size={12} />;
+  if (status === 'week-off') return <IconCoffee size={15} />;
+  if (status === 'leave') return <IconFile size={15} />;
   return null;
 }
 
@@ -256,8 +256,12 @@ const AttendanceMobileList = ({
     const shiftHubBadge = resolveNonNativeShiftHub(record, emp, hubMap, {
       preferCityMulti: false,
     });
+    const loginStr = formatISTTime(record?.first_login_time);
+    const logoutStr = formatISTTime(record?.logout_time);
+    const timeRange = loginStr ? `${loginStr}${logoutStr ? `–${logoutStr}` : ''}` : '';
     const isRowLocked = isOutOfWindow && !hasPendingEdit;
     const handleActivate = () => onCellClick(emp.id, date);
+    const hasStatusSubline = Boolean(timeRange || shiftHubBadge);
 
     return (
       <div
@@ -274,23 +278,39 @@ const AttendanceMobileList = ({
       >
         <div className="attendance-list-item__emp-col">{leftContent}</div>
         <div className="attendance-list-item__right">
-          {shiftHubBadge && (
-            <span
-              className={`attendance-list-item__shift-hub-badge ${
-                shiftHubBadge.isMulti ? 'attendance-list-item__shift-hub-badge--multi' : ''
-              }`}
-              title={shiftHubBadge.tooltip}
-            >
-              {shiftHubBadge.code}
-            </span>
-          )}
-          {hasPendingEdit && (
-            <span className="attendance-list-item__pending-dot" title="Pending approval" aria-label="Pending approval" />
-          )}
-          <span className="attendance-list-item__status-label u-flex-center-gap-4">
-            {renderStatusIcon(status, shiftType)}
-            <span>{readableLabel}</span>
-          </span>
+          {/* Status + operational time/hub stacked cleanly on the right for scannable 3-tier hierarchy */}
+          <div className="attendance-list-item__status-col">
+            <div className="attendance-list-item__status-top">
+              {hasPendingEdit && (
+                <span className="attendance-list-item__pending-dot" title="Pending approval" aria-label="Pending approval" />
+              )}
+              <span
+                className={`attendance-list-item__status-label u-flex-center-gap-4${
+                  isUnmarked && !isOutOfWindow ? ' attendance-list-item__status-label--unmarked' : ''
+                }`}
+              >
+                {renderStatusIcon(status, shiftType)}
+                <span>{readableLabel}</span>
+              </span>
+            </div>
+            {hasStatusSubline && (
+              <div className="attendance-list-item__status-sub">
+                {shiftHubBadge && (
+                  <span
+                    className={`attendance-list-item__shift-hub-badge ${
+                      shiftHubBadge.isMulti ? 'attendance-list-item__shift-hub-badge--multi' : ''
+                    }`}
+                    title={shiftHubBadge.tooltip}
+                  >
+                    {shiftHubBadge.code}
+                  </span>
+                )}
+                {timeRange && (
+                  <span className="attendance-list-item__time-range">{timeRange}</span>
+                )}
+              </div>
+            )}
+          </div>
           {trailingAction}
         </div>
       </div>
@@ -357,30 +377,34 @@ const AttendanceMobileList = ({
             })}
           </div>
 
-          {/* Tappable Status Filter Chips */}
+          {/* Tappable Status Filter Chips (zero-count buckets stay quiet so real counts stand out) */}
           <div className="attendance-summary-pills">
             {[
-              { id: 'all', label: `All ${dayCounts.all}`, mod: '' },
-              { id: 'present', label: `Present ${dayCounts.present}`, mod: 'attendance-summary-pill--present' },
-              { id: 'week-off', label: `WO ${dayCounts['week-off']}`, mod: 'attendance-summary-pill--weekoff' },
-              { id: 'leave', label: `Leave ${dayCounts.leave}`, mod: 'attendance-summary-pill--leave' },
-              { id: 'absent', label: `Absent ${dayCounts.absent}`, mod: 'attendance-summary-pill--absent' },
-              { id: 'null', label: `Unmarked ${dayCounts.null}`, mod: 'attendance-summary-pill--null' },
+              { id: 'all', label: `All ${dayCounts.all}`, count: dayCounts.all, mod: '' },
+              { id: 'present', label: `Present ${dayCounts.present}`, count: dayCounts.present, mod: 'attendance-summary-pill--present' },
+              { id: 'week-off', label: `WO ${dayCounts['week-off']}`, count: dayCounts['week-off'], mod: 'attendance-summary-pill--weekoff' },
+              { id: 'leave', label: `Leave ${dayCounts.leave}`, count: dayCounts.leave, mod: 'attendance-summary-pill--leave' },
+              { id: 'absent', label: `Absent ${dayCounts.absent}`, count: dayCounts.absent, mod: 'attendance-summary-pill--absent' },
+              { id: 'null', label: `Unmarked ${dayCounts.null}`, count: dayCounts.null, mod: 'attendance-summary-pill--null' },
               ...(dayCounts.pending > 0
-                ? [{ id: 'pending', label: `Pending ${dayCounts.pending}`, mod: 'attendance-summary-pill--pending' }]
+                ? [{ id: 'pending', label: `Pending ${dayCounts.pending}`, count: dayCounts.pending, mod: 'attendance-summary-pill--pending' }]
                 : []),
-            ].map((chip) => (
-              <button
-                key={chip.id}
-                type="button"
-                className={`attendance-summary-pill ${chip.mod} ${
-                  dayStatusFilter === chip.id ? 'attendance-summary-pill--active' : ''
-                }`}
-                onClick={() => setDayStatusFilter(chip.id)}
-              >
-                {chip.label}
-              </button>
-            ))}
+            ].map((chip) => {
+              const isActive = dayStatusFilter === chip.id;
+              const isZero = chip.id !== 'all' && chip.count === 0;
+              return (
+                <button
+                  key={chip.id}
+                  type="button"
+                  className={`attendance-summary-pill ${chip.mod} ${
+                    isActive ? 'attendance-summary-pill--active' : ''
+                  } ${isZero && !isActive ? 'attendance-summary-pill--zero' : ''}`}
+                  onClick={() => setDayStatusFilter(chip.id)}
+                >
+                  {chip.label}
+                </button>
+              );
+            })}
           </div>
 
           {/* Employee Roll-Call Cards for Selected Day */}
@@ -391,10 +415,8 @@ const AttendanceMobileList = ({
               </div>
             ) : (
               filteredDayRows.map(({ emp, record, status, hasPendingEdit, isPreJoin, isPostExit, joiningDate, exitDate }) => {
-                const loginStr = formatISTTime(record?.first_login_time);
-                const logoutStr = formatISTTime(record?.logout_time);
-                const timeRange = loginStr ? `${loginStr}${logoutStr ? `–${logoutStr}` : ''}` : '';
-                const metaLine = [emp.emp_code, emp.hubs?.hub_code, timeRange].filter(Boolean).join(' · ');
+                /* Keep identity metadata (code · hub) on the left; shift time is paired with status on the right */
+                const metaLine = [emp.emp_code, emp.hubs?.hub_code].filter(Boolean).join(' · ');
 
                 return renderAttendanceRow({
                   rowKey: emp.id,
@@ -421,7 +443,7 @@ const AttendanceMobileList = ({
                       aria-label={`View ${emp.full_name} history`}
                       title="View history"
                     >
-                      <IconChevronRightSingle size={14} strokeWidth={1.8} />
+                      <IconChevronRightSingle size={15} strokeWidth={1.8} />
                     </button>
                   ),
                 });
@@ -475,8 +497,6 @@ const AttendanceMobileList = ({
             {selectedEmployee && dateRange.map((date) => {
               const record = getCellData(selectedEmployee.id, date);
               const status = record?.attendance_status || 'null';
-              const loginStr = formatISTTime(record?.first_login_time);
-              const logoutStr = formatISTTime(record?.logout_time);
 
               return renderAttendanceRow({
                 rowKey: date,
@@ -490,19 +510,12 @@ const AttendanceMobileList = ({
                 joiningDate: selectedEmpJoiningDate,
                 exitDate: selectedEmpExitDate,
                 leftContent: (
-                  <>
-                    <div className="attendance-list-item__date">
-                      {formatFullDate(date)}
-                      {date === todayStr && (
-                        <span className="attendance-list-item__today-tag">Today</span>
-                      )}
-                    </div>
-                    {loginStr && (
-                      <div className="attendance-list-item__meta-line">
-                        {loginStr}{logoutStr ? `–${logoutStr}` : ''}
-                      </div>
+                  <div className="attendance-list-item__date">
+                    {formatFullDate(date)}
+                    {date === todayStr && (
+                      <span className="attendance-list-item__today-tag">Today</span>
                     )}
-                  </>
+                  </div>
                 ),
               });
             })}

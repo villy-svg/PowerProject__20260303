@@ -51,10 +51,15 @@ const INITIAL_METER_FORM = {
  */
 const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeaderActions = false }) => {
   const { isMobile } = useLayoutShell();
-  const canManageMeters = Boolean(
-    permissions?.canUpdateMeterReadings ||
-    permissions?.canDeleteMeterReadings ||
-    user?.roleId === 'master_admin'
+  const isMasterAdmin = user?.roleId === 'master_admin';
+  const canViewSetup =
+    permissions?.canAccessMeterSetup !== false &&
+    (permissions?.canReadMeterSetup ?? permissions?.canRead) !== false;
+  const canCreateSetup = Boolean(
+    (permissions?.canCreateMeterSetup ?? permissions?.canCreate) || isMasterAdmin
+  );
+  const canUpdateSetup = Boolean(
+    (permissions?.canUpdateMeterSetup ?? permissions?.canUpdate) || isMasterAdmin
   );
 
   const [hubs, setHubs] = useState([]);
@@ -96,7 +101,7 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
 
   // Load hubs and partners independently so a partners error never blocks hubs from loading
   useEffect(() => {
-    if (!canManageMeters) return;
+    if (!canViewSetup) return;
     let cancelled = false;
     const boot = async () => {
       setLoadingBoot(true);
@@ -122,10 +127,10 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
     return () => {
       cancelled = true;
     };
-  }, [canManageMeters]);
+  }, [canViewSetup]);
 
   const loadMeters = useCallback(async () => {
-    if (!canManageMeters) return;
+    if (!canViewSetup) return;
     setLoadingMeters(true);
     setError('');
     try {
@@ -150,7 +155,7 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
     } finally {
       setLoadingMeters(false);
     }
-  }, [canManageMeters, selectedHubId, statusLens]);
+  }, [canViewSetup, selectedHubId, statusLens]);
 
   useEffect(() => {
     loadMeters();
@@ -398,9 +403,9 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
     );
   };
 
-  if (!canManageMeters) {
+  if (!canViewSetup) {
     return (
-      <BillingAccessDenied message="Only Billing Editors, Admins, or Master Admins can manage Hub Meters setup." />
+      <BillingAccessDenied message="You do not have permission to access Meter Setup. Contact your Master Admin to request Billing → Meter Setup access." />
     );
   }
 
@@ -475,7 +480,7 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
               )}
             </div>
 
-            {(!hideDesktopHeaderActions || isMobile) && (
+            {canCreateSetup && (!hideDesktopHeaderActions || isMobile) && (
               <div className="hub-meters-toolbar-actions">
                 <button
                   type="button"
@@ -550,29 +555,30 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
                       >
                         {meter.status === 'spoilt_retired' ? 'Retired' : meter.status === 'spare' ? 'Spare' : 'Active'}
                       </span>
-                      {/* Temporary quick-duplicate shortcut */}
+                      {canCreateSetup && (
+                        <button
+                          type="button"
+                          className="hub-meter-gear-btn"
+                          aria-label={`Duplicate ${primaryId}`}
+                          title="Duplicate meter"
+                          onClick={() => handleDuplicateMeter(meter)}
+                        >
+                          <IconCopy size={15} />
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="hub-meter-gear-btn"
-                        aria-label={`Duplicate ${primaryId}`}
-                        title="Duplicate meter"
-                        onClick={() => handleDuplicateMeter(meter)}
-                      >
-                        <IconCopy size={15} />
-                      </button>
-                      <button
-                        type="button"
-                        className="hub-meter-gear-btn"
-                        aria-label={meter.status === 'spoilt_retired' ? `History ${primaryId}` : `Manage ${primaryId}`}
-                        title={meter.status === 'spoilt_retired' ? 'Assignment history' : 'Manage meter'}
+                        aria-label={!canUpdateSetup || meter.status === 'spoilt_retired' ? `History ${primaryId}` : `Manage ${primaryId}`}
+                        title={!canUpdateSetup || meter.status === 'spoilt_retired' ? 'Assignment history' : 'Manage meter'}
                         onClick={() =>
                           setLifecycleModal({
-                            mode: meter.status === 'spoilt_retired' ? 'history' : 'edit',
+                            mode: !canUpdateSetup || meter.status === 'spoilt_retired' ? 'history' : 'edit',
                             meter,
                           })
                         }
                       >
-                        {meter.status === 'spoilt_retired' ? <IconClock size={16} /> : <IconSettings size={16} />}
+                        {!canUpdateSetup || meter.status === 'spoilt_retired' ? <IconClock size={16} /> : <IconSettings size={16} />}
                       </button>
                     </div>
                   </div>
@@ -661,7 +667,7 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
                         </div>
                       </td>
                       <td>
-                        {meter.status === 'spoilt_retired' ? (
+                        {!canUpdateSetup || meter.status === 'spoilt_retired' ? (
                           <span className="badge-base">
                             {meter.default_partner?.partner_code || meter.default_partner?.partner_name || '—'}
                           </span>
@@ -689,29 +695,30 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
                         <td className="hub-meter-retired-cell">{meter.retired_reason || '—'}</td>
                       )}
                       <td className="hub-meter-actions-cell">
-                        {/* Temporary quick-duplicate shortcut */}
+                        {canCreateSetup && (
+                          <button
+                            type="button"
+                            className="hub-meter-gear-btn"
+                            aria-label={`Duplicate ${primarySerial}`}
+                            title="Duplicate meter"
+                            onClick={() => handleDuplicateMeter(meter)}
+                          >
+                            <IconCopy size={15} />
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="hub-meter-gear-btn"
-                          aria-label={`Duplicate ${primarySerial}`}
-                          title="Duplicate meter"
-                          onClick={() => handleDuplicateMeter(meter)}
-                        >
-                          <IconCopy size={15} />
-                        </button>
-                        <button
-                          type="button"
-                          className="hub-meter-gear-btn"
-                          aria-label={meter.status === 'spoilt_retired' ? `History ${primarySerial}` : `Manage ${primarySerial}`}
-                          title={meter.status === 'spoilt_retired' ? 'Assignment history' : 'Manage meter'}
+                          aria-label={!canUpdateSetup || meter.status === 'spoilt_retired' ? `History ${primarySerial}` : `Manage ${primarySerial}`}
+                          title={!canUpdateSetup || meter.status === 'spoilt_retired' ? 'Assignment history' : 'Manage meter'}
                           onClick={() =>
                             setLifecycleModal({
-                              mode: meter.status === 'spoilt_retired' ? 'history' : 'edit',
+                              mode: !canUpdateSetup || meter.status === 'spoilt_retired' ? 'history' : 'edit',
                               meter,
                             })
                           }
                         >
-                          {meter.status === 'spoilt_retired' ? <IconClock size={16} /> : <IconSettings size={16} />}
+                          {!canUpdateSetup || meter.status === 'spoilt_retired' ? <IconClock size={16} /> : <IconSettings size={16} />}
                         </button>
                       </td>
                     </tr>
@@ -933,9 +940,10 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
         hubs={hubs}
         partners={partners}
         userId={user?.id || null}
+        readOnly={!canUpdateSetup}
         onClose={() => setLifecycleModal({ mode: null, meter: null })}
         onSuccess={handleLifecycleSuccess}
-        onDuplicate={handleDuplicateMeter}
+        onDuplicate={canCreateSetup ? handleDuplicateMeter : null}
       />
     </div>
   );

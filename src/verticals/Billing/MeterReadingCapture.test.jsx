@@ -33,8 +33,14 @@ describe('MeterReadingCapture (Sub-Runbook 1C)', () => {
 
     expect(await screen.findByText('Confirm Your Hub')).toBeInTheDocument();
 
-    // Select Electronic City Phase II (ECT) and confirm
-    fireEvent.click(screen.getByRole('radio', { name: /Electronic City Phase II/i }));
+    // Hub picker renders compact hub-code matrix (reusing DropdownSystem grid)
+    const ectTile = screen.getByRole('radio', { name: /ECT — Electronic City Phase II/i });
+    expect(ectTile).toHaveTextContent('ECT');
+    expect(ectTile).toHaveClass('custom-dropdown-option');
+
+    // Select Electronic City Phase II (ECT), verify selected preview, and confirm
+    fireEvent.click(ectTile);
+    expect(screen.getByText(/Electronic City Phase II/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Confirm Hub' }));
 
     // Should persist confirmed hub and show ONLY ECT active meters (not HDI or HPF meters)

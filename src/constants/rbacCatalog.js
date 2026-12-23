@@ -117,7 +117,7 @@ export const MASTER_ROLE_ACCESS = {
   viewer: {
     headline: 'Master Viewer (Global Read-Only)',
     can: [
-      'Read-only access across all unlocked verticals & boards (Hubs, Employees)',
+      'Read-only access across all unlocked verticals & boards (Hubs, Employees, Billing)',
       'Bypasses Sphere of Influence (sees all tasks & remarks regardless of seniority)',
       'Submit self-service attendance check-in/out & self-only bank/PAN update requests',
       'Raise Escalation tasks & make field-restricted edits on own/assigned tasks',
@@ -170,7 +170,7 @@ export const MASTER_ROLE_ACCESS = {
       'Direct bank/PAN updates, Date of Exit edits, & immediate employee status changes (or submit for Maker-Checker)',
       'Toggle Unmarked Attendance task exemptions (attendance_exempt) per employee',
       'Permanently delete employee documents & Force Checkout on Live Attendance',
-      'View & resolve Orphan Attendance tasks; access Sandbox Mode & Dev Tools',
+      'View & resolve Orphan Attendance tasks; bulk-import historical Meter Readings; access Sandbox Mode & Dev Tools',
     ],
     cannot: [
       'Cannot deactivate, demote, delete, or ban their own account or the last active Master Admin',
@@ -643,13 +643,14 @@ export const RAW_CONTEXT = {
       can: [
         'View Meter Readings and hub meter checklists',
         'Capture meter photos, submit readings, share to WhatsApp, and resubmit revision-requested entries (Maker)',
+        'Add, bulk-import, and duplicate new hub meters (unless Meter Setup is restricted)',
       ],
       cannot: [
         'Approve, correct, or reject any meter reading',
         'Submit baseline or historical backfill readings (Admin only)',
-        'Manage hub meters or tentative partners',
+        'Edit, reorder, move, or retire existing hub meters, or manage tentative partners',
       ],
-      summary: 'For field operators (Makers) who capture and submit meter readings.',
+      summary: 'For field operators (Makers) who capture readings and can register new hub meters.',
     },
     editor: {
       can: [
@@ -711,25 +712,79 @@ export const RAW_CONTEXT = {
       can: [
         'Everything Contributor can do',
         'Review, approve, inline-correct (with reason), request revision, or reject other users’ submissions (Checker)',
-        'Access Hub Meters Setup tab — add, bulk paste/CSV import, reorder walking order, move to hub/spare pool, and permanently retire spoilt meters',
       ],
       cannot: [
         'Self-approve own submitted readings (Maker-Checker enforced server-side)',
         'Submit or edit baseline / historical backfill readings (Admin only)',
         'Create/edit Tentative Partners or re-open approved readings',
+        'Manage Hub Meters registry (requires separate Meter Setup access)',
       ],
-      summary: 'Checker access to verify other users’ readings and manage hub meters.',
+      summary: 'Checker access to capture and verify other users’ meter readings.',
     },
     admin: {
       can: [
-        'Full access across all hubs — manage Tentative Partners, Hub Meters, and Meter Readings',
+        'Full access to Meter Readings across all hubs (Navigator, Capture, and CSV Export)',
         'Submit and edit baseline & historical backfill entries (photo optional) and re-open approved readings (logged in audit trail)',
-        'Delete local meter records when required (spoilt_retired meters remain permanently locked)',
+        'Manage Tentative Partners and delete meter reading records when required',
       ],
       cannot: [
-        'Reactivate or relocate a meter once marked spoilt_retired',
+        'Bulk-import historical meter readings (Master Admin only)',
+        'Add, edit, move, or retire Hub Meters if Meter Setup is explicitly restricted',
       ],
       summary: 'Complete administrative authority over Meter Readings.',
+    },
+  },
+
+  'Meter Setup': {
+    none: {
+      can: [],
+      cannot: ['View or manage Hub Meters setup'],
+      summary: 'Blocked from Meter Setup.',
+    },
+    viewer: {
+      can: [
+        'View the Hub Meters directory (Active, Spare, and Retired meters) and assignment history (read-only)',
+      ],
+      cannot: [
+        'Add, bulk import, or duplicate meters',
+        'Edit meter details, reassign partners, reorder walking order, move, or retire meters',
+        'Delete meter records',
+      ],
+      summary: 'Read-only visibility into the Hub Meters registry.',
+    },
+    contributor: {
+      can: [
+        'View the Hub Meters directory and assignment history',
+        'Add new meters, bulk paste/CSV import meters, and duplicate existing meters',
+      ],
+      cannot: [
+        'Edit existing meters, reassign default partners, or reorder walking order',
+        'Move meters between hubs, move to spare pool, or permanently retire spoilt meters',
+        'Delete meter records',
+      ],
+      summary: 'Can register and bulk-import new hub meters without modifying existing assets.',
+    },
+    editor: {
+      can: [
+        'Everything Contributor can do',
+        'Edit meter code, label, zone, mapped machines, unit, multiplier, and default partner',
+        'Reorder physical walking order, move meters between hubs/spare pool, and permanently retire spoilt meters',
+      ],
+      cannot: [
+        'Delete meter records or manage Tentative Partners (Admin only)',
+        'Reactivate or relocate a meter once permanently marked spoilt_retired',
+      ],
+      summary: 'Full operational management of hub meters and meter lifecycle.',
+    },
+    admin: {
+      can: [
+        'Full CRUD over Hub Meters across all hubs (add, bulk import, edit, reorder, move, spare, retire, delete)',
+        'Manage Tentative Partners',
+      ],
+      cannot: [
+        'Reactivate or relocate a meter once permanently marked spoilt_retired',
+      ],
+      summary: 'Complete administrative authority over Meter Setup.',
     },
   },
 
@@ -893,6 +948,8 @@ const CONTEXT_ALIASES = {
   'daily task templates': 'Daily Task Template',
   'employee list': 'Employees List',
   'meter_readings': 'Meter Readings',
+  'meter_setup': 'Meter Setup',
+  'hub meters setup': 'Meter Setup',
   'zoho invoicing': 'Zoho Draft Invoicing',
   'zoho_invoicing': 'Zoho Draft Invoicing',
   'invoicing': 'Zoho Draft Invoicing',

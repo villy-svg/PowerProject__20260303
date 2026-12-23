@@ -28,6 +28,7 @@ const HubMeterLifecycleModal = ({
   hubs = [],
   partners = [],
   userId = null,
+  readOnly = false,
   onClose,
   onSuccess,
   onDuplicate = null,
@@ -51,8 +52,8 @@ const HubMeterLifecycleModal = ({
 
   useEffect(() => {
     if (!mode || !meter?.id) return;
-    setActiveMode(meter.status === 'spoilt_retired' ? 'history' : mode);
-  }, [mode, meter]);
+    setActiveMode(readOnly || meter.status === 'spoilt_retired' ? 'history' : mode);
+  }, [mode, meter, readOnly]);
 
   useEffect(() => {
     if (!mode || !meter?.id) return;
@@ -97,7 +98,7 @@ const HubMeterLifecycleModal = ({
   }, [mode, activeMode, meter]);
 
   const modeOptions = useMemo(() => {
-    if (!meter || meter.status === 'spoilt_retired') return [];
+    if (!meter || readOnly || meter.status === 'spoilt_retired') return [];
     const opts = [
       { value: 'edit', label: 'Edit' },
       { value: 'move', label: meter.status === 'spare' ? 'Deploy' : 'Move' },
@@ -108,7 +109,7 @@ const HubMeterLifecycleModal = ({
     opts.push({ value: 'retire', label: 'Retire' });
     opts.push({ value: 'history', label: 'History' });
     return opts;
-  }, [meter]);
+  }, [meter, readOnly]);
 
   const hubOptions = useMemo(
     () =>

@@ -47,6 +47,7 @@ export const useRBAC = (user, activeVertical, verticals = {}) => {
         canAccessAttendanceSelfService: true,
         canAccessLeaveWallet: true,
         canAccessMeterReadings: true,
+        canAccessMeterSetup: true,
         canAccessZohoInvoicing: true,
         canAccessConfig: !!baseCaps.canAccessConfig,
         canSkipTutorial: !!baseCaps.canCreate,
@@ -58,7 +59,7 @@ export const useRBAC = (user, activeVertical, verticals = {}) => {
         'Employees', 'EmployeeTasks', 'HubTasks', 'DailyHubTasks', 'DailyTaskTemplates',
         'DataSheetBoard', 'ModelVerificationBoard', 'EmployeeAttendanceBoard',
         'EmployeeRulesBoard', 'AttendanceSelfService', 'EscalationTasks', 'LeaveWallet',
-        'MeterReadings', 'ZohoInvoicing'
+        'MeterReadings', 'MeterSetup', 'ZohoInvoicing'
       ];
 
       features.forEach(feat => {
@@ -81,7 +82,7 @@ export const useRBAC = (user, activeVertical, verticals = {}) => {
       (current === verticals.CHARGING_HUBS?.id || current === 'hub_tasks' || current === 'daily_hub_tasks' || current === 'daily_task_templates' || current === 'escalation_tasks') ? verticals.CHARGING_HUBS?.id :
       (current === verticals.CLIENTS?.id || current === 'client_tasks' || current === 'leads_funnel') ? verticals.CLIENTS?.id :
       (current === verticals.EMPLOYEES?.id || current === 'employee_tasks' || current === 'employee_rules_board' || current === 'employee_attendance_board' || current === 'attendance_self_service' || current === 'leave_wallet') ? verticals.EMPLOYEES?.id :
-      (current === verticals.BILLING?.id || current === 'meter_readings' || current === 'zoho_invoicing' || current === 'billing_partner_management') ? (verticals.BILLING?.id || 'BILLING') :
+      (current === verticals.BILLING?.id || current === 'meter_readings' || current === 'meter_setup' || current === 'zoho_invoicing' || current === 'billing_partner_management') ? (verticals.BILLING?.id || 'BILLING') :
       (current === verticals.DATA_MANAGER?.id || current === 'model_verification_board') ? verticals.DATA_MANAGER?.id :
       current.toUpperCase();
 
@@ -99,7 +100,14 @@ export const useRBAC = (user, activeVertical, verticals = {}) => {
         let featureKey;
         if (current === verticals.CHARGING_HUBS?.id) featureKey = 'canAccessHubTasks'; // Default board for Hubs
         else if (current === 'DATA_MANAGER') featureKey = 'canAccessDataSheetBoard'; // Default board for Data Manager
-        else if (current === 'BILLING' || current === verticals.BILLING?.id) featureKey = 'canAccessMeterReadings'; // Default board for Billing (Sub-Runbook 1A; Zoho stays locked)
+        else if (current === 'BILLING' || current === verticals.BILLING?.id) {
+            // Default board for Billing: use Meter Readings unless explicitly blocked while Meter Setup is granted
+            const readingsRaw = featureLevels['canAccessMeterReadings'] ?? verticalLevel;
+            const setupRaw = featureLevels['canAccessMeterSetup'] ?? verticalLevel;
+            featureKey = (readingsRaw === 'none' && setupRaw !== 'none')
+              ? 'canAccessMeterSetup'
+              : 'canAccessMeterReadings';
+        }
         else {
             const featureName = current.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join('');
             featureKey = `canAccess${featureName}`;

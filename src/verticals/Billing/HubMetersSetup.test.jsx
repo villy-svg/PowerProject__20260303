@@ -95,14 +95,52 @@ describe('HubMetersSetup (Sub-Runbook 1B Part 2)', () => {
     mockGetPendingReadingsCount.mockResolvedValue(0);
   });
 
-  it('blocks Contributor and Viewer users via RBAC guard', () => {
-    render(
+  it('blocks users without Meter Setup access and enforces Viewer read-only vs Contributor create-only RBAC', async () => {
+    const { rerender } = render(
       <HubMetersSetup
         user={{ id: 'u2', roleId: 'vertical_contributor' }}
-        permissions={{ canCreateMeterReadings: true, canUpdateMeterReadings: false, canDeleteMeterReadings: false }}
+        permissions={{
+          canAccessMeterSetup: false,
+          canReadMeterSetup: false,
+          canCreateMeterSetup: false,
+          canUpdateMeterSetup: false,
+        }}
       />
     );
     expect(screen.getByText('Access Restricted')).toBeInTheDocument();
+
+    rerender(
+      <HubMetersSetup
+        user={{ id: 'u3', roleId: 'vertical_viewer' }}
+        permissions={{
+          canAccessMeterSetup: true,
+          canReadMeterSetup: true,
+          canCreateMeterSetup: false,
+          canUpdateMeterSetup: false,
+        }}
+      />
+    );
+    await waitFor(() => expect(screen.getByText('SN-1001')).toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: /Add Meter/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Bulk Import/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Duplicate SN-1001/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /History SN-1001/i })).toBeInTheDocument();
+
+    rerender(
+      <HubMetersSetup
+        user={{ id: 'u4', roleId: 'vertical_contributor' }}
+        permissions={{
+          canAccessMeterSetup: true,
+          canReadMeterSetup: true,
+          canCreateMeterSetup: true,
+          canUpdateMeterSetup: false,
+        }}
+      />
+    );
+    expect(screen.getByRole('button', { name: /Add Meter/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Duplicate SN-1001/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /History SN-1001/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Manage SN-1001/i })).not.toBeInTheDocument();
   });
 
   it('defaults to All Hubs view, supports Add Meter, and edits code/label/zone with serial locked', async () => {
@@ -123,7 +161,7 @@ describe('HubMetersSetup (Sub-Runbook 1B Part 2)', () => {
     render(
       <HubMetersSetup
         user={{ id: 'u1', roleId: 'vertical_editor' }}
-        permissions={{ canUpdateMeterReadings: true }}
+        permissions={{ canAccessMeterSetup: true, canReadMeterSetup: true, canCreateMeterSetup: true, canUpdateMeterSetup: true }}
       />
     );
 
@@ -203,7 +241,7 @@ describe('HubMetersSetup (Sub-Runbook 1B Part 2)', () => {
     render(
       <HubMetersSetup
         user={{ id: 'u1', roleId: 'master_admin' }}
-        permissions={{ canDeleteMeterReadings: true }}
+        permissions={{ canAccessMeterSetup: true, canReadMeterSetup: true, canCreateMeterSetup: true, canUpdateMeterSetup: true, canDeleteMeterSetup: true }}
       />
     );
 
@@ -251,7 +289,7 @@ describe('HubMetersSetup (Sub-Runbook 1B Part 2)', () => {
     render(
       <HubMetersSetup
         user={{ id: 'u1', roleId: 'vertical_editor' }}
-        permissions={{ canUpdateMeterReadings: true }}
+        permissions={{ canAccessMeterSetup: true, canReadMeterSetup: true, canCreateMeterSetup: true, canUpdateMeterSetup: true }}
       />
     );
 
@@ -286,7 +324,7 @@ describe('HubMetersSetup (Sub-Runbook 1B Part 2)', () => {
     render(
       <HubMetersSetup
         user={{ id: 'u1', roleId: 'vertical_editor' }}
-        permissions={{ canUpdateMeterReadings: true }}
+        permissions={{ canAccessMeterSetup: true, canReadMeterSetup: true, canCreateMeterSetup: true, canUpdateMeterSetup: true }}
       />
     );
 
@@ -309,7 +347,7 @@ describe('HubMetersSetup (Sub-Runbook 1B Part 2)', () => {
     render(
       <HubMetersSetup
         user={{ id: 'u1', roleId: 'master_admin' }}
-        permissions={{ canDeleteMeterReadings: true }}
+        permissions={{ canAccessMeterSetup: true, canReadMeterSetup: true, canCreateMeterSetup: true, canUpdateMeterSetup: true, canDeleteMeterSetup: true }}
       />
     );
 
