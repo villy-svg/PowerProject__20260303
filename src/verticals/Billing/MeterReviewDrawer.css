@@ -1,131 +1,134 @@
-/* MeterReviewDrawer — Desktop Split-Screen + Mobile Vertical Sheet */
+/*
+ * MeterReviewDrawer — Desktop review workbench
+ *
+ * Type scale (only these sizes are used):
+ *   Title 1.125rem/650 · Hero number clamp(2rem..2.5rem)/800 · Input hero 1.25rem/700
+ *   Body 0.875rem · Secondary 0.8125rem · Eyebrow 0.6875rem uppercase
+ * Spacing runs on a 4px grid (4/8/12/16/20/24).
+ * Hierarchy: evidence (photo) on the left, then on the right: answer (units) -> inputs -> switches.
+ */
 
-.modal-content.meter-review-modal {
-  width: min(980px, 94vw);
-  max-width: 980px;
+/* ───────── Modal frame (the overlay carries .meter-review-modal) ───────── */
+.meter-review-modal .task-modal-content {
+  width: min(1120px, 96vw);
+  max-width: 1120px;
+  height: min(88dvh, 800px);
+  max-height: 88dvh;
+  border-color: color-mix(in srgb, var(--text-color), transparent 92%);
 }
 
-/* Shared flex-column and tinted-surface primitives */
-.meter-review-shell,
-.meter-review-photo-pane,
-.meter-review-form-pane,
-.meter-review-stat,
-.meter-review-note-box,
-.meter-review-self-banner,
-.meter-review-reason-panel,
-.meter-review-readonly-summary {
+.meter-review-modal .task-modal-header {
+  padding: 16px 24px;
+}
+
+.meter-review-modal .task-modal-header h2 {
+  font-size: 1.125rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  color: var(--text-color);
+}
+
+.meter-review-modal .task-modal-body {
   display: flex;
   flex-direction: column;
-}
-
-.meter-review-photo-pane,
-.meter-review-stat,
-.meter-review-note-box,
-.meter-review-reason-panel {
-  border-radius: var(--radius-button);
-  background: var(--halo-bg);
+  flex: 1;
+  min-height: 0;
 }
 
 .meter-review-shell {
-  gap: 12px;
-  padding: 12px 18px 14px;
-  max-height: calc(90vh - 68px);
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
 }
 
+.meter-review-muted {
+  color: var(--text-secondary);
+}
+
+.meter-review-dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text-color), transparent 65%);
+}
+
+/* ───────── Context bar ───────── */
 .meter-review-meta-strip {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 24px;
+  border-bottom: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
 }
 
 .meter-review-meta-text {
   display: flex;
   align-items: center;
-  gap: 7px;
   flex-wrap: wrap;
-  font-size: 0.82rem;
-  opacity: 0.9;
+  gap: 8px;
+  font-size: 0.875rem;
 }
 
 .meter-review-wa-tag {
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: 0.8125rem;
   color: var(--status-success);
-}
-
-.meter-review-queue-pos {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.72rem;
-  font-weight: 700;
-  opacity: 0.72;
 }
 
 .meter-review-queue-nav {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
-.meter-review-nav-btn {
-  min-height: 28px;
-  padding: 2px 8px;
-  font-size: 0.72rem;
+.meter-review-queue-pos {
+  min-width: 56px;
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
+/* ───────── Two-pane workbench ───────── */
 .meter-review-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: 18px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1.25fr) minmax(360px, 1fr);
+  flex: 1;
+  min-height: 0;
 }
 
-/* Left Pane: Photo Canvas */
+/* Left: evidence */
 .meter-review-photo-pane {
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--border-color);
-}
-
-.meter-review-photo-toolbar {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 20px 24px;
 }
 
-.meter-review-photo-controls {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.meter-review-zoom-label {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.72rem;
-  min-width: 40px;
-  text-align: center;
-  opacity: 0.8;
+.meter-review-photo-frame {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
 }
 
 .meter-review-photo-stage {
-  position: relative;
-  min-height: 320px;
-  max-height: 460px;
+  flex: 1;
+  min-height: 0;
   overflow: auto;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--radius-button);
-  background: color-mix(in srgb, var(--bg-color), var(--text-color) 6%);
+  border-radius: var(--radius-squircle);
+  background: color-mix(in srgb, var(--bg-color), var(--text-color) 5%);
 }
 
 .meter-review-photo-img {
   max-width: 100%;
-  max-height: 440px;
+  max-height: 100%;
   object-fit: contain;
   transition: transform 0.2s ease;
   transform-origin: center center;
@@ -138,30 +141,79 @@
 .meter-review-photo-img.is-rot-180 { --img-rot: 180deg; }
 .meter-review-photo-img.is-rot-270 { --img-rot: 270deg; }
 
+/* Floating glass control pill over the photo */
+.meter-review-photo-toolbar {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-color), transparent 25%);
+  backdrop-filter: blur(var(--glass-blur, 16px));
+  border: 1px solid color-mix(in srgb, var(--text-color), transparent 88%);
+}
+
+.meter-review-zoom-label {
+  min-width: 44px;
+  text-align: center;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.meter-review-toolbar-divider {
+  width: 1px;
+  height: 16px;
+  background: color-mix(in srgb, var(--text-color), transparent 85%);
+}
+
 .meter-review-thumb-strip {
   display: flex;
-  gap: 8px;
   flex-wrap: wrap;
+  gap: 8px;
 }
 
-.meter-review-submitter-bar {
+.meter-review-submitter {
+  margin: 0;
   display: flex;
-  justify-content: space-between;
-  gap: 8px;
+  align-items: center;
   flex-wrap: wrap;
-  font-size: 0.78rem;
-  opacity: 0.78;
+  gap: 8px;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
 }
 
-/* Right Pane: Verification Form */
+.meter-review-submitter strong {
+  font-weight: 600;
+  color: var(--text-color);
+}
+
+/* Right: decision (scrolls independently; footer stays visible) */
 .meter-review-form-pane {
-  gap: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 24px;
+  border-left: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
 }
 
-/* Neutralize modal-level 14px .form-group padding so inputs align flush with stats and toggles */
+.meter-review-fields-group {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Neutralize modal-level .form-group card chrome */
 .meter-review-form-pane .form-group {
   padding: 0;
-  gap: 6px;
+  gap: 8px;
   border: none;
   border-radius: 0;
   background: transparent;
@@ -173,64 +225,145 @@
 }
 
 .meter-review-form-pane .form-input-container {
-  min-height: 40px;
-  height: 40px;
-  padding: 0 12px;
+  min-height: 44px;
+  height: 44px;
+  padding: 0 14px;
   background: var(--surface-card);
   border: 1px solid color-mix(in srgb, var(--text-color), transparent 86%);
   border-radius: var(--radius-button);
 }
 
 .meter-review-form-pane .form-input-container .custom-select-trigger {
-  font-size: 0.86rem;
+  font-size: 0.875rem;
   font-weight: 500;
   color: var(--text-color);
   justify-content: space-between;
+}
+
+/* ───────── Typography primitives ───────── */
+.meter-review-eyebrow {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+/* Field labels: sentence case, readable, not shouty (overrides global .form-group label) */
+.meter-review-form-pane .form-group label.meter-review-field-label,
+.meter-review-field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-color);
+  opacity: 1;
+}
+
+.meter-review-req-tag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--status-warning), transparent 85%);
+  color: var(--status-warning);
+}
+
+/* ───────── 1. The answer ───────── */
+.meter-review-result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px;
+  border-radius: var(--radius-squircle);
+  background: var(--halo-bg);
+}
+
+.meter-review-result-value {
+  font-size: clamp(2rem, 3vw, 2.5rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--brand-green);
+  font-variant-numeric: tabular-nums;
+}
+
+.meter-review-result-value.is-text {
+  font-size: 1.5rem;
+}
+
+.meter-review-result-value.is-warning {
+  color: var(--status-warning);
+}
+
+.meter-review-unit-suffix {
+  margin-left: 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--text-secondary);
+}
+
+.meter-review-result-trail {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
+}
+
+.meter-review-trail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.meter-review-trail-label {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.meter-review-trail-value {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-color);
+  font-variant-numeric: tabular-nums;
+}
+
+.meter-review-trail-sub {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  opacity: 0.75;
+}
+
+.meter-review-trail-arrow {
+  color: var(--text-secondary);
+  opacity: 0.6;
 }
 
 .meter-review-anomaly-bar {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 12px;
+  padding: 12px 16px;
   border-radius: var(--radius-button);
   background: color-mix(in srgb, var(--status-warning), transparent 88%);
   color: var(--status-warning);
 }
 
-.meter-review-field-label {
-  font-size: 0.72rem;
-  font-weight: 700;
-  opacity: 0.75;
-}
-
-.meter-review-summary-cards {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.meter-review-stat {
-  gap: 3px;
-  min-width: 0;
-  padding: 10px 12px;
-}
-
-.meter-review-stat-num {
-  font-size: 0.96rem;
-  font-weight: 700;
-  color: var(--text-color);
-  white-space: nowrap;
-}
-
-.meter-review-units-val {
-  color: var(--brand-green);
-}
-
 .meter-review-note-box {
+  display: flex;
+  flex-direction: column;
   gap: 4px;
-  padding: 10px 12px;
-  font-size: 0.85rem;
+  padding: 12px 16px;
+  border-radius: var(--radius-button);
+  background: color-mix(in srgb, var(--text-color), transparent 96%);
+  font-size: 0.875rem;
 }
 
 .meter-review-note-box p,
@@ -238,17 +371,25 @@
   margin: 0;
 }
 
+/* ───────── 2. Inputs ───────── */
 .meter-review-input,
 .meter-review-textarea {
   width: 100%;
   box-sizing: border-box;
-  min-height: 40px;
-  padding: 8px 12px;
+  min-height: 44px;
+  padding: 10px 14px;
   border-radius: var(--radius-button);
   border: 1px solid color-mix(in srgb, var(--text-color), transparent 86%);
   background: var(--surface-card);
   color: var(--text-color);
-  font-size: 0.88rem;
+  font-size: 0.875rem;
+}
+
+.meter-review-input--hero {
+  min-height: 52px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .meter-review-input:focus,
@@ -257,34 +398,137 @@
   border-color: var(--brand-green);
 }
 
-.meter-review-checkbox {
-  display: inline-flex;
+/* ───────── 3. Switches (single pattern for every on/off option) ───────── */
+.meter-review-switch-row {
+  display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 0.82rem;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
+  cursor: pointer;
+}
+
+.meter-review-switch-row--bare {
+  padding: 4px 0 0;
+  border-top: none;
+}
+
+.meter-review-switch-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.meter-review-switch-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-color);
+}
+
+.meter-review-switch-hint {
+  font-size: 0.8125rem;
   color: var(--text-secondary);
-  cursor: pointer;
 }
 
-.meter-review-checkbox input[type="checkbox"] {
-  accent-color: var(--brand-green);
-  width: 15px;
-  height: 15px;
+.meter-review-switch-row .meter-review-switch {
+  box-sizing: border-box;
+  flex: 0 0 40px;
+  width: 40px;
+  min-width: 40px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: none;
+}
+
+.meter-review-switch {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
   flex-shrink: 0;
+  width: 40px;
+  height: 24px;
+  margin: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-color), transparent 82%);
   cursor: pointer;
+  transition: background 0.2s ease;
 }
 
+.meter-review-switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--bg-color);
+  transition: transform 0.2s ease;
+}
+
+.meter-review-switch:checked {
+  background: var(--brand-green);
+}
+
+.meter-review-switch--warn:checked {
+  background: var(--status-warning);
+}
+
+.meter-review-switch:checked::after {
+  transform: translateX(16px);
+}
+
+.meter-review-switch:focus-visible {
+  outline: 2px solid var(--brand-green);
+  outline-offset: 2px;
+}
+
+.meter-review-switch:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Maker-Checker notice */
 .meter-review-self-banner {
-  gap: 8px;
-  padding: 10px 12px;
+  display: flex;
+  gap: 12px;
+  padding: 16px;
   border-radius: var(--radius-button);
-  background: color-mix(in srgb, var(--status-warning), transparent 88%);
-  font-size: 0.84rem;
+  background: color-mix(in srgb, var(--status-warning), transparent 90%);
+  color: var(--status-warning);
 }
 
+.meter-review-self-banner > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.meter-review-self-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.meter-review-self-copy {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--text-color);
+}
+
+/* Reject / revision / re-open inline panel */
 .meter-review-reason-panel {
-  gap: 10px;
-  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--radius-button);
+  background: var(--halo-bg);
 }
 
 .meter-review-reason-actions {
@@ -294,39 +538,45 @@
 }
 
 .meter-review-readonly-summary {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
-  font-size: 0.88rem;
+  font-size: 0.875rem;
 }
 
-/* Buttons (Secondary ghost/outline; primary uses .halo-button) */
+/* ───────── Buttons ───────── */
 .meter-review-ghost-btn,
 .meter-review-warn-btn,
 .meter-review-danger-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 6px 12px;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
   border-radius: var(--radius-button);
-  border: 1px solid var(--border-color);
+  border: 1px solid color-mix(in srgb, var(--text-color), transparent 85%);
   background: transparent;
   color: var(--text-color);
-  font-size: 0.78rem;
-  font-weight: 700;
+  font-size: 0.875rem;
+  font-weight: 600;
   cursor: pointer;
   transition: border-color 0.2s ease, background 0.2s ease;
 }
 
 .meter-review-ghost-btn:hover:not(:disabled),
 .meter-review-ghost-btn.is-active {
-  border-color: var(--brand-green);
-  color: var(--brand-green);
+  border-color: color-mix(in srgb, var(--text-color), transparent 55%);
+  background: color-mix(in srgb, var(--text-color), transparent 94%);
 }
 
 .meter-review-ghost-btn--danger {
   color: var(--status-danger);
-  border-color: color-mix(in srgb, var(--status-danger), transparent 65%);
+}
+
+.meter-review-ghost-btn--danger:hover:not(:disabled) {
+  border-color: var(--status-danger);
+  background: color-mix(in srgb, var(--status-danger), transparent 90%);
 }
 
 .meter-review-warn-btn,
@@ -346,14 +596,59 @@
   cursor: not-allowed;
 }
 
-/* Sticky Footer */
+/* Compact square icon button (zoom, rotate, queue nav) */
+.meter-review-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-color);
+  font-size: 1.125rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.meter-review-icon-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text-color), transparent 90%);
+}
+
+.meter-review-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* Photo switcher chip */
+.meter-review-chip-btn {
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--text-color), transparent 86%);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.meter-review-chip-btn.is-active {
+  border-color: color-mix(in srgb, var(--brand-green), transparent 50%);
+  background: var(--halo-bg);
+  color: var(--brand-green);
+}
+
+/* ───────── Footer ───────── */
 .meter-review-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-color);
+  gap: 16px;
+  padding: 16px 24px;
+  border-top: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
 }
 
 .meter-review-footer-secondary {
@@ -366,24 +661,112 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
+  min-width: 168px;
+  min-height: 44px;
+  padding: 0 24px;
+  font-size: 0.875rem;
 }
 
-/* Mobile Adaptations (Zero Desktop Impact) */
+.meter-review-primary-btn:disabled {
+  opacity: 0.5;
+  box-shadow: none;
+  transform: none;
+  cursor: not-allowed;
+}
+
+/*
+ * ───────── Narrow screens: one linear scroll ─────────
+ * Reading order on a phone: context -> units used (the answer) -> photo (the proof)
+ * -> inputs -> switches. Footer is pinned: primary Approve first, secondary actions below.
+ * .meter-review-form-pane uses display: contents so its children can be ordered around the photo.
+ */
 @media screen and (max-width: 900px) {
-  .meter-review-grid {
-    grid-template-columns: 1fr;
+  .meter-review-modal .task-modal-content {
+    height: auto;
+    max-height: 94dvh;
   }
 
-  .meter-review-photo-stage {
-    min-height: 220px;
-    max-height: 300px;
+  .meter-review-modal .task-modal-header {
+    padding: 14px 20px;
+  }
+
+  .meter-review-shell {
+    overflow-y: auto;
+  }
+
+  .meter-review-meta-strip {
+    padding: 12px 20px;
+  }
+
+  .meter-review-grid {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    gap: 16px;
+    padding: 16px 20px 24px;
+  }
+
+  .meter-review-form-pane {
+    display: contents;
+  }
+
+  .meter-review-form-pane > * {
+    order: 3;
+  }
+
+  .meter-review-form-pane > .meter-review-anomaly-bar { order: 0; }
+  .meter-review-form-pane > .meter-review-result { order: 1; padding: 16px; }
+  .meter-review-photo-pane { order: 2; padding: 0; }
+
+  .meter-review-photo-frame {
+    flex: none;
+    height: 240px;
+  }
+
+  .meter-review-footer {
+    position: sticky;
+    bottom: 0;
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 8px;
+    padding: 12px 20px max(12px, env(safe-area-inset-bottom));
+    background: var(--surface-card);
+  }
+
+  .meter-review-footer-secondary {
+    gap: 8px;
+  }
+
+  .meter-review-footer-secondary > button {
+    flex: 1 1 0;
+  }
+
+  .meter-review-primary-btn {
+    width: 100%;
   }
 }
-
 @media screen and (max-width: 768px) {
-  .meter-review-shell {
-    padding: 12px 14px 16px;
+  /* Whole row is the 44px+ touch target; the switch keeps a fixed pill size */
+  .meter-review-switch-row {
+    min-height: 48px;
+  }
+
+  .meter-review-switch-row .meter-review-switch {
+    width: 44px;
+    min-width: 44px;
+    flex-basis: 44px;
+    height: 26px;
+    min-height: 26px;
+  }
+
+  .meter-review-switch-row .meter-review-switch::after {
+    width: 20px;
+    height: 20px;
+  }
+
+  .meter-review-switch-row .meter-review-switch:checked::after {
+    transform: translateX(18px);
   }
 
   .meter-review-input,
@@ -398,24 +781,7 @@
 
   .meter-review-ghost-btn,
   .meter-review-warn-btn,
-  .meter-review-danger-btn,
-  .meter-review-primary-btn {
+  .meter-review-danger-btn {
     min-height: 44px;
-  }
-
-  .meter-review-footer {
-    position: sticky;
-    bottom: 0;
-    background: var(--bg-color);
-    padding-bottom: max(10px, env(safe-area-inset-bottom));
-    flex-wrap: wrap;
-  }
-
-  .meter-review-footer-secondary {
-    flex: 1 1 auto;
-  }
-
-  .meter-review-primary-btn {
-    flex: 1 1 100%;
   }
 }

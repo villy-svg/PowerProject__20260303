@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import TaskModal from '../../components/modals/TaskModal';
 import BaseDropdown from '../../components/ui/BaseDropdown';
 import StatusMsg from '../../components/ui/StatusMsg';
-import { IconCheck, IconWarning, IconX } from '../../components/ui/Icons';
+import { IconCheck, IconWarning, IconRefresh, IconChevronLeft, IconChevronRight } from '../../components/ui/Icons';
 import {
   billingMeterReadingsService,
   READING_STATUS_BADGE,
@@ -408,31 +408,39 @@ const MeterReviewDrawer = ({
     </div>
   );
 
+  const hasNext = Boolean(nextReadingInQueue && nextReadingInQueue.id !== reading.id);
+  const verifiedNumber =
+    approvedReadingInput !== '' && Number.isFinite(Number(approvedReadingInput))
+      ? Number(approvedReadingInput)
+      : null;
+  const resultIsText = isMeterReset || previewUnits === null;
+  const resultIsWarning = isMeterReset || (previewUnits !== null && previewUnits < 0);
+
   return (
     <TaskModal
       isOpen={Boolean(reading)}
       onClose={onClose}
-      title={`Review Meter Reading — ${reading.meter?.meter_code || 'Unlisted Meter'}`}
+      title="Review meter reading"
       className="meter-review-modal"
     >
       <div className="meter-review-shell" role="dialog" aria-label="Meter Reading Review Workbench">
-        {/* Compact Single-Line Context Strip */}
+        {/* Context bar: where this reading comes from + queue position */}
         <div className="meter-review-meta-strip">
           <div className="meter-review-meta-text">
             <strong>{reading.hub?.hub_code || reading.hub?.name || 'Hub'}</strong>
-            <span>·</span>
+            <span className="meter-review-dot" aria-hidden="true" />
             <span className="billing-dir-mono">{reading.meter?.meter_code || 'UNLISTED'}</span>
             {reading.meter?.meter_label && (
               <>
-                <span>·</span>
-                <span>{reading.meter.meter_label}</span>
+                <span className="meter-review-dot" aria-hidden="true" />
+                <span className="meter-review-muted">{reading.meter.meter_label}</span>
               </>
             )}
-            <span>·</span>
-            <span className="billing-dir-mono">{reading.reading_date}</span>
+            <span className="meter-review-dot" aria-hidden="true" />
+            <span className="billing-dir-mono meter-review-muted">{reading.reading_date}</span>
             <span className={`badge-base ${statusMeta.cls}`}>{statusMeta.label}</span>
             {reading.shared_to_whatsapp_at && (
-              <span className="meter-review-wa-tag">WhatsApp ✓</span>
+              <span className="meter-review-wa-tag">Shared on WhatsApp</span>
             )}
           </div>
           {queue.length > 1 && currentQueueIndex !== -1 && (
@@ -440,71 +448,38 @@ const MeterReviewDrawer = ({
               {onSelectReading && prevReadingInQueue && (
                 <button
                   type="button"
-                  className="meter-review-ghost-btn meter-review-nav-btn"
+                  className="meter-review-icon-btn"
                   onClick={() => onSelectReading(prevReadingInQueue)}
                   disabled={submitting}
                   aria-label="Previous pending reading"
                   title="Previous pending reading"
                 >
-                  ←
+                  <IconChevronLeft size={16} />
                 </button>
               )}
               <span className="meter-review-queue-pos">
-                {currentQueueIndex + 1} / {queue.length}
+                {currentQueueIndex + 1} of {queue.length}
               </span>
               {onSelectReading && nextReadingInQueue && (
                 <button
                   type="button"
-                  className="meter-review-ghost-btn meter-review-nav-btn"
+                  className="meter-review-icon-btn"
                   onClick={() => onSelectReading(nextReadingInQueue)}
                   disabled={submitting}
                   aria-label="Next pending reading"
                   title="Next pending reading"
                 >
-                  →
+                  <IconChevronRight size={16} />
                 </button>
               )}
             </div>
           )}
         </div>
 
-        {/* Main Split-Screen (Desktop) / Vertical Stack (Mobile) */}
         <div className="meter-review-grid">
-          {/* LEFT PANE: Photo Canvas */}
+          {/* LEFT: the evidence (photo) */}
           <section className="meter-review-photo-pane" aria-label="Meter photo verification">
-            <div className="meter-review-photo-toolbar">
-              <span className="badge-base">Expected Unit: {meterUnit}</span>
-              <div className="meter-review-photo-controls">
-                <button
-                  type="button"
-                  className="meter-review-ghost-btn"
-                  onClick={() => setZoomIdx((i) => Math.max(0, i - 1))}
-                  disabled={zoomIdx === 0}
-                  aria-label="Zoom out photo"
-                >
-                  −
-                </button>
-                <span className="meter-review-zoom-label">{Math.round(zoomLevel * 100)}%</span>
-                <button
-                  type="button"
-                  className="meter-review-ghost-btn"
-                  onClick={() => setZoomIdx((i) => Math.min(ZOOM_LEVELS.length - 1, i + 1))}
-                  disabled={zoomIdx === ZOOM_LEVELS.length - 1}
-                  aria-label="Zoom in photo"
-                >
-                  +
-                </button>
-                <button
-                  type="button"
-                  className="meter-review-ghost-btn"
-                  onClick={() => setRotation((r) => (r + 90) % 360)}
-                  aria-label="Rotate photo 90 degrees"
-                >
-                  ↻ 90°
-                </button>
-              </div>
-            </div>
-
+            <div className="meter-review-photo-frame">
             <div className="meter-review-photo-stage">
               {links.length === 0 ? (
                 <p className="billing-dir-empty">No photo attached ({reading.entry_type}).</p>
@@ -519,10 +494,41 @@ const MeterReviewDrawer = ({
                   className={`meter-review-photo-img ${ZOOM_CLASS[zoomLevel]} ${ROTATE_CLASS[rotation]}`}
                 />
               ) : (
-                <p className="billing-dir-empty">
-                  Photo preview unavailable in offline mode.
-                </p>
+                <p className="billing-dir-empty">Photo preview unavailable in offline mode.</p>
               )}
+            </div>
+
+            <div className="meter-review-photo-toolbar" role="toolbar" aria-label="Photo controls">
+              <button
+                type="button"
+                className="meter-review-icon-btn"
+                onClick={() => setZoomIdx((i) => Math.max(0, i - 1))}
+                disabled={zoomIdx === 0}
+                aria-label="Zoom out photo"
+              >
+                −
+              </button>
+              <span className="meter-review-zoom-label">{Math.round(zoomLevel * 100)}%</span>
+              <button
+                type="button"
+                className="meter-review-icon-btn"
+                onClick={() => setZoomIdx((i) => Math.min(ZOOM_LEVELS.length - 1, i + 1))}
+                disabled={zoomIdx === ZOOM_LEVELS.length - 1}
+                aria-label="Zoom in photo"
+              >
+                +
+              </button>
+              <span className="meter-review-toolbar-divider" aria-hidden="true" />
+              <button
+                type="button"
+                className="meter-review-icon-btn"
+                onClick={() => setRotation((r) => (r + 90) % 360)}
+                aria-label="Rotate photo 90 degrees"
+                title="Rotate 90°"
+              >
+                <IconRefresh size={15} />
+              </button>
+            </div>
             </div>
 
             {links.length > 1 && (
@@ -531,7 +537,7 @@ const MeterReviewDrawer = ({
                   <button
                     key={lnk.path || idx}
                     type="button"
-                    className={`meter-review-ghost-btn${idx === activePhotoIdx ? ' is-active' : ''}`}
+                    className={`meter-review-chip-btn${idx === activePhotoIdx ? ' is-active' : ''}`}
                     onClick={() => {
                       setActivePhotoIdx(idx);
                       setZoomIdx(0);
@@ -544,15 +550,14 @@ const MeterReviewDrawer = ({
               </div>
             )}
 
-            <div className="meter-review-submitter-bar">
-              <span>
-                Submitted by <strong>{reading.submitted_by_name || 'Field Operator'}</strong>
-              </span>
-              <span>{formatReadingTimestamp(reading.submitted_at)}</span>
-            </div>
+            <p className="meter-review-submitter">
+              Submitted by <strong>{reading.submitted_by_name || 'Field Operator'}</strong>
+              <span className="meter-review-dot" aria-hidden="true" />
+              {formatReadingTimestamp(reading.submitted_at)}
+            </p>
           </section>
 
-          {/* RIGHT PANE: Verification Panel */}
+          {/* RIGHT: the decision (numbers, then inputs) */}
           <section className="meter-review-form-pane" aria-label="Reading verification form">
             {errorMsg && (
               <div role="alert">
@@ -578,51 +583,69 @@ const MeterReviewDrawer = ({
               </div>
             )}
 
-            <div className="meter-review-summary-cards">
-              <div className="meter-review-stat">
-                <span className="meter-review-field-label">Previous Approved</span>
-                <strong className="billing-dir-mono meter-review-stat-num">
-                  {formatMeterNumber(effectivePrevValue)} {effectivePrevValue !== null ? meterUnit : ''}
-                </strong>
-                {priorReading?.reading_date && (
-                  <span className="billing-dir-muted">{priorReading.reading_date}</span>
+            {/* 1. The answer: how many units this reading represents */}
+            <div className="meter-review-result" aria-label="Reading calculation summary">
+              <span className="meter-review-eyebrow">Units used</span>
+              <strong
+                className={`billing-dir-mono meter-review-result-value${
+                  resultIsText ? ' is-text' : ''
+                }${resultIsWarning ? ' is-warning' : ''}`}
+              >
+                {isMeterReset ? (
+                  'Meter reset'
+                ) : previewUnits !== null ? (
+                  <>
+                    {previewUnits >= 0 ? '+' : ''}
+                    {formatMeterNumber(previewUnits)}
+                    <span className="meter-review-unit-suffix">{meterUnit}</span>
+                  </>
+                ) : (
+                  '—'
                 )}
-              </div>
-              <div className="meter-review-stat">
-                <span className="meter-review-field-label">Calculated Units</span>
-                <strong className="billing-dir-mono meter-review-stat-num meter-review-units-val">
-                  {isMeterReset
-                    ? 'Meter Reset'
-                    : previewUnits !== null
-                      ? `${previewUnits >= 0 ? '+' : ''}${formatMeterNumber(previewUnits)} ${meterUnit}`
-                      : '—'}
-                </strong>
-                <span className="billing-dir-muted">
-                  Submitted: {formatMeterNumber(reading.submitted_reading)}
-                  {meterMultiplier !== 1 ? ` · ×${meterMultiplier}` : ''}
-                </span>
+              </strong>
+              <div className="meter-review-result-trail">
+                <div className="meter-review-trail-item">
+                  <span className="meter-review-trail-label">Previous approved</span>
+                  <span className="billing-dir-mono meter-review-trail-value">
+                    {formatMeterNumber(effectivePrevValue)}
+                  </span>
+                  <span className="meter-review-trail-sub">
+                    {priorReading?.reading_date || 'No prior record'}
+                  </span>
+                </div>
+                <span className="meter-review-trail-arrow" aria-hidden="true">→</span>
+                <div className="meter-review-trail-item">
+                  <span className="meter-review-trail-label">This reading</span>
+                  <span className="billing-dir-mono meter-review-trail-value">
+                    {verifiedNumber !== null ? formatMeterNumber(verifiedNumber) : '—'}
+                  </span>
+                  <span className="meter-review-trail-sub">
+                    {meterMultiplier !== 1 ? `×${meterMultiplier} multiplier` : reading.reading_date}
+                  </span>
+                </div>
               </div>
             </div>
 
             {reading.notes && (
               <div className="meter-review-note-box">
-                <span className="meter-review-field-label">Operator Notes</span>
+                <span className="meter-review-eyebrow">Operator note</span>
                 <p>{reading.notes}</p>
               </div>
             )}
 
             {isPending ? (
-              <>
+              <div className="meter-review-fields-group">
+                {/* 2. The inputs the checker may change */}
                 <div className="form-group">
                   <label htmlFor="checker-approved-reading" className="meter-review-field-label">
-                    Verified Reading ({meterUnit})
+                    Verified reading ({meterUnit})
                   </label>
                   <input
                     id="checker-approved-reading"
                     type="number"
                     step="any"
                     min="0"
-                    className="meter-review-input billing-dir-mono"
+                    className="meter-review-input meter-review-input--hero billing-dir-mono"
                     value={approvedReadingInput}
                     onChange={(e) => setApprovedReadingInput(e.target.value)}
                     disabled={submitting || isUnlistedFlag}
@@ -631,7 +654,7 @@ const MeterReviewDrawer = ({
 
                 {partnerOptions.length > 0 && (
                   <div className="form-group">
-                    <label className="meter-review-field-label">Tentative Partner</label>
+                    <label className="meter-review-field-label">Tentative partner</label>
                     <div className="form-input-container">
                       <BaseDropdown
                         value={approvedPartnerId}
@@ -644,20 +667,10 @@ const MeterReviewDrawer = ({
                   </div>
                 )}
 
-                <label className="meter-review-checkbox">
-                  <input
-                    type="checkbox"
-                    checked={isMeterReset}
-                    onChange={(e) => setIsMeterReset(e.target.checked)}
-                    disabled={submitting}
-                  />
-                  <span>Meter Replaced / Reset (skip previous delta)</span>
-                </label>
-
                 {wasModified && (
                   <div className="form-group">
                     <label htmlFor="checker-correction-reason" className="meter-review-field-label">
-                      Correction Reason (required because value or partner changed)
+                      Correction reason <span className="meter-review-req-tag">Required</span>
                     </label>
                     <input
                       id="checker-correction-reason"
@@ -671,22 +684,49 @@ const MeterReviewDrawer = ({
                   </div>
                 )}
 
+                {/* 3. Switches (one pattern for every on/off option) */}
+                <label className="meter-review-switch-row">
+                  <span className="meter-review-switch-text">
+                    <span className="meter-review-switch-title">Meter replaced / reset</span>
+                    <span className="meter-review-switch-hint">Ignore the previous reading</span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    className="meter-review-switch"
+                    checked={isMeterReset}
+                    onChange={(e) => setIsMeterReset(e.target.checked)}
+                    disabled={submitting}
+                  />
+                </label>
+
                 {selfSubmitted && (
                   <div className="meter-review-self-banner" role="note">
-                    <strong>Maker-Checker Control:</strong> You submitted this reading.
-                    {isMasterAdmin ? (
-                      <label className="meter-review-checkbox">
-                        <input
-                          type="checkbox"
-                          checked={allowSelfOverride}
-                          onChange={(e) => setAllowSelfOverride(e.target.checked)}
-                          disabled={submitting}
-                        />
-                        <span>Master Admin self-approval override (audited)</span>
-                      </label>
-                    ) : (
-                      <span> Another Editor or Admin must approve it.</span>
-                    )}
+                    <IconWarning size={16} />
+                    <div className="meter-review-self-body">
+                      <p className="meter-review-self-copy">
+                        <strong>You submitted this reading.</strong>
+                        {isMasterAdmin
+                          ? ' A different reviewer should approve it.'
+                          : ' Another Editor or Admin must approve it.'}
+                      </p>
+                      {isMasterAdmin && (
+                        <label className="meter-review-switch-row meter-review-switch-row--bare">
+                          <span className="meter-review-switch-text">
+                            <span className="meter-review-switch-title">Approve anyway</span>
+                            <span className="meter-review-switch-hint">Recorded in the audit trail</span>
+                          </span>
+                          <input
+                            type="checkbox"
+                            role="switch"
+                            className="meter-review-switch meter-review-switch--warn"
+                            checked={allowSelfOverride}
+                            onChange={(e) => setAllowSelfOverride(e.target.checked)}
+                            disabled={submitting}
+                          />
+                        </label>
+                      )}
+                    </div>
                   </div>
                 )}
 
@@ -696,8 +736,8 @@ const MeterReviewDrawer = ({
                     id: 'checker-action-reason',
                     label:
                       actionMode === 'revision_requested'
-                        ? 'Revision Note for Field Operator (required)'
-                        : 'Rejection Reason (required)',
+                        ? 'Revision note for field operator (required)'
+                        : 'Rejection reason (required)',
                     placeholder:
                       actionMode === 'revision_requested'
                         ? 'e.g., Glare on last 2 digits — please retake photo'
@@ -707,7 +747,7 @@ const MeterReviewDrawer = ({
                     busyLabel: 'Saving...',
                     onConfirm: () => handleDecision(actionMode, { advanceToNext: true }),
                   })}
-              </>
+              </div>
             ) : (
               <div className="meter-review-readonly-summary">
                 <p>
@@ -715,10 +755,10 @@ const MeterReviewDrawer = ({
                   {reading.approved_by_name ? ` by ${reading.approved_by_name}` : ''}
                 </p>
                 {reading.correction_reason && (
-                  <p className="billing-dir-muted">Correction: {reading.correction_reason}</p>
+                  <p className="meter-review-muted">Correction: {reading.correction_reason}</p>
                 )}
                 {reading.rejection_reason && (
-                  <p className="billing-dir-muted">Reason: {reading.rejection_reason}</p>
+                  <p className="meter-review-muted">Reason: {reading.rejection_reason}</p>
                 )}
 
                 {isApproved &&
@@ -726,7 +766,7 @@ const MeterReviewDrawer = ({
                   actionMode === 'reopen' &&
                   renderReasonPanel({
                     id: 'checker-reopen-reason',
-                    label: 'Reason to Re-open Approved Reading (required)',
+                    label: 'Reason to re-open approved reading (required)',
                     placeholder: 'e.g., Incorrect CT multiplier applied',
                     confirmClass: 'meter-review-warn-btn',
                     confirmLabel: 'Confirm Re-open',
@@ -738,22 +778,11 @@ const MeterReviewDrawer = ({
           </section>
         </div>
 
-        {/* Sticky Footer Action Bar (Max 1 .halo-button per design system) */}
+        {/* Action bar: destructive/secondary on the left, one primary on the right */}
         <div className="meter-review-footer">
           {isPending ? (
             <>
               <div className="meter-review-footer-secondary">
-                <button
-                  type="button"
-                  className="meter-review-ghost-btn"
-                  onClick={() => {
-                    setActionMode('revision_requested');
-                    setErrorMsg('');
-                  }}
-                  disabled={submitting}
-                >
-                  Request Revision
-                </button>
                 <button
                   type="button"
                   className="meter-review-ghost-btn meter-review-ghost-btn--danger"
@@ -763,7 +792,18 @@ const MeterReviewDrawer = ({
                   }}
                   disabled={submitting}
                 >
-                  <IconX size={14} /> Reject
+                  Reject
+                </button>
+                <button
+                  type="button"
+                  className="meter-review-ghost-btn"
+                  onClick={() => {
+                    setActionMode('revision_requested');
+                    setErrorMsg('');
+                  }}
+                  disabled={submitting}
+                >
+                  Request revision
                 </button>
               </div>
               <button
@@ -771,32 +811,32 @@ const MeterReviewDrawer = ({
                 className="halo-button meter-review-primary-btn"
                 onClick={() => handleDecision('approved', { advanceToNext: true })}
                 disabled={submitting || selfBlocked || isUnlistedFlag}
+                title={selfBlocked ? 'Turn on “Approve anyway” to approve your own submission' : 'Approve (Ctrl+Enter)'}
               >
-                <IconCheck size={15} />
-                {submitting
-                  ? 'Approving...'
-                  : nextReadingInQueue && nextReadingInQueue.id !== reading.id
-                    ? 'Approve & Next →'
-                    : 'Approve Reading'}
+                <IconCheck size={16} />
+                {submitting ? 'Approving...' : hasNext ? 'Approve & next' : 'Approve Reading'}
               </button>
             </>
           ) : (
             <>
-              {isApproved && isMasterAdmin && actionMode !== 'reopen' && (
-                <button
-                  type="button"
-                  className="meter-review-ghost-btn"
-                  onClick={() => {
-                    setActionMode('reopen');
-                    setErrorMsg('');
-                  }}
-                >
-                  Re-open Approved Reading
+              <span />
+              <div className="meter-review-footer-secondary">
+                {isApproved && isMasterAdmin && actionMode !== 'reopen' && (
+                  <button
+                    type="button"
+                    className="meter-review-ghost-btn"
+                    onClick={() => {
+                      setActionMode('reopen');
+                      setErrorMsg('');
+                    }}
+                  >
+                    Re-open Approved Reading
+                  </button>
+                )}
+                <button type="button" className="meter-review-ghost-btn" onClick={onClose}>
+                  Close
                 </button>
-              )}
-              <button type="button" className="meter-review-ghost-btn" onClick={onClose}>
-                Close
-              </button>
+              </div>
             </>
           )}
         </div>

@@ -142,7 +142,7 @@ describe('MeterReviewDrawer', () => {
     const approveBtn = await screen.findByRole('button', { name: /Approve Reading/i });
     expect(approveBtn).toBeDisabled();
 
-    fireEvent.click(screen.getByLabelText(/Master Admin self-approval override/i));
+    fireEvent.click(screen.getByLabelText(/Approve anyway/i));
     expect(approveBtn).not.toBeDisabled();
 
     fireEvent.click(approveBtn);
@@ -236,5 +236,28 @@ describe('MeterReviewDrawer', () => {
     // Confirm the workbench renders cleanly without hanging or re-requesting the photo
     expect(screen.getByRole('button', { name: /Approve Reading/i })).toBeInTheDocument();
     expect(billingMeterReadingsService.resolvePhotoUrl).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows simple usage summary, and Meter Reset toggle state', async () => {
+    render(
+      <MeterReviewDrawer
+        reading={SAMPLE_PENDING}
+        queue={[SAMPLE_PENDING]}
+        partners={PARTNERS}
+        user={{ id: 'editor-1', roleId: 'editor' }}
+        onClose={vi.fn()}
+      />
+    );
+
+    const summary = await screen.findByLabelText(/Reading calculation summary/i);
+    expect(summary).toHaveTextContent('+421');
+    expect(summary).toHaveTextContent('14,250');
+    expect(summary).toHaveTextContent('14,671');
+
+    fireEvent.change(screen.getByLabelText(/Verified Reading/i), { target: { value: '14680' } });
+    expect(summary).toHaveTextContent('+430');
+
+    fireEvent.click(screen.getByLabelText(/Meter Replaced \/ Reset/i));
+    expect(summary).toHaveTextContent('Meter reset');
   });
 });
