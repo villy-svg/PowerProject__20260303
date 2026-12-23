@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import MasterPageHeader from '../../components/layout/MasterPageHeader';
 import RBACManageButton from '../../components/ui/RBACManageButton';
 import { BoardViewToggle } from '../../components/ui/board-menu';
@@ -7,18 +7,14 @@ import { useLayoutShell } from '../../app/shells/useLayoutShell';
 import BillingAccessDenied from './BillingAccessDenied';
 import HubMetersSetup from './HubMetersSetup';
 import MeterReadingsNavigator from './MeterReadingsNavigator';
+import MeterReadingCapture from './MeterReadingCapture';
 import './MeterReadingsBoard.css';
 
-const BOARD_TABS = [
-  { value: 'navigator', label: 'Navigator' },
-  { value: 'setup', label: 'Hub Meters Setup' },
-];
-
 /**
- * MeterReadingsBoard (Sub-Runbooks 1A + 1B + 1E)
+ * MeterReadingsBoard (Sub-Runbooks 1A + 1B + 1C + 1E)
  * Guarded feature board for Billing -> Meter Readings.
  * Follows Master Page Header System:
- *   - leftActions: Navigator | Hub Meters Setup (BoardViewToggle, Setup Editor+ only)
+ *   - leftActions: Navigator | Capture (Contributor+) | Hub Meters Setup (Editor+)
  *   - rightActions: Export CSV (on Navigator) or Bulk Import / + Add Meter (on Setup) + RBACManageButton
  *   - Mobile bottom tray: Switch, Boards, and + Add Meter
  * Zoho Draft Invoicing remains locked & plugged out (0 Zoho API calls).
@@ -46,9 +42,30 @@ const MeterReadingsBoard = ({
     permissions?.canDeleteMeterReadings ||
     isMasterAdmin
   );
+  // Contributors (and above) can capture meter readings; Viewers remain read-only on Navigator
+  const canCapture = Boolean(
+    permissions?.canCreateMeterReadings || canManageMeters
+  );
 
-  const [activeTab, setActiveTab] = useState('navigator');
-  const resolvedTab = canManageMeters ? activeTab : 'navigator';
+  const availableTabs = useMemo(() => {
+    const tabs = [{ value: 'navigator', label: 'Navigator' }];
+    if (canCapture) {
+      tabs.push({ value: 'capture', label: 'Capture' });
+    }
+    if (canManageMeters) {
+      tabs.push({ value: 'setup', label: 'Hub Meters Setup' });
+    }
+    return tabs;
+  }, [canCapture, canManageMeters]);
+
+  // Field operators (Contributors) land directly on Capture; Editors/Admins/Viewers land on Navigator
+  const [activeTab, setActiveTab] = useState(() =>
+    canCapture && !canManageMeters ? 'capture' : 'navigator'
+  );
+  const resolvedTab = availableTabs.some((t) => t.value === activeTab)
+    ? activeTab
+    : 'navigator';
+  const showTabToggle = availableTabs.length > 1;
   const setupActionsRef = useRef(null);
   const navActionsRef = useRef(null);
 
@@ -77,9 +94,9 @@ const MeterReadingsBoard = ({
         onAddClick={() => setupActionsRef.current?.openAddModal()}
         addLabel="Add Meter"
         leftActions={
-          canManageMeters ? (
+          showTabToggle ? (
             <BoardViewToggle
-              options={BOARD_TABS}
+              options={availableTabs}
               value={resolvedTab}
               onChange={setActiveTab}
               ariaLabel="Meter Readings workspace sections"
@@ -139,10 +156,10 @@ const MeterReadingsBoard = ({
       />
 
       {/* MobileHeader hides Row 3 leftActions; surface section toggle cleanly on phone */}
-      {isMobile && canManageMeters && (
+      {isMobile && showTabToggle && (
         <div className="meter-readings-tab-bar">
           <BoardViewToggle
-            options={BOARD_TABS}
+            options={availableTabs}
             value={resolvedTab}
             onChange={setActiveTab}
             ariaLabel="Meter Readings workspace sections"
@@ -157,6 +174,8 @@ const MeterReadingsBoard = ({
           actionsRef={setupActionsRef}
           hideDesktopHeaderActions={true}
         />
+      ) : resolvedTab === 'capture' ? (
+        <MeterReadingCapture user={user} />
       ) : (
         <MeterReadingsNavigator
           user={user}

@@ -60,6 +60,10 @@ vi.mock('./MeterReadingsNavigator', () => ({
   ),
 }));
 
+vi.mock('./MeterReadingCapture', () => ({
+  default: () => <div data-testid="meter-capture-view">Operator Capture</div>,
+}));
+
 vi.mock('../../components/ui/RBACManageButton', () => ({
   default: ({ label, featureId }) => (
     <button type="button" data-testid="rbac-manage-btn" data-feature-id={featureId || ''}>
@@ -300,6 +304,8 @@ describe('Billing Accounts, Meter Readings & Sub-Sidebar Alignment', () => {
       />
     );
     expect(screen.queryByRole('button', { name: 'Hub Meters Setup' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Capture' })).toBeInTheDocument();
+    expect(screen.getByTestId('meter-capture-view')).toBeInTheDocument();
 
     rerender(
       <MeterReadingsBoard
@@ -315,5 +321,25 @@ describe('Billing Accounts, Meter Readings & Sub-Sidebar Alignment', () => {
       />
     );
     expect(screen.getByRole('button', { name: 'Hub Meters Setup' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Capture' })).toBeInTheDocument();
+  });
+
+  it('hides Capture tab for Viewer role (read-only Navigator only)', () => {
+    render(
+      <MeterReadingsBoard
+        user={{ roleId: 'vertical_viewer' }}
+        verticals={{ BILLING: { id: 'BILLING' } }}
+        permissions={{
+          canAccessMeterReadings: true,
+          canRead: true,
+          canCreateMeterReadings: false,
+          canUpdateMeterReadings: false,
+          canDeleteMeterReadings: false,
+        }}
+      />
+    );
+    expect(screen.queryByRole('button', { name: 'Capture' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Hub Meters Setup' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('meter-navigator-by_hub')).toBeInTheDocument();
   });
 });

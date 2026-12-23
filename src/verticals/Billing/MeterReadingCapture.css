@@ -1,0 +1,575 @@
+/* MeterReadingCapture.css — Field Operator Meter Capture (Sub-Runbook 1C) */
+
+/* Shared structural primitives */
+.meter-capture-shell,
+.meter-capture-card,
+.meter-capture-card__header,
+.meter-capture-section,
+.meter-capture-toolbar,
+.meter-capture-list,
+.meter-capture-row__main,
+.meter-capture-photo-cta {
+  display: flex;
+  flex-direction: column;
+}
+
+.meter-capture-topbar__hub,
+.meter-capture-topbar__meta,
+.meter-capture-chips,
+.meter-capture-row__top,
+.meter-capture-row__sub,
+.meter-capture-row__stats,
+.meter-capture-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.meter-capture-topbar,
+.meter-capture-card,
+.meter-capture-row {
+  background: var(--surface-card, var(--bg-color));
+  border: 1px solid var(--border-color);
+}
+
+.meter-capture-code-badge,
+.meter-capture-status-badge,
+.meter-capture-progress-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  border-radius: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.meter-capture-primary-btn,
+.meter-capture-ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border-radius: var(--radius-button);
+  cursor: pointer;
+}
+
+/* Shell & Top Bar */
+.meter-capture-shell {
+  gap: 0.9rem;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  min-width: 0;
+}
+
+.meter-capture-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-button);
+}
+
+.meter-capture-topbar__hub,
+.meter-capture-topbar__meta {
+  gap: 0.5rem;
+}
+
+.meter-capture-topbar__name {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--text-color);
+}
+
+.meter-capture-code-badge {
+  padding: 2px 8px;
+  font-size: 0.68rem;
+  background: var(--halo-bg);
+  border: 1px solid var(--border-color);
+  color: var(--text-color);
+}
+
+.meter-capture-date-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-color);
+  opacity: 0.85;
+}
+
+.meter-capture-date-input {
+  min-height: 36px;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--border-color);
+  background: var(--halo-bg);
+  color: var(--text-color);
+  font-size: 0.82rem;
+}
+
+.meter-capture-progress-pill {
+  padding: 0.25rem 0.65rem;
+  font-size: 0.72rem;
+  color: var(--brand-green);
+  background: var(--halo-bg);
+  border: 1px solid color-mix(in srgb, var(--brand-green), transparent 65%);
+}
+
+/* Cards & Typography */
+.meter-capture-card {
+  gap: 1rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  border-radius: var(--radius-squircle);
+}
+
+.meter-capture-empty {
+  text-align: center;
+  color: var(--text-color);
+  opacity: 0.72;
+  padding: 2rem 1rem;
+  font-size: 0.92rem;
+}
+
+.meter-capture-card__header {
+  gap: 0.35rem;
+}
+
+.meter-capture-title {
+  margin: 0;
+  font-size: clamp(1.05rem, 2vw, 1.25rem);
+  font-weight: 800;
+  color: var(--text-color);
+}
+
+.meter-capture-subtitle {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: var(--text-color);
+  opacity: 0.72;
+}
+
+/* Hub Picker */
+.meter-capture-hub-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0.65rem;
+}
+
+.meter-capture-hub-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  min-height: 64px;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--border-color);
+  background: var(--halo-bg);
+  color: var(--text-color);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.meter-capture-hub-option.is-selected {
+  border: 2px solid var(--brand-green);
+  background: color-mix(in srgb, var(--brand-green), transparent 86%);
+}
+
+.meter-capture-hub-name {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+/* Meter List & Toolbar */
+.meter-capture-section {
+  gap: 0.8rem;
+}
+
+.meter-capture-toolbar {
+  gap: 0.65rem;
+}
+
+.meter-capture-chips {
+  gap: 0.45rem;
+}
+
+.meter-capture-chip {
+  min-height: 36px;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-color);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.meter-capture-chip.is-active {
+  border: 2px solid var(--brand-green);
+  color: var(--brand-green);
+  background: var(--halo-bg);
+}
+
+.meter-capture-search-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.meter-capture-search {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--border-color);
+  background: var(--halo-bg);
+  color: var(--text-color);
+}
+
+.meter-capture-search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-color);
+  font-size: 0.92rem;
+  outline: none;
+}
+
+.meter-capture-list {
+  gap: 0.55rem;
+}
+
+.meter-capture-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius-button);
+}
+
+.meter-capture-row.is-captured {
+  opacity: 0.88;
+}
+
+.meter-capture-row__main {
+  flex: 1;
+  min-width: 0;
+  gap: 0.3rem;
+  border: none;
+  background: transparent;
+  color: var(--text-color);
+  text-align: left;
+  padding: 0;
+  cursor: pointer;
+}
+
+.meter-capture-row__top {
+  gap: 0.45rem;
+}
+
+.meter-capture-meter-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--text-color);
+}
+
+.meter-capture-status-badge {
+  padding: 2px 7px;
+  font-size: 0.65rem;
+}
+
+.meter-capture-status-badge.is-approved {
+  color: var(--status-success);
+  background: color-mix(in srgb, var(--status-success), transparent 85%);
+}
+
+.meter-capture-status-badge.is-pending {
+  color: var(--status-warning);
+  background: color-mix(in srgb, var(--status-warning), transparent 85%);
+}
+
+.meter-capture-row__sub {
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  opacity: 0.75;
+}
+
+.meter-capture-machines {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.74rem;
+}
+
+.meter-capture-row__stats {
+  gap: 0.75rem;
+  font-size: 0.8rem;
+  opacity: 0.85;
+}
+
+.meter-capture-footer-link {
+  display: flex;
+  justify-content: center;
+  padding-top: 0.25rem;
+}
+
+/* Capture Steps & Review Form */
+.meter-capture-step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.meter-capture-step-pill {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  opacity: 0.7;
+}
+
+.meter-capture-summary-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 0.65rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius-button);
+  background: var(--halo-bg);
+}
+
+.meter-capture-field-label {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  opacity: 0.65;
+  margin-bottom: 0.15rem;
+}
+
+.meter-capture-summary-val {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-color);
+  word-break: break-word;
+}
+
+.meter-capture-hidden-input {
+  display: none;
+}
+
+.meter-capture-photo-cta {
+  gap: 0.65rem;
+  padding: 0.75rem 0;
+}
+
+.meter-capture-camera-btn {
+  min-height: 54px;
+  font-size: 0.95rem;
+}
+
+.meter-capture-photo-preview {
+  width: 100%;
+  max-height: 220px;
+  overflow: hidden;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--border-color);
+  background: var(--bg-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.meter-capture-photo-preview img {
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+}
+
+.meter-capture-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.meter-capture-units-preview {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--brand-green);
+}
+
+.meter-capture-input {
+  min-height: 44px;
+  width: 100%;
+  padding: 0.55rem 0.8rem;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--border-color);
+  background: var(--halo-bg);
+  color: var(--text-color);
+  font-size: 0.95rem;
+}
+
+.meter-capture-input:focus {
+  outline: none;
+  border-color: var(--brand-green);
+}
+
+.meter-capture-input--reading {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1.25rem;
+  font-weight: 800;
+  min-height: 50px;
+}
+
+.meter-capture-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: var(--radius-button);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.meter-capture-banner--warning {
+  color: var(--status-warning);
+  background: color-mix(in srgb, var(--status-warning), transparent 88%);
+}
+
+.meter-capture-banner--danger {
+  color: var(--status-danger);
+  background: color-mix(in srgb, var(--status-danger), transparent 88%);
+}
+
+.meter-capture-toggles {
+  gap: 1rem;
+}
+
+.meter-capture-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 36px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Actions & Buttons */
+.meter-capture-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.65rem;
+}
+
+.meter-capture-actions--stack {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.meter-capture-actions__row {
+  display: flex;
+  gap: 0.65rem;
+}
+
+.meter-capture-actions__row > button {
+  flex: 1;
+}
+
+.meter-capture-primary-btn {
+  gap: 0.5rem;
+  padding: 0.6rem 1.25rem;
+}
+
+.meter-capture-ghost-btn {
+  gap: 0.4rem;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-color);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.meter-capture-ghost-btn--sm {
+  min-height: 34px;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.76rem;
+}
+
+.meter-capture-ghost-btn--icon {
+  min-width: 44px;
+  padding: 0;
+}
+
+/* Done & Caption */
+.meter-capture-done-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.meter-capture-done-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: var(--status-success);
+  background: color-mix(in srgb, var(--status-success), transparent 85%);
+  flex-shrink: 0;
+}
+
+.meter-capture-caption-box {
+  margin: 0;
+  padding: 0.85rem;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--border-color);
+  background: var(--halo-bg);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text-color);
+}
+
+@media screen and (max-width: 768px) {
+  .meter-capture-input,
+  .meter-capture-search input,
+  .meter-capture-date-input {
+    font-size: 16px;
+  }
+
+  .meter-capture-chip,
+  .meter-capture-ghost-btn--sm {
+    min-height: 44px;
+  }
+
+  .meter-capture-actions:not(.meter-capture-actions--stack) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .meter-capture-primary-btn {
+    width: 100%;
+  }
+}
