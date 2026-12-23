@@ -21,6 +21,14 @@ export const BULK_READINGS_IMPORT_SAMPLE = [
 
 const round3 = (val) => Math.round(val * 1000) / 1000;
 
+// Shared formatter for meter reading values & unit deltas across Billing views
+export const formatMeterNumber = (val) => {
+  if (val === null || val === undefined || val === '') return '—';
+  const num = Number(val);
+  if (!Number.isFinite(num)) return '—';
+  return num.toLocaleString('en-IN', { maximumFractionDigits: 3 });
+};
+
 export const formatReadingTimestamp = (iso) => {
   if (!iso) return '—';
   return new Date(iso).toLocaleString('en-IN', {
@@ -937,8 +945,11 @@ export const billingMeterReadingsService = {
    */
   async resolvePhotoUrl(link) {
     if (!link?.url) return null;
-    if (link.tier === 'cold' || /^https?:\/\//i.test(link.url)) {
+    if (link.tier === 'cold' || /^(https?:\/\/|data:image\/|blob:)/i.test(link.url)) {
       return link.url;
+    }
+    if (isOfflineBypassEnv()) {
+      return null;
     }
     const { data, error } = await supabase.storage
       .from('billing-meter-photos')

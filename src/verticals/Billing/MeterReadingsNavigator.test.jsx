@@ -111,14 +111,12 @@ describe('MeterReadingsNavigator (Sub-Runbook 1E)', () => {
     expect(screen.getByText(/Missing \/ Uncaptured Meters/i)).toBeInTheDocument();
     expect(screen.getByText('MTR02')).toBeInTheDocument();
 
-    // Switch to By Partner lens and Apply
+    // Switch to By Partner lens (auto-applies immediately — no Apply button)
     fireEvent.click(screen.getByRole('button', { name: 'By Partner' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
     expect(await screen.findByText('BluSmart')).toBeInTheDocument();
 
-    // Switch to All Readings Ledger, Apply, and open Meter History modal
+    // Switch to All Readings Ledger (auto-applies immediately) and open Meter History modal
     fireEvent.click(screen.getByRole('button', { name: 'All Readings' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
     expect(await screen.findByText('2026-12-05')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'History' }));
 
@@ -159,16 +157,13 @@ describe('MeterReadingsNavigator (Sub-Runbook 1E)', () => {
     });
   });
 
-  it('holds filter changes in draft until Apply is clicked, then queries 1st-to-1st bounds', async () => {
+  it('auto-applies billing month filter changes immediately with 1st-to-1st bounds (no Apply button)', async () => {
     render(<MeterReadingsNavigator defaultLens="by_hub" />);
 
-    const monthInput = await screen.findByLabelText('Billing Month');
-    const callsBefore = mockListReadings.mock.calls.length;
-    fireEvent.change(monthInput, { target: { value: '2026-11' } });
-    // Draft change alone does not fire a premature query until Apply is clicked
-    expect(mockListReadings).toHaveBeenCalledTimes(callsBefore);
+    expect(screen.queryByRole('button', { name: 'Apply' })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    const monthInput = await screen.findByLabelText('Billing Month');
+    fireEvent.change(monthInput, { target: { value: '2026-11' } });
 
     await waitFor(() => {
       expect(mockListReadings).toHaveBeenLastCalledWith(
@@ -181,7 +176,7 @@ describe('MeterReadingsNavigator (Sub-Runbook 1E)', () => {
     });
   });
 
-  it('switches to By Month, auto-selects All Time, and loads month buckets on Apply', async () => {
+  it('switches to By Month, auto-selects All Time, and loads month buckets immediately', async () => {
     mockListReadings.mockResolvedValue([
       { ...READINGS[0], id: 'r-nov', reading_date: '2026-12-01', units_consumed: 310 },
       { ...READINGS[0], id: 'r-oct', reading_date: '2026-11-01', units_consumed: 190 },
@@ -191,7 +186,6 @@ describe('MeterReadingsNavigator (Sub-Runbook 1E)', () => {
     await waitFor(() => expect(screen.getByText('Whitefield Hub')).toBeInTheDocument());
 
     fireEvent.click(screen.getByRole('button', { name: 'By Month' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
 
     await waitFor(() => {
       expect(mockListReadings).toHaveBeenLastCalledWith(
@@ -217,9 +211,8 @@ describe('MeterReadingsNavigator (Sub-Runbook 1E)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Partner' }));
     expect(await screen.findByText('BluSmart')).toBeInTheDocument();
 
-    // Tapping Filters reveals Apply, Export CSV, and Bulk Import
+    // Tapping Filters reveals Export CSV and Bulk Import (no Apply button needed)
     fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
-    expect(screen.getByRole('button', { name: 'Apply' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Export CSV' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Bulk Import' })).toBeInTheDocument();
 

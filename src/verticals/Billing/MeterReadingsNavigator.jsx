@@ -24,6 +24,7 @@ import {
 } from '../../services/billing/billingMeterReadingsService';
 import MeterHistoryModal from './MeterHistoryModal';
 import MeterReadingsBulkImportModal from './MeterReadingsBulkImportModal';
+import MeterReviewDrawer from './MeterReviewDrawer';
 import '../../styles/ManagementForms.css';
 import '../../components/ui/SearchBar.css';
 import './BillingDirectory.css';
@@ -35,6 +36,17 @@ const LENS_OPTIONS = [
   { value: 'by_month', label: 'By Month' },
   { value: 'ledger', label: 'All Readings' },
 ];
+
+const MOBILE_LENS_OPTIONS = [
+  { value: 'by_hub', label: 'Hub' },
+  { value: 'by_partner', label: 'Partner' },
+  { value: 'by_month', label: 'Month' },
+  { value: 'ledger', label: 'All' },
+];
+
+// Shared case-insensitive substring matcher across reading/meter/group search filters
+const matchesQuery = (values, q) =>
+  values.some((v) => v !== null && v !== undefined && String(v).toLowerCase().includes(q));
 
 const STATUS_FILTER_OPTIONS = [
   { value: 'all', label: 'All Statuses' },
@@ -68,6 +80,7 @@ const formatUnits = (val) =>
  */
 const MeterReadingsNavigator = ({
   user = null,
+  canReview = false,
   defaultLens = 'by_hub',
   actionsRef = null,
   hideDesktopExport = false,
@@ -83,8 +96,6 @@ const MeterReadingsNavigator = ({
     hubFilter: '',
     partnerFilter: '',
   }));
-  const [draft, setDraft] = useState(applied);
-  const [applyTick, setApplyTick] = useState(0);
   const { lens, periodMode, billingMonth, cycleMode, hubFilter, partnerFilter } = applied;
   const [showMissingOnly, setShowMissingOnly] = useState(false);
 
@@ -100,26 +111,20 @@ const MeterReadingsNavigator = ({
   const [editedOnly, setEditedOnly] = useState(false);
   const [notSharedOnly, setNotSharedOnly] = useState(false);
   const [includeSuperseded, setIncludeSuperseded] = useState(false);
+  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
-  // Expandable hub/partner accordions, history modal & master_admin bulk import / undo
+  // Expandable hub/partner accordions, history modal, review drawer & master_admin bulk import / undo
   const [expandedIds, setExpandedIds] = useState({});
   const [selectedMeter, setSelectedMeter] = useState(null);
+  const [reviewingReading, setReviewingReading] = useState(null);
   const [bulkImportOpen, setBulkImportOpen] = useState(false);
   const [bulkImportTab, setBulkImportTab] = useState('import');
   const [lastImportBatch, setLastImportBatch] = useState(null);
   const [undoingLastBatch, setUndoingLastBatch] = useState(false);
   const [statusNotice, setStatusNotice] = useState(null);
-
-  const hasPendingChanges =
-    applied.lens !== draft.lens ||
-    applied.periodMode !== draft.periodMode ||
-    applied.billingMonth !== draft.billingMonth ||
-    applied.cycleMode !== draft.cycleMode ||
-    applied.hubFilter !== draft.hubFilter ||
-    applied.partnerFilter !== draft.partnerFilter;
 
   const activeDateBounds = useMemo(
     () => getPeriodDateBounds({ periodMode, billingMonth, cycleMode }),
@@ -128,24 +133,42 @@ const MeterReadingsNavigator = ({
 
   const activePeriodText = periodMode === 'month' ? billingMonth : activeDateBounds.label;
 
+  const extraFilterCount =
+    (anomaliesOnly ? 1 : 0) +
+    (editedOnly ? 1 : 0) +
+    (notSharedOnly ? 1 : 0) +
+    (includeSuperseded ? 1 : 0);
+
   const activeMobileFilterCount =
     (applied.hubFilter ? 1 : 0) +
     (applied.partnerFilter ? 1 : 0) +
     (applied.periodMode !== 'month' ? 1 : 0);
 
-  const handleDraftLensChange = useCallback((nextLens) => {
-    const next = {
-      ...draft,
-      lens: nextLens,
-      periodMode: nextLens === 'by_month' && draft.periodMode === 'month' ? 'all' : draft.periodMode,
-    };
-    setDraft(next);
-    if (isMobile) {
-      setShowMissingOnly(false);
-      setApplied(next);
-      setApplyTick((n) => n + 1);
-    }
-  }, [draft, isMobile]);
+  const updateFilter = useCallback((patch) => {
+    setShowMissingOnly(false);
+    setApplied((prev) => {
+      const next = typeof patch === 'function' ? patch(prev) : { ...prev, ...patch };
+      if (next.cycleMode && next.cycleMode !== prev.cycleMode) {
+        try {
+          localStorage.setItem(CYCLE_MODE_STORAGE_KEY, next.cycleMode);
+        } catch {
+          // Ignore storage write errors
+        }
+      }
+      return next;
+    });
+  }, []);
+
+  const handleLensChange = useCallback(
+    (nextLens) => {
+      updateFilter((prev) => ({
+        ...prev,
+        lens: nextLens,
+        periodMode: nextLens === 'by_month' && prev.periodMode === 'month' ? 'all' : prev.periodMode,
+      }));
+    },
+    [updateFilter]
+  );
 
   const fetchNavigatorData = useCallback(async () => {
     const { fromDate, toDate } = activeDateBounds;
@@ -161,7 +184,7 @@ const MeterReadingsNavigator = ({
         limit: periodMode === 'month' ? 500 : 2000,
       }),
     ]);
-  }, [activeDateBounds, hubFilter, partnerFilter, includeSuperseded, periodMode, applyTick]);
+  }, [activeDateBounds, hubFilter, partnerFilter, includeSuperseded, periodMode]);
 
   const applyNavigatorResults = useCallback(([metersRes, partnersRes, readingsRes]) => {
     if (metersRes.status === 'fulfilled') setActiveMeters(metersRes.value);
@@ -180,19 +203,6 @@ const MeterReadingsNavigator = ({
     const results = await fetchNavigatorData();
     applyNavigatorResults(results);
   }, [fetchNavigatorData, applyNavigatorResults]);
-
-  const handleApplyFilters = useCallback(() => {
-    setShowMissingOnly(false);
-    try {
-      localStorage.setItem(CYCLE_MODE_STORAGE_KEY, draft.cycleMode);
-    } catch {
-      // Ignore storage write errors
-    }
-    setLoading(true);
-    setApplied({ ...draft });
-    setApplyTick((n) => n + 1);
-    if (isMobile) setMobileFiltersOpen(false);
-  }, [draft, isMobile]);
 
   useEffect(() => {
     let cancelled = false;
@@ -231,21 +241,27 @@ const MeterReadingsNavigator = ({
       if (notSharedOnly && r.shared_to_whatsapp_at) return false;
       if (!q) return true;
       const partner = getEffectivePartner(r);
-      return [
-        r.meter?.meter_code,
-        r.meter?.meter_label,
-        r.hub?.hub_code,
-        r.hub?.name,
-        partner?.partner_name,
-        partner?.partner_code,
-        r.submitted_reading,
-        r.approved_reading,
-        ...getMappedMachines(r.meter),
-      ]
-        .filter((v) => v !== null && v !== undefined)
-        .some((v) => String(v).toLowerCase().includes(q));
+      return matchesQuery(
+        [
+          r.meter?.meter_code,
+          r.meter?.meter_label,
+          r.hub?.hub_code,
+          r.hub?.name,
+          partner?.partner_name,
+          partner?.partner_code,
+          r.submitted_reading,
+          r.approved_reading,
+          ...getMappedMachines(r.meter),
+        ],
+        q
+      );
     });
   }, [readings, includeSuperseded, statusFilter, anomaliesOnly, editedOnly, notSharedOnly, search]);
+
+  const pendingQueue = useMemo(
+    () => filteredReadings.filter((r) => r.status === 'pending_approval'),
+    [filteredReadings]
+  );
 
   const hubGroups = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -253,20 +269,19 @@ const MeterReadingsNavigator = ({
     if (!q) return groups;
     return groups
       .map((g) => {
-        const hubMatches =
-          g.hubName.toLowerCase().includes(q) || g.hubCode.toLowerCase().includes(q);
-        if (hubMatches) return g;
+        if (matchesQuery([g.hubName, g.hubCode], q)) return g;
         const matchingMeters = g.meters.filter(({ meter, latestReading }) => {
           const partner = getEffectivePartner(latestReading) || meter.default_partner;
-          return [
-            meter.meter_code,
-            meter.meter_label,
-            meter.meter_group,
-            partner?.partner_name,
-            ...getMappedMachines(meter),
-          ]
-            .filter(Boolean)
-            .some((v) => String(v).toLowerCase().includes(q));
+          return matchesQuery(
+            [
+              meter.meter_code,
+              meter.meter_label,
+              meter.meter_group,
+              partner?.partner_name,
+              ...getMappedMachines(meter),
+            ],
+            q
+          );
         });
         return matchingMeters.length > 0 ? { ...g, meters: matchingMeters } : null;
       })
@@ -285,9 +300,7 @@ const MeterReadingsNavigator = ({
     });
     if (!q) return groups;
     return groups.filter((g) =>
-      [g.partnerName, g.partnerCode, g.whatsappTag]
-        .filter(Boolean)
-        .some((v) => String(v).toLowerCase().includes(q))
+      matchesQuery([g.partnerName, g.partnerCode, g.whatsappTag], q)
     );
   }, [scopedActiveMeters, readings, partners, partnerFilter, search]);
 
@@ -297,19 +310,20 @@ const MeterReadingsNavigator = ({
     if (!q) return groups;
     return groups
       .map((g) => {
-        if (g.monthLabel.toLowerCase().includes(q) || g.monthKey.includes(q)) return g;
+        if (matchesQuery([g.monthLabel, g.monthKey], q)) return g;
         const matchingReadings = g.readings.filter((r) => {
           const partner = getEffectivePartner(r);
-          return [
-            r.meter?.meter_code,
-            r.meter?.meter_label,
-            r.hub?.hub_code,
-            r.hub?.name,
-            partner?.partner_name,
-            ...getMappedMachines(r.meter),
-          ]
-            .filter(Boolean)
-            .some((v) => String(v).toLowerCase().includes(q));
+          return matchesQuery(
+            [
+              r.meter?.meter_code,
+              r.meter?.meter_label,
+              r.hub?.hub_code,
+              r.hub?.name,
+              partner?.partner_name,
+              ...getMappedMachines(r.meter),
+            ],
+            q
+          );
         });
         return matchingReadings.length > 0 ? { ...g, readings: matchingReadings } : null;
       })
@@ -411,6 +425,87 @@ const MeterReadingsNavigator = ({
   const toggleExpand = (id) =>
     setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
 
+  const toggleCycleMode = () =>
+    updateFilter((prev) => ({
+      ...prev,
+      cycleMode: prev.cycleMode === 'first_to_first' ? 'calendar' : 'first_to_first',
+    }));
+
+  const isPendingQueueActive = !showMissingOnly && lens === 'ledger' && statusFilter === 'pending_approval';
+  const isAnomalyQueueActive = !showMissingOnly && lens === 'ledger' && anomaliesOnly;
+
+  // Shared filter inputs reused across desktop bar and mobile drawer
+  const renderPeriodDropdown = (extraClass = '') => (
+    <div className={`form-input-container billing-dir-compact-select ${extraClass}`.trim()}>
+      <BaseDropdown
+        id="meter-nav-period-mode"
+        value={periodMode}
+        onChange={(val) => updateFilter({ periodMode: val || 'month' })}
+        options={BILLING_PERIOD_MODES}
+        mode="single"
+        searchable={false}
+        sheetTitle="Period"
+        placeholder="Single Month"
+      />
+    </div>
+  );
+
+  const renderMonthInput = () =>
+    periodMode === 'month' ? (
+      <div className="form-input-container billing-dir-compact-select meter-nav-month-input">
+        <input
+          type="month"
+          aria-label="Billing Month"
+          value={billingMonth}
+          onChange={(e) => e.target.value && updateFilter({ billingMonth: e.target.value })}
+        />
+      </div>
+    ) : null;
+
+  const renderHubDropdown = (extraClass = '') => (
+    <div className={`form-input-container billing-dir-compact-select ${extraClass}`.trim()}>
+      <BaseDropdown
+        id="meter-nav-hub-filter"
+        value={hubFilter}
+        onChange={(val) => updateFilter({ hubFilter: val || '' })}
+        options={hubFilterOptions}
+        mode="single"
+        searchable={true}
+        sheetTitle="Filter by Hub"
+        placeholder="All Hubs"
+      />
+    </div>
+  );
+
+  const renderPartnerDropdown = (extraClass = '') => (
+    <div className={`form-input-container billing-dir-compact-select ${extraClass}`.trim()}>
+      <BaseDropdown
+        id="meter-nav-partner-filter"
+        value={partnerFilter}
+        onChange={(val) => updateFilter({ partnerFilter: val || '' })}
+        options={partnerFilterOptions}
+        mode="single"
+        searchable={true}
+        sheetTitle="Filter by Partner"
+        placeholder="All Partners"
+      />
+    </div>
+  );
+
+  const renderStatusDropdown = (id) => (
+    <div className="form-input-container billing-dir-compact-select meter-nav-status-filter">
+      <BaseDropdown
+        id={id}
+        value={statusFilter}
+        onChange={(val) => setStatusFilter(val || 'all')}
+        options={STATUS_FILTER_OPTIONS}
+        mode="single"
+        searchable={false}
+        sheetTitle="Reading Status"
+      />
+    </div>
+  );
+
   const renderReadingsTable = (rows, { showPartner = true } = {}) => {
     if (isMobile) {
       return (
@@ -418,14 +513,21 @@ const MeterReadingsNavigator = ({
           {rows.map((r) => {
             const partner = getEffectivePartner(r);
             const badge = READING_STATUS_BADGE[r.status] || { label: r.status, cls: '' };
+            const canReviewRow = canReview && r.status === 'pending_approval';
             const canOpenHistory = Boolean(r.meter);
             return (
               <button
                 key={r.id}
                 type="button"
-                disabled={!canOpenHistory}
+                disabled={!canReviewRow && !canOpenHistory}
                 className={`meter-nav-reading-card ${r.status === 'superseded' ? 'is-muted' : ''}`}
-                onClick={() => canOpenHistory && setSelectedMeter({ ...r.meter, hub: r.hub })}
+                onClick={() => {
+                  if (canReviewRow) {
+                    setReviewingReading(r);
+                  } else if (canOpenHistory) {
+                    setSelectedMeter({ ...r.meter, hub: r.hub });
+                  }
+                }}
               >
                 <div className="meter-nav-reading-card__top">
                   <div className="meter-nav-reading-card__id">
@@ -486,8 +588,19 @@ const MeterReadingsNavigator = ({
                 <td className="billing-dir-mono">{r.reading_date}</td>
                 <td><span className="badge-base">{r.hub?.hub_code || r.hub?.name || '—'}</span></td>
                 <td>
-                  <span className="badge-base">{r.meter?.meter_code || '—'}</span>{' '}
-                  <span className="billing-dir-muted">{r.meter?.meter_label || ''}</span>
+                  {r.meter ? (
+                    <button
+                      type="button"
+                      className="meter-nav-meter-link"
+                      onClick={() => setSelectedMeter({ ...r.meter, hub: r.hub })}
+                      title="View meter reading history"
+                    >
+                      <span className="badge-base">{r.meter.meter_code}</span>{' '}
+                      <span className="billing-dir-muted">{r.meter.meter_label || ''}</span>
+                    </button>
+                  ) : (
+                    '—'
+                  )}
                 </td>
                 {showPartner && <td>{partner?.partner_name || '—'}</td>}
                 <td className="billing-dir-mono">
@@ -504,14 +617,24 @@ const MeterReadingsNavigator = ({
                   </div>
                 </td>
                 <td>
-                  {r.meter && (
+                  {canReview && r.status === 'pending_approval' ? (
                     <button
                       type="button"
                       className="halo-button billing-dir-row-btn"
+                      onClick={() => setReviewingReading(r)}
+                    >
+                      Review
+                    </button>
+                  ) : r.meter ? (
+                    <button
+                      type="button"
+                      className="meter-review-ghost-btn"
                       onClick={() => setSelectedMeter({ ...r.meter, hub: r.hub })}
                     >
                       History
                     </button>
+                  ) : (
+                    '—'
                   )}
                 </td>
               </tr>
@@ -576,26 +699,26 @@ const MeterReadingsNavigator = ({
         </div>
       )}
 
-      {/* Top Layer — Compact Summary Strip + Attendance-Style Queue Icons */}
+      {/* Compact Single-Row Summary Bar */}
       <div className="meter-nav-summary-bar" role="region" aria-label="Meter Readings Summary">
         <div className="meter-nav-kpi-grid">
           <button
             type="button"
             className={`meter-nav-kpi-card ${showMissingOnly ? 'is-active' : ''}`}
             onClick={() => setShowMissingOnly((prev) => !prev)}
-            title="Click to view Missing / Uncaptured Meters"
+            title="Click to inspect Missing / Uncaptured Meters"
           >
             <span className="meter-nav-kpi-label">Coverage</span>
             <strong className="meter-nav-kpi-value">
               {metrics.capturedCount} / {metrics.totalActiveMeters}
             </strong>
             <span className="meter-nav-kpi-sub">
-              {metrics.missingMeters.length} missing · tap to inspect
+              {metrics.missingMeters.length} missing
             </span>
           </button>
 
           <div className="meter-nav-kpi-card meter-nav-kpi-card--static">
-            <span className="meter-nav-kpi-label">Approved Units</span>
+            <span className="meter-nav-kpi-label">Approved</span>
             <strong className="meter-nav-kpi-value meter-nav-kpi-value--success">
               {formatUnits(metrics.totalApprovedUnits)} kWh
             </strong>
@@ -606,24 +729,22 @@ const MeterReadingsNavigator = ({
         <div className="meter-nav-queue-icons">
           <button
             type="button"
-            className={`meter-nav-icon-btn${metrics.pendingCount > 0 ? ' meter-nav-icon-btn--warn' : ''}${!showMissingOnly && lens === 'ledger' && statusFilter === 'pending_approval' ? ' is-active' : ''}`}
-            aria-pressed={!showMissingOnly && lens === 'ledger' && statusFilter === 'pending_approval'}
+            className={`meter-nav-icon-btn${metrics.pendingCount > 0 ? ' meter-nav-icon-btn--warn' : ''}${isPendingQueueActive ? ' is-active' : ''}`}
+            aria-pressed={isPendingQueueActive}
             aria-label={metrics.pendingCount > 0 ? `Pending Approvals (${metrics.pendingCount})` : 'Pending Approvals'}
             title={`Pending Approvals (${metrics.pendingCount})`}
             onClick={() => {
-              const isAlreadyActive = !showMissingOnly && lens === 'ledger' && statusFilter === 'pending_approval';
               setShowMissingOnly(false);
               setAnomaliesOnly(false);
-              if (isAlreadyActive) {
+              if (isPendingQueueActive) {
                 setStatusFilter('all');
               } else {
-                setDraft((prev) => ({ ...prev, lens: 'ledger' }));
                 setApplied((prev) => ({ ...prev, lens: 'ledger' }));
                 setStatusFilter('pending_approval');
               }
             }}
           >
-            <IconBell size={18} strokeWidth={1.8} />
+            <IconBell size={16} strokeWidth={1.8} />
             {metrics.pendingCount > 0 && (
               <span className="meter-nav-icon-badge meter-nav-icon-badge--warn" aria-hidden="true">
                 {metrics.pendingCount > 99 ? '99+' : metrics.pendingCount}
@@ -633,24 +754,22 @@ const MeterReadingsNavigator = ({
 
           <button
             type="button"
-            className={`meter-nav-icon-btn${metrics.anomalyCount > 0 ? ' meter-nav-icon-btn--danger' : ''}${!showMissingOnly && lens === 'ledger' && anomaliesOnly ? ' is-active' : ''}`}
-            aria-pressed={!showMissingOnly && lens === 'ledger' && anomaliesOnly}
+            className={`meter-nav-icon-btn${metrics.anomalyCount > 0 ? ' meter-nav-icon-btn--danger' : ''}${isAnomalyQueueActive ? ' is-active' : ''}`}
+            aria-pressed={isAnomalyQueueActive}
             aria-label={metrics.anomalyCount > 0 ? `Anomalies Flagged (${metrics.anomalyCount})` : 'Anomalies Flagged'}
             title={`Anomalies Flagged (${metrics.anomalyCount})`}
             onClick={() => {
-              const isAlreadyActive = !showMissingOnly && lens === 'ledger' && anomaliesOnly;
               setShowMissingOnly(false);
               setStatusFilter('all');
-              if (isAlreadyActive) {
+              if (isAnomalyQueueActive) {
                 setAnomaliesOnly(false);
               } else {
-                setDraft((prev) => ({ ...prev, lens: 'ledger' }));
                 setApplied((prev) => ({ ...prev, lens: 'ledger' }));
                 setAnomaliesOnly(true);
               }
             }}
           >
-            <IconWarning size={18} strokeWidth={1.8} />
+            <IconWarning size={16} strokeWidth={1.8} />
             {metrics.anomalyCount > 0 && (
               <span className="meter-nav-icon-badge meter-nav-icon-badge--danger" aria-hidden="true">
                 {metrics.anomalyCount > 99 ? '99+' : metrics.anomalyCount}
@@ -663,23 +782,13 @@ const MeterReadingsNavigator = ({
       {/* Middle Layer — Unified Navigation Card */}
       <section className="billing-dir-card">
         {/* Row 1: Group By + Search (+ Mobile Filters toggle) */}
-        <div className="billing-dir-toolbar u-mb-12">
+        <div className="billing-dir-toolbar meter-nav-row-compact">
           <div className="billing-dir-toolbar-group meter-nav-lens-group">
-            {!isMobile && <span className="meter-nav-bar-label">Group</span>}
             <div className="meter-nav-lens-scroll">
               <BoardViewToggle
-                options={
-                  isMobile
-                    ? [
-                        { value: 'by_hub', label: 'Hub' },
-                        { value: 'by_partner', label: 'Partner' },
-                        { value: 'by_month', label: 'Month' },
-                        { value: 'ledger', label: 'All' },
-                      ]
-                    : LENS_OPTIONS
-                }
-                value={draft.lens}
-                onChange={handleDraftLensChange}
+                options={isMobile ? MOBILE_LENS_OPTIONS : LENS_OPTIONS}
+                value={lens}
+                onChange={handleLensChange}
                 ariaLabel="Group readings by"
               />
             </div>
@@ -753,136 +862,51 @@ const MeterReadingsNavigator = ({
           </div>
         </div>
 
-        {/* Row 2: Filter By + Explicit Apply (structured panel on mobile, inline bar on desktop) */}
+        {/* Row 2: Instant Auto-Apply Filters (Zero Apply button) */}
         {!isMobile ? (
-          <div className="meter-nav-filter-bar billing-dir-toolbar--divided u-mb-12">
+          <div className="meter-nav-filter-bar">
             <div className="billing-dir-toolbar-group">
-              <span className="meter-nav-bar-label">Filter</span>
-
-              <div className="form-input-container billing-dir-compact-select meter-nav-period-filter">
-                <BaseDropdown
-                  id="meter-nav-period-mode"
-                  value={draft.periodMode}
-                  onChange={(val) => setDraft((prev) => ({ ...prev, periodMode: val || 'month' }))}
-                  options={BILLING_PERIOD_MODES}
-                  mode="single"
-                  searchable={false}
-                  sheetTitle="Period"
-                  placeholder="Single Month"
-                />
-              </div>
-
-              {draft.periodMode === 'month' && (
-                <div className="form-input-container billing-dir-compact-select meter-nav-month-input">
-                  <input
-                    type="month"
-                    aria-label="Billing Month"
-                    value={draft.billingMonth}
-                    onChange={(e) =>
-                      e.target.value &&
-                      setDraft((prev) => ({ ...prev, billingMonth: e.target.value }))
-                    }
-                  />
-                </div>
-              )}
-
-              <div className="form-input-container billing-dir-compact-select meter-nav-hub-filter">
-                <BaseDropdown
-                  id="meter-nav-hub-filter"
-                  value={draft.hubFilter}
-                  onChange={(val) => setDraft((prev) => ({ ...prev, hubFilter: val || '' }))}
-                  options={hubFilterOptions}
-                  mode="single"
-                  searchable={true}
-                  sheetTitle="Filter by Hub"
-                  placeholder="All Hubs"
-                />
-              </div>
-
-              <div className="form-input-container billing-dir-compact-select meter-nav-partner-filter">
-                <BaseDropdown
-                  id="meter-nav-partner-filter"
-                  value={draft.partnerFilter}
-                  onChange={(val) => setDraft((prev) => ({ ...prev, partnerFilter: val || '' }))}
-                  options={partnerFilterOptions}
-                  mode="single"
-                  searchable={true}
-                  sheetTitle="Filter by Partner"
-                  placeholder="All Partners"
-                />
-              </div>
+              {renderPeriodDropdown('meter-nav-period-filter')}
+              {renderMonthInput()}
+              {renderHubDropdown('meter-nav-hub-filter')}
+              {renderPartnerDropdown('meter-nav-partner-filter')}
+              {!showMissingOnly && lens === 'ledger' && renderStatusDropdown('meter-nav-status-filter')}
 
               <BoardFilterPill
-                active={draft.cycleMode === 'first_to_first'}
-                onClick={() =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    cycleMode: prev.cycleMode === 'first_to_first' ? 'calendar' : 'first_to_first',
-                  }))
-                }
+                active={cycleMode === 'first_to_first'}
+                onClick={toggleCycleMode}
                 title="Toggle 1st-to-1st billing cycle vs Calendar month"
               >
                 1st → 1st
               </BoardFilterPill>
-            </div>
 
-            <div className="meter-nav-filter-actions">
-              <button
-                type="button"
-                className={`halo-button billing-dir-toolbar-btn ${hasPendingChanges ? 'meter-nav-apply-btn--pending' : ''}`}
-                disabled={loading}
-                onClick={handleApplyFilters}
-              >
-                {loading ? 'Applying...' : 'Apply'}
-              </button>
+              {!showMissingOnly && lens === 'ledger' && (
+                <BoardFilterPill
+                  active={moreFiltersOpen || extraFilterCount > 0}
+                  onClick={() => setMoreFiltersOpen((p) => !p)}
+                >
+                  {extraFilterCount > 0 ? `More (${extraFilterCount})` : 'More'}
+                </BoardFilterPill>
+              )}
             </div>
           </div>
         ) : mobileFiltersOpen ? (
           <div className="meter-nav-mobile-drawer u-mb-12" role="region" aria-label="Filter readings">
             <div className="meter-nav-drawer-section">
               <span className="meter-nav-bar-label">Period</span>
-              <div className={`meter-nav-drawer-grid ${draft.periodMode === 'month' ? 'meter-nav-drawer-grid--2col' : ''}`}>
-                <div className="form-input-container billing-dir-compact-select">
-                  <BaseDropdown
-                    id="meter-nav-period-mode"
-                    value={draft.periodMode}
-                    onChange={(val) => setDraft((prev) => ({ ...prev, periodMode: val || 'month' }))}
-                    options={BILLING_PERIOD_MODES}
-                    mode="single"
-                    searchable={false}
-                    sheetTitle="Period"
-                    placeholder="Single Month"
-                  />
-                </div>
-
-                {draft.periodMode === 'month' && (
-                  <div className="form-input-container billing-dir-compact-select meter-nav-month-input">
-                    <input
-                      type="month"
-                      aria-label="Billing Month"
-                      value={draft.billingMonth}
-                      onChange={(e) =>
-                        e.target.value &&
-                        setDraft((prev) => ({ ...prev, billingMonth: e.target.value }))
-                      }
-                    />
-                  </div>
-                )}
+              <div className={`meter-nav-drawer-grid ${periodMode === 'month' ? 'meter-nav-drawer-grid--2col' : ''}`}>
+                {renderPeriodDropdown()}
+                {renderMonthInput()}
               </div>
 
               <div className="meter-nav-drawer-cycle-row">
                 <span className="meter-nav-drawer-cycle-label">Billing Cycle</span>
                 <BoardFilterPill
-                  active={draft.cycleMode === 'first_to_first'}
-                  onClick={() =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      cycleMode: prev.cycleMode === 'first_to_first' ? 'calendar' : 'first_to_first',
-                    }))
-                  }
+                  active={cycleMode === 'first_to_first'}
+                  onClick={toggleCycleMode}
                   title="Toggle 1st-to-1st billing cycle vs Calendar month"
                 >
-                  {draft.cycleMode === 'first_to_first' ? '1st → 1st' : 'Calendar Month'}
+                  {cycleMode === 'first_to_first' ? '1st → 1st' : 'Calendar Month'}
                 </BoardFilterPill>
               </div>
             </div>
@@ -890,44 +914,12 @@ const MeterReadingsNavigator = ({
             <div className="meter-nav-drawer-section">
               <span className="meter-nav-bar-label">Scope</span>
               <div className="meter-nav-drawer-grid meter-nav-drawer-grid--2col">
-                <div className="form-input-container billing-dir-compact-select">
-                  <BaseDropdown
-                    id="meter-nav-hub-filter"
-                    value={draft.hubFilter}
-                    onChange={(val) => setDraft((prev) => ({ ...prev, hubFilter: val || '' }))}
-                    options={hubFilterOptions}
-                    mode="single"
-                    searchable={true}
-                    sheetTitle="Filter by Hub"
-                    placeholder="All Hubs"
-                  />
-                </div>
-
-                <div className="form-input-container billing-dir-compact-select">
-                  <BaseDropdown
-                    id="meter-nav-partner-filter"
-                    value={draft.partnerFilter}
-                    onChange={(val) => setDraft((prev) => ({ ...prev, partnerFilter: val || '' }))}
-                    options={partnerFilterOptions}
-                    mode="single"
-                    searchable={true}
-                    sheetTitle="Filter by Partner"
-                    placeholder="All Partners"
-                  />
-                </div>
+                {renderHubDropdown()}
+                {renderPartnerDropdown()}
               </div>
             </div>
 
             <div className="meter-nav-drawer-footer">
-              <button
-                type="button"
-                className="halo-button billing-dir-toolbar-btn meter-nav-apply-btn--pending meter-nav-drawer-apply-btn"
-                disabled={loading}
-                onClick={handleApplyFilters}
-              >
-                {loading ? 'Applying...' : 'Apply'}
-              </button>
-
               <div className="meter-nav-drawer-utils">
                 <button
                   type="button"
@@ -952,20 +944,10 @@ const MeterReadingsNavigator = ({
           </div>
         ) : null}
 
-        {/* Ledger Extra Filters */}
-        {!showMissingOnly && lens === 'ledger' && (
+        {/* Optional Collapsible Secondary Filters (hidden by default to prevent button clutter) */}
+        {!showMissingOnly && lens === 'ledger' && (isMobile || moreFiltersOpen) && (
           <div className="meter-nav-ledger-filters">
-            <div className="form-input-container billing-dir-compact-select meter-nav-status-filter">
-              <BaseDropdown
-                id="meter-nav-status-filter"
-                value={statusFilter}
-                onChange={(val) => setStatusFilter(val || 'all')}
-                options={STATUS_FILTER_OPTIONS}
-                mode="single"
-                searchable={false}
-                sheetTitle="Reading Status"
-              />
-            </div>
+            {isMobile && renderStatusDropdown('meter-nav-status-filter-mobile')}
 
             <BoardFilterGroup ariaLabel="Reading quick filters" className="meter-nav-pill-wrap">
               <BoardFilterPill active={anomaliesOnly} onClick={() => setAnomaliesOnly((p) => !p)}>
@@ -1087,7 +1069,7 @@ const MeterReadingsNavigator = ({
                         <span className="meter-nav-units">{formatUnits(group.approvedUnits)} kWh</span>
                       </div>
                       <div className="meter-nav-group-meta">
-                        <span className={group.capturedCount === group.totalMeters && group.totalMeters > 0 ? 'meter-nav-meta--ok' : ''}>
+                        <span>
                           {group.capturedCount}/{group.totalMeters} captured
                         </span>
                         {group.missingCount > 0 && (
@@ -1335,9 +1317,26 @@ const MeterReadingsNavigator = ({
       <MeterHistoryModal
         meter={selectedMeter}
         isMasterAdmin={isMasterAdmin}
+        canReview={canReview}
         onClose={() => setSelectedMeter(null)}
         onRecalculated={loadData}
+        onReviewReading={(row) => {
+          setSelectedMeter(null);
+          setReviewingReading(row);
+        }}
       />
+
+      {canReview && (
+        <MeterReviewDrawer
+          reading={reviewingReading}
+          queue={pendingQueue}
+          partners={partners}
+          user={user}
+          onClose={() => setReviewingReading(null)}
+          onSelectReading={setReviewingReading}
+          onReviewed={loadData}
+        />
+      )}
 
       {isMasterAdmin && (
         <MeterReadingsBulkImportModal

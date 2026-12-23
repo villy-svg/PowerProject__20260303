@@ -1,0 +1,364 @@
+/* MeterReviewDrawer — Desktop Split-Screen + Mobile Vertical Sheet */
+
+.modal-content.meter-review-modal {
+  width: min(980px, 94vw);
+}
+
+/* Shared flex-column and tinted-surface primitives */
+.meter-review-shell,
+.meter-review-photo-pane,
+.meter-review-form-pane,
+.meter-review-stat,
+.meter-review-note-box,
+.meter-review-self-banner,
+.meter-review-reason-panel,
+.meter-review-readonly-summary {
+  display: flex;
+  flex-direction: column;
+}
+
+.meter-review-photo-pane,
+.meter-review-stat,
+.meter-review-note-box,
+.meter-review-reason-panel {
+  border-radius: var(--radius-button);
+  background: var(--halo-bg);
+}
+
+.meter-review-shell {
+  gap: 12px;
+  padding: 12px 18px 14px;
+  max-height: calc(90vh - 68px);
+  overflow-y: auto;
+}
+
+.meter-review-meta-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.meter-review-meta-text {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+  opacity: 0.9;
+}
+
+.meter-review-wa-tag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--status-success);
+}
+
+.meter-review-queue-pos {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  opacity: 0.72;
+}
+
+.meter-review-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+/* Left Pane: Photo Canvas */
+.meter-review-photo-pane {
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border-color);
+}
+
+.meter-review-photo-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.meter-review-photo-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.meter-review-zoom-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  min-width: 40px;
+  text-align: center;
+  opacity: 0.8;
+}
+
+.meter-review-photo-stage {
+  position: relative;
+  min-height: 320px;
+  max-height: 460px;
+  overflow: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-button);
+  background: color-mix(in srgb, var(--bg-color), var(--text-color) 6%);
+}
+
+.meter-review-photo-img {
+  max-width: 100%;
+  max-height: 440px;
+  object-fit: contain;
+  transition: transform 0.2s ease;
+  transform-origin: center center;
+  transform: scale(var(--img-zoom, 1)) rotate(var(--img-rot, 0deg));
+}
+
+.meter-review-photo-img.is-zoom-15 { --img-zoom: 1.5; }
+.meter-review-photo-img.is-zoom-2  { --img-zoom: 2; }
+.meter-review-photo-img.is-rot-90  { --img-rot: 90deg; }
+.meter-review-photo-img.is-rot-180 { --img-rot: 180deg; }
+.meter-review-photo-img.is-rot-270 { --img-rot: 270deg; }
+
+.meter-review-thumb-strip {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.meter-review-submitter-bar {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  opacity: 0.78;
+}
+
+/* Right Pane: Verification Form */
+.meter-review-form-pane {
+  gap: 14px;
+}
+
+.meter-review-anomaly-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-button);
+  background: color-mix(in srgb, var(--status-warning), transparent 88%);
+  color: var(--status-warning);
+}
+
+.meter-review-field-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  opacity: 0.75;
+}
+
+.meter-review-summary-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.meter-review-stat {
+  gap: 3px;
+  min-width: 0;
+  padding: 10px 12px;
+}
+
+.meter-review-stat-num {
+  font-size: 0.94rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.meter-review-units-val {
+  color: var(--brand-green);
+}
+
+.meter-review-note-box {
+  gap: 4px;
+  padding: 10px 12px;
+  font-size: 0.85rem;
+}
+
+.meter-review-note-box p,
+.meter-review-readonly-summary p {
+  margin: 0;
+}
+
+.meter-review-input,
+.meter-review-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--border-color);
+  background: var(--halo-bg);
+  color: var(--text-color);
+  font-size: 0.92rem;
+}
+
+.meter-review-input:focus,
+.meter-review-textarea:focus {
+  outline: none;
+  border-color: var(--brand-green);
+}
+
+.meter-review-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.meter-review-self-banner {
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-button);
+  background: color-mix(in srgb, var(--status-warning), transparent 88%);
+  font-size: 0.84rem;
+}
+
+.meter-review-reason-panel {
+  gap: 10px;
+  padding: 12px;
+}
+
+.meter-review-reason-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.meter-review-readonly-summary {
+  gap: 8px;
+  font-size: 0.88rem;
+}
+
+/* Buttons (Secondary ghost/outline; primary uses .halo-button) */
+.meter-review-ghost-btn,
+.meter-review-warn-btn,
+.meter-review-danger-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-color);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.meter-review-ghost-btn:hover:not(:disabled),
+.meter-review-ghost-btn.is-active {
+  border-color: var(--brand-green);
+  color: var(--brand-green);
+}
+
+.meter-review-ghost-btn--danger {
+  color: var(--status-danger);
+  border-color: color-mix(in srgb, var(--status-danger), transparent 65%);
+}
+
+.meter-review-warn-btn,
+.meter-review-danger-btn {
+  color: var(--btn-tone);
+  border-color: color-mix(in srgb, var(--btn-tone), transparent 45%);
+  background: color-mix(in srgb, var(--btn-tone), transparent 88%);
+}
+
+.meter-review-warn-btn { --btn-tone: var(--status-warning); }
+.meter-review-danger-btn { --btn-tone: var(--status-danger); }
+
+.meter-review-ghost-btn:disabled,
+.meter-review-warn-btn:disabled,
+.meter-review-danger-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Sticky Footer */
+.meter-review-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color);
+}
+
+.meter-review-footer-secondary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.meter-review-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* Mobile Adaptations (Zero Desktop Impact) */
+@media screen and (max-width: 900px) {
+  .meter-review-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .meter-review-photo-stage {
+    min-height: 220px;
+    max-height: 300px;
+  }
+}
+
+@media screen and (max-width: 768px) {
+  .meter-review-shell {
+    padding: 12px 14px 16px;
+  }
+
+  .meter-review-input,
+  .meter-review-textarea {
+    font-size: max(1rem, 1em);
+  }
+
+  .meter-review-ghost-btn,
+  .meter-review-warn-btn,
+  .meter-review-danger-btn,
+  .meter-review-primary-btn {
+    min-height: 44px;
+  }
+
+  .meter-review-footer {
+    position: sticky;
+    bottom: 0;
+    background: var(--bg-color);
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+    flex-wrap: wrap;
+  }
+
+  .meter-review-footer-secondary {
+    flex: 1 1 auto;
+  }
+
+  .meter-review-primary-btn {
+    flex: 1 1 100%;
+  }
+}

@@ -150,6 +150,7 @@ const MeterReadingsBoard = ({
       ) : (
         <MeterReadingsNavigator
           user={user}
+          canReview={canReview}
           defaultLens="by_hub"
           actionsRef={navActionsRef}
           hideDesktopExport={true}

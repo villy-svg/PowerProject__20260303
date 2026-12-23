@@ -16,7 +16,14 @@ import {
  * or All Readings Ledger. Displays meter profile, chronological value timeline,
  * lazy signed-URL photo lightbox (Hot & Cold storage compatible), and audit events.
  */
-const MeterHistoryModal = ({ meter, isMasterAdmin = false, onClose, onRecalculated = null }) => {
+const MeterHistoryModal = ({
+  meter,
+  isMasterAdmin = false,
+  canReview = false,
+  onClose,
+  onRecalculated = null,
+  onReviewReading = null,
+}) => {
   const [history, setHistory] = useState([]);
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -177,6 +184,7 @@ const MeterHistoryModal = ({ meter, isMasterAdmin = false, onClose, onRecalculat
                     <th>Partner</th>
                     <th>Photo</th>
                     <th>Status</th>
+                    {(canReview || isMasterAdmin) && onReviewReading && <th>Action</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -217,6 +225,33 @@ const MeterHistoryModal = ({ meter, isMasterAdmin = false, onClose, onRecalculat
                             )}
                           </div>
                         </td>
+                        {(canReview || isMasterAdmin) && onReviewReading && (
+                          <td>
+                            {canReview && row.status === 'pending_approval' ? (
+                              <button
+                                type="button"
+                                className="halo-button billing-dir-row-btn"
+                                onClick={() =>
+                                  onReviewReading({ ...row, meter, hub: meter?.hub || row.hub })
+                                }
+                              >
+                                Review
+                              </button>
+                            ) : isMasterAdmin && row.status === 'approved' ? (
+                              <button
+                                type="button"
+                                className="meter-review-ghost-btn"
+                                onClick={() =>
+                                  onReviewReading({ ...row, meter, hub: meter?.hub || row.hub })
+                                }
+                              >
+                                Re-open
+                              </button>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                        )}
                       </tr>
                     );
                   })}

@@ -133,6 +133,11 @@ const HubMeterLifecycleModal = ({
     [partners]
   );
 
+  const previewMachines = useMemo(
+    () => normalizeMappedMachines(editMachinesText),
+    [editMachinesText]
+  );
+
   const titles = {
     edit: `Edit Meter — ${meter?.meter_code || ''}`,
     move: `${meter?.status === 'spare' ? 'Deploy' : 'Move'} Meter — ${meter?.meter_code || ''}`,
@@ -354,18 +359,15 @@ const HubMeterLifecycleModal = ({
                     placeholder="e.g. CHG-01, CHG-02, SWAP-03"
                   />
                 </div>
-                {(() => {
-                  const previewMachines = normalizeMappedMachines(editMachinesText);
-                  return previewMachines.length > 0 ? (
-                    <div className="u-flex-wrap-gap-8">
-                      {previewMachines.map((machine) => (
-                        <span key={machine} className="badge-base">
-                          {machine}
-                        </span>
-                      ))}
-                    </div>
-                  ) : null;
-                })()}
+                {previewMachines.length > 0 && (
+                  <div className="u-flex-wrap-gap-8">
+                    {previewMachines.map((machine) => (
+                      <span key={machine} className="badge-base">
+                        {machine}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
             </>
           ) : activeMode === 'history' ? (

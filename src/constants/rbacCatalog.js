@@ -170,7 +170,7 @@ export const MASTER_ROLE_ACCESS = {
       'Direct bank/PAN updates, Date of Exit edits, & immediate employee status changes (or submit for Maker-Checker)',
       'Toggle Unmarked Attendance task exemptions (attendance_exempt) per employee',
       'Permanently delete employee documents & Force Checkout on Live Attendance',
-      'View & resolve Orphan Attendance tasks; bulk-import historical Meter Readings; access Sandbox Mode & Dev Tools',
+      'View & resolve Orphan Attendance tasks; bulk-import historical Meter Readings, re-open approved readings, & audited self-approval override; access Sandbox Mode & Dev Tools',
     ],
     cannot: [
       'Cannot deactivate, demote, delete, or ban their own account or the last active Master Admin',
@@ -724,10 +724,11 @@ export const RAW_CONTEXT = {
     admin: {
       can: [
         'Full access to Meter Readings across all hubs (Navigator, Capture, and CSV Export)',
-        'Submit and edit baseline & historical backfill entries (photo optional) and re-open approved readings (logged in audit trail)',
-        'Manage Tentative Partners and delete meter reading records when required',
+        'Review, approve, inline-correct (with reason), request revision, or reject other users’ submissions',
+        'Submit and edit baseline & historical backfill entries (photo optional) and delete meter reading records when required',
       ],
       cannot: [
+        'Self-approve own submissions or re-open approved readings (Master Admin only)',
         'Bulk-import historical meter readings (Master Admin only)',
         'Add, edit, move, or retire Hub Meters if Meter Setup is explicitly restricted',
       ],

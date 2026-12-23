@@ -528,6 +528,8 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
           <div className="hub-meters-mobile-stack">
             {filteredMeters.map((meter) => {
               const primaryId = meter.serial_number || meter.meter_code;
+              const isReadOnlyMeter = !canUpdateSetup || meter.status === 'spoilt_retired';
+              const mobileMachines = getMappedMachines(meter);
               const subParts = [
                 meter.serial_number && meter.meter_code !== meter.serial_number ? meter.meter_code : null,
                 meter.meter_label,
@@ -569,16 +571,16 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
                       <button
                         type="button"
                         className="hub-meter-gear-btn"
-                        aria-label={!canUpdateSetup || meter.status === 'spoilt_retired' ? `History ${primaryId}` : `Manage ${primaryId}`}
-                        title={!canUpdateSetup || meter.status === 'spoilt_retired' ? 'Assignment history' : 'Manage meter'}
+                        aria-label={isReadOnlyMeter ? `History ${primaryId}` : `Manage ${primaryId}`}
+                        title={isReadOnlyMeter ? 'Assignment history' : 'Manage meter'}
                         onClick={() =>
                           setLifecycleModal({
-                            mode: !canUpdateSetup || meter.status === 'spoilt_retired' ? 'history' : 'edit',
+                            mode: isReadOnlyMeter ? 'history' : 'edit',
                             meter,
                           })
                         }
                       >
-                        {!canUpdateSetup || meter.status === 'spoilt_retired' ? <IconClock size={16} /> : <IconSettings size={16} />}
+                        {isReadOnlyMeter ? <IconClock size={16} /> : <IconSettings size={16} />}
                       </button>
                     </div>
                   </div>
@@ -587,18 +589,15 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
                     <span className="billing-dir-muted">{subParts.join(' · ')}</span>
                   )}
 
-                  {(() => {
-                    const mobileMachines = getMappedMachines(meter);
-                    return mobileMachines.length > 0 ? (
-                      <div className="u-flex-wrap-gap-8">
-                        {mobileMachines.map((machine) => (
-                          <span key={machine} className="badge-base">
-                            {machine}
-                          </span>
-                        ))}
-                      </div>
-                    ) : null;
-                  })()}
+                  {mobileMachines.length > 0 && (
+                    <div className="u-flex-wrap-gap-8">
+                      {mobileMachines.map((machine) => (
+                        <span key={machine} className="badge-base">
+                          {machine}
+                        </span>
+                      ))}
+                    </div>
+                  )}
 
                   <div className="hub-meter-mobile-meta">
                     <span>{meter.unit || 'kWh'} · ×{meter.multiplier ?? 1}</span>
@@ -640,6 +639,7 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
                   ].filter(Boolean);
 
                   const mappedMachines = getMappedMachines(meter);
+                  const isReadOnlyMeter = !canUpdateSetup || meter.status === 'spoilt_retired';
                   return (
                     <tr key={meter.id} className={meter.status === 'spoilt_retired' ? 'is-muted' : ''}>
                       {isAllHubsView && (
@@ -667,7 +667,7 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
                         </div>
                       </td>
                       <td>
-                        {!canUpdateSetup || meter.status === 'spoilt_retired' ? (
+                        {isReadOnlyMeter ? (
                           <span className="badge-base">
                             {meter.default_partner?.partner_code || meter.default_partner?.partner_name || '—'}
                           </span>
@@ -709,16 +709,16 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
                         <button
                           type="button"
                           className="hub-meter-gear-btn"
-                          aria-label={!canUpdateSetup || meter.status === 'spoilt_retired' ? `History ${primarySerial}` : `Manage ${primarySerial}`}
-                          title={!canUpdateSetup || meter.status === 'spoilt_retired' ? 'Assignment history' : 'Manage meter'}
+                          aria-label={isReadOnlyMeter ? `History ${primarySerial}` : `Manage ${primarySerial}`}
+                          title={isReadOnlyMeter ? 'Assignment history' : 'Manage meter'}
                           onClick={() =>
                             setLifecycleModal({
-                              mode: !canUpdateSetup || meter.status === 'spoilt_retired' ? 'history' : 'edit',
+                              mode: isReadOnlyMeter ? 'history' : 'edit',
                               meter,
                             })
                           }
                         >
-                          {!canUpdateSetup || meter.status === 'spoilt_retired' ? <IconClock size={16} /> : <IconSettings size={16} />}
+                          {isReadOnlyMeter ? <IconClock size={16} /> : <IconSettings size={16} />}
                         </button>
                       </td>
                     </tr>

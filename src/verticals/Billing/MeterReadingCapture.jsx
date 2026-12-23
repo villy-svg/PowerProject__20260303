@@ -13,6 +13,7 @@ import {
 } from '../../components/ui/Icons';
 import { billingMeterService, getMappedMachines } from '../../services/billing/billingMeterService';
 import { billingPartnerService } from '../../services/billing/billingPartnerService';
+import { formatMeterNumber } from '../../services/billing/billingMeterReadingsService';
 import {
   billingMeterCaptureService,
   readConfirmedCaptureHubId,
@@ -24,7 +25,6 @@ import {
   shareCaptureToWhatsapp,
 } from '../../services/billing/billingMeterCaptureService';
 import '../../styles/ManagementForms.css';
-import '../../styles/DropdownSystem.css';
 import './MeterReadingCapture.css';
 
 const FILTER_TABS = [
@@ -32,13 +32,6 @@ const FILTER_TABS = [
   { id: 'captured', label: 'Captured' },
   { id: 'all', label: 'All' },
 ];
-
-const formatNumber = (val) => {
-  if (val === null || val === undefined || val === '') return '—';
-  const num = Number(val);
-  if (!Number.isFinite(num)) return '—';
-  return num.toLocaleString('en-IN', { maximumFractionDigits: 3 });
-};
 
 /**
  * MeterReadingCapture (Sub-Runbook 1C)
@@ -261,7 +254,10 @@ const MeterReadingCapture = ({ user = null }) => {
       createEmptySession({
         step: 'photo',
         selectedMeter: meter,
-        replacePendingId: existingToday?.status === 'pending_approval' ? existingToday.id : null,
+        replacePendingId:
+          existingToday?.status === 'pending_approval' || existingToday?.status === 'revision_requested'
+            ? existingToday.id
+            : null,
         partnerId: meter.default_tentative_partner_id || '',
       })
     );
@@ -652,10 +648,18 @@ const MeterReadingCapture = ({ user = null }) => {
                         {captured && (
                           <span
                             className={`meter-capture-status-badge ${
-                              captured.status === 'approved' ? 'is-approved' : 'is-pending'
+                              captured.status === 'approved'
+                                ? 'is-approved'
+                                : captured.status === 'revision_requested'
+                                  ? 'is-revision'
+                                  : 'is-pending'
                             }`}
                           >
-                            {captured.status === 'approved' ? 'Approved' : 'Pending'}
+                            {captured.status === 'approved'
+                              ? 'Approved'
+                              : captured.status === 'revision_requested'
+                                ? 'Revision Needed'
+                                : 'Pending'}
                           </span>
                         )}
                       </div>
@@ -673,16 +677,18 @@ const MeterReadingCapture = ({ user = null }) => {
                       <div className="meter-capture-row__stats">
                         {captured ? (
                           <span>
-                            Captured:{' '}
+                            {captured.status === 'revision_requested' ? 'Revision note: ' : 'Captured: '}
                             <strong>
-                              {captured.entry_type === 'unable_to_read'
-                                ? 'Unable to read'
-                                : `${formatNumber(captured.approved_reading ?? captured.submitted_reading)} ${meter.unit || 'kWh'}`}
+                              {captured.status === 'revision_requested'
+                                ? captured.rejection_reason || 'Please retake meter photo'
+                                : captured.entry_type === 'unable_to_read'
+                                  ? 'Unable to read'
+                                  : `${formatMeterNumber(captured.approved_reading ?? captured.submitted_reading)} ${meter.unit || 'kWh'}`}
                             </strong>
                           </span>
                         ) : (
                           <span>
-                            Prev: <strong>{prev ? `${formatNumber(prev.value)} ${meter.unit || 'kWh'}` : 'First reading'}</strong>
+                            Prev: <strong>{prev ? `${formatMeterNumber(prev.value)} ${meter.unit || 'kWh'}` : 'First reading'}</strong>
                           </span>
                         )}
                         {Number(meter.multiplier) !== 1 && (
@@ -752,7 +758,7 @@ const MeterReadingCapture = ({ user = null }) => {
                 <div>
                   <span className="meter-capture-field-label">Previous Reading</span>
                   <strong className="meter-capture-summary-val">
-                    {prevInfo ? `${formatNumber(prevInfo.value)} ${selectedMeter.unit || 'kWh'}` : 'First reading'}
+                    {prevInfo ? `${formatMeterNumber(prevInfo.value)} ${selectedMeter.unit || 'kWh'}` : 'First reading'}
                   </strong>
                 </div>
               </>
@@ -844,7 +850,7 @@ const MeterReadingCapture = ({ user = null }) => {
                 <div>
                   <span className="meter-capture-field-label">Prev Reading</span>
                   <strong className="meter-capture-summary-val">
-                    {prevInfo ? `${formatNumber(prevInfo.value)}` : 'First'}
+                    {prevInfo ? `${formatMeterNumber(prevInfo.value)}` : 'First'}
                   </strong>
                 </div>
                 <div>
@@ -878,7 +884,7 @@ const MeterReadingCapture = ({ user = null }) => {
                 </label>
                 {sanity.unitsConsumed !== null && (
                   <span className="meter-capture-units-preview">
-                    Units: {sanity.unitsConsumed >= 0 ? `+${formatNumber(sanity.unitsConsumed)}` : formatNumber(sanity.unitsConsumed)}{' '}
+                    Units: {sanity.unitsConsumed >= 0 ? `+${formatMeterNumber(sanity.unitsConsumed)}` : formatMeterNumber(sanity.unitsConsumed)}{' '}
                     {selectedMeter?.unit || 'kWh'}
                   </span>
                 )}
