@@ -2,6 +2,7 @@
 
 .modal-content.meter-review-modal {
   width: min(980px, 94vw);
+  max-width: 980px;
 }
 
 /* Shared flex-column and tinted-surface primitives */
@@ -60,6 +61,18 @@
   font-size: 0.72rem;
   font-weight: 700;
   opacity: 0.72;
+}
+
+.meter-review-queue-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.meter-review-nav-btn {
+  min-height: 28px;
+  padding: 2px 8px;
+  font-size: 0.72rem;
 }
 
 .meter-review-grid {
@@ -142,7 +155,37 @@
 
 /* Right Pane: Verification Form */
 .meter-review-form-pane {
-  gap: 14px;
+  gap: 12px;
+}
+
+/* Neutralize modal-level 14px .form-group padding so inputs align flush with stats and toggles */
+.meter-review-form-pane .form-group {
+  padding: 0;
+  gap: 6px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+.meter-review-form-pane .form-group:focus-within {
+  background: transparent;
+  border-color: transparent;
+}
+
+.meter-review-form-pane .form-input-container {
+  min-height: 40px;
+  height: 40px;
+  padding: 0 12px;
+  background: var(--surface-card);
+  border: 1px solid color-mix(in srgb, var(--text-color), transparent 86%);
+  border-radius: var(--radius-button);
+}
+
+.meter-review-form-pane .form-input-container .custom-select-trigger {
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--text-color);
+  justify-content: space-between;
 }
 
 .meter-review-anomaly-bar {
@@ -174,10 +217,10 @@
 }
 
 .meter-review-stat-num {
-  font-size: 0.94rem;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--text-color);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .meter-review-units-val {
@@ -199,13 +242,13 @@
 .meter-review-textarea {
   width: 100%;
   box-sizing: border-box;
-  min-height: 44px;
-  padding: 10px 12px;
+  min-height: 40px;
+  padding: 8px 12px;
   border-radius: var(--radius-button);
-  border: 1px solid var(--border-color);
-  background: var(--halo-bg);
+  border: 1px solid color-mix(in srgb, var(--text-color), transparent 86%);
+  background: var(--surface-card);
   color: var(--text-color);
-  font-size: 0.92rem;
+  font-size: 0.88rem;
 }
 
 .meter-review-input:focus,
@@ -218,7 +261,16 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.meter-review-checkbox input[type="checkbox"] {
+  accent-color: var(--brand-green);
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
   cursor: pointer;
 }
 
@@ -337,6 +389,11 @@
   .meter-review-input,
   .meter-review-textarea {
     font-size: max(1rem, 1em);
+  }
+
+  .meter-review-form-pane .form-input-container {
+    height: auto;
+    min-height: 44px;
   }
 
   .meter-review-ghost-btn,

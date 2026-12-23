@@ -157,6 +157,13 @@ describe('Billing Accounts, Meter Readings & Sub-Sidebar Alignment', () => {
     expect(screen.getByText('Meter Readings')).toBeInTheDocument();
     expect(screen.getByTestId('meter-navigator-by_hub')).toBeInTheDocument();
     expect(screen.getByTestId('rbac-manage-btn')).toHaveAttribute('data-feature-id', 'canAccessMeterReadings');
+    // Export CSV & Bulk Import are consolidated inside the quiet Actions dropdown
+    const actionsBtn = screen.getByRole('button', { name: /Actions/i });
+    expect(actionsBtn).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(actionsBtn);
+    expect(actionsBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Export CSV' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Bulk Import' })).toBeInTheDocument();
   });
 
   it('aligns BillingSubSidebar with shared .sub-sidebar-nav-list, respects independent Meter Setup RBAC, and disables locked Zoho', () => {

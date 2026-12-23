@@ -139,12 +139,12 @@ const MeterReviewDrawer = ({
     };
   }, [reading?.id, reading?.meter_id, reading?.reading_date]);
 
-  // Lazily sign active photo URL
+  // Lazily sign active photo URL (cache null results too so offline mode never loops)
   useEffect(() => {
     const activeLink = links[activePhotoIdx];
     if (!activeLink) return;
     const key = activeLink.path || activeLink.url || `${reading?.id}-${activePhotoIdx}`;
-    if (signedUrls[key]) return;
+    if (Object.prototype.hasOwnProperty.call(signedUrls, key)) return;
 
     let cancelled = false;
     setPhotoLoading(true);
@@ -153,11 +153,18 @@ const MeterReviewDrawer = ({
       .resolvePhotoUrl(activeLink)
       .then((url) => {
         if (!cancelled) {
-          setSignedUrls((prev) => ({ ...prev, [key]: url }));
+          setSignedUrls((prev) =>
+            Object.prototype.hasOwnProperty.call(prev, key) ? prev : { ...prev, [key]: url ?? null }
+          );
         }
       })
       .catch((err) => {
-        if (!cancelled) setPhotoError(err.message || 'Unable to load meter photo');
+        if (!cancelled) {
+          setSignedUrls((prev) =>
+            Object.prototype.hasOwnProperty.call(prev, key) ? prev : { ...prev, [key]: null }
+          );
+          setPhotoError(err.message || 'Unable to load meter photo');
+        }
       })
       .finally(() => {
         if (!cancelled) setPhotoLoading(false);
@@ -176,6 +183,11 @@ const MeterReviewDrawer = ({
   const nextReadingInQueue = useMemo(() => {
     if (currentQueueIndex === -1 || queue.length <= 1) return null;
     return queue[currentQueueIndex + 1] || queue[0] || null;
+  }, [currentQueueIndex, queue]);
+
+  const prevReadingInQueue = useMemo(() => {
+    if (currentQueueIndex === -1 || queue.length <= 1) return null;
+    return queue[currentQueueIndex - 1] || queue[queue.length - 1] || null;
   }, [currentQueueIndex, queue]);
 
   const effectivePrevValue = useMemo(() => {
@@ -337,6 +349,19 @@ const MeterReviewDrawer = ({
     }
   }, [reading, submitting, actionReason, user, onReviewed]);
 
+  // Fast keyboard shortcut: Ctrl/Cmd + Enter approves and advances to next pending reading
+  useEffect(() => {
+    if (!reading || !isPending) return undefined;
+    const handleKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !submitting && !selfBlocked && !isUnlistedFlag && !actionMode) {
+        e.preventDefault();
+        handleDecision('approved', { advanceToNext: true });
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [reading, isPending, submitting, selfBlocked, isUnlistedFlag, actionMode, handleDecision]);
+
   if (!reading) return null;
 
   const statusMeta = READING_STATUS_BADGE[reading.status] || { label: reading.status, cls: '' };
@@ -411,9 +436,35 @@ const MeterReviewDrawer = ({
             )}
           </div>
           {queue.length > 1 && currentQueueIndex !== -1 && (
-            <span className="meter-review-queue-pos">
-              {currentQueueIndex + 1} / {queue.length}
-            </span>
+            <div className="meter-review-queue-nav">
+              {onSelectReading && prevReadingInQueue && (
+                <button
+                  type="button"
+                  className="meter-review-ghost-btn meter-review-nav-btn"
+                  onClick={() => onSelectReading(prevReadingInQueue)}
+                  disabled={submitting}
+                  aria-label="Previous pending reading"
+                  title="Previous pending reading"
+                >
+                  ←
+                </button>
+              )}
+              <span className="meter-review-queue-pos">
+                {currentQueueIndex + 1} / {queue.length}
+              </span>
+              {onSelectReading && nextReadingInQueue && (
+                <button
+                  type="button"
+                  className="meter-review-ghost-btn meter-review-nav-btn"
+                  onClick={() => onSelectReading(nextReadingInQueue)}
+                  disabled={submitting}
+                  aria-label="Next pending reading"
+                  title="Next pending reading"
+                >
+                  →
+                </button>
+              )}
+            </div>
           )}
         </div>
 
@@ -581,13 +632,15 @@ const MeterReviewDrawer = ({
                 {partnerOptions.length > 0 && (
                   <div className="form-group">
                     <label className="meter-review-field-label">Tentative Partner</label>
-                    <BaseDropdown
-                      value={approvedPartnerId}
-                      onChange={setApprovedPartnerId}
-                      options={partnerOptions}
-                      placeholder={effectivePartner?.partner_name || 'Select partner'}
-                      disabled={submitting}
-                    />
+                    <div className="form-input-container">
+                      <BaseDropdown
+                        value={approvedPartnerId}
+                        onChange={setApprovedPartnerId}
+                        options={partnerOptions}
+                        placeholder={effectivePartner?.partner_name || 'Select partner'}
+                        disabled={submitting}
+                      />
+                    </div>
                   </div>
                 )}
 

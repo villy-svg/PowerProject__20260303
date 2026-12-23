@@ -25,6 +25,18 @@ const mockListExistingApprovedKeys = vi.fn();
 const mockListRecentImportBatches = vi.fn();
 const mockBulkImportHistoricalReadings = vi.fn();
 const mockUndoImportBatch = vi.fn();
+const mockReviewReading = vi.fn();
+
+vi.mock('../../services/billing/billingMeterApprovalService', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    billingMeterApprovalService: {
+      ...actual.billingMeterApprovalService,
+      reviewReading: (...args) => mockReviewReading(...args),
+    },
+  };
+});
 
 vi.mock('../../services/billing/billingMeterReadingsService', async (importOriginal) => {
   const actual = await importOriginal();
@@ -157,11 +169,14 @@ describe('MeterReadingsNavigator (Sub-Runbook 1E)', () => {
     });
   });
 
-  it('auto-applies billing month filter changes immediately with 1st-to-1st bounds (no Apply button)', async () => {
+  it('tucks period & scope filters behind Filters toggle on desktop and auto-applies billing month changes with 1st-to-1st bounds', async () => {
     render(<MeterReadingsNavigator defaultLens="by_hub" />);
 
     expect(screen.queryByRole('button', { name: 'Apply' })).not.toBeInTheDocument();
+    // Filter wall is collapsed by default on desktop
+    expect(screen.queryByLabelText('Billing Month')).not.toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole('button', { name: /Filters/i }));
     const monthInput = await screen.findByLabelText('Billing Month');
     fireEvent.change(monthInput, { target: { value: '2026-11' } });
 
@@ -173,6 +188,7 @@ describe('MeterReadingsNavigator (Sub-Runbook 1E)', () => {
         })
       );
       expect(screen.getByText('2026-11-02 → 2026-12-01')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Nov 2026' })).toBeInTheDocument();
     });
   });
 
@@ -223,5 +239,33 @@ describe('MeterReadingsNavigator (Sub-Runbook 1E)', () => {
     expect(pendingBtn).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(anomalyBtn);
     expect(anomalyBtn).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('supports bulk-selecting and approving multiple pending readings from All Readings table', async () => {
+    const pendingRows = [
+      { ...READINGS[0], id: 'p-1', status: 'pending_approval', submitted_by: 'op-1', approved_reading: null },
+      { ...READINGS[0], id: 'p-2', meter_id: 'm2', meter: METERS[1], status: 'pending_approval', submitted_by: 'op-1', approved_reading: null },
+    ];
+    mockListReadings.mockResolvedValue(pendingRows);
+    mockReviewReading.mockResolvedValue({ status: 'approved' });
+
+    render(
+      <MeterReadingsNavigator
+        user={{ id: 'checker-1', roleId: 'vertical_editor' }}
+        canReview={true}
+        defaultLens="ledger"
+      />
+    );
+
+    const selectAll = await screen.findByRole('checkbox', { name: /Select all pending readings/i });
+    fireEvent.click(selectAll);
+
+    const approveBtn = await screen.findByRole('button', { name: /Approve 2/i });
+    fireEvent.click(approveBtn);
+
+    await waitFor(() => {
+      expect(mockReviewReading).toHaveBeenCalledTimes(2);
+      expect(screen.getByText(/Approved 2 meter readings\./i)).toBeInTheDocument();
+    });
   });
 });

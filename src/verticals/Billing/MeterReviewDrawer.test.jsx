@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { billingMeterReadingsService } from '../../services/billing/billingMeterReadingsService';
 import MeterReviewDrawer from './MeterReviewDrawer';
 
 const mockReviewReading = vi.fn();
@@ -214,5 +215,26 @@ describe('MeterReviewDrawer', () => {
         })
       );
     });
+  });
+
+  it('does not infinite-loop when resolvePhotoUrl returns null in offline mode', async () => {
+    billingMeterReadingsService.resolvePhotoUrl.mockResolvedValueOnce(null);
+
+    render(
+      <MeterReviewDrawer
+        reading={SAMPLE_PENDING}
+        queue={[SAMPLE_PENDING]}
+        partners={PARTNERS}
+        user={{ id: 'checker-1', roleId: 'vertical_editor' }}
+        onClose={vi.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      expect(billingMeterReadingsService.resolvePhotoUrl).toHaveBeenCalledTimes(1);
+    });
+    // Confirm the workbench renders cleanly without hanging or re-requesting the photo
+    expect(screen.getByRole('button', { name: /Approve Reading/i })).toBeInTheDocument();
+    expect(billingMeterReadingsService.resolvePhotoUrl).toHaveBeenCalledTimes(1);
   });
 });

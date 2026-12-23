@@ -1,7 +1,7 @@
 import React, { useState, useRef, useMemo } from 'react';
 import MasterPageHeader from '../../components/layout/MasterPageHeader';
 import RBACManageButton from '../../components/ui/RBACManageButton';
-import { BoardViewToggle } from '../../components/ui/board-menu';
+import { BoardViewToggle, DataOperationsDropdown } from '../../components/ui/board-menu';
 import { useLayoutShell } from '../../app/shells/useLayoutShell';
 import BillingAccessDenied from './BillingAccessDenied';
 import MeterReadingsNavigator from './MeterReadingsNavigator';
@@ -60,6 +60,8 @@ const MeterReadingsBoard = ({
     ? activeTab
     : 'navigator';
   const showTabToggle = availableTabs.length > 1;
+  // Consolidates Export CSV / Bulk Import into a single quiet header dropdown
+  const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
   const navActionsRef = useRef(null);
 
   if (!canAccess) {
@@ -71,7 +73,7 @@ const MeterReadingsBoard = ({
   const headerDescription =
     resolvedTab === 'capture'
       ? 'Capture monthly meter readings and share to WhatsApp'
-      : 'Review hub meter readings, partner rollups, and exports';
+      : 'Hub meter readings and partner rollups';
 
   return (
     <div className="meter-readings-board">
@@ -102,24 +104,34 @@ const MeterReadingsBoard = ({
         rightActions={
           <>
             {resolvedTab === 'navigator' && (
-              <>
+              <DataOperationsDropdown
+                label="Actions"
+                isOpen={actionsMenuOpen}
+                onToggle={setActionsMenuOpen}
+              >
+                <button
+                  type="button"
+                  className="master-action-btn"
+                  onClick={() => {
+                    navActionsRef.current?.exportCsv();
+                    setActionsMenuOpen(false);
+                  }}
+                >
+                  Export CSV
+                </button>
                 {isMasterAdmin && (
                   <button
                     type="button"
-                    className="halo-button master-action-btn"
-                    onClick={() => navActionsRef.current?.openBulkImport()}
+                    className="master-action-btn"
+                    onClick={() => {
+                      navActionsRef.current?.openBulkImport();
+                      setActionsMenuOpen(false);
+                    }}
                   >
                     Bulk Import
                   </button>
                 )}
-                <button
-                  type="button"
-                  className="halo-button master-action-btn"
-                  onClick={() => navActionsRef.current?.exportCsv()}
-                >
-                  Export CSV
-                </button>
-              </>
+              </DataOperationsDropdown>
             )}
             {isMasterAdmin && (
               <RBACManageButton

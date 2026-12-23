@@ -1,8 +1,22 @@
 import React, { useState, useEffect, useMemo, useCallback, useImperativeHandle } from 'react';
 import BaseDropdown from '../../components/ui/BaseDropdown';
 import StatusMsg from '../../components/ui/StatusMsg';
-import { IconSearch, IconX, IconBell, IconWarning } from '../../components/ui/Icons';
-import { BoardViewToggle, BoardFilterPill, BoardFilterGroup } from '../../components/ui/board-menu';
+import {
+  IconSearch,
+  IconX,
+  IconBell,
+  IconWarning,
+  IconFilter,
+  IconEye,
+  IconClock,
+  IconCheck,
+} from '../../components/ui/Icons';
+import {
+  BoardViewToggle,
+  BoardFilterPill,
+  BoardFilterGroup,
+  DataOperationsDropdown,
+} from '../../components/ui/board-menu';
 import { useLayoutShell } from '../../app/shells/useLayoutShell';
 import { billingPartnerService } from '../../services/billing/billingPartnerService';
 import { getMappedMachines } from '../../services/billing/billingMeterService';
@@ -22,6 +36,10 @@ import {
   groupReadingsByMonth,
   buildReadingsCsv,
 } from '../../services/billing/billingMeterReadingsService';
+import {
+  billingMeterApprovalService,
+  isSelfSubmission,
+} from '../../services/billing/billingMeterApprovalService';
 import MeterHistoryModal from './MeterHistoryModal';
 import MeterReadingsBulkImportModal from './MeterReadingsBulkImportModal';
 import MeterReviewDrawer from './MeterReviewDrawer';
@@ -56,6 +74,11 @@ const STATUS_FILTER_OPTIONS = [
   { value: 'rejected', label: 'Rejected' },
 ];
 
+const CYCLE_MODE_OPTIONS = [
+  { value: 'first_to_first', label: '1st → 1st' },
+  { value: 'calendar', label: 'Calendar Month' },
+];
+
 const CYCLE_MODE_STORAGE_KEY = 'powerpod_billing_cycle_mode';
 
 const readSavedCycleMode = () => {
@@ -70,6 +93,28 @@ const readSavedCycleMode = () => {
 
 const formatUnits = (val) =>
   Math.round(Number(val || 0)).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+
+// Maps READING_STATUS_BADGE tone class to a borderless dot modifier (avoids global .badge-warning box styles)
+const getStatusDotToneClass = (badgeCls) => {
+  if (badgeCls === 'badge-warning') return 'meter-nav-status-dot--warning';
+  if (badgeCls === 'badge-success') return 'meter-nav-status-dot--success';
+  if (badgeCls === 'badge-danger') return 'meter-nav-status-dot--danger';
+  return '';
+};
+
+// Short human-friendly period label for the inline summary strip (e.g., "Dec 2026" or "All Time")
+const formatCompactPeriod = ({ periodMode, billingMonth, fallbackLabel }) => {
+  if (periodMode === 'month' && billingMonth) {
+    const match = /^(\d{4})-(\d{2})$/.exec(billingMonth);
+    if (match) {
+      const date = new Date(Number(match[1]), Number(match[2]) - 1, 1);
+      return date.toLocaleString('en-US', { month: 'short', year: 'numeric' });
+    }
+    return billingMonth;
+  }
+  const modeEntry = BILLING_PERIOD_MODES.find((m) => m.value === periodMode);
+  return modeEntry?.label || fallbackLabel || 'Period';
+};
 
 /**
  * MeterReadingsNavigator (Sub-Runbook 1E)
@@ -111,10 +156,11 @@ const MeterReadingsNavigator = ({
   const [editedOnly, setEditedOnly] = useState(false);
   const [notSharedOnly, setNotSharedOnly] = useState(false);
   const [includeSuperseded, setIncludeSuperseded] = useState(false);
-  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  // Unified collapsible filter panel for both desktop & mobile to eliminate permanent filter-wall clutter
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
 
   // Expandable hub/partner accordions, history modal, review drawer & master_admin bulk import / undo
   const [expandedIds, setExpandedIds] = useState({});
@@ -125,6 +171,10 @@ const MeterReadingsNavigator = ({
   const [lastImportBatch, setLastImportBatch] = useState(null);
   const [undoingLastBatch, setUndoingLastBatch] = useState(false);
   const [statusNotice, setStatusNotice] = useState(null);
+  // Bulk-approve selection state for fast clearing of multiple pending readings
+  const [selectedPendingIds, setSelectedPendingIds] = useState(() => new Set());
+  const [bulkApproving, setBulkApproving] = useState(false);
+  const [bulkAllowSelfOverride, setBulkAllowSelfOverride] = useState(false);
 
   const activeDateBounds = useMemo(
     () => getPeriodDateBounds({ periodMode, billingMonth, cycleMode }),
@@ -133,16 +183,55 @@ const MeterReadingsNavigator = ({
 
   const activePeriodText = periodMode === 'month' ? billingMonth : activeDateBounds.label;
 
+  const compactPeriodLabel = useMemo(
+    () =>
+      formatCompactPeriod({
+        periodMode,
+        billingMonth,
+        fallbackLabel: activeDateBounds.label,
+      }),
+    [periodMode, billingMonth, activeDateBounds.label]
+  );
+
   const extraFilterCount =
     (anomaliesOnly ? 1 : 0) +
     (editedOnly ? 1 : 0) +
     (notSharedOnly ? 1 : 0) +
     (includeSuperseded ? 1 : 0);
 
-  const activeMobileFilterCount =
-    (applied.hubFilter ? 1 : 0) +
-    (applied.partnerFilter ? 1 : 0) +
-    (applied.periodMode !== 'month' ? 1 : 0);
+  const isDefaultPeriod = lens === 'by_month' ? periodMode === 'all' : periodMode === 'month';
+
+  const activeFilterCount =
+    (hubFilter ? 1 : 0) +
+    (partnerFilter ? 1 : 0) +
+    (!isDefaultPeriod ? 1 : 0) +
+    (cycleMode !== 'first_to_first' ? 1 : 0) +
+    (!showMissingOnly && lens === 'ledger' && statusFilter !== 'all' ? 1 : 0) +
+    (!showMissingOnly && lens === 'ledger' ? extraFilterCount : 0);
+
+  const handleResetFilters = useCallback(() => {
+    setShowMissingOnly(false);
+    setStatusFilter('all');
+    setAnomaliesOnly(false);
+    setEditedOnly(false);
+    setNotSharedOnly(false);
+    setIncludeSuperseded(false);
+    setApplied((prev) => {
+      try {
+        localStorage.setItem(CYCLE_MODE_STORAGE_KEY, 'first_to_first');
+      } catch {
+        // Ignore storage write errors
+      }
+      return {
+        ...prev,
+        periodMode: prev.lens === 'by_month' ? 'all' : 'month',
+        billingMonth: getDefaultBillingMonthIST(),
+        cycleMode: 'first_to_first',
+        hubFilter: '',
+        partnerFilter: '',
+      };
+    });
+  }, []);
 
   const updateFilter = useCallback((patch) => {
     setShowMissingOnly(false);
@@ -261,6 +350,99 @@ const MeterReadingsNavigator = ({
   const pendingQueue = useMemo(
     () => filteredReadings.filter((r) => r.status === 'pending_approval'),
     [filteredReadings]
+  );
+
+  // Whether a pending row can be bulk-approved by the current reviewer (respects Maker-Checker)
+  const isRowBulkApprovable = useCallback(
+    (r) => {
+      if (!canReview || r?.status !== 'pending_approval') return false;
+      if (!r.meter_id) return false;
+      if (r.submitted_reading === null || r.submitted_reading === undefined) return false;
+      if (isSelfSubmission(r, user?.id) && !isMasterAdmin) return false;
+      return true;
+    },
+    [canReview, user?.id, isMasterAdmin]
+  );
+
+  const toggleSelectRow = useCallback((id) => {
+    setSelectedPendingIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const toggleSelectAllInRows = useCallback(
+    (rows) => {
+      const approvableIds = rows.filter(isRowBulkApprovable).map((r) => r.id);
+      setSelectedPendingIds((prev) => {
+        const allSelected = approvableIds.length > 0 && approvableIds.every((id) => prev.has(id));
+        const next = new Set(prev);
+        if (allSelected) {
+          approvableIds.forEach((id) => next.delete(id));
+        } else {
+          approvableIds.forEach((id) => next.add(id));
+        }
+        return next;
+      });
+    },
+    [isRowBulkApprovable]
+  );
+
+  const handleBulkApprove = useCallback(
+    async (targetRows) => {
+      if (bulkApproving || !targetRows || targetRows.length === 0) return;
+      const containsSelf = targetRows.some((r) => isSelfSubmission(r, user?.id));
+      if (containsSelf && !bulkAllowSelfOverride) {
+        setError('Some selected readings were submitted by you. Check "Override self-approval" to approve them.');
+        return;
+      }
+      setError('');
+      setStatusNotice(null);
+      setBulkApproving(true);
+      let approvedCount = 0;
+      const approvedIds = new Set();
+      const failedMessages = [];
+
+      for (const row of targetRows) {
+        try {
+          await billingMeterApprovalService.reviewReading({
+            readingId: row.id,
+            decision: 'approved',
+            approvedReading: row.submitted_reading,
+            approvedPartnerId: row.approved_tentative_partner_id || row.tentative_partner_id || null,
+            isMeterReset: Boolean(row.is_meter_reset),
+            allowSelfOverride: isMasterAdmin && bulkAllowSelfOverride,
+            actorUser: user,
+          });
+          approvedCount += 1;
+          approvedIds.add(row.id);
+        } catch (err) {
+          failedMessages.push(`${row.meter?.meter_code || row.id}: ${err.message || 'failed'}`);
+        }
+      }
+
+      setSelectedPendingIds((prev) => {
+        const next = new Set(prev);
+        approvedIds.forEach((id) => next.delete(id));
+        return next;
+      });
+      setBulkAllowSelfOverride(false);
+      setBulkApproving(false);
+
+      if (approvedCount > 0) {
+        setStatusNotice({
+          type: 'success',
+          text: `Approved ${approvedCount} meter reading${approvedCount === 1 ? '' : 's'}.`,
+        });
+      }
+      if (failedMessages.length > 0) {
+        setError(`Skipped ${failedMessages.length}: ${failedMessages.slice(0, 2).join('; ')}`);
+      }
+      loadData();
+    },
+    [bulkApproving, bulkAllowSelfOverride, isMasterAdmin, user, loadData]
   );
 
   const hubGroups = useMemo(() => {
@@ -425,12 +607,6 @@ const MeterReadingsNavigator = ({
   const toggleExpand = (id) =>
     setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
 
-  const toggleCycleMode = () =>
-    updateFilter((prev) => ({
-      ...prev,
-      cycleMode: prev.cycleMode === 'first_to_first' ? 'calendar' : 'first_to_first',
-    }));
-
   const isPendingQueueActive = !showMissingOnly && lens === 'ledger' && statusFilter === 'pending_approval';
   const isAnomalyQueueActive = !showMissingOnly && lens === 'ledger' && anomaliesOnly;
 
@@ -565,73 +741,164 @@ const MeterReadingsNavigator = ({
       );
     }
 
+    const approvableRows = canReview ? rows.filter(isRowBulkApprovable) : [];
+    const showBulkSelect = approvableRows.length > 0;
+    const selectedInViewRows = showBulkSelect
+      ? approvableRows.filter((r) => selectedPendingIds.has(r.id))
+      : [];
+    const selectedInViewCount = selectedInViewRows.length;
+    const allSelectedInView = showBulkSelect && selectedInViewCount === approvableRows.length;
+    const hasSelfInView = selectedInViewRows.some((r) => isSelfSubmission(r, user?.id));
+
     return (
-      <table className="billing-dir-table">
+      <>
+        {selectedInViewCount > 0 && (
+          <div className="meter-nav-bulk-bar" role="region" aria-label="Bulk approve selected readings">
+            <span className="meter-nav-bulk-count">
+              <strong>{selectedInViewCount}</strong> selected
+            </span>
+            <div className="meter-nav-bulk-actions">
+              {hasSelfInView && isMasterAdmin && (
+                <label className="meter-nav-bulk-override">
+                  <input
+                    type="checkbox"
+                    checked={bulkAllowSelfOverride}
+                    onChange={(e) => setBulkAllowSelfOverride(e.target.checked)}
+                    disabled={bulkApproving}
+                  />
+                  <span>Override self-approval</span>
+                </label>
+              )}
+              <button
+                type="button"
+                className="halo-button billing-dir-row-btn"
+                onClick={() => handleBulkApprove(selectedInViewRows)}
+                disabled={bulkApproving || (hasSelfInView && !bulkAllowSelfOverride)}
+              >
+                <IconCheck size={13} />
+                {bulkApproving ? 'Approving...' : `Approve ${selectedInViewCount}`}
+              </button>
+              <button
+                type="button"
+                className="meter-nav-reset-btn"
+                onClick={() => {
+                  setSelectedPendingIds((prev) => {
+                    const next = new Set(prev);
+                    selectedInViewRows.forEach((r) => next.delete(r.id));
+                    return next;
+                  });
+                  setBulkAllowSelfOverride(false);
+                }}
+                disabled={bulkApproving}
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+        )}
+        <table className="billing-dir-table meter-nav-table">
         <thead>
           <tr>
-            <th>Date</th>
-            <th>Hub</th>
+            {showBulkSelect && (
+              <th className="meter-nav-col-check">
+                <input
+                  type="checkbox"
+                  checked={allSelectedInView}
+                  onChange={() => toggleSelectAllInRows(rows)}
+                  aria-label="Select all pending readings"
+                />
+              </th>
+            )}
             <th>Meter</th>
             {showPartner && <th>Partner</th>}
-            <th>Prev → Value</th>
-            <th>Units</th>
+            <th>Usage</th>
             <th>Status</th>
-            <th>Action</th>
+            <th className="meter-nav-col-action" aria-label="Action" />
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => {
             const partner = getEffectivePartner(r);
             const badge = READING_STATUS_BADGE[r.status] || { label: r.status, cls: '' };
+            const canSelectRow = isRowBulkApprovable(r);
             return (
               <tr key={r.id} className={r.status === 'superseded' ? 'is-muted' : ''}>
-                <td className="billing-dir-mono">{r.reading_date}</td>
-                <td><span className="badge-base">{r.hub?.hub_code || r.hub?.name || '—'}</span></td>
+                {showBulkSelect && (
+                  <td className="meter-nav-col-check">
+                    {canSelectRow ? (
+                      <input
+                        type="checkbox"
+                        checked={selectedPendingIds.has(r.id)}
+                        onChange={() => toggleSelectRow(r.id)}
+                        aria-label={`Select ${r.meter?.meter_code || 'reading'} for bulk approval`}
+                      />
+                    ) : null}
+                  </td>
+                )}
                 <td>
-                  {r.meter ? (
-                    <button
-                      type="button"
-                      className="meter-nav-meter-link"
-                      onClick={() => setSelectedMeter({ ...r.meter, hub: r.hub })}
-                      title="View meter reading history"
-                    >
-                      <span className="badge-base">{r.meter.meter_code}</span>{' '}
-                      <span className="billing-dir-muted">{r.meter.meter_label || ''}</span>
-                    </button>
-                  ) : (
-                    '—'
-                  )}
+                  <div className="meter-nav-cell-stack">
+                    {r.meter ? (
+                      <button
+                        type="button"
+                        className="meter-nav-meter-link"
+                        onClick={() => setSelectedMeter({ ...r.meter, hub: r.hub })}
+                        title="View meter reading history"
+                      >
+                        <span className="meter-nav-code">{r.meter.meter_code}</span>
+                        {r.meter.meter_label && (
+                          <span className="meter-nav-sub-inline">{r.meter.meter_label}</span>
+                        )}
+                      </button>
+                    ) : (
+                      <span>—</span>
+                    )}
+                    <span className="meter-nav-cell-sub">
+                      <span>{r.hub?.hub_code || r.hub?.name || '—'}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="billing-dir-mono">{r.reading_date}</span>
+                    </span>
+                  </div>
                 </td>
-                {showPartner && <td>{partner?.partner_name || '—'}</td>}
-                <td className="billing-dir-mono">
-                  {r.previous_reading ?? '—'} → {getEffectiveReadingValue(r) ?? '—'}
-                </td>
-                <td className="billing-dir-mono">
-                  {r.units_consumed != null ? `${formatUnits(r.units_consumed)} ${r.meter?.unit || 'kWh'}` : '—'}
-                </td>
+                {showPartner && <td className="meter-nav-partner-cell">{partner?.partner_name || '—'}</td>}
                 <td>
-                  <div className="u-flex-wrap-gap-8 u-items-center">
-                    <span className={`badge-base ${badge.cls}`}>{badge.label}</span>
-                    {hasAnomalies(r) && <span className="badge-base badge-danger">Anomaly</span>}
-                    {isEditedByChecker(r) && <span className="badge-base badge-info">Edited</span>}
+                  <div className="meter-nav-cell-stack">
+                    <span className="meter-nav-usage-val">
+                      {r.units_consumed != null ? `${formatUnits(r.units_consumed)} ${r.meter?.unit || 'kWh'}` : '—'}
+                    </span>
+                    <span className="meter-nav-cell-sub billing-dir-mono">
+                      {r.previous_reading ?? '—'} → {getEffectiveReadingValue(r) ?? '—'}
+                    </span>
                   </div>
                 </td>
                 <td>
+                  <div className="meter-nav-status-inline">
+                    <span className={`meter-nav-status-dot ${getStatusDotToneClass(badge.cls)}`.trim()}>
+                      {badge.label.toLowerCase()}
+                    </span>
+                    {hasAnomalies(r) && <span className="meter-nav-status-flag meter-nav-status-flag--danger">anomaly</span>}
+                    {isEditedByChecker(r) && <span className="meter-nav-status-flag">edited</span>}
+                  </div>
+                </td>
+                <td className="meter-nav-col-action">
                   {canReview && r.status === 'pending_approval' ? (
                     <button
                       type="button"
-                      className="halo-button billing-dir-row-btn"
+                      className="meter-nav-row-icon-btn meter-nav-row-icon-btn--review"
                       onClick={() => setReviewingReading(r)}
+                      aria-label="Review"
+                      title="Review reading"
                     >
-                      Review
+                      <IconEye size={15} strokeWidth={1.8} />
                     </button>
                   ) : r.meter ? (
                     <button
                       type="button"
-                      className="meter-review-ghost-btn"
+                      className="meter-nav-row-icon-btn"
                       onClick={() => setSelectedMeter({ ...r.meter, hub: r.hub })}
+                      aria-label="History"
+                      title="View meter history"
                     >
-                      History
+                      <IconClock size={15} strokeWidth={1.7} />
                     </button>
                   ) : (
                     '—'
@@ -642,6 +909,7 @@ const MeterReadingsNavigator = ({
           })}
         </tbody>
       </table>
+      </>
     );
   };
 
@@ -699,89 +967,9 @@ const MeterReadingsNavigator = ({
         </div>
       )}
 
-      {/* Compact Single-Row Summary Bar */}
-      <div className="meter-nav-summary-bar" role="region" aria-label="Meter Readings Summary">
-        <div className="meter-nav-kpi-grid">
-          <button
-            type="button"
-            className={`meter-nav-kpi-card ${showMissingOnly ? 'is-active' : ''}`}
-            onClick={() => setShowMissingOnly((prev) => !prev)}
-            title="Click to inspect Missing / Uncaptured Meters"
-          >
-            <span className="meter-nav-kpi-label">Coverage</span>
-            <strong className="meter-nav-kpi-value">
-              {metrics.capturedCount} / {metrics.totalActiveMeters}
-            </strong>
-            <span className="meter-nav-kpi-sub">
-              {metrics.missingMeters.length} missing
-            </span>
-          </button>
-
-          <div className="meter-nav-kpi-card meter-nav-kpi-card--static">
-            <span className="meter-nav-kpi-label">Approved</span>
-            <strong className="meter-nav-kpi-value meter-nav-kpi-value--success">
-              {formatUnits(metrics.totalApprovedUnits)} kWh
-            </strong>
-            <span className="meter-nav-kpi-sub">{activeDateBounds.label}</span>
-          </div>
-        </div>
-
-        <div className="meter-nav-queue-icons">
-          <button
-            type="button"
-            className={`meter-nav-icon-btn${metrics.pendingCount > 0 ? ' meter-nav-icon-btn--warn' : ''}${isPendingQueueActive ? ' is-active' : ''}`}
-            aria-pressed={isPendingQueueActive}
-            aria-label={metrics.pendingCount > 0 ? `Pending Approvals (${metrics.pendingCount})` : 'Pending Approvals'}
-            title={`Pending Approvals (${metrics.pendingCount})`}
-            onClick={() => {
-              setShowMissingOnly(false);
-              setAnomaliesOnly(false);
-              if (isPendingQueueActive) {
-                setStatusFilter('all');
-              } else {
-                setApplied((prev) => ({ ...prev, lens: 'ledger' }));
-                setStatusFilter('pending_approval');
-              }
-            }}
-          >
-            <IconBell size={16} strokeWidth={1.8} />
-            {metrics.pendingCount > 0 && (
-              <span className="meter-nav-icon-badge meter-nav-icon-badge--warn" aria-hidden="true">
-                {metrics.pendingCount > 99 ? '99+' : metrics.pendingCount}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            className={`meter-nav-icon-btn${metrics.anomalyCount > 0 ? ' meter-nav-icon-btn--danger' : ''}${isAnomalyQueueActive ? ' is-active' : ''}`}
-            aria-pressed={isAnomalyQueueActive}
-            aria-label={metrics.anomalyCount > 0 ? `Anomalies Flagged (${metrics.anomalyCount})` : 'Anomalies Flagged'}
-            title={`Anomalies Flagged (${metrics.anomalyCount})`}
-            onClick={() => {
-              setShowMissingOnly(false);
-              setStatusFilter('all');
-              if (isAnomalyQueueActive) {
-                setAnomaliesOnly(false);
-              } else {
-                setApplied((prev) => ({ ...prev, lens: 'ledger' }));
-                setAnomaliesOnly(true);
-              }
-            }}
-          >
-            <IconWarning size={16} strokeWidth={1.8} />
-            {metrics.anomalyCount > 0 && (
-              <span className="meter-nav-icon-badge meter-nav-icon-badge--danger" aria-hidden="true">
-                {metrics.anomalyCount > 99 ? '99+' : metrics.anomalyCount}
-              </span>
-            )}
-          </button>
-        </div>
-      </div>
-
-      {/* Middle Layer — Unified Navigation Card */}
+      {/* Unified Navigation Card — single primary toolbar + quiet inline status strip + collapsible filters */}
       <section className="billing-dir-card">
-        {/* Row 1: Group By + Search (+ Mobile Filters toggle) */}
+        {/* Row 1: Lens Switcher + Search + Filters Toggle */}
         <div className="billing-dir-toolbar meter-nav-row-compact">
           <div className="billing-dir-toolbar-group meter-nav-lens-group">
             <div className="meter-nav-lens-scroll">
@@ -800,7 +988,7 @@ const MeterReadingsNavigator = ({
               <input
                 type="text"
                 className="search-input"
-                placeholder="Search hub, meter, partner..."
+                placeholder="Search..."
                 aria-label="Search meter readings"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -821,150 +1009,242 @@ const MeterReadingsNavigator = ({
               )}
             </div>
 
-            {isMobile && (
-              <button
-                type="button"
-                className={`halo-button billing-dir-toolbar-btn meter-nav-mobile-filter-btn ${
-                  mobileFiltersOpen || activeMobileFilterCount > 0 ? 'meter-nav-apply-btn--pending' : ''
-                }`}
-                aria-expanded={mobileFiltersOpen}
-                onClick={() => setMobileFiltersOpen((prev) => !prev)}
-              >
-                {mobileFiltersOpen
-                  ? 'Close'
-                  : activeMobileFilterCount > 0
-                    ? `Filters (${activeMobileFilterCount})`
-                    : 'Filters'}
-              </button>
-            )}
+            <button
+              type="button"
+              className={`meter-nav-filter-toggle ${
+                filtersOpen ? 'is-open' : ''
+              } ${activeFilterCount > 0 ? 'has-active' : ''}`.trim()}
+              aria-expanded={filtersOpen}
+              onClick={() => setFiltersOpen((prev) => !prev)}
+            >
+              <IconFilter size={14} strokeWidth={1.8} />
+              <span>Filters</span>
+              {activeFilterCount > 0 && (
+                <span className="meter-nav-filter-count" aria-hidden="true">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
 
             {!hideDesktopExport && !isMobile && (
-              <>
-                {isMasterAdmin && (
-                  <button
-                    type="button"
-                    className="halo-button billing-dir-toolbar-btn"
-                    onClick={() => handleOpenBulkImport('import')}
-                  >
-                    Bulk Import
-                  </button>
-                )}
+              <DataOperationsDropdown
+                label="Actions"
+                isOpen={actionsMenuOpen}
+                onToggle={setActionsMenuOpen}
+              >
                 <button
                   type="button"
-                  className="halo-button billing-dir-toolbar-btn"
-                  onClick={handleExportCsv}
+                  className="master-action-btn"
+                  onClick={() => {
+                    handleExportCsv();
+                    setActionsMenuOpen(false);
+                  }}
                   disabled={filteredReadings.length === 0}
                 >
                   Export CSV
                 </button>
-              </>
+                {isMasterAdmin && (
+                  <button
+                    type="button"
+                    className="master-action-btn"
+                    onClick={() => {
+                      handleOpenBulkImport('import');
+                      setActionsMenuOpen(false);
+                    }}
+                  >
+                    Bulk Import
+                  </button>
+                )}
+              </DataOperationsDropdown>
             )}
           </div>
         </div>
 
-        {/* Row 2: Instant Auto-Apply Filters (Zero Apply button) */}
-        {!isMobile ? (
-          <div className="meter-nav-filter-bar">
-            <div className="billing-dir-toolbar-group">
-              {renderPeriodDropdown('meter-nav-period-filter')}
-              {renderMonthInput()}
-              {renderHubDropdown('meter-nav-hub-filter')}
-              {renderPartnerDropdown('meter-nav-partner-filter')}
-              {!showMissingOnly && lens === 'ledger' && renderStatusDropdown('meter-nav-status-filter')}
-
-              <BoardFilterPill
-                active={cycleMode === 'first_to_first'}
-                onClick={toggleCycleMode}
-                title="Toggle 1st-to-1st billing cycle vs Calendar month"
-              >
-                1st → 1st
-              </BoardFilterPill>
-
-              {!showMissingOnly && lens === 'ledger' && (
-                <BoardFilterPill
-                  active={moreFiltersOpen || extraFilterCount > 0}
-                  onClick={() => setMoreFiltersOpen((p) => !p)}
-                >
-                  {extraFilterCount > 0 ? `More (${extraFilterCount})` : 'More'}
-                </BoardFilterPill>
-              )}
-            </div>
-          </div>
-        ) : mobileFiltersOpen ? (
-          <div className="meter-nav-mobile-drawer u-mb-12" role="region" aria-label="Filter readings">
-            <div className="meter-nav-drawer-section">
-              <span className="meter-nav-bar-label">Period</span>
-              <div className={`meter-nav-drawer-grid ${periodMode === 'month' ? 'meter-nav-drawer-grid--2col' : ''}`}>
-                {renderPeriodDropdown()}
-                {renderMonthInput()}
+        {/* Collapsible Filter Panel — Period, Billing Cycle, Scope & Ledger Flags tucked behind Filters button */}
+        {filtersOpen && (
+          <div className="meter-nav-filter-panel" role="region" aria-label="Filter readings">
+            <div className="meter-nav-filter-panel__row">
+              <div className="meter-nav-filter-field">
+                <div className="meter-nav-field-head">
+                  <span className="meter-nav-bar-label">Period</span>
+                  <span className="meter-nav-date-bounds">{activeDateBounds.label}</span>
+                </div>
+                <div className="meter-nav-filter-controls">
+                  {renderPeriodDropdown('meter-nav-period-filter')}
+                  {renderMonthInput()}
+                  <div className="form-input-container billing-dir-compact-select meter-nav-cycle-filter">
+                    <BaseDropdown
+                      id="meter-nav-cycle-mode"
+                      value={cycleMode}
+                      onChange={(val) => updateFilter({ cycleMode: val || 'first_to_first' })}
+                      options={CYCLE_MODE_OPTIONS}
+                      mode="single"
+                      searchable={false}
+                      sheetTitle="Billing Cycle"
+                      placeholder="1st → 1st"
+                    />
+                  </div>
+                </div>
               </div>
 
-              <div className="meter-nav-drawer-cycle-row">
-                <span className="meter-nav-drawer-cycle-label">Billing Cycle</span>
-                <BoardFilterPill
-                  active={cycleMode === 'first_to_first'}
-                  onClick={toggleCycleMode}
-                  title="Toggle 1st-to-1st billing cycle vs Calendar month"
-                >
-                  {cycleMode === 'first_to_first' ? '1st → 1st' : 'Calendar Month'}
-                </BoardFilterPill>
+              <div className="meter-nav-filter-field">
+                <span className="meter-nav-bar-label">Scope</span>
+                <div className="meter-nav-filter-controls">
+                  {renderHubDropdown('meter-nav-hub-filter')}
+                  {renderPartnerDropdown('meter-nav-partner-filter')}
+                </div>
               </div>
             </div>
 
-            <div className="meter-nav-drawer-section">
-              <span className="meter-nav-bar-label">Scope</span>
-              <div className="meter-nav-drawer-grid meter-nav-drawer-grid--2col">
-                {renderHubDropdown()}
-                {renderPartnerDropdown()}
+            {!showMissingOnly && lens === 'ledger' && (
+              <div className="meter-nav-filter-panel__row meter-nav-filter-panel__row--ledger">
+                {renderStatusDropdown('meter-nav-status-filter')}
+                <BoardFilterGroup ariaLabel="Reading quick filters" className="meter-nav-pill-wrap">
+                  <BoardFilterPill active={anomaliesOnly} onClick={() => setAnomaliesOnly((p) => !p)}>
+                    {isMobile ? 'Anomalies' : 'Anomalies Only'}
+                  </BoardFilterPill>
+                  <BoardFilterPill active={editedOnly} onClick={() => setEditedOnly((p) => !p)}>
+                    {isMobile ? 'Edited' : 'Edited by Checker'}
+                  </BoardFilterPill>
+                  <BoardFilterPill active={notSharedOnly} onClick={() => setNotSharedOnly((p) => !p)}>
+                    Not Shared
+                  </BoardFilterPill>
+                  <BoardFilterPill active={includeSuperseded} onClick={() => setIncludeSuperseded((p) => !p)}>
+                    {isMobile ? 'Superseded' : 'Include Superseded'}
+                  </BoardFilterPill>
+                </BoardFilterGroup>
               </div>
-            </div>
+            )}
 
-            <div className="meter-nav-drawer-footer">
-              <div className="meter-nav-drawer-utils">
-                <button
-                  type="button"
-                  className="meter-nav-drawer-util-btn"
-                  onClick={handleExportCsv}
-                  disabled={filteredReadings.length === 0}
-                >
-                  Export CSV
-                </button>
-
-                {isMasterAdmin && (
+            {(activeFilterCount > 0 || isMobile) && (
+              <div className="meter-nav-filter-panel__footer">
+                {activeFilterCount > 0 && (
                   <button
                     type="button"
-                    className="meter-nav-drawer-util-btn"
-                    onClick={() => handleOpenBulkImport('import')}
+                    className="meter-nav-reset-btn"
+                    onClick={handleResetFilters}
                   >
-                    Bulk Import
+                    Reset Filters
                   </button>
                 )}
+
+                {isMobile && (
+                  <div className="meter-nav-drawer-utils">
+                    <button
+                      type="button"
+                      className="meter-nav-drawer-util-btn"
+                      onClick={handleExportCsv}
+                      disabled={filteredReadings.length === 0}
+                    >
+                      Export CSV
+                    </button>
+
+                    {isMasterAdmin && (
+                      <button
+                        type="button"
+                        className="meter-nav-drawer-util-btn"
+                        onClick={() => handleOpenBulkImport('import')}
+                      >
+                        Bulk Import
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
-            </div>
-          </div>
-        ) : null}
-
-        {/* Optional Collapsible Secondary Filters (hidden by default to prevent button clutter) */}
-        {!showMissingOnly && lens === 'ledger' && (isMobile || moreFiltersOpen) && (
-          <div className="meter-nav-ledger-filters">
-            {isMobile && renderStatusDropdown('meter-nav-status-filter-mobile')}
-
-            <BoardFilterGroup ariaLabel="Reading quick filters" className="meter-nav-pill-wrap">
-              <BoardFilterPill active={anomaliesOnly} onClick={() => setAnomaliesOnly((p) => !p)}>
-                {isMobile ? 'Anomalies' : 'Anomalies Only'}
-              </BoardFilterPill>
-              <BoardFilterPill active={editedOnly} onClick={() => setEditedOnly((p) => !p)}>
-                {isMobile ? 'Edited' : 'Edited by Checker'}
-              </BoardFilterPill>
-              <BoardFilterPill active={notSharedOnly} onClick={() => setNotSharedOnly((p) => !p)}>
-                Not Shared
-              </BoardFilterPill>
-              <BoardFilterPill active={includeSuperseded} onClick={() => setIncludeSuperseded((p) => !p)}>
-                {isMobile ? 'Superseded' : 'Include Superseded'}
-              </BoardFilterPill>
-            </BoardFilterGroup>
+            )}
           </div>
         )}
+
+        {/* Quiet Inline Status Strip — replaces heavy floating KPI boxes with calm scannable metrics */}
+        <div className="meter-nav-status-strip" role="region" aria-label="Meter Readings Summary">
+          <div className="meter-nav-status-metrics">
+            <button
+              type="button"
+              className="meter-nav-status-btn meter-nav-status-period"
+              onClick={() => setFiltersOpen((prev) => !prev)}
+              title={`Billing period: ${activeDateBounds.label}. Click to change period or filters.`}
+            >
+              {compactPeriodLabel}
+            </button>
+
+            <span className="meter-nav-status-sep" aria-hidden="true">·</span>
+
+            <button
+              type="button"
+              className={`meter-nav-status-btn meter-nav-status-metric${showMissingOnly ? ' is-active' : ''}`}
+              aria-pressed={showMissingOnly}
+              aria-label={`Coverage: ${metrics.capturedCount} of ${metrics.totalActiveMeters} captured, ${metrics.missingMeters.length} missing`}
+              onClick={() => setShowMissingOnly((prev) => !prev)}
+              title="Click to inspect Missing / Uncaptured Meters"
+            >
+              <strong className="meter-nav-status-strong">
+                {metrics.capturedCount} / {metrics.totalActiveMeters}
+              </strong>
+              <span className="meter-nav-status-label">captured</span>
+            </button>
+
+            <span className="meter-nav-status-sep" aria-hidden="true">·</span>
+
+            <span className="meter-nav-status-item meter-nav-status-metric" title={`Approved units for ${activeDateBounds.label}`}>
+              <strong className="meter-nav-status-strong meter-nav-kpi-value--success">
+                {formatUnits(metrics.totalApprovedUnits)} kWh
+              </strong>
+              <span className="meter-nav-status-label">approved</span>
+            </span>
+          </div>
+
+          <div className="meter-nav-queue-icons">
+            <button
+              type="button"
+              className={`meter-nav-icon-btn${metrics.pendingCount > 0 ? ' meter-nav-icon-btn--warn' : ''}${isPendingQueueActive ? ' is-active' : ''}`}
+              aria-pressed={isPendingQueueActive}
+              aria-label={metrics.pendingCount > 0 ? `Pending Approvals (${metrics.pendingCount})` : 'Pending Approvals'}
+              title={`Pending Approvals (${metrics.pendingCount})`}
+              onClick={() => {
+                setShowMissingOnly(false);
+                setAnomaliesOnly(false);
+                if (isPendingQueueActive) {
+                  setStatusFilter('all');
+                } else {
+                  setApplied((prev) => ({ ...prev, lens: 'ledger' }));
+                  setStatusFilter('pending_approval');
+                }
+              }}
+            >
+              <IconBell size={15} strokeWidth={1.8} />
+              {metrics.pendingCount > 0 && (
+                <span className="meter-nav-icon-badge meter-nav-icon-badge--warn" aria-hidden="true">
+                  {metrics.pendingCount > 99 ? '99+' : metrics.pendingCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              className={`meter-nav-icon-btn${metrics.anomalyCount > 0 ? ' meter-nav-icon-btn--danger' : ''}${isAnomalyQueueActive ? ' is-active' : ''}`}
+              aria-pressed={isAnomalyQueueActive}
+              aria-label={metrics.anomalyCount > 0 ? `Anomalies Flagged (${metrics.anomalyCount})` : 'Anomalies Flagged'}
+              title={`Anomalies Flagged (${metrics.anomalyCount})`}
+              onClick={() => {
+                setShowMissingOnly(false);
+                setStatusFilter('all');
+                if (isAnomalyQueueActive) {
+                  setAnomaliesOnly(false);
+                } else {
+                  setApplied((prev) => ({ ...prev, lens: 'ledger' }));
+                  setAnomaliesOnly(true);
+                }
+              }}
+            >
+              <IconWarning size={15} strokeWidth={1.8} />
+              {metrics.anomalyCount > 0 && (
+                <span className="meter-nav-icon-badge meter-nav-icon-badge--danger" aria-hidden="true">
+                  {metrics.anomalyCount > 99 ? '99+' : metrics.anomalyCount}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
 
         {/* Missing / Uncaptured Meters Drill-Down */}
         {loading ? (
@@ -1072,9 +1352,6 @@ const MeterReadingsNavigator = ({
                         <span>
                           {group.capturedCount}/{group.totalMeters} captured
                         </span>
-                        {group.missingCount > 0 && (
-                          <span>· {group.missingCount} missing</span>
-                        )}
                         {group.pendingCount > 0 && (
                           <span className="meter-nav-meta--warn">· {group.pendingCount} pending</span>
                         )}
@@ -1137,16 +1414,14 @@ const MeterReadingsNavigator = ({
                             })}
                           </div>
                         ) : (
-                        <table className="billing-dir-table">
+                        <table className="billing-dir-table meter-nav-table">
                           <thead>
                             <tr>
                               <th>Meter</th>
                               <th>Partner</th>
-                              <th>Prev → Current</th>
-                              <th>Units</th>
-                              <th>WhatsApp</th>
+                              <th>Usage</th>
                               <th>Status</th>
-                              <th>Action</th>
+                              <th className="meter-nav-col-action" aria-label="Action" />
                             </tr>
                           </thead>
                           <tbody>
@@ -1159,37 +1434,49 @@ const MeterReadingsNavigator = ({
                               return (
                                 <tr key={meter.id}>
                                   <td>
-                                    <span className="badge-base">{meter.meter_code}</span>{' '}
-                                    <span className="billing-dir-muted">{meter.meter_label}</span>
+                                    <div className="meter-nav-cell-stack">
+                                      <span className="meter-nav-code">{meter.meter_code}</span>
+                                      {meter.meter_label && (
+                                        <span className="meter-nav-cell-sub">{meter.meter_label}</span>
+                                      )}
+                                    </div>
                                   </td>
-                                  <td>{partner?.partner_name || '—'}</td>
-                                  <td className="billing-dir-mono">
-                                    {latestReading
-                                      ? `${latestReading.previous_reading ?? '—'} → ${effVal ?? '—'}`
-                                      : '—'}
-                                  </td>
-                                  <td className="billing-dir-mono">
-                                    {latestReading?.units_consumed != null
-                                      ? `${formatUnits(latestReading.units_consumed)} ${meter.unit || 'kWh'}`
-                                      : '—'}
-                                  </td>
+                                  <td className="meter-nav-partner-cell">{partner?.partner_name || '—'}</td>
                                   <td>
-                                    {latestReading ? (
-                                      <span className={`badge-base ${latestReading.shared_to_whatsapp_at ? 'badge-success' : ''}`}>
-                                        {latestReading.shared_to_whatsapp_at ? 'Shared' : 'Not Shared'}
+                                    <div className="meter-nav-cell-stack">
+                                      <span className="meter-nav-usage-val">
+                                        {latestReading?.units_consumed != null
+                                          ? `${formatUnits(latestReading.units_consumed)} ${meter.unit || 'kWh'}`
+                                          : '—'}
                                       </span>
-                                    ) : '—'}
+                                      {latestReading && (
+                                        <span className="meter-nav-cell-sub billing-dir-mono">
+                                          {latestReading.previous_reading ?? '—'} → {effVal ?? '—'}
+                                        </span>
+                                      )}
+                                    </div>
                                   </td>
                                   <td>
-                                    <span className={`badge-base ${badge.cls}`}>{badge.label}</span>
+                                    <div className="meter-nav-cell-stack">
+                                      <span className={`meter-nav-status-dot ${getStatusDotToneClass(badge.cls)}`.trim()}>
+                                        {badge.label.toLowerCase()}
+                                      </span>
+                                      {latestReading && (
+                                        <span className="meter-nav-cell-sub">
+                                          {latestReading.shared_to_whatsapp_at ? 'Shared on WhatsApp' : 'Not shared'}
+                                        </span>
+                                      )}
+                                    </div>
                                   </td>
-                                  <td>
+                                  <td className="meter-nav-col-action">
                                     <button
                                       type="button"
-                                      className="halo-button billing-dir-row-btn"
+                                      className="meter-nav-row-icon-btn"
                                       onClick={() => setSelectedMeter(meter)}
+                                      aria-label="History"
+                                      title="View meter history"
                                     >
-                                      History
+                                      <IconClock size={15} strokeWidth={1.7} />
                                     </button>
                                   </td>
                                 </tr>
