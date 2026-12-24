@@ -7,6 +7,19 @@ import {
   billingMeterService,
 } from './billingMeterService';
 
+import {
+  clearBillingOfflineCaches,
+  getOfflineMetersRaw,
+  setOfflineMetersRaw,
+} from './billingOfflineStore';
+import { supabase } from '../core/supabaseClient';
+
+let mockOffline = false;
+
+vi.mock('../core/offlineSnapshotService', () => ({
+  isOfflineBypassEnv: () => mockOffline,
+}));
+
 vi.mock('../core/supabaseClient', () => ({
   supabase: {
     from: vi.fn(),
@@ -16,6 +29,8 @@ vi.mock('../core/supabaseClient', () => ({
 describe('billingMeterService helpers & validation', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockOffline = false;
+    clearBillingOfflineCaches();
   });
 
   it('normalizes meter codes to trimmed uppercase', () => {
@@ -143,5 +158,67 @@ describe('billingMeterService helpers & validation', () => {
     );
     expect(parsed.validRows).toHaveLength(1);
     expect(parsed.validRows[0].data.mapped_machines).toEqual(['CHG-01', 'CHG-02', 'CHG-03']);
+  });
+
+  it('preserves existing extra_data keys when updating mapped_machines in offline mode', async () => {
+    mockOffline = true;
+    const seeded = getOfflineMetersRaw();
+    const target = seeded[0];
+    setOfflineMetersRaw(
+      seeded.map((m) =>
+        m.id === target.id
+          ? { ...m, extra_data: { install_note: 'Panel B', legacy_id: 42, mapped_machines: ['OLD-1'] } }
+          : m
+      )
+    );
+
+    const updated = await billingMeterService.updateMeter(target.id, {
+      mapped_machines: 'CHG-10 | CHG-11',
+    });
+
+    expect(updated.extra_data).toEqual({
+      install_note: 'Panel B',
+      legacy_id: 42,
+      mapped_machines: ['CHG-10', 'CHG-11'],
+    });
+  });
+
+  it('preserves existing extra_data keys when updating mapped_machines in online mode', async () => {
+    mockOffline = false;
+    let capturedPatch = null;
+
+    supabase.from.mockImplementation(() => ({
+      select: vi.fn(() => ({
+        eq: vi.fn(() => ({
+          maybeSingle: vi.fn(async () => ({
+            data: { extra_data: { vendor_ref: 'BESCOM-9', mapped_machines: ['OLD-1'] } },
+            error: null,
+          })),
+        })),
+      })),
+      update: vi.fn((patch) => {
+        capturedPatch = patch;
+        return {
+          eq: vi.fn(() => ({
+            select: vi.fn(() => ({
+              single: vi.fn(async () => ({ data: { id: 'm1', ...patch }, error: null })),
+            })),
+          })),
+        };
+      }),
+    }));
+
+    const updated = await billingMeterService.updateMeter('m1', {
+      mapped_machines: ['CHG-20', 'chg-20', 'CHG-21'],
+    });
+
+    expect(capturedPatch.extra_data).toEqual({
+      vendor_ref: 'BESCOM-9',
+      mapped_machines: ['CHG-20', 'CHG-21'],
+    });
+    expect(updated.extra_data).toEqual({
+      vendor_ref: 'BESCOM-9',
+      mapped_machines: ['CHG-20', 'CHG-21'],
+    });
   });
 });

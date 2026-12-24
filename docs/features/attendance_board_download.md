@@ -3,7 +3,7 @@
 **Status:** `Implemented`
 
 **Date Created:** 2026-12-22
-**Last Updated:** 2026-12-22
+**Last Updated:** 2026-12-24
 **Author / AI Session:** Antigravity session, Dec 2026
 
 ---
@@ -15,6 +15,7 @@
 | 2026-12-22 | Draft | Initial PRD/TRD created for Attendance Board download feature |
 | 2026-12-22 | Approved | User approved Option C (2-sheet `.xlsx`), RBAC Option A (all board roles), Desktop Placement 1 (Row 3 icon button next to Refresh), and Mobile Option 1 (Desktop-only) |
 | 2026-12-22 | Implemented | Implemented two-sheet `.xlsx` exporter, desktop Row 3 icon button, RBAC catalog sync, and Vitest test suite |
+| 2026-12-24 | Updated | Added GPS coordinates & Haversine hub distance to `Detailed Log`, new 3rd sheet `Large Distance (>1000m)` (8 columns, separate Log In / Log Out rows), Download Confirmation Modal, non-blocking background export manager + global floating toast, and raised shared large-distance threshold from 50m to 1000m |
 
 ---
 
@@ -32,7 +33,7 @@ Managers, HR, and payroll teams currently have no way to export attendance recor
 - ❌ Bulk attendance CSV/XLSX **import** or template upload (attendance edits remain gated through the Maker-Checker workflow).
 - ❌ Server-side scheduled email reports or automated payroll pushes.
 - ❌ Adding native Capacitor plugins (`@capacitor/filesystem`, `@capacitor/share`) that would require a new Android APK build.
-- ❌ Exporting raw GPS/geolocation coordinates from `session_logs_data` (kept excluded from client state for privacy and payload size).
+- ✅ *(Updated 2026-12-24)* Raw GPS coordinates and Haversine distances from hub are now fetched **on demand** only when a user confirms an export (still excluded from normal `useAttendanceBoard` browsing state to keep page loads lean).
 
 ---
 

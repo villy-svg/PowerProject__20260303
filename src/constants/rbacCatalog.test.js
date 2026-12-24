@@ -38,4 +38,19 @@ describe('rbacCatalog — Billing & Meter Readings backfill guards', () => {
     expect(meterReadingsAdmin.can.some((line) => /Bulk Import/i.test(line))).toBe(false);
     expect(meterReadingsAdmin.cannot.some((line) => /Bulk-import historical meter readings \(Master Admin only\)/i.test(line))).toBe(true);
   });
+
+  it('keeps Billing, Meter Readings, and Master Admin tooltips aligned on accept-anomaly Maker-Checker guards', () => {
+    for (const contextName of ['Billing', 'Meter Readings']) {
+      const editor = resolveTooltipContent({ level: 'editor', contextName });
+      const admin = resolveTooltipContent({ level: 'admin', contextName });
+
+      expect(editor.can.some((line) => /accept anomalies/i.test(line))).toBe(true);
+      expect(editor.cannot.some((line) => /accept anomalies on own/i.test(line))).toBe(true);
+      expect(admin.can.some((line) => /accept.*anomalies/i.test(line))).toBe(true);
+      expect(admin.cannot.some((line) => /accept anomalies on own/i.test(line))).toBe(true);
+    }
+
+    const masterAdmin = resolveTooltipContent({ tooltipType: 'master', level: 'admin' });
+    expect(masterAdmin.can.some((line) => /anomaly-accept override/i.test(line))).toBe(true);
+  });
 });

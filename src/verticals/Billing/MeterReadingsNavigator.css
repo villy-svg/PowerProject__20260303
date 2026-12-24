@@ -1,8 +1,35 @@
 /* MeterReadingsNavigator.css — Sub-Runbook 1E specific styles (shared primitives live in BillingDirectory.css) */
 
-.meter-nav-root {
+/* Shared structural flex primitives */
+.meter-nav-root,
+.meter-nav-filter-panel,
+.meter-nav-filter-field,
+.meter-nav-cell-stack,
+.meter-photo-lightbox,
+.meter-audit-section {
   display: flex;
   flex-direction: column;
+}
+
+.meter-nav-status-strip,
+.meter-nav-filter-panel__footer,
+.meter-nav-bulk-bar,
+.meter-undo-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.meter-nav-status-metrics,
+.meter-nav-filter-controls,
+.meter-nav-bulk-actions,
+.meter-undo-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.meter-nav-root {
   gap: 0.55rem;
   width: 100%;
   min-width: 0;
@@ -10,9 +37,6 @@
 
 /* Quiet Inline Status Strip — single low-noise line inside the main card */
 .meter-nav-status-strip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   gap: 0.65rem;
   padding: 0.45rem 0.1rem 0.6rem;
   margin-bottom: 0.5rem;
@@ -20,9 +44,6 @@
 }
 
 .meter-nav-status-metrics {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
   gap: 0.45rem;
   min-width: 0;
   font-size: 0.78rem;
@@ -158,7 +179,6 @@
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  height: 36px;
   min-height: 36px;
   padding: 0 12px;
   border-radius: var(--radius-button);
@@ -210,14 +230,12 @@
   line-height: 1;
 }
 
+/* Borderless tonal panel inside .billing-dir-card (§9 & §15 single-border minimalism) */
 .meter-nav-filter-panel {
-  display: flex;
-  flex-direction: column;
   gap: 0.7rem;
   padding: 0.75rem 0.85rem;
   margin-bottom: 0.6rem;
   border-radius: var(--radius-button);
-  border: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
   background: color-mix(in srgb, var(--text-color), transparent 97%);
 }
 
@@ -236,8 +254,6 @@
 }
 
 .meter-nav-filter-field {
-  display: flex;
-  flex-direction: column;
   gap: 0.35rem;
 }
 
@@ -249,15 +265,11 @@
 }
 
 .meter-nav-filter-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 0.45rem;
 }
 
 /* Standardize all inputs & dropdowns inside the filter panel to one uniform surface, font, and color */
 .meter-nav-filter-panel .billing-dir-compact-select {
-  height: 36px;
   min-height: 36px;
   padding: 0 12px;
   background: var(--surface-card);
@@ -299,32 +311,10 @@
 }
 
 .meter-nav-filter-panel__footer {
-  display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
   gap: 0.5rem;
   padding-top: 0.55rem;
   border-top: 1px solid color-mix(in srgb, var(--text-color), transparent 93%);
-}
-
-.meter-nav-reset-btn {
-  padding: 0.3rem 0.6rem;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: color-mix(in srgb, var(--status-danger), var(--text-secondary) 25%);
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  cursor: pointer;
-  transition: background-color 0.16s ease, color 0.16s ease;
-}
-
-.meter-nav-reset-btn:hover {
-  background: color-mix(in srgb, var(--status-danger), transparent 92%);
-  color: var(--status-danger);
 }
 
 .meter-nav-meter-link {
@@ -350,8 +340,6 @@
 }
 
 .meter-nav-cell-stack {
-  display: flex;
-  flex-direction: column;
   gap: 0.2rem;
   min-width: 0;
 }
@@ -361,6 +349,7 @@
   font-size: 0.82rem;
   font-weight: 700;
   color: var(--text-color);
+  white-space: nowrap;
   transition: color 0.16s ease;
 }
 
@@ -409,10 +398,7 @@
 }
 
 .meter-nav-bulk-bar {
-  display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
   gap: 0.6rem;
   padding: 0.5rem 0.75rem;
   margin-bottom: 0.5rem;
@@ -427,9 +413,6 @@
 }
 
 .meter-nav-bulk-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 0.65rem;
 }
 
@@ -482,43 +465,9 @@
   color: var(--status-danger);
 }
 
-/* Compact icon-only row actions (Review / History) */
-.meter-nav-row-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border-radius: var(--radius-button);
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
-}
-
-.meter-nav-row-icon-btn:hover {
-  background: color-mix(in srgb, var(--text-color), transparent 93%);
-  color: var(--text-color);
-}
-
-.meter-nav-row-icon-btn--review {
-  color: var(--brand-green);
-}
-
-.meter-nav-row-icon-btn--review:hover {
-  background: color-mix(in srgb, var(--brand-green), transparent 88%);
-  color: var(--brand-green);
-}
-
-/* Width sizing for shared .billing-dir-compact-select filters */
+/* Width sizing for shared .billing-dir-compact-select filters (inherits theme color-scheme) */
 .meter-nav-month-input {
   width: 155px;
-}
-
-.meter-nav-month-input input {
-  color-scheme: dark;
 }
 
 .meter-nav-period-filter,
@@ -536,73 +485,7 @@
   flex-wrap: wrap;
 }
 
-/* Accordion Groups (By Hub & By Partner) */
-.meter-nav-accordion-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-}
-
-.meter-nav-group-card {
-  border: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
-  border-radius: var(--radius-button);
-  overflow: hidden;
-}
-
-.meter-nav-group-head {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.35rem;
-  padding: 0.72rem 0.9rem;
-  background: color-mix(in srgb, var(--text-color), transparent 98%);
-  border: none;
-  color: var(--text-color);
-  cursor: pointer;
-  text-align: left;
-  transition: background-color 0.16s ease;
-}
-
-.meter-nav-group-head:hover {
-  background: color-mix(in srgb, var(--text-color), transparent 95%);
-}
-
-.meter-nav-group-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.65rem;
-  width: 100%;
-  min-width: 0;
-}
-
-.meter-nav-group-title {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.meter-nav-group-name {
-  font-size: 0.94rem;
-  font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-}
-
-.meter-nav-group-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.74rem;
-  color: var(--text-secondary);
-}
-
+/* Accordion meta tones (shared accordion primitives live in BillingDirectory.css) */
 .meter-nav-meta--warn {
   color: color-mix(in srgb, var(--status-warning), var(--text-secondary) 25%);
   font-weight: 500;
@@ -614,9 +497,6 @@
 }
 
 .meter-undo-banner-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 0.45rem;
 }
 
@@ -629,15 +509,8 @@
   flex-shrink: 0;
 }
 
-.meter-nav-group-body {
-  padding: 0.5rem 0.75rem 0.75rem;
-  border-top: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
-}
-
 /* MeterHistoryModal Photo Lightbox & Audit Section */
 .meter-photo-lightbox {
-  display: flex;
-  flex-direction: column;
   gap: 0.5rem;
   padding: 0.75rem;
   border-radius: var(--radius-button);
@@ -649,12 +522,10 @@
   width: 100%;
   max-height: 360px;
   object-fit: contain;
-  border-radius: 8px;
+  border-radius: var(--radius-button);
 }
 
 .meter-audit-section {
-  display: flex;
-  flex-direction: column;
   gap: 0.45rem;
 }
 
@@ -668,10 +539,7 @@
 
 /* Bulk Historical Readings Import Modal & Undo Banner */
 .meter-undo-banner {
-  display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
   gap: 0.65rem;
   padding: 0.7rem 0.95rem;
   border-radius: var(--radius-button);
@@ -688,10 +556,6 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.65rem;
-}
-
-.meter-bulk-file-input {
-  display: none;
 }
 
 .meter-nav-lens-scroll {
@@ -729,6 +593,10 @@
     display: none;
   }
 
+  .meter-nav-status-btn {
+    min-height: 44px;
+  }
+
   .meter-nav-status-period {
     white-space: nowrap;
     padding: 0.25rem 0.35rem;
@@ -760,8 +628,8 @@
   }
 
   .meter-nav-icon-btn {
-    width: 36px;
-    height: 36px;
+    min-width: 44px;
+    min-height: 44px;
   }
 
   .meter-nav-lens-group,
@@ -787,14 +655,14 @@
     gap: 0.5rem;
   }
 
-  .meter-nav-search-actions .meter-nav-search-pill {
+  .meter-nav-search-pill {
     flex: 1 1 0%;
     width: auto;
     min-width: 0;
     min-height: 44px;
   }
 
-  .meter-nav-search-actions .meter-nav-filter-toggle {
+  .meter-nav-filter-toggle {
     flex: 0 0 auto;
     min-height: 44px;
     padding: 0 0.9rem;
@@ -805,12 +673,11 @@
   }
 
   .meter-nav-filter-panel .billing-dir-compact-select {
-    height: auto;
     min-height: 44px;
   }
 
   .meter-nav-filter-panel .meter-nav-month-input input {
-    font-size: 16px;
+    font-size: max(1rem, 1em);
   }
 
   .meter-nav-filter-field {
@@ -822,22 +689,22 @@
     align-items: stretch;
   }
 
-  .meter-nav-filter-panel__row--ledger .meter-nav-status-filter {
+  .meter-nav-filter-panel .meter-nav-status-filter {
     flex: none;
     width: 100%;
   }
 
-  .meter-nav-filter-panel__row--ledger .meter-nav-pill-wrap {
+  .meter-nav-pill-wrap {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.45rem;
     width: 100%;
   }
 
-  .meter-nav-filter-panel__row--ledger .meter-nav-pill-wrap .board-filter-pill {
+  .meter-nav-pill-wrap .board-filter-pill {
     width: 100%;
     min-width: 0;
-    min-height: 38px;
+    min-height: 44px;
     justify-content: center;
     padding: 0 0.5rem;
     font-size: 0.72rem;
@@ -859,7 +726,7 @@
 
   .meter-nav-drawer-util-btn {
     flex: 1 1 0%;
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 0.75rem;
     border: none;
     border-radius: var(--radius-button);
@@ -877,53 +744,12 @@
     cursor: not-allowed;
   }
 
-  .meter-nav-mobile-cards {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-  }
-
-  .meter-nav-reading-card {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    padding: 0.7rem 0.8rem;
-    border-radius: var(--radius-button);
-    border: 1px solid color-mix(in srgb, var(--text-color), transparent 91%);
-    background: color-mix(in srgb, var(--text-color), transparent 97%);
-    color: var(--text-color);
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .meter-nav-reading-card.is-muted {
-    opacity: 0.62;
-  }
-
-  .meter-nav-reading-card__top,
-  .meter-nav-reading-card__bottom {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    width: 100%;
-    min-width: 0;
-  }
-
   .meter-nav-reading-card__id {
     display: flex;
     align-items: center;
     gap: 0.4rem;
     flex: 1 1 auto;
     min-width: 0;
-  }
-
-  .meter-nav-reading-card__code {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 0.84rem;
-    font-weight: 800;
-    white-space: nowrap;
   }
 
   .meter-nav-reading-card__label {
@@ -933,15 +759,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     min-width: 0;
-  }
-
-  .meter-nav-reading-card__sub {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.35rem;
-    font-size: 0.78rem;
-    color: var(--text-secondary);
   }
 
   .meter-nav-reading-card__badges {

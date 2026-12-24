@@ -6,6 +6,7 @@ import MeterReviewDrawer from './MeterReviewDrawer';
 
 const mockReviewReading = vi.fn();
 const mockReopenReading = vi.fn();
+const mockAcceptAnomalies = vi.fn();
 const mockGetPrior = vi.fn();
 
 vi.mock('../../app/shells/useLayoutShell', () => ({
@@ -30,6 +31,7 @@ vi.mock('../../services/billing/billingMeterApprovalService', async () => {
     billingMeterApprovalService: {
       reviewReading: (...args) => mockReviewReading(...args),
       reopenReading: (...args) => mockReopenReading(...args),
+      acceptAnomalies: (...args) => mockAcceptAnomalies(...args),
       getLatestPriorApprovedReading: (...args) => mockGetPrior(...args),
     },
   };
@@ -290,5 +292,72 @@ describe('MeterReviewDrawer', () => {
 
     fireEvent.click(screen.getByLabelText(/Meter Replaced \/ Reset/i));
     expect(summary).toHaveTextContent('Meter reset');
+  });
+
+  it('allows Editor to accept anomalies with a mandatory reason and shows accepted note', async () => {
+    const anomalousReading = {
+      ...SAMPLE_PENDING,
+      anomaly_flags: ['zero_consumption'],
+    };
+    mockAcceptAnomalies.mockResolvedValue({
+      ...anomalousReading,
+      anomaly_flags: [],
+      accepted_anomaly_flags: ['zero_consumption'],
+      anomalies_accept_reason: 'Idle meter over weekend',
+    });
+    const onReviewed = vi.fn();
+
+    render(
+      <MeterReviewDrawer
+        reading={anomalousReading}
+        queue={[anomalousReading]}
+        partners={PARTNERS}
+        user={{ id: 'editor-1', roleId: 'editor' }}
+        onClose={vi.fn()}
+        onReviewed={onReviewed}
+      />
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /Accept anomaly/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Confirm Accept/i }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(mockAcceptAnomalies).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText(/Why is this anomaly acceptable/i), {
+      target: { value: 'Idle meter over weekend' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Confirm Accept/i }));
+
+    await waitFor(() => {
+      expect(mockAcceptAnomalies).toHaveBeenCalledWith(
+        expect.objectContaining({
+          readingId: 'r1',
+          reason: 'Idle meter over weekend',
+          allowSelfOverride: false,
+        })
+      );
+      expect(onReviewed).toHaveBeenCalled();
+    });
+
+    expect(await screen.findByText(/Accepted: Zero consumption/i)).toBeInTheDocument();
+  });
+
+  it('blocks non-Master-Admin from accepting anomalies on their own submission', async () => {
+    const selfAnomalous = {
+      ...SAMPLE_PENDING,
+      anomaly_flags: ['zero_consumption'],
+    };
+
+    render(
+      <MeterReviewDrawer
+        reading={selfAnomalous}
+        queue={[selfAnomalous]}
+        partners={PARTNERS}
+        user={{ id: 'operator-1', roleId: 'editor' }}
+        onClose={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByRole('button', { name: /Accept anomaly/i })).toBeDisabled();
   });
 });

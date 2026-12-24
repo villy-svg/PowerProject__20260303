@@ -7,8 +7,10 @@ import {
   buildAttendanceExportFilename,
   buildAttendanceMatrixData,
   buildAttendanceDetailedLogData,
+  buildAttendanceLargeDistanceData,
   generateAttendanceWorkbookBuffer,
   exportAttendanceBoardToXlsx,
+  LARGE_DISTANCE_SHEET_NAME,
 } from './attendanceExportUtils';
 
 describe('attendanceExportUtils', () => {
@@ -124,9 +126,46 @@ describe('attendanceExportUtils', () => {
     const dateRange = ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05'];
 
     const hubMap = new Map([
-      ['h1', { id: 'h1', hub_code: 'BLR-01', name: 'Koramangala' }],
-      ['h2', { id: 'h2', hub_code: 'MUM-01', name: 'Andheri' }],
-      ['h3', { id: 'h3', hub_code: 'BLR-02', name: 'Indiranagar' }],
+      ['h1', { id: 'h1', hub_code: 'BLR-01', name: 'Koramangala', lat: 12.9352, lng: 77.6245 }],
+      ['h2', { id: 'h2', hub_code: 'MUM-01', name: 'Andheri', lat: 19.1136, lng: 72.8697 }],
+      ['h3', { id: 'h3', hub_code: 'BLR-02', name: 'Indiranagar', lat: 12.9784, lng: 77.6408 }],
+    ]);
+
+    const geoRecordsMap = new Map([
+      [
+        'e1_2026-12-02',
+        {
+          employee_id: 'e1',
+          shift_date: '2026-12-02',
+          session_logs_data: [
+            {
+              hub_id: 'h1',
+              login_time: '2026-12-02T04:30:00Z',
+              logout_time: '2026-12-02T14:30:00Z',
+              // Both login (~2224m) and logout (~3336m) exceed 1000m from h1
+              login_geolocation: { lat: 12.9552, lng: 77.6245 },
+              logout_geolocation: { lat: 12.9652, lng: 77.6245 },
+            },
+          ],
+        },
+      ],
+      [
+        'e2_2026-12-05',
+        {
+          employee_id: 'e2',
+          shift_date: '2026-12-05',
+          session_logs_data: [
+            {
+              hub_id: 'h2',
+              login_time: '2026-12-05T16:30:00Z',
+              logout_time: null,
+              // Close to h2 (~111m — must NOT appear in Large Distance sheet)
+              login_geolocation: { lat: 19.1146, lng: 72.8697 },
+              logout_geolocation: null,
+            },
+          ],
+        },
+      ],
     ]);
 
     const records = {
@@ -202,8 +241,14 @@ describe('attendanceExportUtils', () => {
       expect(rows[1].sum_unmarked).toBe(0);
     });
 
-    it('builds Detailed Log skipping out-of-window unmarked dates and resolving worked hubs & IST times', () => {
-      const { rows } = buildAttendanceDetailedLogData({ employees, dateRange, getCellData, hubMap });
+    it('builds Detailed Log skipping out-of-window unmarked dates and resolving worked hubs, coords, distances & IST times', () => {
+      const { rows } = buildAttendanceDetailedLogData({
+        employees,
+        dateRange,
+        getCellData,
+        hubMap,
+        geoRecordsMap,
+      });
 
       // Employee 1 has 3 in-window dates (Dec 2, 3, 4); Employee 2 has 5 dates -> 8 total rows
       expect(rows).toHaveLength(8);
@@ -215,27 +260,80 @@ describe('attendanceExportUtils', () => {
         worked_hubs: 'BLR-01, BLR-02',
         check_in: '10:00',
         check_out: '20:00',
+        check_in_coords: '12.95520, 77.62450',
+        check_out_coords: '12.96520, 77.62450',
         source: 'Self Check-In',
         pending_edit: 'Yes',
       });
+      expect(e1Dec2.check_in_distance_m).toBeGreaterThan(2000);
+      expect(e1Dec2.check_out_distance_m).toBeGreaterThan(3000);
 
       const e1Dec3 = rows.find((r) => r.emp_code === 'EMP001' && r.shift_date === '2026-12-03');
       expect(e1Dec3.source).toBe('Scheduled');
+      expect(e1Dec3.check_in_coords).toBe('');
+      expect(e1Dec3.check_in_distance_m).toBe('');
 
       const e1Dec4 = rows.find((r) => r.emp_code === 'EMP001' && r.shift_date === '2026-12-04');
       expect(e1Dec4.status_label).toBe('Not Marked');
       expect(e1Dec4.worked_hubs).toBe('');
     });
 
-    it('generates a valid two-sheet .xlsx buffer and triggers browser download', async () => {
-      const buffer = await generateAttendanceWorkbookBuffer({
+    it('builds Large Distance (>1000m) sheet emitting 2 rows when both Log In and Log Out exceed 1000m on same day', () => {
+      const { columns, rows } = buildAttendanceLargeDistanceData({
         employees,
         dateRange,
         getCellData,
         hubMap,
+        geoRecordsMap,
+      });
+
+      expect(columns.map((c) => c.header)).toEqual([
+        'Emp Code',
+        'Employee Name',
+        'Date',
+        'Attendance Hub',
+        'Log In / Log Out',
+        'Distance from Hub (m)',
+        'Time (IST)',
+        'Coordinates (Lat, Lng)',
+      ]);
+
+      // Only e1 Dec 2 has >1000m events (both Log In & Log Out = 2 rows); e2 Dec 5 (~111m) is excluded
+      expect(rows).toHaveLength(2);
+      expect(rows[0]).toMatchObject({
+        emp_code: 'EMP001',
+        full_name: 'Asha Rao',
+        shift_date: '2026-12-02',
+        attendance_hub: 'BLR-01',
+        event_type: 'Log In',
+        event_time: '10:00',
+        coordinates: '12.95520, 77.62450',
+      });
+      expect(rows[0].distance_from_hub_m).toBeGreaterThan(2000);
+
+      expect(rows[1]).toMatchObject({
+        emp_code: 'EMP001',
+        full_name: 'Asha Rao',
+        shift_date: '2026-12-02',
+        attendance_hub: 'BLR-01',
+        event_type: 'Log Out',
+        event_time: '20:00',
+        coordinates: '12.96520, 77.62450',
+      });
+      expect(rows[1].distance_from_hub_m).toBeGreaterThan(3000);
+    });
+
+    it('generates a valid three-sheet .xlsx buffer and triggers browser download', async () => {
+      const { buffer, largeDistanceCount } = await generateAttendanceWorkbookBuffer({
+        employees,
+        dateRange,
+        getCellData,
+        hubMap,
+        geoRecordsMap,
       });
       expect(buffer).toBeTruthy();
       expect(buffer.byteLength || buffer.length).toBeGreaterThan(0);
+      expect(largeDistanceCount).toBe(2);
 
       // Verify ExcelJS workbook structure by reading it back
       const excelMod = await import('exceljs');
@@ -243,9 +341,14 @@ describe('attendanceExportUtils', () => {
       const parsed = new ExcelJS.Workbook();
       await parsed.xlsx.load(buffer);
 
-      expect(parsed.worksheets.map((ws) => ws.name)).toEqual(['Attendance Matrix', 'Detailed Log']);
+      expect(parsed.worksheets.map((ws) => ws.name)).toEqual([
+        'Attendance Matrix',
+        'Detailed Log',
+        LARGE_DISTANCE_SHEET_NAME,
+      ]);
       expect(parsed.getWorksheet('Attendance Matrix').rowCount).toBe(3); // 1 header + 2 employees
       expect(parsed.getWorksheet('Detailed Log').rowCount).toBe(9); // 1 header + 8 log rows
+      expect(parsed.getWorksheet(LARGE_DISTANCE_SHEET_NAME).rowCount).toBe(3); // 1 header + 2 large-distance rows
     });
 
     it('triggers anchor download with expected filename and guards empty inputs', async () => {

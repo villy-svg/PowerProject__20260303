@@ -2,10 +2,11 @@ import React, { useState, useEffect, useMemo, useCallback, useImperativeHandle }
 import MasterPageHeader from '../../components/layout/MasterPageHeader';
 import BaseDropdown from '../../components/ui/BaseDropdown';
 import StatusMsg from '../../components/ui/StatusMsg';
-import { IconSearch, IconX } from '../../components/ui/Icons';
 import { BoardViewToggle, BoardFilterPill } from '../../components/ui/board-menu';
 import { useLayoutShell } from '../../app/shells/useLayoutShell';
 import BillingAccessDenied from './BillingAccessDenied';
+import BillingSearchInput from './components/BillingSearchInput';
+import { canManageBillingPartners } from './utils/billingFormatters';
 import {
   billingPartnerService,
   PARTNER_TYPES,
@@ -13,7 +14,6 @@ import {
   suggestWhatsappTag,
 } from '../../services/billing/billingPartnerService';
 import '../../styles/ManagementForms.css';
-import '../../components/ui/SearchBar.css';
 import './BillingDirectory.css';
 import './BillingPartnerManagement.css';
 
@@ -49,12 +49,7 @@ const BillingPartnerManagement = ({
   actionsRef = null,
 }) => {
   const { isMobile } = useLayoutShell();
-  const canManage = Boolean(
-    permissions?.canAccessConfig ||
-    permissions?.canDeleteMeterReadings ||
-    permissions?.canDeleteMeterSetup ||
-    user?.roleId === 'master_admin'
-  );
+  const canManage = canManageBillingPartners(permissions, user);
   const canView = embedded
     ? Boolean(
         canManage ||
@@ -91,7 +86,6 @@ const BillingPartnerManagement = ({
   const [typeFilter, setTypeFilter] = useState('all');
   const [showArchived, setShowArchived] = useState(false);
   const [search, setSearch] = useState('');
-  const [searchFocused, setSearchFocused] = useState(false);
 
   const loadPartners = useCallback(async () => {
     setLoading(true);
@@ -215,7 +209,7 @@ const BillingPartnerManagement = ({
           rightActions={
             <button
               type="button"
-              className="halo-button master-action-btn"
+              className="billing-ghost-btn master-action-btn"
               onClick={() => setActiveVertical('configuration')}
             >
               ← Back to Configuration
@@ -231,7 +225,7 @@ const BillingPartnerManagement = ({
       )}
 
       {canManage && (!isMobile || mobileAddOpen) && (
-        <form className="billing-dir-card billing-dir-quick-form" onSubmit={handleAddPartner}>
+        <form className="billing-dir-card billing-dir-quick-form billing-form-reset" onSubmit={handleAddPartner}>
         <div className="billing-partner-form-grid">
           <div className="form-group">
             <label htmlFor="billing-partner-name">Partner Name *</label>
@@ -316,31 +310,13 @@ const BillingPartnerManagement = ({
           />
 
           <div className="billing-partner-search-row">
-            <div className={`search-input-pill billing-partner-search-pill ${searchFocused ? 'pill-focused' : ''}`}>
-              <IconSearch size={14} className="pill-icon" />
-              <input
-                type="text"
-                className="search-input"
-                placeholder="Search name, code, #tag..."
-                aria-label="Search partners"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                onFocus={() => setSearchFocused(true)}
-                onBlur={() => setSearchFocused(false)}
-                autoComplete="off"
-                spellCheck={false}
-              />
-              {search && (
-                <button
-                  type="button"
-                  className="search-clear-btn"
-                  onClick={() => setSearch('')}
-                  aria-label="Clear search"
-                >
-                  <IconX size={12} />
-                </button>
-              )}
-            </div>
+            <BillingSearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Search name, code, #tag..."
+              ariaLabel="Search partners"
+              className="billing-partner-search-pill"
+            />
 
             <BoardFilterPill
               active={showArchived}
@@ -359,31 +335,31 @@ const BillingPartnerManagement = ({
             No partners match the current filter. Add your first partner above.
           </p>
         ) : isMobile ? (
-          <div className="billing-partner-mobile-list">
+          <div className="billing-mobile-list">
             {filteredPartners.map((partner) => {
               const isExpanded = canManage && expandedPartnerId === partner.id;
               return (
                 <div
                   key={partner.id}
-                  className={`billing-partner-mobile-card ${!partner.is_active ? 'is-muted' : ''}`}
+                  className={`billing-mobile-card billing-mobile-card--flush ${!partner.is_active ? 'is-muted' : ''}`}
                 >
                   <button
                     type="button"
-                    className="billing-partner-mobile-card__head"
+                    className="billing-mobile-card__head"
                     aria-expanded={canManage ? isExpanded : undefined}
                     onClick={() =>
                       canManage &&
                       setExpandedPartnerId((prev) => (prev === partner.id ? null : partner.id))
                     }
                   >
-                    <div className="billing-partner-mobile-card__top">
+                    <div className="billing-mobile-card__top">
                       <strong className="billing-partner-name">{partner.partner_name}</strong>
                       <span className="badge-base">
                         {PARTNER_TYPE_LABELS[partner.partner_type] || 'Client'}
                       </span>
                     </div>
 
-                    <div className="billing-partner-mobile-card__meta">
+                    <div className="billing-mobile-card__meta">
                       <span className="billing-dir-mono">{partner.partner_code}</span>
                       <span>·</span>
                       <span className="billing-partner-tag">{partner.whatsapp_tag}</span>
@@ -392,7 +368,7 @@ const BillingPartnerManagement = ({
                   </button>
 
                   {isExpanded && (
-                    <div className="billing-partner-mobile-card__actions">
+                    <div className="billing-mobile-card__actions">
                       <div className="form-input-container billing-dir-inline-select billing-partner-mobile-type">
                         <BaseDropdown
                           id={`partner-type-mobile-${partner.id}`}

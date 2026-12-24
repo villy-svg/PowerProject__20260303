@@ -4,14 +4,19 @@ vi.mock('browser-image-compression', () => ({
   default: vi.fn(async (file) => file),
 }));
 
+let mockOffline = true;
+
 vi.mock('../core/offlineSnapshotService', () => ({
-  isOfflineBypassEnv: () => true,
+  isOfflineBypassEnv: () => mockOffline,
 }));
+
+const mockSupabaseFrom = vi.fn();
+const mockSupabaseStorageFrom = vi.fn();
 
 vi.mock('../core/supabaseClient', () => ({
   supabase: {
-    from: vi.fn(),
-    storage: { from: vi.fn() },
+    from: (...args) => mockSupabaseFrom(...args),
+    storage: { from: (...args) => mockSupabaseStorageFrom(...args) },
   },
 }));
 
@@ -26,11 +31,12 @@ import {
   saveConfirmedCaptureHubId,
   billingMeterCaptureService,
 } from './billingMeterCaptureService';
-import { getOfflineReadingsRaw } from './billingOfflineStore';
+import { getOfflineReadingsRaw, setOfflineReadingsRaw } from './billingOfflineStore';
 
 describe('billingMeterCaptureService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockOffline = true;
     localStorage.clear();
   });
 
@@ -88,8 +94,18 @@ describe('billingMeterCaptureService', () => {
       readingDate: '2027-01-01',
       todayIST: '2027-01-01',
     });
-    expect(reset.unitsConsumed).toBe(150);
+    expect(reset.unitsConsumed).toBeNull();
     expect(reset.anomalyFlags).toContain('meter_reset');
+
+    const resetHigher = evaluateReadingSanity({
+      readingValue: 1500,
+      previousReading: 1200,
+      isMeterReset: true,
+      readingDate: '2027-01-01',
+      todayIST: '2027-01-01',
+    });
+    expect(resetHigher.unitsConsumed).toBeNull();
+    expect(resetHigher.anomalyFlags).toEqual(['meter_reset']);
 
     const spike = evaluateReadingSanity({
       readingValue: 3500,
@@ -232,6 +248,87 @@ describe('billingMeterCaptureService', () => {
     });
     expect(faulty.reading.entry_type).toBe('unable_to_read');
     expect(faulty.reading.submitted_reading).toBeNull();
+    expect(faulty.reading.anomaly_flags).toEqual(['unable_to_read']);
     expect(getOfflineReadingsRaw().some((r) => r.id === faulty.reading.id)).toBe(true);
+
+    const unlisted = await billingMeterCaptureService.submitOperatorReading({
+      hub,
+      partner,
+      unlistedMeterNumber: 'NEW-999',
+      readingDate: getTodayDateIST(),
+      entryType: 'unlisted_meter_flag',
+      readingValue: '120',
+      photoFile,
+      submittedBy: 'user-1',
+    });
+    expect(unlisted.reading.entry_type).toBe('unlisted_meter_flag');
+    expect(unlisted.reading.anomaly_flags).toEqual(['unlisted_meter_flag']);
+  });
+
+  it('sorts offline workspace readings newest-first when computing previousByMeterId', async () => {
+    setOfflineReadingsRaw([
+      {
+        id: 'rdg-older',
+        hub_id: 'offline-hub-ect',
+        meter_id: 'offline-meter-1',
+        reading_date: '2026-11-01',
+        submitted_reading: 1000,
+        approved_reading: 1000,
+        units_consumed: 100,
+        status: 'approved',
+        submitted_at: '2026-11-01T08:00:00Z',
+        created_at: '2026-11-01T08:00:00Z',
+      },
+      {
+        id: 'rdg-newer',
+        hub_id: 'offline-hub-ect',
+        meter_id: 'offline-meter-1',
+        reading_date: '2026-12-01',
+        submitted_reading: 1450,
+        approved_reading: 1450,
+        units_consumed: 450,
+        status: 'approved',
+        submitted_at: '2026-12-01T09:00:00Z',
+        created_at: '2026-12-01T09:00:00Z',
+      },
+    ]);
+
+    const { previousByMeterId } = await billingMeterCaptureService.loadHubCaptureWorkspace({
+      hubId: 'offline-hub-ect',
+      readingDate: '2026-12-15',
+    });
+
+    expect(previousByMeterId.get('offline-meter-1')).toEqual({
+      value: 1450,
+      readingDate: '2026-12-01',
+      unitsConsumed: 450,
+    });
+  });
+
+  it('throws when the online pre-insert approved check returns a Supabase error', async () => {
+    mockOffline = false;
+    mockSupabaseStorageFrom.mockReturnValue({
+      upload: vi.fn(async () => ({ error: null })),
+    });
+    mockSupabaseFrom.mockReturnValue({
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      limit: vi.fn(async () => ({ data: null, error: { message: 'DB connection failed' } })),
+    });
+
+    const photoFile = new File(['abc'], 'meter.jpg', { type: 'image/jpeg' });
+    await expect(
+      billingMeterCaptureService.submitOperatorReading({
+        hub: { id: 'h1', hub_code: 'ECT', name: 'Electronic City' },
+        meter: { id: 'm1', meter_code: 'M1', serial_number: 'SN1', meter_label: 'Bay 1', unit: 'kWh', multiplier: 1 },
+        partner: { id: 'p1', partner_code: 'INF', partner_name: 'Indofast', whatsapp_tag: '#Indofast' },
+        readingDate: getTodayDateIST(),
+        entryType: 'standard',
+        readingValue: '500',
+        previousReading: 400,
+        photoFile,
+        submittedBy: 'user-1',
+      })
+    ).rejects.toThrow('DB connection failed');
   });
 });

@@ -12,6 +12,7 @@ Whenever you create or edit **any** file in this workspace, you MUST complete al
 
 ## 3. All Other Files (`.js`, `.ts`, `.html`, `.sql`, `.json`, `.md`, configs, scripts, etc.) — Post-Edit Audit
 - Audit every touched file for **redundancies** (duplicated logic, unused imports/exports/variables/helpers), **bloat** (dead code, unnecessary verbosity, redundant config), and **inline styling** (any inline `style="..."` attributes or embedded style strings where external CSS classes should be used).
+- **Compact & Scalable Standard (Every Touched File):** Leave every created or edited file compact, clean, and modular — reusing existing CSS/utilities and trimming bloat while keeping all functionalities 100% intact, modular, and scalable.
 - Clean up any issues found.
 
 ## 4. Final Bug-Hunt Iteration & Mistake Disclosure

@@ -4,6 +4,11 @@ import RBACManageButton from '../../components/ui/RBACManageButton';
 import { IconPlus } from '../../components/ui/Icons';
 import BillingAccessDenied from './BillingAccessDenied';
 import HubMetersSetup from './HubMetersSetup';
+import {
+  canAccessMeterSetup,
+  canCreateMeters as checkCanCreateMeters,
+} from './utils/billingFormatters';
+import './BillingDirectory.css';
 import './MeterReadingsBoard.css';
 
 /**
@@ -27,12 +32,8 @@ const MeterSetupBoard = ({
 }) => {
   const billingId = verticals?.BILLING?.id || 'BILLING';
   const isMasterAdmin = user?.roleId === 'master_admin';
-  const canAccess =
-    permissions?.canAccessMeterSetup !== false &&
-    (permissions?.canReadMeterSetup ?? permissions?.canRead) !== false;
-  const canCreateMeters = Boolean(
-    (permissions?.canCreateMeterSetup ?? permissions?.canCreate) || isMasterAdmin
-  );
+  const canAccess = canAccessMeterSetup(permissions);
+  const canCreateMeters = checkCanCreateMeters(permissions, user);
   const setupActionsRef = useRef(null);
 
   if (!canAccess) {
@@ -66,7 +67,7 @@ const MeterSetupBoard = ({
               <>
                 <button
                   type="button"
-                  className="halo-button master-action-btn"
+                  className="billing-ghost-btn master-action-btn"
                   onClick={() => setupActionsRef.current?.openBulkImport()}
                 >
                   Bulk Import

@@ -43,6 +43,7 @@ import {
 import { LOGO_KEYWORD_MAPPINGS } from './features/tutorials/logoConfig';
 import OTAUpdateToast from './components/ota/OTAUpdateToast';
 import OTARestartModal from './components/ota/OTARestartModal';
+import AttendanceExportToast from './verticals/Employees/attendance/components/AttendanceExportToast';
 import { otaUpdateService } from './services/core/otaUpdateService';
 import { OTAContextProvider } from './app/contexts/OTAContext';
 
@@ -487,6 +488,9 @@ function AppShell({ verticals, verticalList }) {
             onDismiss={dismissUpdateToast}
           />
         )}
+
+        {/* Non-blocking background Attendance `.xlsx` export progress toast */}
+        <AttendanceExportToast />
 
         {/* OTA Stage 3: Restart modal — shown after bundle download completes */}
         {showRestartModal && (

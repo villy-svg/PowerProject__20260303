@@ -9,6 +9,8 @@
  *   for the current IST billing month so every Billing screen can be reviewed immediately.
  */
 
+import { getDefaultBillingMonthIST } from './billingUtils';
+
 export const BILLING_OFFLINE_KEYS = {
   hubs: 'powerpod_billing_hubs_offline',
   partners: 'powerpod_billing_partners_offline',
@@ -18,19 +20,8 @@ export const BILLING_OFFLINE_KEYS = {
   events: 'powerpod_billing_reading_events_offline',
 };
 
-const getCurrentIstMonthPrefix = () => {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: '2-digit',
-  }).formatToParts(new Date());
-  const y = parts.find((p) => p.type === 'year')?.value || String(new Date().getFullYear());
-  const m = parts.find((p) => p.type === 'month')?.value || String(new Date().getMonth() + 1).padStart(2, '0');
-  return `${y}-${m}`;
-};
-
 const buildSeedData = () => {
-  const month = getCurrentIstMonthPrefix();
+  const month = getDefaultBillingMonthIST();
   const nowIso = new Date().toISOString();
 
   const hubs = [
@@ -233,7 +224,7 @@ const buildSeedData = () => {
       approved_reading: null,
       units_consumed: 5500,
       status: 'pending_approval',
-      anomaly_flags: ['high_consumption_spike'],
+      anomaly_flags: ['high_spike'],
       links: [],
       submitted_at: nowIso,
     },
@@ -244,8 +235,11 @@ const buildSeedData = () => {
       id: 'offline-ev-1',
       reading_id: 'offline-rdg-1',
       action: 'approved',
-      actor_name: 'Offline Reviewer',
-      note: 'Verified against meter photo.',
+      from_status: 'pending_approval',
+      to_status: 'approved',
+      actor_id: 'offline-reviewer',
+      reason: 'Verified against meter photo.',
+      extra_data: {},
       created_at: nowIso,
     },
   ];
@@ -325,6 +319,23 @@ export const getOfflineReadingsRaw = () => readList(BILLING_OFFLINE_KEYS.reading
 export const setOfflineReadingsRaw = (rows) => writeList(BILLING_OFFLINE_KEYS.readings, rows);
 export const getOfflineEventsRaw = () => readList(BILLING_OFFLINE_KEYS.events, 'events');
 export const setOfflineEventsRaw = (rows) => writeList(BILLING_OFFLINE_KEYS.events, rows);
+
+// Prepends one or more stamped audit events into the offline reading events list
+export const appendOfflineEvents = (events = []) => {
+  if (!Array.isArray(events) || events.length === 0) return getOfflineEventsRaw();
+  const nowIso = new Date().toISOString();
+  const stamped = events.map((event) => ({
+    id: makeOfflineId('event'),
+    created_at: nowIso,
+    ...event,
+  }));
+  return setOfflineEventsRaw([...stamped, ...getOfflineEventsRaw()]);
+};
+
+export const appendOfflineEvent = (event) => {
+  if (!event) return getOfflineEventsRaw();
+  return appendOfflineEvents([event]);
+};
 
 export const hydrateOfflineMeter = (meter, hubs = getOfflineHubs(), partners = getOfflinePartners()) => {
   if (!meter) return null;

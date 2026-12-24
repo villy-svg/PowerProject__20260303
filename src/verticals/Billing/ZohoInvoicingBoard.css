@@ -1,108 +1,73 @@
 /* ZohoInvoicingBoard.css
  * Pure Vanilla CSS following PowerProject UI Design System tokens.
- * Zero hardcoded theme hex colors; supports Light & Dark mode via CSS variables.
+ * Shared table, mobile-card, ghost-button & empty-state primitives live in BillingDirectory.css;
+ * shared modal shell lives in TaskModal.css; dropdown system imported below.
  */
+@import '../../styles/DropdownSystem.css';
 
-.billing-board-container {
+/* Shared flex-column and flex-row primitives */
+.billing-board-container,
+.billing-form-section,
+.billing-field,
+.billing-lines-list,
+.billing-line-card,
+.billing-totals-summary {
   display: flex;
   flex-direction: column;
+}
+
+.billing-header-actions,
+.billing-cache-strip,
+.billing-feedback-row,
+.billing-toolbar,
+.billing-section-bar,
+.billing-line-top,
+.billing-modal-actions {
+  display: flex;
+  align-items: center;
+}
+
+.billing-board-container {
   gap: 1rem;
   padding: 0 1.25rem 2rem;
   color: var(--text-color);
   max-width: 100%;
 }
 
-.billing-header-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.6rem;
-}
-
+.billing-header-actions,
 .billing-cache-strip {
-  display: flex;
   flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+/* Dismissible wrapper around shared StatusMsg */
+.billing-feedback-row {
   gap: 0.5rem;
-  align-items: center;
 }
 
-/* Neutral Premium Badge geometry */
-.billing-meta-badge,
-.billing-status-badge {
-  display: inline-flex;
-  align-items: center;
-  min-height: 20px;
-  padding: 2px 8px;
-  border-radius: 4px;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.65rem;
-  font-weight: 800;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  line-height: 1;
-  border: 1px solid var(--border-color);
-  background: color-mix(in srgb, var(--text-color), transparent 95%);
-  color: var(--text-color);
-  opacity: 0.8;
-}
-
-.billing-status-badge {
-  border-color: color-mix(in srgb, var(--brand-green), transparent 55%);
-  background: var(--halo-bg);
-  color: var(--brand-green);
-  opacity: 1;
-}
-
-.billing-secondary-btn {
-  padding: 0.5rem 0.9rem;
-  border-radius: 8px;
-  border: 1px solid var(--border-color);
-  background: transparent;
-  color: var(--text-color);
-  font-size: 0.8rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: border-color 0.2s ease, opacity 0.2s ease;
-}
-
-.billing-secondary-btn:hover:not(:disabled) {
-  border-color: var(--brand-green);
-  color: var(--brand-green);
-}
-
-.billing-secondary-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.billing-alert {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.75rem 1rem;
-  border-radius: 10px;
-  font-size: 0.85rem;
-  border: 1px solid var(--border-color);
-}
-
-.billing-alert-error {
-  border-color: var(--status-danger);
-  background: color-mix(in srgb, var(--status-danger), transparent 92%);
-}
-
-.billing-alert-success {
-  border-color: var(--brand-green);
-  background: var(--halo-bg);
+.billing-feedback-row .status-message {
+  flex: 1;
+  margin-top: 0;
 }
 
 .billing-alert-dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: none;
+  border-radius: var(--radius-button);
   background: transparent;
-  color: inherit;
+  color: var(--text-secondary);
   cursor: pointer;
   font-size: 0.9rem;
-  padding: 0.15rem 0.35rem;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+}
+
+.billing-alert-dismiss:hover {
+  background: color-mix(in srgb, var(--text-color), transparent 93%);
+  color: var(--text-color);
 }
 
 .billing-onboarding-banner {
@@ -112,15 +77,13 @@
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.9rem 1.1rem;
-  border-radius: 12px;
+  border-radius: var(--radius-button);
   border: 1px dashed var(--brand-green);
   background: var(--halo-bg);
   font-size: 0.85rem;
 }
 
 .billing-toolbar {
-  display: flex;
-  align-items: center;
   gap: 0.75rem;
 }
 
@@ -129,11 +92,10 @@
 }
 
 .billing-input,
-.billing-select,
 .billing-textarea {
   width: 100%;
   padding: 0.55rem 0.75rem;
-  border-radius: 8px;
+  border-radius: var(--radius-button);
   border: 1px solid var(--border-color);
   background: var(--bg-color);
   color: var(--text-color);
@@ -142,47 +104,21 @@
 }
 
 .billing-input:focus,
-.billing-select:focus,
 .billing-textarea:focus {
   outline: none;
   border-color: var(--brand-green);
 }
 
-/* Desktop Table */
-.billing-table-wrap {
+.billing-modal-form .master-dropdown {
   width: 100%;
-  overflow-x: auto;
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-}
-
-.billing-table {
-  width: 100%;
-  border-collapse: collapse;
+  min-height: 40px;
+  padding: 0.5rem 2.25rem 0.5rem 0.75rem;
+  border-radius: var(--radius-button);
   font-size: 0.85rem;
 }
 
-.billing-table th,
-.billing-table td {
-  padding: 0.75rem 0.9rem;
-  text-align: left;
-  border-bottom: 1px solid var(--border-color);
-  vertical-align: middle;
-}
-
-.billing-table th {
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-  opacity: 0.7;
-  font-weight: 700;
-}
-
-.billing-table tbody tr:last-child td {
-  border-bottom: none;
-}
-
-.billing-col-right {
+/* Table column helpers layered over shared .billing-dir-table */
+.billing-dir-table .billing-col-right {
   text-align: right;
 }
 
@@ -204,8 +140,9 @@
 
 .billing-row-actions {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.6rem;
 }
 
 .billing-row-actions-end {
@@ -234,57 +171,14 @@
   text-decoration: underline;
 }
 
-/* Mobile Cards */
-.billing-card-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.billing-draft-card {
-  padding: 0.9rem 1rem;
-  border-radius: 12px;
-  border: 1px solid var(--border-color);
-  background: var(--bg-color);
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-}
-
-.billing-draft-card-top,
-.billing-draft-card-bottom {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
+/* Mobile draft card typography (card shell lives in .billing-mobile-*) */
 .billing-draft-customer {
   font-weight: 700;
   font-size: 0.95rem;
 }
 
-.billing-draft-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  font-size: 0.78rem;
-  opacity: 0.7;
-}
-
 .billing-card-amount {
   font-size: 0.95rem;
-}
-
-.billing-empty-state {
-  text-align: center;
-  padding: 2.5rem 1.25rem;
-  border: 1px dashed var(--border-color);
-  border-radius: 14px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.6rem;
 }
 
 .billing-empty-title {
@@ -300,72 +194,18 @@
   max-width: 440px;
 }
 
-/* Squircle Modal (UI Design System §5) */
-.billing-modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-modal);
-  background: color-mix(in srgb, var(--bg-color), transparent 50%);
-  backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1rem;
-}
-
-.billing-modal-card {
-  width: 100%;
-  max-width: 780px;
-  max-height: 90dvh;
-  overflow-y: auto;
-  border-radius: var(--radius-squircle);
-  border: 1px solid var(--border-color);
-  background: var(--bg-color);
-  color: var(--text-color);
-  padding: 1.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.billing-modal-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.billing-modal-title {
-  margin: 0;
-  font-size: 1.15rem;
-}
-
+/* DraftInvoiceModal content layout (modal overlay/header shell lives in TaskModal.css) */
 .billing-modal-subtitle {
-  margin: 0.25rem 0 0;
+  margin: 0;
   font-size: 0.82rem;
   opacity: 0.75;
 }
 
-.billing-modal-close {
-  border: 1px solid var(--border-color);
-  background: transparent;
-  color: var(--text-color);
-  border-radius: 8px;
-  width: 32px;
-  height: 32px;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
 .billing-modal-form {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
+  gap: 0;
 }
 
 .billing-form-section {
-  display: flex;
-  flex-direction: column;
   gap: 0.5rem;
 }
 
@@ -376,8 +216,6 @@
 }
 
 .billing-field {
-  display: flex;
-  flex-direction: column;
   gap: 0.3rem;
 }
 
@@ -395,32 +233,22 @@
   opacity: 0.7;
 }
 
-.billing-section-bar {
-  display: flex;
-  align-items: center;
+.billing-section-bar,
+.billing-line-top {
   justify-content: space-between;
   gap: 0.5rem;
 }
 
 .billing-lines-list {
-  display: flex;
-  flex-direction: column;
   gap: 0.75rem;
 }
 
+/* Borderless tonal surface inside TaskModal (§9 & §15 single-border minimalism) */
 .billing-line-card {
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--radius-button);
+  background: color-mix(in srgb, var(--text-color), transparent 97%);
   padding: 0.85rem;
-  display: flex;
-  flex-direction: column;
   gap: 0.6rem;
-}
-
-.billing-line-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
 }
 
 .billing-line-index {
@@ -436,31 +264,24 @@
   gap: 0.6rem;
 }
 
-.billing-field-wide {
-  grid-column: span 2;
-}
-
-.billing-line-amount {
-  justify-content: center;
-}
-
-.billing-line-desc {
-  font-size: 0.8rem;
-}
+.billing-field-wide { grid-column: span 2; }
+.billing-line-amount { justify-content: center; }
+.billing-line-desc { font-size: 0.8rem; }
 
 .billing-modal-footer {
-  display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: 1rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--border-color);
+}
+
+.billing-modal-footer .halo-button {
+  flex: 0 0 auto;
+  padding: 0.65rem 1.25rem;
+  font-size: 0.86rem;
 }
 
 .billing-totals-summary {
-  display: flex;
-  flex-direction: column;
   gap: 0.25rem;
   min-width: 220px;
 }
@@ -481,8 +302,6 @@
 }
 
 .billing-modal-actions {
-  display: flex;
-  align-items: center;
   gap: 0.6rem;
 }
 
@@ -491,28 +310,24 @@
     padding: 0 0.75rem 2rem;
   }
 
-  .billing-modal-overlay {
-    padding: 0.5rem;
-    overscroll-behavior: contain;
-  }
-
-  .billing-modal-card {
-    padding: 1rem;
-    border-radius: 18px;
-    max-height: min(92dvh, calc(var(--visual-viewport-height, 100dvh) - env(safe-area-inset-top, 0px) - 16px));
-    overscroll-behavior: contain;
-    scroll-padding-bottom: 84px;
-  }
-
-  .billing-modal-close {
-    width: 44px;
-    height: 44px;
-  }
-
-  .billing-modal-card input,
-  .billing-modal-card textarea,
-  .billing-modal-card select {
+  .billing-search-input,
+  .billing-input,
+  .billing-textarea,
+  .billing-modal-form .master-dropdown {
     font-size: max(1rem, 1em);
+    min-height: 44px;
+  }
+
+  .billing-alert-dismiss {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .billing-zoho-link,
+  .billing-danger-link {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
   }
 
   .billing-form-grid,

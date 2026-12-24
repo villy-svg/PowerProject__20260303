@@ -14,6 +14,7 @@
 import { supabase } from '../core/supabaseClient';
 import { fetchEmployeeStatusDefinitions } from './employeeStatusService';
 import { toISTDateString } from '../../verticals/Employees/attendance/utils/attendanceDateUtils';
+import { parseSessionLogs as parseSessions } from '../../verticals/Employees/attendance/utils/attendanceDistanceUtils';
 
 const PAGE_SIZE = 1000;
 
@@ -43,22 +44,6 @@ async function fetchAllPages(buildQuery) {
 // ---------------------------------------------------------------------------
 export function isOpenSessionEntry(session) {
   return session?.logout_time === null || session?.logout_time === 'null';
-}
-
-// ---------------------------------------------------------------------------
-// Utility: Safely parse session_logs_data (JSONB array or stringified JSON).
-// ---------------------------------------------------------------------------
-function parseSessions(rawSessions) {
-  if (!rawSessions) return [];
-  if (typeof rawSessions === 'string') {
-    try {
-      const parsed = JSON.parse(rawSessions);
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  }
-  return Array.isArray(rawSessions) ? rawSessions : [];
 }
 
 // ---------------------------------------------------------------------------
@@ -136,14 +121,67 @@ export async function fetchAttendanceForDateRange(startDate, endDate) {
 }
 
 // ---------------------------------------------------------------------------
-// MANAGER BOARD: Lightweight hubs lookup (id -> hub_code, name, city)
-// Used to resolve non-native / multi-hub shift badges even for hubs with zero
-// natively assigned employees.
+// MANAGER BOARD EXPORT: On-demand geolocation & session logs for Excel export
+//
+// Fetched strictly when a user confirms an attendance download so normal board
+// browsing stays lightweight without carrying raw GPS JSONB in React state.
+//
+// @param {string} startDate - 'YYYY-MM-DD'
+// @param {string} endDate   - 'YYYY-MM-DD'
+// @param {Array<string>} [employeeIds] - Optional subset filter (e.g. hub/search)
+// @returns {Promise<{ data: Map<string, object>|null, error: object|null }>}
+// ---------------------------------------------------------------------------
+export async function fetchAttendanceGeoForDateRange(startDate, endDate, employeeIds = null) {
+  const safeIds = Array.isArray(employeeIds) && employeeIds.length > 0 ? employeeIds : null;
+
+  const { data, error } = await fetchAllPages(() => {
+    let query = supabase
+      .from('daily_attendances')
+      .select(`
+        id,
+        employee_id,
+        shift_date,
+        first_login_time,
+        logout_time,
+        login_geolocation,
+        logout_geolocation,
+        session_logs_data
+      `)
+      .gte('shift_date', startDate)
+      .lte('shift_date', endDate)
+      .order('shift_date', { ascending: true })
+      .order('id', { ascending: true });
+
+    // Avoid oversized URL query strings when exporting org-wide (>200 employees); RLS scopes anyway
+    if (safeIds && safeIds.length <= 150) {
+      query = query.in('employee_id', safeIds);
+    }
+
+    return query;
+  });
+
+  if (error) {
+    console.error('[attendanceService] fetchAttendanceGeoForDateRange error:', error);
+    return { data: null, error };
+  }
+
+  const geoMap = new Map();
+  (data || []).forEach((row) => {
+    geoMap.set(`${row.employee_id}_${row.shift_date}`, row);
+  });
+
+  return { data: geoMap, error: null };
+}
+
+// ---------------------------------------------------------------------------
+// MANAGER BOARD: Lightweight hubs lookup (id -> hub_code, name, city, lat, lng)
+// Used to resolve non-native / multi-hub shift badges and compute Haversine
+// distances from hub during attendance exports.
 // ---------------------------------------------------------------------------
 export async function fetchAllHubsLookup() {
   const { data, error } = await supabase
     .from('hubs')
-    .select('id, name, hub_code, city');
+    .select('id, name, hub_code, city, lat, lng');
 
   if (error) {
     console.error('[attendanceService] fetchAllHubsLookup error:', error);

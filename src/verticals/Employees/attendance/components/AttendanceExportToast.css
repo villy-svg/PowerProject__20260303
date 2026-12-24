@@ -1,0 +1,40 @@
+/* Delta overrides on top of OTAUpdateToast.css for Attendance background export toast */
+
+.attendance-export-toast {
+  z-index: 9998;
+  max-width: 420px;
+}
+
+.attendance-export-toast--error {
+  border-color: color-mix(in srgb, var(--status-danger), transparent 65%);
+}
+
+.attendance-export-toast__icon--ready {
+  background: color-mix(in srgb, var(--status-success), transparent 86%);
+  color: var(--status-success);
+  box-shadow: none;
+}
+
+.attendance-export-toast__icon--error {
+  background: color-mix(in srgb, var(--status-danger), transparent 86%);
+  color: var(--status-danger);
+  box-shadow: none;
+}
+
+.attendance-export-toast__action {
+  flex-shrink: 0;
+  padding: 5px 10px;
+  border-radius: var(--radius-button, 10px);
+  border: 1px solid color-mix(in srgb, var(--brand-green), transparent 60%);
+  background: var(--halo-bg);
+  color: var(--brand-green);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.attendance-export-toast__action:hover {
+  background: color-mix(in srgb, var(--brand-green), transparent 85%);
+  border-color: var(--brand-green);
+}

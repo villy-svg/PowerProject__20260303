@@ -1,11 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
+  ANOMALY_FLAG_LABELS,
   isSelfSubmission,
   hasCheckerModification,
   computePreviewUnits,
   parseApprovalRpcError,
   billingMeterApprovalService,
 } from './billingMeterApprovalService';
+import {
+  clearBillingOfflineCaches,
+  getOfflineReadingsRaw,
+  setOfflineReadingsRaw,
+} from './billingOfflineStore';
 
 const mockRpc = vi.fn();
 const mockFrom = vi.fn();
@@ -42,6 +48,14 @@ describe('billingMeterApprovalService — pure helpers', () => {
     expect(computePreviewUnits({ approvedReading: 100.5, previousReading: 90, multiplier: 2 })).toBe(21);
     expect(computePreviewUnits({ approvedReading: 50, previousReading: 9000, multiplier: 1, isMeterReset: true })).toBeNull();
     expect(computePreviewUnits({ approvedReading: 500, previousReading: null, multiplier: 1 })).toBeNull();
+  });
+
+  it('maps all emitted anomaly flags to human-readable labels', () => {
+    expect(ANOMALY_FLAG_LABELS.meter_reset).toBe('Meter reset / replaced');
+    expect(ANOMALY_FLAG_LABELS.backdated_entry).toBe('Backdated (>7d)');
+    expect(ANOMALY_FLAG_LABELS.unable_to_read).toBe('Unable to read');
+    expect(ANOMALY_FLAG_LABELS.unlisted_meter_flag).toBe('Unlisted meter');
+    expect(ANOMALY_FLAG_LABELS.high_spike).toBeTruthy();
   });
 
   it('maps Postgres RPC error markers to clean user-facing codes', () => {
@@ -114,5 +128,137 @@ describe('billingMeterApprovalService — RPC integration', () => {
       p_reason: 'Wrong multiplier applied',
     });
     expect(res.status).toBe('pending_approval');
+  });
+
+  it('rejects non-numeric approvedReading strings without calling RPC', async () => {
+    await expect(
+      billingMeterApprovalService.reviewReading({
+        readingId: 'r1',
+        decision: 'approved',
+        approvedReading: 'abc',
+      })
+    ).rejects.toThrow('Approved reading must be a valid number.');
+
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('billingMeterApprovalService — offline reopen & chain refresh', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    clearBillingOfflineCaches();
+    mockOffline = true;
+  });
+
+  it('refreshes the following approved reading delta pointer when reopening an approved reading', async () => {
+    setOfflineReadingsRaw([
+      {
+        id: 'rdg-1',
+        hub_id: 'offline-hub-ect',
+        meter_id: 'offline-meter-1',
+        reading_date: '2026-10-01',
+        submitted_reading: 1000,
+        approved_reading: 1000,
+        previous_reading: null,
+        units_consumed: null,
+        is_meter_reset: false,
+        status: 'approved',
+        submitted_at: '2026-10-01T10:00:00Z',
+      },
+      {
+        id: 'rdg-2',
+        hub_id: 'offline-hub-ect',
+        meter_id: 'offline-meter-1',
+        reading_date: '2026-11-01',
+        submitted_reading: 1300,
+        approved_reading: 1300,
+        previous_reading: 1000,
+        units_consumed: 300,
+        is_meter_reset: false,
+        status: 'approved',
+        submitted_at: '2026-11-01T10:00:00Z',
+      },
+      {
+        id: 'rdg-3',
+        hub_id: 'offline-hub-ect',
+        meter_id: 'offline-meter-1',
+        reading_date: '2026-12-01',
+        submitted_reading: 1750,
+        approved_reading: 1750,
+        previous_reading: 1300,
+        units_consumed: 450,
+        is_meter_reset: false,
+        status: 'approved',
+        submitted_at: '2026-12-01T10:00:00Z',
+      },
+    ]);
+
+    const reopened = await billingMeterApprovalService.reopenReading({
+      readingId: 'rdg-2',
+      reason: 'Re-checking photo',
+      actorUser: { id: 'admin-1', roleId: 'master_admin' },
+    });
+
+    expect(reopened.status).toBe('pending_approval');
+
+    const rows = getOfflineReadingsRaw();
+    const nextRow = rows.find((r) => r.id === 'rdg-3');
+    expect(nextRow.previous_reading).toBe(1000);
+    expect(nextRow.units_consumed).toBe(750);
+  });
+
+  it('keeps units_consumed null on a following meter-reset reading after reopen', async () => {
+    setOfflineReadingsRaw([
+      {
+        id: 'rdg-a',
+        hub_id: 'offline-hub-ect',
+        meter_id: 'offline-meter-1',
+        reading_date: '2026-10-01',
+        submitted_reading: 1000,
+        approved_reading: 1000,
+        previous_reading: null,
+        units_consumed: null,
+        is_meter_reset: false,
+        status: 'approved',
+        submitted_at: '2026-10-01T10:00:00Z',
+      },
+      {
+        id: 'rdg-b',
+        hub_id: 'offline-hub-ect',
+        meter_id: 'offline-meter-1',
+        reading_date: '2026-11-01',
+        submitted_reading: 1200,
+        approved_reading: 1200,
+        previous_reading: 1000,
+        units_consumed: 200,
+        is_meter_reset: false,
+        status: 'approved',
+        submitted_at: '2026-11-01T10:00:00Z',
+      },
+      {
+        id: 'rdg-c',
+        hub_id: 'offline-hub-ect',
+        meter_id: 'offline-meter-1',
+        reading_date: '2026-12-01',
+        submitted_reading: 50,
+        approved_reading: 50,
+        previous_reading: 1200,
+        units_consumed: null,
+        is_meter_reset: true,
+        status: 'approved',
+        submitted_at: '2026-12-01T10:00:00Z',
+      },
+    ]);
+
+    await billingMeterApprovalService.reopenReading({
+      readingId: 'rdg-b',
+      reason: 'Correction needed',
+      actorUser: { id: 'admin-1', roleId: 'master_admin' },
+    });
+
+    const rows = getOfflineReadingsRaw();
+    const resetRow = rows.find((r) => r.id === 'rdg-c');
+    expect(resetRow.previous_reading).toBe(1000);
+    expect(resetRow.units_consumed).toBeNull();
   });
 });

@@ -1,20 +1,7 @@
-/**
- * attendanceExportUtils.js
- *
- * Pure data builders and lazy-loaded ExcelJS exporter for the Attendance Board.
- * Produces a two-sheet `.xlsx` workbook:
- *   - Sheet 1 ("Attendance Matrix"): Employee rows × Date columns + summary totals
- *   - Sheet 2 ("Detailed Log"): Flat per-day records with Check-In/Out (IST), Shift Type, Worked Hubs & Pending Edit
- *
- * Skill compliance:
- *   development-best-practices §2 (Isolated pure business logic)
- *   development-best-practices §3 (Null guards, empty state handling)
- */
+// Pure data builders and lazy-loaded ExcelJS exporter for the 3-sheet Attendance `.xlsx` workbook:
+// 1) Attendance Matrix  2) Detailed Log (with GPS coords & hub distance)  3) Large Distance (>1000m)
 
-import {
-  ATTENDANCE_STATUS_META,
-  formatAttendanceStatusLabel,
-} from './attendanceStatusMeta';
+import { ATTENDANCE_STATUS_META, formatAttendanceStatusLabel } from './attendanceStatusMeta';
 import {
   getEmployeeJoiningDate,
   getEmployeeExitDate,
@@ -23,78 +10,61 @@ import {
   formatISTTime,
 } from './attendanceDateUtils';
 import { extractWorkedHubIds } from './attendanceHubUtils';
+import {
+  LARGE_DISTANCE_THRESHOLD_M,
+  isLargeDistance,
+  extractAttendanceGeoEvents,
+} from './attendanceDistanceUtils';
 
-export { formatISTTime };
+export { formatISTTime, LARGE_DISTANCE_THRESHOLD_M };
+export const LARGE_DISTANCE_SHEET_NAME = `Large Distance (>${LARGE_DISTANCE_THRESHOLD_M}m)`;
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const HEADER_STYLE = {
+  font: { bold: true },
+  fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0E0E0' } },
+};
 
-/**
- * Neutralizes spreadsheet formula injection (leading =, +, -, @) on string values.
- * Preserves numeric values and the em-dash ('—') used for out-of-window cells.
- *
- * @param {unknown} value
- * @returns {string|number}
- */
+// Neutralizes formula injection (=, +, -, @) while preserving numbers and em-dash ('—').
 export function sanitizeSpreadsheetCell(value) {
   if (value === null || value === undefined) return '';
   if (typeof value === 'number') return value;
   const str = String(value);
-  if (/^[=+\-@]/.test(str)) {
-    return `'${str}`;
-  }
-  return str;
+  return /^[=+\-@]/.test(str) ? `'${str}` : str;
 }
 
-/**
- * Formats a 'YYYY-MM-DD' string as a compact matrix column header like "16 Dec (Wed)".
- * Uses UTC date components so output is deterministic across all host timezones.
- *
- * @param {string} dateStr
- * @returns {string}
- */
+// Deterministic UTC formatter: 'YYYY-MM-DD' -> '16 Dec (Wed)'
 export function formatMatrixDateHeader(dateStr) {
   if (!dateStr || typeof dateStr !== 'string') return '';
   const [y, m, d] = dateStr.slice(0, 10).split('-').map(Number);
   if (!y || !m || !d) return dateStr;
   const utc = new Date(Date.UTC(y, m - 1, d));
   const day = String(utc.getUTCDate()).padStart(2, '0');
-  const mon = MONTH_NAMES[utc.getUTCMonth()] || '';
-  const wk = WEEKDAY_NAMES[utc.getUTCDay()] || '';
-  return `${day} ${mon} (${wk})`;
+  return `${day} ${MONTH_NAMES[utc.getUTCMonth()] || ''} (${WEEKDAY_NAMES[utc.getUTCDay()] || ''})`;
 }
 
-/**
- * Resolves compact cell code for the Matrix sheet matching AttendanceGrid semantics.
- *
- * @param {object|null} record
- * @param {boolean} isOutOfWindow
- * @returns {string}
- */
 export function formatMatrixCellCode(record, isOutOfWindow) {
   const status = record?.attendance_status || 'null';
   const isUnmarked = !status || status === 'null';
-
-  if (isOutOfWindow && isUnmarked) {
-    return '—';
-  }
+  if (isOutOfWindow && isUnmarked) return '—';
   if (status === 'present') {
     if (record?.shift_type === 'day') return 'P (Day)';
     if (record?.shift_type === 'night') return 'P (Night)';
     return 'P';
   }
-  const meta = ATTENDANCE_STATUS_META[status];
-  return meta ? meta.shortCode : String(status);
+  return ATTENDANCE_STATUS_META[status]?.shortCode || String(status);
 }
 
-/**
- * Resolves worked hub codes for a shift record using hubMap, falling back to employee's primary hub.
- *
- * @param {object|null} record
- * @param {object|null} employee
- * @param {Map<string, object>|null} hubMap
- * @returns {string}
- */
+function extractEmpMeta(emp) {
+  return {
+    emp_code: sanitizeSpreadsheetCell(emp.emp_code || ''),
+    full_name: sanitizeSpreadsheetCell(emp.full_name || emp.name || ''),
+    primary_hub: sanitizeSpreadsheetCell(emp.hubs?.hub_code || emp.hubs?.name || ''),
+    department: sanitizeSpreadsheetCell(emp.departments?.dept_code || emp.departments?.name || ''),
+  };
+}
+
 function resolveWorkedHubsLabel(record, employee, hubMap) {
   const workedIds = extractWorkedHubIds(record);
   if (workedIds.length > 0 && hubMap instanceof Map) {
@@ -109,23 +79,14 @@ function resolveWorkedHubsLabel(record, employee, hubMap) {
   return employee?.hubs?.hub_code || employee?.hubs?.name || '';
 }
 
-/**
- * Builds a clean, filesystem-safe `.xlsx` filename reflecting date range and optional hub/employee filter.
- *
- * @param {object} params
- * @param {string} params.startDate
- * @param {string} params.endDate
- * @param {string} [params.hubLabel]
- * @param {string} [params.employeeName]
- * @returns {string}
- */
+function mergeRecordWithGeo(record, empId, date, geoRecordsMap) {
+  const geo = geoRecordsMap instanceof Map ? geoRecordsMap.get(`${empId}_${date}`) : null;
+  return geo ? { ...(record || {}), ...geo } : record;
+}
+
 export function buildAttendanceExportFilename({ startDate, endDate, hubLabel = '', employeeName = '' }) {
   const slugify = (val) =>
-    String(val || '')
-      .trim()
-      .replace(/[^a-zA-Z0-9_-]+/g, '_')
-      .replace(/^_+|_+$/g, '')
-      .slice(0, 40);
+    String(val || '').trim().replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
 
   const parts = ['attendance'];
   if (employeeName) {
@@ -135,23 +96,12 @@ export function buildAttendanceExportFilename({ startDate, endDate, hubLabel = '
     const hubSlug = slugify(hubLabel);
     if (hubSlug) parts.push(hubSlug);
   }
-  if (startDate && endDate) {
-    parts.push(`${startDate}_to_${endDate}`);
-  } else if (startDate) {
-    parts.push(startDate);
-  }
+  if (startDate && endDate) parts.push(`${startDate}_to_${endDate}`);
+  else if (startDate) parts.push(startDate);
   return `${parts.join('_')}.xlsx`;
 }
 
-/**
- * Builds Sheet 1 ("Attendance Matrix") headers and row objects.
- *
- * @param {object} params
- * @param {Array<object>} params.employees
- * @param {Array<string>} params.dateRange
- * @param {function} params.getCellData
- * @returns {{ columns: Array<{header: string, key: string, width: number}>, rows: Array<object> }}
- */
+// Sheet 1: Employee rows × Date columns + summary totals
 export function buildAttendanceMatrixData({ employees = [], dateRange = [], getCellData }) {
   const safeEmployees = Array.isArray(employees) ? employees : [];
   const safeDates = Array.isArray(dateRange) ? dateRange : [];
@@ -162,11 +112,7 @@ export function buildAttendanceMatrixData({ employees = [], dateRange = [], getC
     { header: 'Primary Hub', key: 'primary_hub', width: 14 },
     { header: 'Department', key: 'department', width: 14 },
     { header: 'Status', key: 'emp_status', width: 12 },
-    ...safeDates.map((date) => ({
-      header: formatMatrixDateHeader(date),
-      key: `d_${date}`,
-      width: 14,
-    })),
+    ...safeDates.map((date) => ({ header: formatMatrixDateHeader(date), key: `d_${date}`, width: 14 })),
     { header: 'Present', key: 'sum_present', width: 10 },
     { header: 'Week-Off', key: 'sum_week_off', width: 10 },
     { header: 'Leave', key: 'sum_leave', width: 10 },
@@ -178,21 +124,11 @@ export function buildAttendanceMatrixData({ employees = [], dateRange = [], getC
   const rows = safeEmployees.map((emp) => {
     const joiningDate = getEmployeeJoiningDate(emp);
     const exitDate = getEmployeeExitDate(emp);
-
     const row = {
-      emp_code: sanitizeSpreadsheetCell(emp.emp_code || ''),
-      full_name: sanitizeSpreadsheetCell(emp.full_name || emp.name || ''),
-      primary_hub: sanitizeSpreadsheetCell(emp.hubs?.hub_code || emp.hubs?.name || ''),
-      department: sanitizeSpreadsheetCell(emp.departments?.dept_code || emp.departments?.name || ''),
+      ...extractEmpMeta(emp),
       emp_status: sanitizeSpreadsheetCell(emp.status || ''),
+      sum_present: 0, sum_week_off: 0, sum_leave: 0, sum_absent: 0, sum_unmarked: 0, sum_pending: 0,
     };
-
-    let present = 0;
-    let weekOff = 0;
-    let leave = 0;
-    let absent = 0;
-    let unmarked = 0;
-    let pending = 0;
 
     safeDates.forEach((date) => {
       const record = typeof getCellData === 'function' ? getCellData(emp.id, date) : null;
@@ -201,34 +137,15 @@ export function buildAttendanceMatrixData({ employees = [], dateRange = [], getC
       const isOutOfWindow = isBeforeJoiningDate(date, joiningDate) || isAfterExitDate(date, exitDate);
 
       row[`d_${date}`] = sanitizeSpreadsheetCell(formatMatrixCellCode(record, isOutOfWindow));
+      if (record?.has_pending_edit) row.sum_pending += 1;
+      if (isOutOfWindow && isUnmarked) return;
 
-      if (record?.has_pending_edit) {
-        pending += 1;
-      }
-
-      if (isOutOfWindow && isUnmarked) {
-        return;
-      }
-
-      if (status === 'present') {
-        present += 1;
-      } else if (status === 'week-off') {
-        weekOff += 1;
-      } else if (status === 'leave') {
-        leave += 1;
-      } else if (status === 'absent' || status === 'no-show' || status === 'no-call-no-show') {
-        absent += 1;
-      } else {
-        unmarked += 1;
-      }
+      if (status === 'present') row.sum_present += 1;
+      else if (status === 'week-off') row.sum_week_off += 1;
+      else if (status === 'leave') row.sum_leave += 1;
+      else if (status === 'absent' || status === 'no-show' || status === 'no-call-no-show') row.sum_absent += 1;
+      else row.sum_unmarked += 1;
     });
-
-    row.sum_present = present;
-    row.sum_week_off = weekOff;
-    row.sum_leave = leave;
-    row.sum_absent = absent;
-    row.sum_unmarked = unmarked;
-    row.sum_pending = pending;
 
     return row;
   });
@@ -236,19 +153,8 @@ export function buildAttendanceMatrixData({ employees = [], dateRange = [], getC
   return { columns, rows };
 }
 
-/**
- * Builds Sheet 2 ("Detailed Log") headers and flat row objects (1 row per employee × in-window date).
- * Out-of-window unmarked dates are omitted to keep payroll/pivot logs clean; any out-of-window date
- * with a legacy record or pending edit is still included.
- *
- * @param {object} params
- * @param {Array<object>} params.employees
- * @param {Array<string>} params.dateRange
- * @param {function} params.getCellData
- * @param {Map<string, object>} [params.hubMap]
- * @returns {{ columns: Array<{header: string, key: string, width: number}>, rows: Array<object> }}
- */
-export function buildAttendanceDetailedLogData({ employees = [], dateRange = [], getCellData, hubMap }) {
+// Sheet 2: Flat per-day records with Check-In/Out (IST), Coordinates & Distance from Hub (m)
+export function buildAttendanceDetailedLogData({ employees = [], dateRange = [], getCellData, hubMap, geoRecordsMap }) {
   const safeEmployees = Array.isArray(employees) ? employees : [];
   const safeDates = Array.isArray(dateRange) ? dateRange : [];
 
@@ -263,58 +169,46 @@ export function buildAttendanceDetailedLogData({ employees = [], dateRange = [],
     { header: 'Worked Hub(s)', key: 'worked_hubs', width: 18 },
     { header: 'Check-In (IST)', key: 'check_in', width: 15 },
     { header: 'Check-Out (IST)', key: 'check_out', width: 15 },
+    { header: 'Check-In Coords', key: 'check_in_coords', width: 22 },
+    { header: 'Check-In Distance (m)', key: 'check_in_distance_m', width: 21 },
+    { header: 'Check-Out Coords', key: 'check_out_coords', width: 22 },
+    { header: 'Check-Out Distance (m)', key: 'check_out_distance_m', width: 22 },
     { header: 'Source', key: 'source', width: 16 },
     { header: 'Pending Edit', key: 'pending_edit', width: 13 },
   ];
 
   const rows = [];
-
   safeEmployees.forEach((emp) => {
     const joiningDate = getEmployeeJoiningDate(emp);
     const exitDate = getEmployeeExitDate(emp);
-    const empCode = sanitizeSpreadsheetCell(emp.emp_code || '');
-    const fullName = sanitizeSpreadsheetCell(emp.full_name || emp.name || '');
-    const primaryHub = sanitizeSpreadsheetCell(emp.hubs?.hub_code || emp.hubs?.name || '');
-    const department = sanitizeSpreadsheetCell(emp.departments?.dept_code || emp.departments?.name || '');
+    const meta = extractEmpMeta(emp);
 
     safeDates.forEach((date) => {
       const record = typeof getCellData === 'function' ? getCellData(emp.id, date) : null;
       const status = record?.attendance_status || 'null';
       const isUnmarked = !status || status === 'null';
       const isOutOfWindow = isBeforeJoiningDate(date, joiningDate) || isAfterExitDate(date, exitDate);
+      if (isOutOfWindow && isUnmarked && !record?.has_pending_edit) return;
 
-      if (isOutOfWindow && isUnmarked && !record?.has_pending_edit) {
-        return;
-      }
+      const source = record?.is_scheduled_only
+        ? 'Scheduled'
+        : record?.marked_source || (record?.first_login_time ? 'Self Check-In' : '');
 
-      const shiftType = record?.shift_type === 'day'
-        ? 'Day'
-        : record?.shift_type === 'night'
-          ? 'Night'
-          : '';
-
-      let source = '';
-      if (record?.is_scheduled_only) {
-        source = 'Scheduled';
-      } else if (record?.marked_source) {
-        source = record.marked_source;
-      } else if (record?.first_login_time) {
-        source = 'Self Check-In';
-      }
+      const merged = mergeRecordWithGeo(record, emp.id, date, geoRecordsMap);
+      const { firstLoginEvent, lastLogoutEvent } = extractAttendanceGeoEvents(merged, emp, hubMap);
 
       rows.push({
-        emp_code: empCode,
-        full_name: fullName,
-        primary_hub: primaryHub,
-        department,
+        ...meta,
         shift_date: date,
         status_label: sanitizeSpreadsheetCell(formatAttendanceStatusLabel(status, record?.shift_type)),
-        shift_type: shiftType,
-        worked_hubs: sanitizeSpreadsheetCell(
-          isUnmarked ? '' : resolveWorkedHubsLabel(record, emp, hubMap)
-        ),
+        shift_type: record?.shift_type === 'day' ? 'Day' : record?.shift_type === 'night' ? 'Night' : '',
+        worked_hubs: sanitizeSpreadsheetCell(isUnmarked ? '' : resolveWorkedHubsLabel(record, emp, hubMap)),
         check_in: formatISTTime(record?.first_login_time),
         check_out: formatISTTime(record?.logout_time),
+        check_in_coords: sanitizeSpreadsheetCell(firstLoginEvent?.coordsFormatted || ''),
+        check_in_distance_m: firstLoginEvent?.distanceM ?? '',
+        check_out_coords: sanitizeSpreadsheetCell(lastLogoutEvent?.coordsFormatted || ''),
+        check_out_distance_m: lastLogoutEvent?.distanceM ?? '',
         source: sanitizeSpreadsheetCell(source),
         pending_edit: record?.has_pending_edit ? 'Yes' : 'No',
       });
@@ -324,104 +218,81 @@ export function buildAttendanceDetailedLogData({ employees = [], dateRange = [],
   return { columns, rows };
 }
 
-/**
- * Generates the two-sheet `.xlsx` workbook buffer using lazy-loaded ExcelJS.
- *
- * @param {object} params
- * @param {Array<object>} params.employees
- * @param {Array<string>} params.dateRange
- * @param {function} params.getCellData
- * @param {Map<string, object>} [params.hubMap]
- * @returns {Promise<ArrayBuffer|Uint8Array>}
- */
-export async function generateAttendanceWorkbookBuffer({ employees, dateRange, getCellData, hubMap }) {
+// Sheet 3: Every Log In / Log Out event > LARGE_DISTANCE_THRESHOLD_M (2 rows on same day if both exceed)
+export function buildAttendanceLargeDistanceData({ employees = [], dateRange = [], getCellData, hubMap, geoRecordsMap }) {
+  const safeEmployees = Array.isArray(employees) ? employees : [];
+  const safeDates = Array.isArray(dateRange) ? dateRange : [];
+
+  const columns = [
+    { header: 'Emp Code', key: 'emp_code', width: 14 },
+    { header: 'Employee Name', key: 'full_name', width: 24 },
+    { header: 'Date', key: 'shift_date', width: 13 },
+    { header: 'Attendance Hub', key: 'attendance_hub', width: 18 },
+    { header: 'Log In / Log Out', key: 'event_type', width: 16 },
+    { header: 'Distance from Hub (m)', key: 'distance_from_hub_m', width: 22 },
+    { header: 'Time (IST)', key: 'event_time', width: 14 },
+    { header: 'Coordinates (Lat, Lng)', key: 'coordinates', width: 24 },
+  ];
+
+  const rows = [];
+  safeEmployees.forEach((emp) => {
+    const { emp_code, full_name } = extractEmpMeta(emp);
+    safeDates.forEach((date) => {
+      const record = typeof getCellData === 'function' ? getCellData(emp.id, date) : null;
+      const { events } = extractAttendanceGeoEvents(mergeRecordWithGeo(record, emp.id, date, geoRecordsMap), emp, hubMap);
+      events.forEach((evt) => {
+        if (!isLargeDistance(evt.distanceM)) return;
+        rows.push({
+          emp_code,
+          full_name,
+          shift_date: date,
+          attendance_hub: sanitizeSpreadsheetCell(evt.hubLabel || ''),
+          event_type: evt.eventType,
+          distance_from_hub_m: evt.distanceM,
+          event_time: formatISTTime(evt.timestamp),
+          coordinates: sanitizeSpreadsheetCell(evt.coordsFormatted || ''),
+        });
+      });
+    });
+  });
+
+  rows.sort((a, b) =>
+    String(a.shift_date).localeCompare(String(b.shift_date)) ||
+    String(a.emp_code).localeCompare(String(b.emp_code)) ||
+    (a.event_type === b.event_type ? 0 : a.event_type === 'Log In' ? -1 : 1)
+  );
+
+  return { columns, rows };
+}
+
+function addStyledWorksheet(workbook, name, { columns, rows }, frozenView) {
+  const sheet = workbook.addWorksheet(name, { views: [frozenView] });
+  sheet.columns = columns;
+  rows.forEach((row) => sheet.addRow(row));
+  const headerRow = sheet.getRow(1);
+  headerRow.font = HEADER_STYLE.font;
+  headerRow.fill = HEADER_STYLE.fill;
+}
+
+export async function generateAttendanceWorkbookBuffer({ employees, dateRange, getCellData, hubMap, geoRecordsMap }) {
   const excelMod = await import('exceljs');
   const ExcelJS = excelMod.default || excelMod;
   const workbook = new ExcelJS.Workbook();
   workbook.created = new Date();
 
-  const headerStyle = {
-    font: { bold: true },
-    fill: {
-      type: 'pattern',
-      pattern: 'solid',
-      fgColor: { argb: 'FFE0E0E0' },
-    },
-  };
-
-  // Sheet 1: Attendance Matrix
   const matrix = buildAttendanceMatrixData({ employees, dateRange, getCellData });
-  const matrixSheet = workbook.addWorksheet('Attendance Matrix', {
-    views: [{ state: 'frozen', xSplit: 2, ySplit: 1 }],
-  });
-  matrixSheet.columns = matrix.columns;
-  matrix.rows.forEach((row) => matrixSheet.addRow(row));
-  const matrixHeaderRow = matrixSheet.getRow(1);
-  matrixHeaderRow.font = headerStyle.font;
-  matrixHeaderRow.fill = headerStyle.fill;
+  const log = buildAttendanceDetailedLogData({ employees, dateRange, getCellData, hubMap, geoRecordsMap });
+  const largeDist = buildAttendanceLargeDistanceData({ employees, dateRange, getCellData, hubMap, geoRecordsMap });
 
-  // Sheet 2: Detailed Log
-  const log = buildAttendanceDetailedLogData({ employees, dateRange, getCellData, hubMap });
-  const logSheet = workbook.addWorksheet('Detailed Log', {
-    views: [{ state: 'frozen', ySplit: 1 }],
-  });
-  logSheet.columns = log.columns;
-  log.rows.forEach((row) => logSheet.addRow(row));
-  const logHeaderRow = logSheet.getRow(1);
-  logHeaderRow.font = headerStyle.font;
-  logHeaderRow.fill = headerStyle.fill;
+  addStyledWorksheet(workbook, 'Attendance Matrix', matrix, { state: 'frozen', xSplit: 2, ySplit: 1 });
+  addStyledWorksheet(workbook, 'Detailed Log', log, { state: 'frozen', ySplit: 1 });
+  addStyledWorksheet(workbook, LARGE_DISTANCE_SHEET_NAME, largeDist, { state: 'frozen', ySplit: 1 });
 
-  return workbook.xlsx.writeBuffer();
+  return { buffer: await workbook.xlsx.writeBuffer(), largeDistanceCount: largeDist.rows.length };
 }
 
-/**
- * Triggers a browser Blob download of the Attendance Board `.xlsx` report.
- *
- * @param {object} params
- * @param {Array<object>} params.employees
- * @param {Array<string>} params.dateRange
- * @param {function} params.getCellData
- * @param {Map<string, object>} [params.hubMap]
- * @param {string} params.startDate
- * @param {string} params.endDate
- * @param {string} [params.hubLabel]
- * @param {string} [params.employeeName]
- * @returns {Promise<{ filename: string }>}
- */
-export async function exportAttendanceBoardToXlsx({
-  employees,
-  dateRange,
-  getCellData,
-  hubMap,
-  startDate,
-  endDate,
-  hubLabel = '',
-  employeeName = '',
-}) {
-  if (!Array.isArray(employees) || employees.length === 0) {
-    throw new Error('No employees available to export.');
-  }
-  if (!Array.isArray(dateRange) || dateRange.length === 0) {
-    throw new Error('No dates selected to export.');
-  }
-
-  const buffer = await generateAttendanceWorkbookBuffer({
-    employees,
-    dateRange,
-    getCellData,
-    hubMap,
-  });
-
-  const filename = buildAttendanceExportFilename({
-    startDate,
-    endDate,
-    hubLabel,
-    employeeName,
-  });
-
-  const blob = new Blob([buffer], {
-    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  });
+export function triggerXlsxBlobDownload(buffer, filename) {
+  const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -430,6 +301,18 @@ export async function exportAttendanceBoardToXlsx({
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+}
 
-  return { filename };
+export async function exportAttendanceBoardToXlsx({
+  employees, dateRange, getCellData, hubMap, geoRecordsMap, startDate, endDate, hubLabel = '', employeeName = '',
+}) {
+  if (!Array.isArray(employees) || employees.length === 0) throw new Error('No employees available to export.');
+  if (!Array.isArray(dateRange) || dateRange.length === 0) throw new Error('No dates selected to export.');
+
+  const { buffer, largeDistanceCount } = await generateAttendanceWorkbookBuffer({
+    employees, dateRange, getCellData, hubMap, geoRecordsMap,
+  });
+  const filename = buildAttendanceExportFilename({ startDate, endDate, hubLabel, employeeName });
+  triggerXlsxBlobDownload(buffer, filename);
+  return { filename, buffer, largeDistanceCount };
 }

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import ReactDOM from 'react-dom';
 import { useBackButtonClose } from '../../app/contexts/AppNavigationContext';
 import './TaskModal.css';
@@ -8,7 +8,8 @@ import './TaskModal.css';
  * A generic modal for task creation/editing.
  * Rendered via a React Portal at document.body to prevent nested event conflicts.
  */
-const TaskModal = ({ isOpen, onClose, title, children, className = '' }) => {
+const TaskModal = ({ isOpen, onClose, title, ariaLabel = '', children, className = '' }) => {
+  const titleId = useId();
   const canClose = typeof onClose === 'function';
 
   // Guard back-button & overlay dismissal when parent locks closing (e.g., mid-upload)
@@ -25,9 +26,16 @@ const TaskModal = ({ isOpen, onClose, title, children, className = '' }) => {
         if (e.target === e.currentTarget && canClose) onClose();
       }}
     >
-      <div className="task-modal-content" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="task-modal-content"
+        role="dialog"
+        aria-modal="true"
+        aria-label={ariaLabel || undefined}
+        aria-labelledby={ariaLabel ? undefined : titleId}
+        onClick={(e) => e.stopPropagation()}
+      >
         <header className="task-modal-header">
-          <h2>{title}</h2>
+          <h2 id={titleId}>{title}</h2>
           <button 
             id="close-task-modal"
             type="button"

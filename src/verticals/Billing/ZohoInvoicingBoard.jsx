@@ -1,23 +1,14 @@
 import React, { useState, useMemo } from 'react';
 import MasterPageHeader from '../../components/layout/MasterPageHeader';
-import { useIsMobile } from '../../hooks/useIsMobile';
+import StatusMsg from '../../components/ui/StatusMsg';
+import { useLayoutShell } from '../../app/shells/useLayoutShell';
 import { useZohoInvoicing } from './hooks/useZohoInvoicing';
 import DraftInvoiceModal from './DraftInvoiceModal';
 import BillingAccessDenied from './BillingAccessDenied';
+import { formatCurrency } from './utils/billingFormatters';
+import '../../styles/ManagementForms.css';
+import './BillingDirectory.css';
 import './ZohoInvoicingBoard.css';
-
-const formatCurrency = (amount, currencyCode = 'INR') => {
-  const num = Number(amount) || 0;
-  try {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: currencyCode || 'INR',
-      maximumFractionDigits: 2,
-    }).format(num);
-  } catch {
-    return `${currencyCode || 'INR'} ${num.toFixed(2)}`;
-  }
-};
 
 const formatSyncTime = (iso) => {
   if (!iso) return 'Not synced yet';
@@ -45,9 +36,11 @@ const ZohoInvoicingBoard = ({
   isMainSidebarOpen,
   onTrayVisibilityChange,
 }) => {
-  const { isMobile } = useIsMobile();
+  const { isMobile } = useLayoutShell();
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
 
   const canAccess = permissions?.canAccessZohoInvoicing !== false && permissions?.canRead !== false;
   const canCreate = Boolean(permissions?.canCreateZohoInvoicing ?? permissions?.canCreate);
@@ -100,17 +93,60 @@ const ZohoInvoicingBoard = ({
     }
   };
 
-  const handleDeleteLog = async (draft) => {
-    if (!canDelete) return;
-    const confirmed = window.confirm(
-      `Remove "${draft.zoho_invoice_number}" from PowerProject history? (The draft itself remains untouched in Zoho Books.)`
-    );
-    if (!confirmed) return;
+  // Inline two-click delete confirmation (no native window.confirm blocking dialog)
+  const handleConfirmDeleteLog = async (draft) => {
+    if (!canDelete || deletingId) return;
+    const key = draft.id || draft.zoho_invoice_id;
+    setDeletingId(key);
     try {
       await deleteDraftRecord(draft.id);
+      setConfirmDeleteId(null);
     } catch {
       // Error surfaced via hook state
+    } finally {
+      setDeletingId(null);
     }
+  };
+
+  const renderDeleteAction = (draft) => {
+    if (!canDelete) return null;
+    const key = draft.id || draft.zoho_invoice_id;
+    const isConfirming = confirmDeleteId === key;
+    const isDeleting = deletingId === key;
+
+    if (isConfirming) {
+      return (
+        <>
+          <button
+            type="button"
+            className="billing-ghost-btn billing-ghost-btn--danger billing-ghost-btn--sm"
+            disabled={isDeleting}
+            onClick={() => handleConfirmDeleteLog(draft)}
+          >
+            {isDeleting ? 'Removing...' : 'Confirm Delete'}
+          </button>
+          <button
+            type="button"
+            className="billing-ghost-btn billing-ghost-btn--sm"
+            disabled={isDeleting}
+            onClick={() => setConfirmDeleteId(null)}
+          >
+            Cancel
+          </button>
+        </>
+      );
+    }
+
+    return (
+      <button
+        type="button"
+        className="billing-danger-link"
+        disabled={Boolean(deletingId)}
+        onClick={() => setConfirmDeleteId(key)}
+      >
+        Remove
+      </button>
+    );
   };
 
   return (
@@ -134,7 +170,7 @@ const ZohoInvoicingBoard = ({
             {canCreate && (
               <button
                 type="button"
-                className="billing-secondary-btn"
+                className="billing-ghost-btn"
                 onClick={handleSyncCatalog}
                 disabled={syncing}
                 title="Refresh Zoho Books customers, items, and taxes into Supabase cache"
@@ -156,18 +192,18 @@ const ZohoInvoicingBoard = ({
         }
       />
 
-      {/* Catalog Cache Status Strip */}
+      {/* Catalog Cache Status Strip (reuses global §3 .badge-base) */}
       <div className="billing-cache-strip">
-        <span className="billing-meta-badge">Customers: {customers.length}</span>
-        <span className="billing-meta-badge">Items: {items.length}</span>
-        <span className="billing-meta-badge">Taxes: {taxes.length}</span>
-        <span className="billing-meta-badge">Last Sync: {formatSyncTime(latestSyncTime)}</span>
+        <span className="badge-base">Customers: {customers.length}</span>
+        <span className="badge-base">Items: {items.length}</span>
+        <span className="badge-base">Taxes: {taxes.length}</span>
+        <span className="badge-base">Last Sync: {formatSyncTime(latestSyncTime)}</span>
       </div>
 
-      {/* Feedback Alerts */}
+      {/* Feedback Alerts via shared StatusMsg */}
       {error && (
-        <div className="billing-alert billing-alert-error" role="alert">
-          <span>{error}</span>
+        <div className="billing-feedback-row" role="alert">
+          <StatusMsg msg={{ type: 'error', text: error }} />
           <button type="button" className="billing-alert-dismiss" onClick={clearFeedback} aria-label="Dismiss error">
             ✕
           </button>
@@ -175,8 +211,8 @@ const ZohoInvoicingBoard = ({
       )}
 
       {statusMessage && (
-        <div className="billing-alert billing-alert-success" role="status">
-          <span>{statusMessage}</span>
+        <div className="billing-feedback-row" role="status">
+          <StatusMsg msg={{ type: 'success', text: statusMessage }} />
           <button type="button" className="billing-alert-dismiss" onClick={clearFeedback} aria-label="Dismiss status">
             ✕
           </button>
@@ -212,9 +248,9 @@ const ZohoInvoicingBoard = ({
 
       {/* Main Content */}
       {loading ? (
-        <div className="billing-empty-state">Loading cached Zoho catalog and draft history...</div>
+        <div className="billing-empty-state billing-empty-state--dashed">Loading cached Zoho catalog and draft history...</div>
       ) : filteredDrafts.length === 0 ? (
-        <div className="billing-empty-state">
+        <div className="billing-empty-state billing-empty-state--dashed">
           <p className="billing-empty-title">
             {drafts.length === 0 ? 'No draft invoices created yet' : 'No matching draft invoices'}
           </p>
@@ -235,19 +271,19 @@ const ZohoInvoicingBoard = ({
         </div>
       ) : isMobile ? (
         /* Mobile Card View (<1024px) */
-        <div className="billing-card-list">
+        <div className="billing-mobile-list">
           {filteredDrafts.map((draft) => (
-            <article key={draft.id || draft.zoho_invoice_id} className="billing-draft-card">
-              <div className="billing-draft-card-top">
+            <article key={draft.id || draft.zoho_invoice_id} className="billing-mobile-card">
+              <div className="billing-mobile-card__top">
                 <span className="billing-invoice-num">{draft.zoho_invoice_number}</span>
-                <span className="billing-status-badge">{draft.status || 'DRAFT'}</span>
+                <span className="badge-base badge-success">{draft.status || 'DRAFT'}</span>
               </div>
               <div className="billing-draft-customer">{draft.customer_name}</div>
-              <div className="billing-draft-meta">
+              <div className="billing-mobile-card__meta">
                 <span>Date: {draft.invoice_date}</span>
                 {draft.due_date && <span>Due: {draft.due_date}</span>}
               </div>
-              <div className="billing-draft-card-bottom">
+              <div className="billing-mobile-card__bottom">
                 <span className="billing-mono-val billing-card-amount">
                   {formatCurrency(draft.total_amount, draft.currency_code)}
                 </span>
@@ -262,15 +298,7 @@ const ZohoInvoicingBoard = ({
                       Open in Zoho ↗
                     </a>
                   )}
-                  {canDelete && (
-                    <button
-                      type="button"
-                      className="billing-danger-link"
-                      onClick={() => handleDeleteLog(draft)}
-                    >
-                      Remove
-                    </button>
-                  )}
+                  {renderDeleteAction(draft)}
                 </div>
               </div>
             </article>
@@ -278,8 +306,8 @@ const ZohoInvoicingBoard = ({
         </div>
       ) : (
         /* Desktop High-Density Table (≥1024px) */
-        <div className="billing-table-wrap">
-          <table className="billing-table">
+        <div className="billing-dir-card billing-dir-table-wrap">
+          <table className="billing-dir-table">
             <thead>
               <tr>
                 <th>Invoice #</th>
@@ -308,7 +336,7 @@ const ZohoInvoicingBoard = ({
                     {formatCurrency(draft.total_amount, draft.currency_code)}
                   </td>
                   <td>
-                    <span className="billing-status-badge">{draft.status || 'DRAFT'}</span>
+                    <span className="badge-base badge-success">{draft.status || 'DRAFT'}</span>
                   </td>
                   <td>{draft.created_by_name || '—'}</td>
                   <td className="billing-col-right">
@@ -323,15 +351,7 @@ const ZohoInvoicingBoard = ({
                           Open in Zoho ↗
                         </a>
                       )}
-                      {canDelete && (
-                        <button
-                          type="button"
-                          className="billing-danger-link"
-                          onClick={() => handleDeleteLog(draft)}
-                        >
-                          Remove
-                        </button>
-                      )}
+                      {renderDeleteAction(draft)}
                     </div>
                   </td>
                 </tr>

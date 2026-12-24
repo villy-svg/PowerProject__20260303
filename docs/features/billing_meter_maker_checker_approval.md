@@ -2,7 +2,7 @@
 
 **Status:** `Implemented` *(Shipped 2026-12-23)*  
 **Owner Session:** Antigravity Session (`54c72190-1965-499e-bcb8-cc8fafd237df`)  
-**Last Updated:** 2026-12-23  
+**Last Updated:** 2026-12-24  
 **Parent Runbook:** [1D-maker-checker-approval-and-controls.md](../runbooks/meter-billing-phased-rollout/phase-1-sub-runbooks/1D-maker-checker-approval-and-controls.md)
 
 ---
@@ -230,3 +230,26 @@ All required tables and columns **already exist** from `supabase/migrations/2026
   - `src/constants/rbacCatalog.js` (synced exact `Meter Readings` Admin/Editor/Master Admin capabilities with RPC rules)
 - **Deviation from Initial Draft:** Removed the separate `Review` tab and `MeterApprovalQueue` component per user review — Navigator's existing Pending Approvals button & ledger already provide Hub/Partner/Status/Anomalies filtering, avoiding duplicate UI.
 - **Google Sheets / Zoho:** 0 Google Sheets writes and 0 Zoho API calls.
+
+---
+
+## Update: 2026-12-24 — Accept Anomaly Workflow
+
+### Scope & Rationale
+Checkers reviewing valid readings that trigger expected anomaly flags (e.g., `zero_consumption` on an idle bay or `lower_than_previous` after a verified meter swap) need a way to formally accept those anomaly flags with a mandatory audit reason so they stop inflating anomaly counters or getting re-raised during approval/recalculation.
+
+### Schema & RPC Changes (`supabase/migrations/20261223200000_billing_meter_accept_anomalies.sql`)
+- **`public.billing_meter_readings` columns:**
+  - `accepted_anomaly_flags jsonb NOT NULL DEFAULT '[]'::jsonb`
+  - `anomalies_accepted_by uuid` with named FK `fk_billing_meter_readings_users_anomalies_accepted_by` (`REFERENCES auth.users(id) ON DELETE SET NULL`)
+  - `anomalies_accepted_at timestamp with time zone`
+  - `anomalies_accept_reason text`
+- **New RPC `public.accept_billing_meter_anomalies(p_reading_id, p_reason, p_allow_self_override)`:**
+  - Hardened `SECURITY DEFINER` (`SET search_path = public, pg_catalog`), `REVOKE ALL FROM PUBLIC, anon`, `GRANT EXECUTE TO authenticated`.
+  - Requires `public.get_billing_meter_permission_level() IN ('editor', 'admin')` and a non-empty `p_reason`.
+  - Locks the row (`FOR UPDATE`), permits only `pending_approval` or `approved` readings with at least one active anomaly flag, enforces Maker-Checker (`submitted_by <> auth.uid()` unless `master_admin` with `p_allow_self_override = true`), merges `anomaly_flags` into `accepted_anomaly_flags`, clears `anomaly_flags`, and appends an immutable `anomalies_accepted` row to `public.billing_meter_reading_events`.
+- **Updated RPC `public.review_billing_meter_reading(...)`:**
+  - Delta-flag recomputation on approval now filters out any flag already present in `accepted_anomaly_flags` so accepted anomalies are never re-raised.
+- **RBAC Tooltip Sync:** Updated `MASTER_ROLE_ACCESS`, `RAW_CONTEXT['Billing']`, and `RAW_CONTEXT['Meter Readings']` in `src/constants/rbacCatalog.js`.
+- **Reversibility:** Additive columns and RPC only; reversible without data loss by reverting the frontend/RPC and optionally dropping the 4 nullable/defaulted columns.
+

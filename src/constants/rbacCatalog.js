@@ -170,7 +170,7 @@ export const MASTER_ROLE_ACCESS = {
       'Direct bank/PAN updates, Date of Exit edits, & immediate employee status changes (or submit for Maker-Checker)',
       'Toggle Unmarked Attendance task exemptions (attendance_exempt) per employee',
       'Permanently delete employee documents & Force Checkout on Live Attendance',
-      'View & resolve Orphan Attendance tasks; bulk-import historical Meter Readings, re-open approved readings, & audited self-approval override; access Sandbox Mode & Dev Tools',
+      'View & resolve Orphan Attendance tasks; bulk-import historical Meter Readings, re-open approved readings, & audited self-approval / anomaly-accept override; access Sandbox Mode & Dev Tools',
     ],
     cannot: [
       'Cannot deactivate, demote, delete, or ban their own account or the last active Master Admin',
@@ -655,11 +655,11 @@ export const RAW_CONTEXT = {
     editor: {
       can: [
         'Everything Contributor can do',
-        'Verify, approve, correct (with reason), or reject other users’ meter readings (Checker — no self-approval)',
+        'Verify, approve, correct (with reason), accept anomalies (with reason), or reject other users’ meter readings (Checker — no self-approval)',
         'Add, reorder, move, or retire hub meters',
       ],
       cannot: [
-        'Self-approve own submitted readings',
+        'Self-approve or accept anomalies on own submitted readings',
         'Submit or edit baseline / historical backfill readings (Admin only)',
         'Manage Tentative Partners or re-open already approved readings',
       ],
@@ -667,11 +667,12 @@ export const RAW_CONTEXT = {
     },
     admin: {
       can: [
-        'Full access to Billing → Meter Readings across all hubs',
+        'Full access to Billing → Meter Readings across all hubs (including accepting anomalies with reason)',
         'Manage Tentative Partners and Hub Meters (including moves and permanent spoilt retirement)',
-        'Submit and edit baseline & historical backfill entries (photo optional) and re-open approved readings with audit reason',
+        'Submit and edit baseline & historical backfill entries (photo optional) and delete meter reading records when required',
       ],
       cannot: [
+        'Self-approve or accept anomalies on own submissions, or re-open approved readings (Master Admin only)',
         'Reactivate or relocate a meter once permanently marked spoilt_retired',
       ],
       summary: 'Complete authority over the Billing vertical and Meter Readings.',
@@ -711,10 +712,10 @@ export const RAW_CONTEXT = {
     editor: {
       can: [
         'Everything Contributor can do',
-        'Review, approve, inline-correct (with reason), request revision, or reject other users’ submissions (Checker)',
+        'Review, approve, inline-correct (with reason), accept anomalies (with reason), request revision, or reject other users’ submissions (Checker)',
       ],
       cannot: [
-        'Self-approve own submitted readings (Maker-Checker enforced server-side)',
+        'Self-approve or accept anomalies on own submitted readings (Maker-Checker enforced server-side)',
         'Submit or edit baseline / historical backfill readings (Admin only)',
         'Create/edit Tentative Partners or re-open approved readings',
         'Manage Hub Meters registry (requires separate Meter Setup access)',
@@ -724,11 +725,11 @@ export const RAW_CONTEXT = {
     admin: {
       can: [
         'Full access to Meter Readings across all hubs (Navigator, Capture, and CSV Export)',
-        'Review, approve, inline-correct (with reason), request revision, or reject other users’ submissions',
+        'Review, approve, inline-correct (with reason), accept anomalies (with reason), request revision, or reject other users’ submissions',
         'Submit and edit baseline & historical backfill entries (photo optional) and delete meter reading records when required',
       ],
       cannot: [
-        'Self-approve own submissions or re-open approved readings (Master Admin only)',
+        'Self-approve or accept anomalies on own submissions, or re-open approved readings (Master Admin only)',
         'Bulk-import historical meter readings (Master Admin only)',
         'Add, edit, move, or retire Hub Meters if Meter Setup is explicitly restricted',
       ],

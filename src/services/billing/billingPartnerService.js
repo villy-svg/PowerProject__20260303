@@ -111,14 +111,43 @@ export const billingPartnerService = {
     return data;
   },
 
-  async updatePartner(id, updates) {
+  async updatePartner(id, updates = {}) {
     if (!id) throw new Error('Partner ID is required.');
+    const cleanPatch = { ...updates, updated_at: new Date().toISOString() };
+
+    if ('partner_name' in cleanPatch) {
+      cleanPatch.partner_name = String(cleanPatch.partner_name || '').trim();
+      if (!cleanPatch.partner_name) throw new Error('Partner name is required.');
+    }
+    if ('partner_code' in cleanPatch) {
+      cleanPatch.partner_code = String(cleanPatch.partner_code || '').trim().toUpperCase();
+      if (!cleanPatch.partner_code) throw new Error('Partner code is required.');
+    }
+    if ('whatsapp_tag' in cleanPatch) {
+      const rawTag = String(cleanPatch.whatsapp_tag || '').trim();
+      const cleanTag = rawTag ? (rawTag.startsWith('#') ? rawTag : `#${rawTag}`) : '';
+      if (!/^#[A-Za-z0-9]+$/.test(cleanTag)) {
+        throw new Error('WhatsApp tag must start with # and contain only letters and numbers (no spaces).');
+      }
+      cleanPatch.whatsapp_tag = cleanTag;
+    }
+
     if (isOfflineBypassEnv()) {
       const rows = getOfflinePartners();
+      if (
+        'partner_code' in cleanPatch &&
+        rows.some(
+          (r) =>
+            r.id !== id &&
+            String(r.partner_code || '').toUpperCase() === cleanPatch.partner_code
+        )
+      ) {
+        throw new Error(`Partner code "${cleanPatch.partner_code}" already exists.`);
+      }
       let updated = null;
       const next = rows.map((r) => {
         if (r.id !== id) return r;
-        updated = { ...r, ...updates, updated_at: new Date().toISOString() };
+        updated = { ...r, ...cleanPatch };
         return updated;
       });
       if (!updated) throw new Error('Partner not found.');
@@ -128,10 +157,7 @@ export const billingPartnerService = {
 
     const { data, error } = await supabase
       .from('billing_tentative_partners')
-      .update({
-        ...updates,
-        updated_at: new Date().toISOString(),
-      })
+      .update(cleanPatch)
       .eq('id', id)
       .select()
       .single();

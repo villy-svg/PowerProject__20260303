@@ -4,6 +4,8 @@ import BaseDropdown from '../../components/ui/BaseDropdown';
 import { BoardViewToggle } from '../../components/ui/board-menu';
 import { IconCopy } from '../../components/ui/Icons';
 import StatusMsg from '../../components/ui/StatusMsg';
+import MappedMachinesBadges from './components/MappedMachinesBadges';
+import { buildActivePartnerOptions } from './utils/billingFormatters';
 import {
   billingMeterService,
   METER_UNITS,
@@ -121,15 +123,10 @@ const HubMeterLifecycleModal = ({
   );
 
   const partnerOptions = useMemo(
-    () => [
-      { value: '', label: 'None (Operator picks on capture)' },
-      ...partners
-        .filter((p) => p.is_active)
-        .map((p) => ({
-          value: p.id,
-          label: `${p.partner_name} (${p.partner_code})`,
-        })),
-    ],
+    () =>
+      buildActivePartnerOptions(partners, {
+        includeNoneLabel: 'None (Operator picks on capture)',
+      }),
     [partners]
   );
 
@@ -202,7 +199,7 @@ const HubMeterLifecycleModal = ({
       onClose={onClose}
       title={titles[activeMode] || 'Manage Meter'}
     >
-      <form className="vertical-task-form hub-meter-clean-form" onSubmit={handleSubmit} role="dialog" aria-label={titles[activeMode] || 'Manage Meter'}>
+      <form className="vertical-task-form hub-meter-clean-form billing-form-reset" onSubmit={handleSubmit}>
         <div className="modal-content-area billing-modal-body">
           {meter && (
             <div className="billing-context-strip">
@@ -359,15 +356,7 @@ const HubMeterLifecycleModal = ({
                     placeholder="e.g. CHG-01, CHG-02, SWAP-03"
                   />
                 </div>
-                {previewMachines.length > 0 && (
-                  <div className="u-flex-wrap-gap-8">
-                    {previewMachines.map((machine) => (
-                      <span key={machine} className="badge-base">
-                        {machine}
-                      </span>
-                    ))}
-                  </div>
-                )}
+                <MappedMachinesBadges machines={previewMachines} />
               </div>
             </>
           ) : activeMode === 'history' ? (
@@ -494,14 +483,14 @@ const HubMeterLifecycleModal = ({
           {onDuplicate && meter && (
             <button
               type="button"
-              className="halo-button hub-meter-duplicate-btn"
+              className="billing-ghost-btn hub-meter-duplicate-btn"
               onClick={() => onDuplicate(meter)}
               disabled={submitting}
             >
               <IconCopy size={14} /> Duplicate
             </button>
           )}
-          <button type="button" className="halo-button" onClick={onClose} disabled={submitting}>
+          <button type="button" className="billing-ghost-btn" onClick={onClose} disabled={submitting}>
             {activeMode === 'history' ? 'Close' : 'Cancel'}
           </button>
           {activeMode !== 'history' && (

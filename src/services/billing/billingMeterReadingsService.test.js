@@ -4,6 +4,7 @@ import {
   getPeriodDateBounds,
   getReadingBillingMonth,
   computeNavigatorMetrics,
+  computeDeltaFlags,
   groupMetersByHub,
   groupReadingsByPartner,
   groupReadingsByMonth,
@@ -13,7 +14,12 @@ import {
   parseBulkHistoricalReadingsText,
   billingMeterReadingsService,
 } from './billingMeterReadingsService';
-import { clearBillingOfflineCaches } from './billingOfflineStore';
+import {
+  clearBillingOfflineCaches,
+  getOfflineReadingsRaw,
+  setOfflineReadingsRaw,
+} from './billingOfflineStore';
+import { supabase } from '../core/supabaseClient';
 
 const mockIsOfflineBypassEnv = vi.fn(() => false);
 
@@ -146,6 +152,23 @@ describe('billingMeterReadingsService pure analytics & CSV helpers', () => {
     expect(metrics.totalApprovedUnits).toBe(210);
     expect(isEditedByChecker(READINGS[0])).toBe(true);
     expect(isEditedByChecker(READINGS[1])).toBe(false);
+    // Floating-point noise below 3 decimal places is not flagged as a checker edit
+    expect(
+      isEditedByChecker({
+        status: 'approved',
+        submitted_reading: 1200,
+        approved_reading: 1200.0001,
+        tentative_partner_id: 'p1',
+        approved_tentative_partner_id: 'p1',
+      })
+    ).toBe(false);
+  });
+
+  it('never re-raises delta anomaly flags that were already accepted on a reading', () => {
+    expect(computeDeltaFlags([], 500, 500, false, [])).toEqual(['zero_consumption']);
+    expect(computeDeltaFlags([], 500, 500, false, ['zero_consumption'])).toEqual([]);
+    expect(computeDeltaFlags([], 480, 500, false, ['lower_than_previous'])).toEqual([]);
+    expect(computeDeltaFlags(['high_spike'], 500, 500, false, ['high_spike', 'zero_consumption'])).toEqual([]);
   });
 
   it('groups consistently across By Hub and By Partner lenses and generates valid CSV', () => {
@@ -354,5 +377,132 @@ describe('bulk historical readings parser, import & batch undo', () => {
     expect(decRow.units_consumed).toBe(450 * mult);
 
     await billingMeterReadingsService.undoImportBatch(batch.batchId);
+  });
+
+  it('sets units_consumed to null on is_meter_reset rows and computes normal deltas on subsequent rows', async () => {
+    mockIsOfflineBypassEnv.mockReturnValue(true);
+    const meters = await billingMeterReadingsService.listAllActiveMeters();
+    const targetMeter = meters[0];
+    const mult = targetMeter.multiplier || 1;
+
+    setOfflineReadingsRaw([
+      {
+        id: 'r-pre',
+        hub_id: targetMeter.hub_id,
+        meter_id: targetMeter.id,
+        reading_date: '2025-09-01',
+        entry_type: 'standard',
+        submitted_reading: 1000,
+        approved_reading: 1000,
+        previous_reading: null,
+        units_consumed: null,
+        is_meter_reset: false,
+        anomaly_flags: [],
+        status: 'approved',
+        submitted_at: '2025-09-01T10:00:00Z',
+        created_at: '2025-09-01T10:00:00Z',
+      },
+      {
+        id: 'r-reset',
+        hub_id: targetMeter.hub_id,
+        meter_id: targetMeter.id,
+        reading_date: '2025-10-01',
+        entry_type: 'standard',
+        submitted_reading: 150,
+        approved_reading: 150,
+        previous_reading: 1000,
+        units_consumed: 150, // Stale incorrect value that must be cleared to null
+        is_meter_reset: true,
+        anomaly_flags: ['meter_reset'],
+        status: 'approved',
+        submitted_at: '2025-10-01T10:00:00Z',
+        created_at: '2025-10-01T10:00:00Z',
+      },
+      {
+        id: 'r-after',
+        hub_id: targetMeter.hub_id,
+        meter_id: targetMeter.id,
+        reading_date: '2025-11-01',
+        entry_type: 'standard',
+        submitted_reading: 400,
+        approved_reading: 400,
+        previous_reading: null,
+        units_consumed: null,
+        is_meter_reset: false,
+        anomaly_flags: [],
+        status: 'approved',
+        submitted_at: '2025-11-01T10:00:00Z',
+        created_at: '2025-11-01T10:00:00Z',
+      },
+    ]);
+
+    const res = await billingMeterReadingsService.recalculateMeterChain([targetMeter.id]);
+    expect(res.updatedCount).toBe(2);
+
+    const rows = getOfflineReadingsRaw();
+    const resetRow = rows.find((r) => r.id === 'r-reset');
+    const afterRow = rows.find((r) => r.id === 'r-after');
+
+    expect(resetRow.previous_reading).toBe(1000);
+    expect(resetRow.units_consumed).toBeNull();
+    expect(afterRow.previous_reading).toBe(150);
+    expect(afterRow.units_consumed).toBe(250 * mult);
+  });
+
+  it('chunks online recalculateMeterChain updates in batches of 25', async () => {
+    mockIsOfflineBypassEnv.mockReturnValue(false);
+    vi.clearAllMocks();
+
+    const onlineRows = Array.from({ length: 28 }, (_, i) => ({
+      id: `r-${i}`,
+      meter_id: 'm1',
+      reading_date: `2025-01-${String(i + 1).padStart(2, '0')}`,
+      submitted_at: `2025-01-${String(i + 1).padStart(2, '0')}T10:00:00Z`,
+      created_at: `2025-01-${String(i + 1).padStart(2, '0')}T10:00:00Z`,
+      entry_type: 'standard',
+      submitted_reading: (i + 1) * 100,
+      approved_reading: (i + 1) * 100,
+      previous_reading: null,
+      units_consumed: null,
+      is_meter_reset: false,
+      anomaly_flags: [],
+      accepted_anomaly_flags: [],
+      status: 'approved',
+    }));
+
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const updatedIds = [];
+
+    supabase.from.mockImplementation((table) => {
+      if (table === 'billing_hub_meters') {
+        return {
+          select: vi.fn().mockReturnThis(),
+          in: vi.fn(async () => ({ data: [{ id: 'm1', multiplier: 1 }], error: null })),
+        };
+      }
+      return {
+        select: vi.fn().mockReturnThis(),
+        in: vi.fn().mockReturnThis(),
+        not: vi.fn().mockReturnThis(),
+        order: vi.fn().mockReturnThis(),
+        limit: vi.fn(async () => ({ data: onlineRows, error: null })),
+        update: vi.fn(() => ({
+          eq: vi.fn(async (_col, id) => {
+            inFlight += 1;
+            maxInFlight = Math.max(maxInFlight, inFlight);
+            await Promise.resolve();
+            inFlight -= 1;
+            updatedIds.push(id);
+            return { error: null };
+          }),
+        })),
+      };
+    });
+
+    const result = await billingMeterReadingsService.recalculateMeterChain(['m1']);
+    expect(result.updatedCount).toBe(27);
+    expect(updatedIds).toHaveLength(27);
+    expect(maxInFlight).toBeLessThanOrEqual(25);
   });
 });

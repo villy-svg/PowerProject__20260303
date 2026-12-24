@@ -360,4 +360,102 @@ describe('HubMetersSetup (Sub-Runbook 1B Part 2)', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByLabelText('Meter Code *')).toBeInTheDocument();
   });
+
+  it('supports grouping By Hub and By Partner with expandable accordions and Expand All', async () => {
+    const multiHubMeters = [
+      ...SAMPLE_METERS,
+      {
+        id: 'm3',
+        hub_id: 'h2',
+        hub: SAMPLE_HUBS[1],
+        meter_code: 'MTR03',
+        meter_label: 'Indiranagar Bay 1',
+        meter_group: 'Zone B',
+        serial_number: 'SN-2001',
+        unit: 'kWh',
+        multiplier: 1,
+        display_order: 0,
+        status: 'active',
+        default_tentative_partner_id: 'p1',
+        default_partner: SAMPLE_PARTNERS[0],
+      },
+    ];
+    mockListMeters.mockResolvedValue(multiHubMeters);
+
+    render(
+      <HubMetersSetup
+        user={{ id: 'u1', roleId: 'vertical_editor' }}
+        permissions={{ canAccessMeterSetup: true, canReadMeterSetup: true, canCreateMeterSetup: true, canUpdateMeterSetup: true }}
+      />
+    );
+
+    await waitFor(() => expect(screen.getByText('SN-1001')).toBeInTheDocument());
+
+    // Switch to By Hub grouping
+    fireEvent.click(screen.getByRole('button', { name: 'By Hub' }));
+    const indiranagarBtn = screen.getByRole('button', { name: /Indiranagar Hub/i });
+    const whitefieldBtn = screen.getByRole('button', { name: /Whitefield Hub/i });
+    expect(indiranagarBtn).toHaveAttribute('aria-expanded', 'false');
+    expect(whitefieldBtn).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('SN-2001')).not.toBeInTheDocument();
+
+    // Expand Indiranagar Hub group
+    fireEvent.click(indiranagarBtn);
+    expect(indiranagarBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('SN-2001')).toBeInTheDocument();
+
+    // Expand All expands remaining groups
+    fireEvent.click(screen.getByRole('button', { name: 'Expand All' }));
+    expect(whitefieldBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('SN-1001')).toBeInTheDocument();
+
+    // Switch to By Partner grouping
+    fireEvent.click(screen.getByRole('button', { name: 'By Partner' }));
+    const bluSmartBtn = screen.getByRole('button', { name: /BluSmart Mobility/i });
+    const unassignedBtn = screen.getByRole('button', { name: /Unassigned Partner/i });
+    expect(bluSmartBtn).toHaveTextContent('2 meters');
+    expect(unassignedBtn).toHaveTextContent('1 meter');
+
+    fireEvent.click(bluSmartBtn);
+    expect(screen.getByText('SN-1001')).toBeInTheDocument();
+    expect(screen.getByText('SN-2001')).toBeInTheDocument();
+    expect(screen.queryByText('SN-1002')).not.toBeInTheDocument();
+  });
+
+  it('filters meters by Partner (including Unassigned), resets filters, and pre-fills partner on Add Meter', async () => {
+    render(
+      <HubMetersSetup
+        user={{ id: 'u1', roleId: 'vertical_editor' }}
+        permissions={{ canAccessMeterSetup: true, canReadMeterSetup: true, canCreateMeterSetup: true, canUpdateMeterSetup: true }}
+      />
+    );
+
+    await waitFor(() => expect(screen.getByText('SN-1001')).toBeInTheDocument());
+    expect(screen.getByText('SN-1002')).toBeInTheDocument();
+
+    // Filter to BluSmart Mobility
+    const partnerTrigger = document.getElementById('hub-meters-partner-select');
+    fireEvent.click(partnerTrigger);
+    fireEvent.click(screen.getByRole('option', { name: 'BluSmart Mobility' }));
+
+    expect(screen.getByText('SN-1001')).toBeInTheDocument();
+    expect(screen.queryByText('SN-1002')).not.toBeInTheDocument();
+
+    // Add Meter pre-fills the active partner filter
+    fireEvent.click(screen.getByRole('button', { name: /Add Meter/i }));
+    const dialog = screen.getByRole('dialog', { name: 'Add Meter' });
+    expect(within(dialog).getByLabelText('Default Partner')).toHaveTextContent('BluSmart Mobility (BLUSMART)');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    // Filter to Unassigned (re-query trigger since BaseDropdown remounts trigger after closing searchable menu)
+    fireEvent.click(document.getElementById('hub-meters-partner-select'));
+    fireEvent.click(screen.getByRole('option', { name: 'Unassigned' }));
+    expect(screen.queryByText('SN-1001')).not.toBeInTheDocument();
+    expect(screen.getByText('SN-1002')).toBeInTheDocument();
+
+    // Reset Filters restores all meters
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Filters' }));
+    expect(screen.getByText('SN-1001')).toBeInTheDocument();
+    expect(screen.getByText('SN-1002')).toBeInTheDocument();
+  });
 });

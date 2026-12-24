@@ -1,0 +1,83 @@
+/* Scoped styles for AttendanceDownloadModal (reuses .modal-overlay, .modal-content, .modal-header, .close-modal) */
+
+.attendance-download-modal { max-width: 560px; }
+
+.attendance-download-modal__subtitle {
+  margin: 4px 0 0;
+  font-size: 0.8rem;
+  color: var(--text-color);
+  opacity: 0.7;
+}
+
+.attendance-download-modal__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 24px;
+  overflow-y: auto;
+}
+
+.attendance-download-modal__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius-button, 12px);
+  background: var(--halo-bg);
+}
+
+.attendance-download-modal__meta > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.attendance-download-modal__label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-color);
+  opacity: 0.6;
+}
+
+.attendance-download-modal__value { font-size: 0.85rem; font-weight: 600; color: var(--text-color); }
+.attendance-download-modal__value--mono { font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; word-break: break-all; }
+
+.attendance-download-modal__sheets { display: flex; flex-direction: column; gap: 8px; }
+.attendance-download-modal__sheets ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.attendance-download-modal__sheets li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--radius-button, 12px);
+  background: color-mix(in srgb, var(--text-color), transparent 95%);
+}
+
+.attendance-download-modal__sheet-name { font-size: 0.82rem; font-weight: 700; color: var(--brand-green); }
+.attendance-download-modal__sheet-desc,
+.attendance-download-modal__note { margin: 0; font-size: 0.78rem; line-height: 1.4; color: var(--text-color); opacity: 0.75; }
+
+.attendance-download-modal__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 24px;
+  border-top: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
+}
+
+.attendance-download-modal__cancel {
+  padding: 0 16px;
+  height: 38px;
+  border-radius: var(--radius-button, 12px);
+  border: 1px solid color-mix(in srgb, var(--text-color), transparent 84%);
+  background: transparent;
+  color: var(--text-color);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.attendance-download-modal__cancel:hover { background: color-mix(in srgb, var(--text-color), transparent 90%); }

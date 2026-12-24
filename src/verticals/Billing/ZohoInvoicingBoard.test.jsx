@@ -7,7 +7,7 @@ const mockListDraftInvoices = vi.fn();
 const mockSyncCatalog = vi.fn();
 const mockCreateDraftInvoice = vi.fn();
 const mockDeleteDraftHistoryEntry = vi.fn();
-const mockUseIsMobile = vi.fn(() => ({ isMobile: false, isDesktop: true }));
+const mockUseLayoutShell = vi.fn(() => ({ isMobile: false, isDesktop: true }));
 
 vi.mock('../../services/core/zohoBooksService', () => ({
   zohoBooksService: {
@@ -19,8 +19,8 @@ vi.mock('../../services/core/zohoBooksService', () => ({
   },
 }));
 
-vi.mock('../../hooks/useIsMobile', () => ({
-  useIsMobile: () => mockUseIsMobile(),
+vi.mock('../../app/shells/useLayoutShell', () => ({
+  useLayoutShell: () => mockUseLayoutShell(),
 }));
 
 vi.mock('../../components/layout/MasterPageHeader', () => ({
@@ -92,7 +92,7 @@ const SAMPLE_DRAFTS = [
 describe('ZohoInvoicingBoard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockUseIsMobile.mockReturnValue({ isMobile: false, isDesktop: true });
+    mockUseLayoutShell.mockReturnValue({ isMobile: false, isDesktop: true });
     mockGetCachedCatalog.mockResolvedValue(SAMPLE_CATALOG);
     mockListDraftInvoices.mockResolvedValue(SAMPLE_DRAFTS);
   });
@@ -202,7 +202,7 @@ describe('ZohoInvoicingBoard', () => {
   });
 
   it('renders mobile card view when viewport is mobile', async () => {
-    mockUseIsMobile.mockReturnValue({ isMobile: true, isDesktop: false });
+    mockUseLayoutShell.mockReturnValue({ isMobile: true, isDesktop: false });
 
     render(
       <ZohoInvoicingBoard
@@ -232,6 +232,73 @@ describe('ZohoInvoicingBoard', () => {
     );
 
     expect(await screen.findByText(/No draft invoices created yet/i)).toBeInTheDocument();
+  });
+
+  it('uses inline two-click confirmation instead of window.confirm when removing draft history', async () => {
+    mockDeleteDraftHistoryEntry.mockResolvedValue({ success: true });
+    const origConfirm = window.confirm;
+    const confirmSpy = vi.fn();
+    window.confirm = confirmSpy;
+
+    try {
+      render(
+        <ZohoInvoicingBoard
+          permissions={{
+            canAccessZohoInvoicing: true,
+            canReadZohoInvoicing: true,
+            canCreateZohoInvoicing: true,
+            canDeleteZohoInvoicing: true,
+          }}
+        />
+      );
+
+      expect(await screen.findByText('INV-2026-001')).toBeInTheDocument();
+
+      // First click opens inline confirmation without native confirm dialog
+      fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+      expect(confirmSpy).not.toHaveBeenCalled();
+      expect(mockDeleteDraftHistoryEntry).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Confirm Delete' })).toBeInTheDocument();
+
+      // Cancel aborts removal cleanly
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByRole('button', { name: 'Confirm Delete' })).not.toBeInTheDocument();
+      expect(mockDeleteDraftHistoryEntry).not.toHaveBeenCalled();
+
+      // Second flow confirms deletion
+      fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm Delete' }));
+
+      await waitFor(() => {
+        expect(mockDeleteDraftHistoryEntry).toHaveBeenCalledWith('row-1');
+      });
+      expect(confirmSpy).not.toHaveBeenCalled();
+    } finally {
+      window.confirm = origConfirm;
+    }
+  });
+
+  it('uses master-dropdown selects inside TaskModal and closes DraftInvoiceModal on Escape', async () => {
+    render(
+      <ZohoInvoicingBoard
+        permissions={{
+          canAccessZohoInvoicing: true,
+          canReadZohoInvoicing: true,
+          canCreateZohoInvoicing: true,
+        }}
+      />
+    );
+
+    expect(await screen.findByText('INV-2026-001')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('+ New Draft Invoice'));
+    expect(screen.getByRole('dialog', { name: 'New Zoho Books Draft Invoice' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Select Customer')).toHaveClass('master-dropdown');
+    expect(screen.getByLabelText('Catalog item for line 1')).toHaveClass('master-dropdown');
+    expect(screen.getByLabelText('Tax for line 1')).toHaveClass('master-dropdown');
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'New Zoho Books Draft Invoice' })).not.toBeInTheDocument();
   });
 
   it('resolves Billing and Zoho Draft Invoicing in rbacCatalog without generic fallback', () => {

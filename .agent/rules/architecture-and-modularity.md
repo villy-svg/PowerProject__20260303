@@ -23,3 +23,10 @@ These rules dictate how code should be structured, reused, and safely modified.
 - **Do No Harm**: Never overwrite large files blindly. Use targeted file replacements.
 - **Preserve Context**: Do not delete existing comments, JSDoc, utility functions, or fallback logic.
 - **Verify Anchors**: Ensure targeted replacements have unique preceding/succeeding lines so they anchor correctly.
+
+## 6. Compact, Clean & Modular Code (Every Touched File)
+- **Apply on Every Touch:** Going forward, every file created, edited, or touched MUST be left compact, clean, and modular — trimming redundant boilerplate, duplicate branches, and bloated wrappers in the touched scope while keeping **all functionalities 100% intact, modular, and scalable**.
+- **Proportional Footprint:** Keep code size proportional to the feature's complexity. Do not introduce unnecessary wrapper helpers, ceremony, or multi-file sprawl for simple features.
+- **Reuse Before Creating:** Reuse existing global CSS primitives (modals, toasts, buttons, badges) and shared utilities instead of creating parallel stylesheets or duplicate helper functions.
+- **Concise Comments:** Write short, high-signal comments explaining *why* non-obvious logic exists; avoid bloated multi-line JSDoc banners on trivial functions.
+- **DRY Logic:** Consolidate repeated branches (e.g. login/logout or primary/fallback paths) into clean, scalable helpers without breaking any existing behavior or edge cases.

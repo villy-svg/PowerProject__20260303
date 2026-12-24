@@ -1,5 +1,41 @@
 /* BillingDirectory.css — Shared sleek directory, modal & history primitives across Billing */
 
+/* Shared structural flex primitives */
+.billing-mobile-list,
+.billing-mobile-card,
+.billing-mobile-card__head,
+.billing-dir-accordion-list,
+.billing-dir-group-head,
+.billing-modal-body,
+.billing-history-list,
+.billing-history-item,
+.billing-bulk-preview-wrap,
+.billing-empty-state {
+  display: flex;
+  flex-direction: column;
+}
+
+.billing-dir-toolbar,
+.billing-dir-toolbar-group,
+.billing-mobile-card__meta,
+.billing-dir-group-meta,
+.billing-context-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.billing-mobile-card__top,
+.billing-mobile-card__bottom,
+.billing-dir-group-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-width: 0;
+}
+
 .billing-dir-card {
   background: var(--surface-card);
   border: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
@@ -8,9 +44,6 @@
 }
 
 .billing-dir-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   justify-content: space-between;
   gap: 0.65rem;
 }
@@ -21,14 +54,11 @@
 }
 
 .billing-dir-toolbar-group {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 0.5rem;
 }
 
-/* Compact inline quick-add bar overrides over modal-sized ManagementForms.css */
-.billing-dir-quick-form .form-group {
+/* Shared form-group chrome reset over modal-sized ManagementForms.css */
+.billing-form-reset .form-group {
   padding: 0;
   gap: 5px;
   border: none;
@@ -36,7 +66,7 @@
   background: transparent;
 }
 
-.billing-dir-quick-form .form-group:focus-within {
+.billing-form-reset .form-group:focus-within {
   background: transparent;
   border-color: transparent;
 }
@@ -44,7 +74,6 @@
 .billing-dir-quick-form .form-input-container,
 .billing-dir-compact-select {
   min-height: 36px;
-  height: 36px;
   padding: 0 10px;
   border-radius: var(--radius-button);
 }
@@ -69,8 +98,83 @@
   min-width: 0;
 }
 
+/* Quiet secondary / ghost button (1-Primary-CTA rule: no glow, subtle tonal hover) */
+.billing-ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 36px;
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--radius-button);
+  border: 1px solid color-mix(in srgb, var(--text-color), transparent 84%);
+  background: transparent;
+  color: var(--text-color);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+}
+
+.billing-ghost-btn:hover:not(:disabled),
+.billing-ghost-btn.is-active {
+  border-color: color-mix(in srgb, var(--text-color), transparent 58%);
+  background: color-mix(in srgb, var(--text-color), transparent 94%);
+}
+
+.billing-ghost-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.billing-ghost-btn--sm {
+  min-height: 32px;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.74rem;
+}
+
+.billing-ghost-btn--icon {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+.billing-ghost-btn--danger,
+.billing-ghost-btn--warn {
+  color: var(--ghost-tone);
+  border-color: color-mix(in srgb, var(--ghost-tone), transparent 55%);
+}
+
+.billing-ghost-btn--danger:hover:not(:disabled),
+.billing-ghost-btn--warn:hover:not(:disabled) {
+  border-color: var(--ghost-tone);
+  background: color-mix(in srgb, var(--ghost-tone), transparent 88%);
+}
+
+.billing-ghost-btn--danger { --ghost-tone: var(--status-danger); }
+
+.billing-ghost-btn--warn {
+  --ghost-tone: var(--status-warning);
+  background: color-mix(in srgb, var(--status-warning), transparent 90%);
+}
+
+.modal-footer .billing-ghost-btn {
+  min-height: 44px;
+  padding: 0.6rem 1.15rem;
+  font-size: 0.88rem;
+}
+
+/* Align secondary header & toolbar buttons with sibling .halo-button sizing */
+.billing-ghost-btn.master-action-btn {
+  padding: 8px 16px;
+  font-size: 0.75rem;
+  letter-spacing: 0.5px;
+  line-height: 1;
+}
+
 .billing-dir-toolbar-btn {
-  height: 36px;
   min-height: 36px;
   padding: 0 12px;
   font-size: 0.74rem;
@@ -78,6 +182,53 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+/* Shared compact icon-only action button (32x32 desktop, 44x44 mobile) */
+.billing-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-button);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.billing-icon-btn:hover:not(:disabled) {
+  background: var(--halo-bg);
+  color: var(--brand-green);
+}
+
+.billing-icon-btn:focus-visible {
+  outline: 2px solid var(--brand-green);
+  outline-offset: 2px;
+}
+
+.billing-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.billing-icon-btn--accent {
+  color: var(--brand-green);
+}
+
+.billing-icon-btn--round {
+  border-radius: 50%;
+  color: var(--text-color);
+  font-size: 1.125rem;
+  line-height: 1;
+}
+
+.billing-icon-btn--round:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text-color), transparent 90%);
+  color: var(--text-color);
 }
 
 /* Desktop tables keep dropdown menus unclipped; narrower viewports scroll horizontally */
@@ -123,7 +274,6 @@
 
 .billing-dir-inline-select {
   min-height: 32px;
-  height: 32px;
   padding: 0 10px;
   border-radius: var(--radius-button);
 }
@@ -133,7 +283,6 @@
 }
 
 .billing-dir-row-btn {
-  height: 28px;
   min-height: 28px;
   padding: 0 10px;
   font-size: 0.69rem;
@@ -167,18 +316,178 @@
   font-size: 0.85rem;
 }
 
+.billing-hidden-file-input {
+  display: none;
+}
+
+/* Shared centered empty-state primitive (dashed modifier for board-level empty states) */
+.billing-empty-state {
+  text-align: center;
+  padding: 2rem 1.25rem;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.billing-empty-state--dashed {
+  padding: 2.5rem 1.25rem;
+  border: 1px dashed var(--border-color);
+  border-radius: var(--radius-squircle);
+  color: var(--text-color);
+}
+
+/* Shared Mobile Card Shell (Partner Directory, Hub Meters, Readings Navigator, Zoho Drafts) */
+.billing-mobile-list,
+.billing-dir-accordion-list {
+  gap: 0.55rem;
+}
+
+.billing-mobile-card {
+  gap: 0.35rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: var(--radius-button);
+  border: 1px solid color-mix(in srgb, var(--text-color), transparent 91%);
+  background: color-mix(in srgb, var(--text-color), transparent 97%);
+  color: var(--text-color);
+  text-align: left;
+}
+
+.billing-mobile-card.is-muted { opacity: 0.65; }
+.billing-mobile-card--flush { padding: 0; gap: 0; overflow: hidden; }
+.billing-mobile-card--interactive { width: 100%; cursor: pointer; }
+
+.billing-mobile-card__head {
+  width: 100%;
+  gap: 0.3rem;
+  padding: 0.7rem 0.85rem;
+  background: transparent;
+  border: none;
+  color: var(--text-color);
+  text-align: left;
+  cursor: pointer;
+}
+
+.billing-mobile-card__meta {
+  gap: 0.35rem 0.6rem;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.billing-mobile-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.85rem 0.7rem;
+  border-top: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
+}
+
+/* Shared Accordion Groups & Quiet Text Actions (Meter Readings & Meter Setup) */
+.billing-dir-group-card {
+  border: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
+  border-radius: var(--radius-button);
+  overflow: visible;
+}
+
+.billing-dir-group-head {
+  width: 100%;
+  align-items: stretch;
+  gap: 0.32rem;
+  padding: 0.72rem 0.9rem;
+  background: color-mix(in srgb, var(--text-color), transparent 98%);
+  border: none;
+  border-radius: var(--radius-button);
+  color: var(--text-color);
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.16s ease;
+}
+
+.billing-dir-group-head[aria-expanded='true'] {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.billing-dir-group-head:hover {
+  background: color-mix(in srgb, var(--text-color), transparent 95%);
+}
+
+.billing-dir-group-top {
+  gap: 0.65rem;
+}
+
+.billing-dir-group-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.billing-dir-group-name {
+  font-size: 0.94rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.billing-dir-group-count {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: var(--brand-green);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.billing-dir-group-meta {
+  gap: 0.35rem;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+
+.billing-dir-group-body {
+  padding: 0.5rem 0.75rem 0.75rem;
+  border-top: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
+}
+
+.billing-dir-text-btn {
+  padding: 0.28rem 0.55rem;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.billing-dir-text-btn:hover {
+  background: color-mix(in srgb, var(--text-color), transparent 94%);
+  color: var(--brand-green);
+}
+
+.billing-dir-text-btn--danger {
+  color: color-mix(in srgb, var(--status-danger), var(--text-secondary) 25%);
+}
+
+.billing-dir-text-btn--danger:hover {
+  background: color-mix(in srgb, var(--status-danger), transparent 92%);
+  color: var(--status-danger);
+}
+
 /* Shared Billing TaskModal Body, Context Strip & History List */
 .billing-modal-body {
-  display: flex;
-  flex-direction: column;
   gap: 0.75rem;
   padding: 16px 20px;
 }
 
 .billing-context-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 0.5rem;
   padding: 0.55rem 0.75rem;
   border-radius: var(--radius-button);
@@ -194,8 +503,6 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
   gap: 0.55rem;
 }
 
@@ -203,8 +510,6 @@
   padding: 0.65rem 0.8rem;
   border-radius: var(--radius-button);
   border: 1px solid color-mix(in srgb, var(--text-color), transparent 90%);
-  display: flex;
-  flex-direction: column;
   gap: 4px;
 }
 
@@ -222,8 +527,6 @@
 }
 
 .billing-bulk-preview-wrap {
-  display: flex;
-  flex-direction: column;
   gap: 0.5rem;
 }
 
@@ -234,23 +537,16 @@
   border-radius: var(--radius-button);
 }
 
-.billing-bulk-valid-text {
-  color: var(--status-success);
-  font-weight: 700;
-  font-size: 0.78rem;
-}
-
-.billing-bulk-warn-text {
-  color: var(--status-warning);
-  font-weight: 700;
-  font-size: 0.78rem;
-}
-
+.billing-bulk-valid-text,
+.billing-bulk-warn-text,
 .billing-bulk-error-text {
-  color: var(--status-danger);
   font-weight: 700;
-  font-size: 0.76rem;
+  font-size: 0.78rem;
 }
+
+.billing-bulk-valid-text { color: var(--status-success); }
+.billing-bulk-warn-text { color: var(--status-warning); }
+.billing-bulk-error-text { color: var(--status-danger); font-size: 0.76rem; }
 
 @media screen and (max-width: 1024px) {
   .billing-dir-table-wrap {
@@ -267,13 +563,29 @@
   .billing-dir-compact-select,
   .billing-dir-toolbar-btn,
   .billing-dir-inline-select,
-  .billing-dir-row-btn {
-    height: auto;
+  .billing-dir-row-btn,
+  .billing-ghost-btn,
+  .billing-ghost-btn--sm {
+    min-height: 44px;
+  }
+
+  .billing-icon-btn {
+    min-width: 44px;
     min-height: 44px;
   }
 
   .billing-dir-quick-form .form-input-container input,
   .billing-dir-compact-select input {
-    font-size: 16px;
+    font-size: max(1rem, 1em);
+  }
+
+  .billing-dir-text-btn {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .billing-dir-group-body {
+    padding: 0.55rem 0.6rem 0.65rem;
   }
 }

@@ -23,6 +23,7 @@ import AttendanceApprovalDrawer from './attendance/AttendanceApprovalDrawer';
 import AttendanceSuggestEditModal from './attendance/AttendanceSuggestEditModal';
 import SingleEmployeeBulkUpdateModal from './attendance/SingleEmployeeBulkUpdateModal';
 import AttendanceBoardHeader from './attendance/components/AttendanceBoardHeader';
+import AttendanceDownloadModal from './attendance/components/AttendanceDownloadModal';
 import { filterRecordsBySmartSearch } from '../../features/smart-search/smartSearchFilter';
 import AttendanceMobileBar from './attendance/components/AttendanceMobileBar';
 import {
@@ -40,7 +41,10 @@ import {
   formatUnmarkedAttendanceClipboardText,
   copyTextToClipboard,
 } from './attendance/utils/unmarkedAttendanceCopyUtils';
-import { exportAttendanceBoardToXlsx } from './attendance/utils/attendanceExportUtils';
+import {
+  startAttendanceExport,
+  useAttendanceExportJob,
+} from './attendance/utils/attendanceExportManager';
 import './EmployeeAttendanceBoard.css';
 import './attendance/AttendanceMobileList.css';
 import { useLayoutShell } from '../../app/shells/useLayoutShell';
@@ -263,13 +267,10 @@ const EmployeeAttendanceBoard = ({
   const [copiedDate, setCopiedDate] = useState(null);
   const copyTimeoutRef = useRef(null);
 
-  // --- Desktop Attendance Export (.xlsx) ---
-  const [isDownloading, setIsDownloading] = useState(false);
-  const [downloadError, setDownloadError] = useState(null);
-
-  useEffect(() => {
-    setDownloadError(null);
-  }, [startDate, endDate, selectedHubId, searchedEmployee]);
+  // --- Desktop Attendance Export (.xlsx) — Confirmation Modal + Background Runner ---
+  const [showDownloadModal, setShowDownloadModal] = useState(false);
+  const exportJob = useAttendanceExportJob();
+  const isDownloading = exportJob.status === 'running';
 
   useEffect(() => {
     return () => {
@@ -318,43 +319,39 @@ const EmployeeAttendanceBoard = ({
     }
   }, [canCopyUnmarked, todayStr, copySourceEmployees, getCellData]);
 
-  const handleDownloadAttendance = useCallback(async () => {
+  const selectedHubLabel = useMemo(() => {
+    if (!selectedHubId) return '';
+    return hubOptions.find((opt) => opt.value === selectedHubId)?.label || '';
+  }, [selectedHubId, hubOptions]);
+
+  const handleOpenDownloadModal = useCallback(() => {
     if (isDownloading || isBoardLoading || copySourceEmployees.length === 0 || !Array.isArray(dateRange) || dateRange.length === 0) {
       return;
     }
-    setIsDownloading(true);
-    setDownloadError(null);
-    try {
-      const selectedHubOption = selectedHubId
-        ? hubOptions.find((opt) => opt.value === selectedHubId)
-        : null;
-      await exportAttendanceBoardToXlsx({
-        employees: copySourceEmployees,
-        dateRange,
-        getCellData,
-        hubMap,
-        startDate,
-        endDate,
-        hubLabel: selectedHubOption?.label || '',
-        employeeName: searchedEmployee?.full_name || '',
-      });
-    } catch (err) {
-      console.error('[EmployeeAttendanceBoard] handleDownloadAttendance error:', err);
-      setDownloadError(err?.message || 'Failed to download attendance report.');
-    } finally {
-      setIsDownloading(false);
-    }
+    setShowDownloadModal(true);
+  }, [isDownloading, isBoardLoading, copySourceEmployees.length, dateRange]);
+
+  const handleConfirmDownload = useCallback(() => {
+    setShowDownloadModal(false);
+    // Runs asynchronously in module-level manager so the rest of the app remains 100% usable
+    startAttendanceExport({
+      employees: copySourceEmployees,
+      dateRange,
+      getCellData,
+      hubMap,
+      startDate,
+      endDate,
+      hubLabel: selectedHubLabel,
+      employeeName: searchedEmployee?.full_name || '',
+    });
   }, [
-    isDownloading,
-    isBoardLoading,
     copySourceEmployees,
     dateRange,
     getCellData,
     hubMap,
     startDate,
     endDate,
-    selectedHubId,
-    hubOptions,
+    selectedHubLabel,
     searchedEmployee,
   ]);
 
@@ -480,7 +477,7 @@ const EmployeeAttendanceBoard = ({
         shellType={shellType}
         isBoardLoading={isBoardLoading}
         refreshBoard={refreshBoard}
-        onDownload={handleDownloadAttendance}
+        onDownload={handleOpenDownloadModal}
         isDownloading={isDownloading}
         canDownload={copySourceEmployees.length > 0 && Array.isArray(dateRange) && dateRange.length > 0}
         exportCount={copySourceEmployees.length}
@@ -542,9 +539,9 @@ const EmployeeAttendanceBoard = ({
       )}
 
       {/* Error state */}
-      {viewMode === 'attendance' && (error || downloadError) && (
+      {viewMode === 'attendance' && error && (
         <div className="attendance-board__error">
-          <p>⚠ {error || downloadError}</p>
+          <p>⚠ {error}</p>
         </div>
       )}
 
@@ -608,6 +605,21 @@ const EmployeeAttendanceBoard = ({
             setShowBulkUpdateModal(false);
             refreshBoard();
           }}
+        />
+      )}
+
+      {/* Desktop Attendance Download Confirmation Modal */}
+      {showDownloadModal && (
+        <AttendanceDownloadModal
+          startDate={startDate}
+          endDate={endDate}
+          dayCount={Array.isArray(dateRange) ? dateRange.length : 0}
+          employeeCount={copySourceEmployees.length}
+          hubLabel={selectedHubLabel}
+          employeeName={searchedEmployee?.full_name || ''}
+          isExportRunning={isDownloading}
+          onConfirm={handleConfirmDownload}
+          onClose={() => setShowDownloadModal(false)}
         />
       )}
     </div>

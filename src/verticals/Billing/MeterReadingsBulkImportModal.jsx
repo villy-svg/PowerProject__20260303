@@ -9,6 +9,7 @@ import {
   formatReadingTimestamp,
   billingMeterReadingsService,
 } from '../../services/billing/billingMeterReadingsService';
+import './BillingDirectory.css';
 
 const MODAL_TABS = [
   { value: 'import', label: 'Import Readings' },
@@ -169,7 +170,7 @@ const MeterReadingsBulkImportModal = ({
       title="Bulk Historical Readings"
       className="large-modal"
     >
-      <div className="vertical-task-form" role="dialog" aria-label="Bulk Historical Readings">
+      <div className="vertical-task-form">
         <div className="modal-content-area billing-modal-body">
           <div className="u-flex-between u-flex-wrap-gap-8">
             <BoardViewToggle
@@ -257,7 +258,7 @@ const MeterReadingsBulkImportModal = ({
                       ref={fileInputRef}
                       type="file"
                       accept=".csv,.tsv,.txt"
-                      className="meter-bulk-file-input"
+                      className="billing-hidden-file-input"
                       onChange={handleFileUpload}
                       aria-label="Upload CSV file"
                     />
@@ -270,7 +271,7 @@ const MeterReadingsBulkImportModal = ({
                     </button>
                     <button
                       type="button"
-                      className="halo-button billing-dir-row-btn"
+                      className="billing-ghost-btn billing-dir-row-btn"
                       onClick={() => setRawText(BULK_READINGS_IMPORT_SAMPLE)}
                     >
                       Load Sample
@@ -402,7 +403,7 @@ const MeterReadingsBulkImportModal = ({
                               </button>
                               <button
                                 type="button"
-                                className="halo-button billing-dir-row-btn"
+                                className="billing-ghost-btn billing-dir-row-btn"
                                 disabled={isUndoing}
                                 onClick={() => setConfirmUndoId(null)}
                               >
@@ -412,7 +413,7 @@ const MeterReadingsBulkImportModal = ({
                           ) : (
                             <button
                               type="button"
-                              className="halo-button billing-dir-row-btn billing-dir-danger-btn"
+                              className="billing-ghost-btn billing-ghost-btn--danger billing-dir-row-btn"
                               disabled={Boolean(undoingBatchId)}
                               onClick={() => setConfirmUndoId(b.batchId)}
                             >
@@ -432,7 +433,7 @@ const MeterReadingsBulkImportModal = ({
         <div className="modal-footer">
           <button
             type="button"
-            className="halo-button"
+            className="billing-ghost-btn"
             onClick={onClose}
             disabled={submitting || Boolean(undoingBatchId)}
           >

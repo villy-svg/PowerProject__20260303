@@ -2,35 +2,27 @@ import imageCompression from 'browser-image-compression';
 import { supabase } from '../core/supabaseClient';
 import { isOfflineBypassEnv } from '../core/offlineSnapshotService';
 import { billingMeterService } from './billingMeterService';
-import { getEffectiveReadingValue } from './billingMeterReadingsService';
+import { getEffectiveReadingValue } from './billingReadingsAnalytics';
+import {
+  BILLING_PHOTOS_BUCKET,
+  round3,
+  generateUuid,
+  getIstDateParts,
+  getTodayDateIST,
+} from './billingUtils';
 import {
   getOfflineReadingsRaw,
   setOfflineReadingsRaw,
-  getOfflineEventsRaw,
-  setOfflineEventsRaw,
+  appendOfflineEvent,
   makeOfflineId,
 } from './billingOfflineStore';
+
+// Re-export shared helpers so existing UI/test imports remain backward-compatible
+export { getTodayDateIST, generateUuid as generateClientSubmissionId };
 
 export const CAPTURE_HUB_STORAGE_KEY = 'powerpod_billing_capture_hub_id';
 
 const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-const round3 = (val) => Math.round(val * 1000) / 1000;
-
-/**
- * Generates a unique UUID v4 per capture attempt for idempotent submissions
- * (client_submission_id UNIQUE constraint prevents duplicates on flaky 4G retries).
- */
-export const generateClientSubmissionId = () => {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = Math.floor(Math.random() * 16);
-    const v = c === 'x' ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
-};
 
 /**
  * One-time confirmed operator hub persistence (device-local, NOT employee.hub_id).
@@ -61,21 +53,7 @@ export const saveConfirmedCaptureHubId = (hubId) => {
  * Never uses UTC so midnight Jan 1 (00:00-05:29 IST) always resolves to Jan 1.
  */
 export const getMidnightMonthEndContextIST = (now = new Date()) => {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).formatToParts(now);
-
-  const y = Number(parts.find((p) => p.type === 'year')?.value || now.getFullYear());
-  const m = Number(parts.find((p) => p.type === 'month')?.value || now.getMonth() + 1);
-  const d = Number(parts.find((p) => p.type === 'day')?.value || now.getDate());
-  const hh = Number(parts.find((p) => p.type === 'hour')?.value || 0);
-  const mm = Number(parts.find((p) => p.type === 'minute')?.value || 0);
+  const { year: y, month: m, day: d, hour: hh, minute: mm } = getIstDateParts(now);
 
   const lastDayOfMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const nextDateObj = new Date(Date.UTC(y, m - 1, d + 1));
@@ -87,8 +65,6 @@ export const getMidnightMonthEndContextIST = (now = new Date()) => {
     nextDayIST,
   };
 };
-
-export const getTodayDateIST = (now = new Date()) => getMidnightMonthEndContextIST(now).todayIST;
 
 export const isFutureDateIST = (dateStr, now = new Date()) => {
   if (!dateStr) return false;
@@ -123,10 +99,14 @@ export const evaluateReadingSanity = ({
   const hasPrev = previousReading !== null && previousReading !== undefined && Number.isFinite(Number(previousReading));
 
   let unitsConsumed = null;
-  if (hasCurrent && hasPrev) {
+  if (isMeterReset) {
+    // Meter reset/replaced: baseline on new meter — units are null per DB contract
+    unitsConsumed = null;
+    anomalyFlags.push('meter_reset');
+  } else if (hasCurrent && hasPrev) {
     const cur = Number(readingValue);
     const prev = Number(previousReading);
-    if (cur < prev && !isMeterReset) {
+    if (cur < prev) {
       unitsConsumed = round3((cur - prev) * mult);
       anomalyFlags.push('lower_than_previous');
       warnings.push({
@@ -134,10 +114,6 @@ export const evaluateReadingSanity = ({
         severity: 'danger',
         message: 'Reading is lower than previous. Toggle "Meter Replaced / Reset" and add a note if the meter was swapped.',
       });
-    } else if (cur < prev && isMeterReset) {
-      // Meter reset/swapped: opening delta starts from 0 on new meter
-      unitsConsumed = round3(cur * mult);
-      anomalyFlags.push('meter_reset');
     } else {
       unitsConsumed = round3((cur - prev) * mult);
       if (cur === prev) {
@@ -276,7 +252,7 @@ export const buildWhatsappCaptureCaption = ({
 /**
  * Compresses meter photo client-side to <= 350 KB (crisp digits, fast upload on 4G).
  */
-export const compressMeterPhoto = async (file) => {
+const compressMeterPhoto = async (file) => {
   if (!file) throw new Error('Meter photo is required.');
   if (file.size && file.size <= 350 * 1024 && file.type === 'image/jpeg') {
     return file;
@@ -349,7 +325,7 @@ const uploadMeterPhotoToBucket = async ({ file, hubCode, meterKey, readingDate }
 
   if (!isOfflineBypassEnv()) {
     const { error } = await supabase.storage
-      .from('billing-meter-photos')
+      .from(BILLING_PHOTOS_BUCKET)
       .upload(path, file, {
         contentType: file?.type || 'image/jpeg',
         upsert: false,
@@ -369,11 +345,268 @@ const uploadMeterPhotoToBucket = async ({ file, hubCode, meterKey, readingDate }
   };
 };
 
-const appendOfflineEvent = (event) => {
-  setOfflineEventsRaw([
-    { id: makeOfflineId('event'), created_at: new Date().toISOString(), ...event },
-    ...getOfflineEventsRaw(),
-  ]);
+const validateCaptureInput = ({
+  hub,
+  meter,
+  partner,
+  unlistedMeterNumber,
+  readingDate,
+  entryType,
+  readingValue,
+  previousReading,
+  recentUnits,
+  isMeterReset,
+  notes,
+  photoFile,
+}) => {
+  if (!hub?.id) throw new Error('Please confirm your hub first.');
+  if (!photoFile) throw new Error('Meter photo is required before submitting.');
+  if (!readingDate) throw new Error('Reading date is required.');
+  if (isFutureDateIST(readingDate)) {
+    throw new Error('Future reading dates are not allowed.');
+  }
+
+  const isUnlisted = entryType === 'unlisted_meter_flag';
+  const isUnableToRead = entryType === 'unable_to_read';
+  const cleanNotes = String(notes || '').trim();
+  const cleanUnlistedNumber = String(unlistedMeterNumber || '').trim();
+
+  if (!isUnlisted && !meter?.id) {
+    throw new Error('Select a meter number first.');
+  }
+  if (!isUnlisted && !partner?.id) {
+    throw new Error('Select a partner before submitting.');
+  }
+  if (isUnlisted && !cleanUnlistedNumber) {
+    throw new Error('Enter the unlisted meter number.');
+  }
+
+  let parsedReading = null;
+  if (!isUnableToRead) {
+    const hasVal = readingValue !== null && readingValue !== undefined && String(readingValue).trim() !== '';
+    if (!hasVal && !isUnlisted) {
+      throw new Error('Enter the meter reading value.');
+    }
+    if (hasVal) {
+      const num = Number(String(readingValue).replace(/,/g, '').trim());
+      if (!Number.isFinite(num) || num < 0) {
+        throw new Error('Reading must be a valid non-negative number.');
+      }
+      parsedReading = round3(num);
+    }
+  }
+
+  const sanity = !isUnableToRead && !isUnlisted
+    ? evaluateReadingSanity({
+        readingValue: parsedReading,
+        previousReading,
+        multiplier: meter?.multiplier ?? 1,
+        isMeterReset,
+        recentUnits,
+        readingDate,
+      })
+    : {
+        unitsConsumed: null,
+        anomalyFlags: isUnableToRead
+          ? ['unable_to_read']
+          : isUnlisted
+            ? ['unlisted_meter_flag']
+            : [],
+        warnings: [],
+      };
+
+  if (sanity.anomalyFlags.includes('lower_than_previous') && !isMeterReset) {
+    throw new Error('Reading is lower than previous. Enable "Meter Replaced / Reset" and add a note to submit.');
+  }
+  if ((isUnableToRead || isMeterReset || sanity.anomalyFlags.includes('backdated_entry')) && !cleanNotes) {
+    throw new Error('Please add a short note explaining this entry.');
+  }
+
+  return { isUnlisted, isUnableToRead, cleanNotes, cleanUnlistedNumber, parsedReading, sanity };
+};
+
+const prepareAndUploadPhoto = async ({
+  photoFile,
+  hub,
+  meter,
+  isUnlisted,
+  cleanUnlistedNumber,
+  readingDate,
+}) => {
+  const compressedFile = await compressMeterPhoto(photoFile);
+  const meterNumberForDisplay = isUnlisted
+    ? cleanUnlistedNumber
+    : (meter?.serial_number || meter?.meter_code || '');
+
+  const linkObj = await uploadMeterPhotoToBucket({
+    file: compressedFile,
+    hubCode: hub.hub_code || hub.name,
+    meterKey: meterNumberForDisplay || 'UNLISTED',
+    readingDate,
+  });
+
+  return { compressedFile, linkObj, meterNumberForDisplay };
+};
+
+// Best-effort supersedes a replaced pending reading (offline list transform or Supabase update)
+const supersedePriorReadings = async ({
+  replacePendingReadingId,
+  newReadingId,
+  nowIso,
+  offlineReadings = null,
+}) => {
+  if (Array.isArray(offlineReadings)) {
+    if (!replacePendingReadingId) return offlineReadings;
+    return offlineReadings.map((r) =>
+      r.id === replacePendingReadingId
+        ? { ...r, status: 'superseded', superseded_by: newReadingId, updated_at: nowIso }
+        : r
+    );
+  }
+  if (replacePendingReadingId && newReadingId) {
+    await supabase
+      .from('billing_meter_readings')
+      .update({
+        status: 'superseded',
+        superseded_by: newReadingId,
+        updated_at: nowIso,
+      })
+      .eq('id', replacePendingReadingId)
+      .eq('status', 'pending_approval');
+  }
+  return null;
+};
+
+const persistOfflineCapture = async ({
+  record,
+  caption,
+  compressedFile,
+  isUnlisted,
+  meter,
+  readingDate,
+  clientSubmissionId,
+  replacePendingReadingId,
+  submittedBy,
+  entryType,
+  captureSource,
+  nowIso,
+}) => {
+  const existing = getOfflineReadingsRaw();
+  const dup = existing.find((r) => r.client_submission_id === clientSubmissionId);
+  if (dup) {
+    return { reading: dup, caption, compressedFile, deduplicated: true };
+  }
+  if (!isUnlisted && existing.some((r) => r.meter_id === meter.id && r.reading_date === readingDate && r.status === 'approved')) {
+    throw new Error('An approved reading already exists for this meter on this date.');
+  }
+
+  const created = {
+    ...record,
+    id: makeOfflineId('reading'),
+    created_at: nowIso,
+    updated_at: nowIso,
+  };
+  const updatedExisting = await supersedePriorReadings({
+    replacePendingReadingId,
+    newReadingId: created.id,
+    nowIso,
+    offlineReadings: existing,
+  });
+
+  setOfflineReadingsRaw([created, ...updatedExisting]);
+  appendOfflineEvent({
+    reading_id: created.id,
+    action: 'submitted',
+    from_status: null,
+    to_status: 'pending_approval',
+    actor_id: submittedBy || null,
+    reason: replacePendingReadingId ? 'Replaced pending reading' : null,
+    extra_data: { entry_type: entryType, capture_source: captureSource },
+  });
+  return { reading: created, caption, compressedFile, deduplicated: false };
+};
+
+const persistOnlineCapture = async ({
+  record,
+  caption,
+  compressedFile,
+  isUnlisted,
+  meter,
+  readingDate,
+  clientSubmissionId,
+  replacePendingReadingId,
+  submittedBy,
+  entryType,
+  captureSource,
+  nowIso,
+}) => {
+  if (!submittedBy) {
+    throw new Error('You must be signed in to submit a meter reading.');
+  }
+
+  // Guard against overwriting an already-approved reading on the same date
+  if (!isUnlisted && meter?.id) {
+    const { data: approvedCheck, error: approvedCheckErr } = await supabase
+      .from('billing_meter_readings')
+      .select('id')
+      .eq('meter_id', meter.id)
+      .eq('reading_date', readingDate)
+      .eq('status', 'approved')
+      .limit(1);
+
+    if (approvedCheckErr) {
+      throw new Error(approvedCheckErr.message || 'Failed to verify existing approved readings.');
+    }
+    if (approvedCheck && approvedCheck.length > 0) {
+      throw new Error('Already approved for this date — contact Master Admin to re-open if a correction is needed.');
+    }
+  }
+
+  const { data: inserted, error: insertError } = await supabase
+    .from('billing_meter_readings')
+    .insert(record)
+    .select('*')
+    .single();
+
+  if (insertError) {
+    // Idempotency recovery: if same client_submission_id already landed on retry, return it cleanly
+    if (String(insertError.code) === '23505' || String(insertError.message || '').includes('client_submission_id')) {
+      const { data: existingRow } = await supabase
+        .from('billing_meter_readings')
+        .select('*')
+        .eq('client_submission_id', clientSubmissionId)
+        .maybeSingle();
+      if (existingRow) {
+        return { reading: existingRow, caption, compressedFile, deduplicated: true };
+      }
+    }
+    throw new Error(insertError.message || 'Failed to save meter reading');
+  }
+
+  await supersedePriorReadings({
+    replacePendingReadingId,
+    newReadingId: inserted?.id,
+    nowIso,
+  });
+
+  // Append immutable audit event (INSERT allowed for Contributor, Editor, and Admin)
+  const { error: evErr } = await supabase
+    .from('billing_meter_reading_events')
+    .insert({
+      reading_id: inserted.id,
+      action: 'submitted',
+      from_status: null,
+      to_status: 'pending_approval',
+      actor_id: submittedBy,
+      reason: replacePendingReadingId ? 'Replaced pending reading' : null,
+      extra_data: { entry_type: entryType, capture_source: captureSource },
+    });
+
+  if (evErr) {
+    console.warn('[billingMeterCaptureService] Audit event insert failed:', evErr.message);
+  }
+
+  return { reading: inserted, caption, compressedFile, deduplicated: false };
 };
 
 export const billingMeterCaptureService = {
@@ -391,13 +624,21 @@ export const billingMeterCaptureService = {
 
     let hubReadings = [];
     if (isOfflineBypassEnv()) {
-      hubReadings = getOfflineReadingsRaw().filter(
-        (r) =>
-          r.hub_id === hubId &&
-          r.status !== 'superseded' &&
-          r.status !== 'rejected' &&
-          r.reading_date <= readingDate
-      );
+      hubReadings = getOfflineReadingsRaw()
+        .filter(
+          (r) =>
+            r.hub_id === hubId &&
+            r.status !== 'superseded' &&
+            r.status !== 'rejected' &&
+            r.reading_date <= readingDate
+        )
+        .sort((a, b) => {
+          const dCmp = String(b.reading_date || '').localeCompare(String(a.reading_date || ''));
+          if (dCmp !== 0) return dCmp;
+          const sCmp = String(b.submitted_at || '').localeCompare(String(a.submitted_at || ''));
+          if (sCmp !== 0) return sCmp;
+          return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+        });
     } else {
       const { data, error } = await supabase
         .from('billing_meter_readings')
@@ -464,70 +705,41 @@ export const billingMeterCaptureService = {
     notes = '',
     photoFile = null,
     captureSource = 'camera',
-    clientSubmissionId = generateClientSubmissionId(),
+    clientSubmissionId = generateUuid(),
     replacePendingReadingId = null,
     submittedBy = null,
     operatorName = '',
   } = {}) {
-    if (!hub?.id) throw new Error('Please confirm your hub first.');
-    if (!photoFile) throw new Error('Meter photo is required before submitting.');
-    if (!readingDate) throw new Error('Reading date is required.');
-    if (isFutureDateIST(readingDate)) {
-      throw new Error('Future reading dates are not allowed.');
-    }
+    const {
+      isUnlisted,
+      isUnableToRead,
+      cleanNotes,
+      cleanUnlistedNumber,
+      parsedReading,
+      sanity,
+    } = validateCaptureInput({
+      hub,
+      meter,
+      partner,
+      unlistedMeterNumber,
+      readingDate,
+      entryType,
+      readingValue,
+      previousReading,
+      recentUnits,
+      isMeterReset,
+      notes,
+      photoFile,
+    });
 
-    const isUnlisted = entryType === 'unlisted_meter_flag';
-    const isUnableToRead = entryType === 'unable_to_read';
-    const cleanNotes = String(notes || '').trim();
-    const cleanUnlistedNumber = String(unlistedMeterNumber || '').trim();
-
-    if (!isUnlisted && !meter?.id) {
-      throw new Error('Select a meter number first.');
-    }
-    if (!isUnlisted && !partner?.id) {
-      throw new Error('Select a partner before submitting.');
-    }
-    if (isUnlisted && !cleanUnlistedNumber) {
-      throw new Error('Enter the unlisted meter number.');
-    }
-
-    let parsedReading = null;
-    if (!isUnableToRead) {
-      const hasVal = readingValue !== null && readingValue !== undefined && String(readingValue).trim() !== '';
-      if (!hasVal && !isUnlisted) {
-        throw new Error('Enter the meter reading value.');
-      }
-      if (hasVal) {
-        const num = Number(String(readingValue).replace(/,/g, '').trim());
-        if (!Number.isFinite(num) || num < 0) {
-          throw new Error('Reading must be a valid non-negative number.');
-        }
-        parsedReading = round3(num);
-      }
-    }
-
-    const sanity = !isUnableToRead && !isUnlisted
-      ? evaluateReadingSanity({
-          readingValue: parsedReading,
-          previousReading,
-          multiplier: meter?.multiplier ?? 1,
-          isMeterReset,
-          recentUnits,
-          readingDate,
-        })
-      : { unitsConsumed: null, anomalyFlags: [], warnings: [] };
-
-    if (sanity.anomalyFlags.includes('lower_than_previous') && !isMeterReset) {
-      throw new Error('Reading is lower than previous. Enable "Meter Replaced / Reset" and add a note to submit.');
-    }
-    if ((isUnableToRead || isMeterReset || sanity.anomalyFlags.includes('backdated_entry')) && !cleanNotes) {
-      throw new Error('Please add a short note explaining this entry.');
-    }
-
-    const compressedFile = await compressMeterPhoto(photoFile);
-    const meterNumberForDisplay = isUnlisted
-      ? cleanUnlistedNumber
-      : (meter?.serial_number || meter?.meter_code || '');
+    const { compressedFile, linkObj, meterNumberForDisplay } = await prepareAndUploadPhoto({
+      photoFile,
+      hub,
+      meter,
+      isUnlisted,
+      cleanUnlistedNumber,
+      readingDate,
+    });
 
     const caption = buildWhatsappCaptureCaption({
       hubCode: hub.hub_code || '',
@@ -547,13 +759,6 @@ export const billingMeterCaptureService = {
       isMeterReset,
       operatorName,
       notes: cleanNotes,
-    });
-
-    const linkObj = await uploadMeterPhotoToBucket({
-      file: compressedFile,
-      hubCode: hub.hub_code || hub.name,
-      meterKey: meterNumberForDisplay || 'UNLISTED',
-      readingDate,
     });
 
     const nowIso = new Date().toISOString();
@@ -587,118 +792,24 @@ export const billingMeterCaptureService = {
       whatsapp_caption_snapshot: caption,
     };
 
-    if (isOfflineBypassEnv()) {
-      const existing = getOfflineReadingsRaw();
-      const dup = existing.find((r) => r.client_submission_id === clientSubmissionId);
-      if (dup) {
-        return { reading: dup, caption, compressedFile, deduplicated: true };
-      }
-      if (!isUnlisted && existing.some((r) => r.meter_id === meter.id && r.reading_date === readingDate && r.status === 'approved')) {
-        throw new Error('An approved reading already exists for this meter on this date.');
-      }
+    const persistArgs = {
+      record,
+      caption,
+      compressedFile,
+      isUnlisted,
+      meter,
+      readingDate,
+      clientSubmissionId,
+      replacePendingReadingId,
+      submittedBy,
+      entryType,
+      captureSource,
+      nowIso,
+    };
 
-      const created = {
-        ...record,
-        id: makeOfflineId('reading'),
-        created_at: nowIso,
-        updated_at: nowIso,
-      };
-      const updatedExisting = replacePendingReadingId
-        ? existing.map((r) =>
-            r.id === replacePendingReadingId
-              ? { ...r, status: 'superseded', superseded_by: created.id, updated_at: nowIso }
-              : r
-          )
-        : existing;
-
-      setOfflineReadingsRaw([created, ...updatedExisting]);
-      appendOfflineEvent({
-        reading_id: created.id,
-        action: 'submitted',
-        from_status: null,
-        to_status: 'pending_approval',
-        actor_id: submittedBy || null,
-        reason: replacePendingReadingId ? 'Replaced pending reading' : null,
-        extra_data: { entry_type: entryType, capture_source: captureSource },
-      });
-      return { reading: created, caption, compressedFile, deduplicated: false };
-    }
-
-    if (!submittedBy) {
-      throw new Error('You must be signed in to submit a meter reading.');
-    }
-
-    // Guard against overwriting an already-approved reading on the same date
-    if (!isUnlisted && meter?.id) {
-      const { data: approvedCheck } = await supabase
-        .from('billing_meter_readings')
-        .select('id')
-        .eq('meter_id', meter.id)
-        .eq('reading_date', readingDate)
-        .eq('status', 'approved')
-        .limit(1);
-
-      if (approvedCheck && approvedCheck.length > 0) {
-        throw new Error('Already approved for this date — contact Master Admin to re-open if a correction is needed.');
-      }
-    }
-
-    const { data: inserted, error: insertError } = await supabase
-      .from('billing_meter_readings')
-      .insert(record)
-      .select('*')
-      .single();
-
-    if (insertError) {
-      // Idempotency recovery: if same client_submission_id already landed on retry, return it cleanly
-      if (String(insertError.code) === '23505' || String(insertError.message || '').includes('client_submission_id')) {
-        const { data: existingRow } = await supabase
-          .from('billing_meter_readings')
-          .select('*')
-          .eq('client_submission_id', clientSubmissionId)
-          .maybeSingle();
-        if (existingRow) {
-          return { reading: existingRow, caption, compressedFile, deduplicated: true };
-        }
-      }
-      throw new Error(insertError.message || 'Failed to save meter reading');
-    }
-
-    // Best-effort mark replaced pending row as superseded (succeeds for Editor+, safely ignored if Contributor RLS blocks UPDATE)
-    if (replacePendingReadingId && inserted?.id) {
-      const { error: supErr } = await supabase
-        .from('billing_meter_readings')
-        .update({
-          status: 'superseded',
-          superseded_by: inserted.id,
-          updated_at: nowIso,
-        })
-        .eq('id', replacePendingReadingId)
-        .eq('status', 'pending_approval');
-
-      if (supErr) {
-        console.info('[billingMeterCaptureService] Supersede update skipped (RLS/role):', supErr.message);
-      }
-    }
-
-    // Append immutable audit event (INSERT allowed for Contributor, Editor, and Admin)
-    const { error: evErr } = await supabase
-      .from('billing_meter_reading_events')
-      .insert({
-        reading_id: inserted.id,
-        action: 'submitted',
-        from_status: null,
-        to_status: 'pending_approval',
-        actor_id: submittedBy,
-        reason: replacePendingReadingId ? 'Replaced pending reading' : null,
-        extra_data: { entry_type: entryType, capture_source: captureSource },
-      });
-
-    if (evErr) {
-      console.warn('[billingMeterCaptureService] Audit event insert failed:', evErr.message);
-    }
-
-    return { reading: inserted, caption, compressedFile, deduplicated: false };
+    return isOfflineBypassEnv()
+      ? persistOfflineCapture(persistArgs)
+      : persistOnlineCapture(persistArgs);
   },
 
   /**

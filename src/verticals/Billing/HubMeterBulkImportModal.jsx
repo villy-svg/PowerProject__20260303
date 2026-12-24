@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import TaskModal from '../../components/modals/TaskModal';
 import BaseDropdown from '../../components/ui/BaseDropdown';
 import StatusMsg from '../../components/ui/StatusMsg';
+import { buildActivePartnerOptions } from './utils/billingFormatters';
 import {
   BULK_IMPORT_SAMPLE,
   BULK_IMPORT_MULTI_HUB_SAMPLE,
@@ -68,12 +69,7 @@ const HubMeterBulkImportModal = ({
   );
 
   const partnerOptions = useMemo(
-    () => [
-      { value: '', label: 'From Paste / None' },
-      ...partners
-        .filter((p) => p.is_active)
-        .map((p) => ({ value: p.id, label: `${p.partner_name} (${p.partner_code})` })),
-    ],
+    () => buildActivePartnerOptions(partners, { includeNoneLabel: 'From Paste / None' }),
     [partners]
   );
 
@@ -140,9 +136,10 @@ const HubMeterBulkImportModal = ({
       isOpen={Boolean(isOpen)}
       onClose={onClose}
       title={defaultHub ? `Bulk Import Meters — ${defaultHub.hub_code || defaultHub.name}` : 'Bulk Import Meters'}
+      ariaLabel="Bulk Import Meters"
       className="large-modal"
     >
-      <div className="vertical-task-form hub-meter-clean-form" role="dialog" aria-label="Bulk Import Meters">
+      <div className="vertical-task-form hub-meter-clean-form billing-form-reset">
         <div className="modal-content-area billing-modal-body">
           <div className="form-row-grid">
             <div className="form-group">
@@ -198,7 +195,7 @@ const HubMeterBulkImportModal = ({
               <label htmlFor="hub-meter-bulk-textarea">Paste Meter Rows</label>
               <button
                 type="button"
-                className="halo-button billing-dir-row-btn"
+                className="billing-ghost-btn billing-dir-row-btn"
                 onClick={() => setRawText(sampleText)}
               >
                 Load Sample
@@ -277,7 +274,7 @@ const HubMeterBulkImportModal = ({
         </div>
 
         <div className="modal-footer">
-          <button type="button" className="halo-button" onClick={onClose} disabled={submitting}>
+          <button type="button" className="billing-ghost-btn" onClick={onClose} disabled={submitting}>
             Cancel
           </button>
           <button

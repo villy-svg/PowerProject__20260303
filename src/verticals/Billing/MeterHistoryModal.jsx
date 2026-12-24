@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import TaskModal from '../../components/modals/TaskModal';
 import StatusMsg from '../../components/ui/StatusMsg';
-import { getMappedMachines } from '../../services/billing/billingMeterService';
+import MappedMachinesBadges from './components/MappedMachinesBadges';
+import ReadingStatusBadge from './components/ReadingStatusBadge';
+import { useSignedMeterPhoto } from './hooks/useSignedMeterPhoto';
 import {
   billingMeterReadingsService,
   formatReadingTimestamp,
   getEffectivePartner,
-  READING_STATUS_BADGE,
 } from '../../services/billing/billingMeterReadingsService';
 
 /**
@@ -30,14 +31,20 @@ const MeterHistoryModal = ({
   const [recalculating, setRecalculating] = useState(false);
   const [error, setError] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
-  const [photoPreview, setPhotoPreview] = useState({ url: null, caption: '', loading: false });
+  const [activePhoto, setActivePhoto] = useState(null);
+
+  const {
+    url: photoUrl,
+    loading: photoLoading,
+    error: photoError,
+  } = useSignedMeterPhoto(activePhoto?.link || null, activePhoto?.key || '');
 
   useEffect(() => {
     if (!meter?.id) return;
     let cancelled = false;
     setError('');
     setInfoMsg('');
-    setPhotoPreview({ url: null, caption: '', loading: false });
+    setActivePhoto(null);
 
     const load = async () => {
       setLoading(true);
@@ -64,19 +71,12 @@ const MeterHistoryModal = ({
     };
   }, [meter]);
 
-  const handleOpenPhoto = async (reading, link) => {
-    setPhotoPreview({ url: null, caption: `${meter.meter_code} · ${reading.reading_date}`, loading: true });
-    try {
-      const signed = await billingMeterReadingsService.resolvePhotoUrl(link);
-      setPhotoPreview({
-        url: signed,
-        caption: `${meter.meter_code} · ${reading.reading_date} (${link.tier === 'cold' ? 'Cold Archive' : 'Hot Storage'})`,
-        loading: false,
-      });
-    } catch (err) {
-      setError(err.message || 'Unable to load meter photo');
-      setPhotoPreview({ url: null, caption: '', loading: false });
-    }
+  const handleOpenPhoto = (reading, link) => {
+    setActivePhoto({
+      link,
+      key: `${reading.id}-0`,
+      caption: `${meter.meter_code} · ${reading.reading_date} (${link.tier === 'cold' ? 'Cold Archive' : 'Hot Storage'})`,
+    });
   };
 
   const handleRecalculate = async () => {
@@ -103,14 +103,17 @@ const MeterHistoryModal = ({
     }
   };
 
+  const displayError = error || photoError;
+
   return (
     <TaskModal
       isOpen={Boolean(meter)}
       onClose={onClose}
       title={meter ? `Meter History — ${meter.meter_code}` : 'Meter History'}
+      ariaLabel="Meter History"
       className="large-modal"
     >
-      <div className="vertical-task-form" role="dialog" aria-label="Meter History">
+      <div className="vertical-task-form">
         <div className="modal-content-area billing-modal-body">
           {meter && (
             <div className="billing-context-strip">
@@ -121,17 +124,13 @@ const MeterHistoryModal = ({
               <span className="badge-base">
                 {meter.unit || 'kWh'} · ×{meter.multiplier ?? 1}
               </span>
-              {getMappedMachines(meter).map((machine) => (
-                <span key={machine} className="badge-base">
-                  {machine}
-                </span>
-              ))}
+              <MappedMachinesBadges meter={meter} inline />
             </div>
           )}
 
-          {error && (
+          {displayError && (
             <div role="alert">
-              <StatusMsg msg={{ type: 'error', text: error }} />
+              <StatusMsg msg={{ type: 'error', text: displayError }} />
             </div>
           )}
 
@@ -141,24 +140,24 @@ const MeterHistoryModal = ({
             </div>
           )}
 
-          {(photoPreview.loading || photoPreview.url) && (
+          {activePhoto && (photoLoading || photoUrl) && (
             <div className="meter-photo-lightbox">
               <div className="u-flex-between">
-                <span className="billing-dir-muted">{photoPreview.caption}</span>
+                <span className="billing-dir-muted">{activePhoto.caption}</span>
                 <button
                   type="button"
-                  className="halo-button billing-dir-row-btn"
-                  onClick={() => setPhotoPreview({ url: null, caption: '', loading: false })}
+                  className="billing-ghost-btn billing-dir-row-btn"
+                  onClick={() => setActivePhoto(null)}
                 >
                   Close Photo
                 </button>
               </div>
-              {photoPreview.loading ? (
+              {photoLoading ? (
                 <p className="billing-dir-empty">Loading signed photo...</p>
               ) : (
                 <img
-                  src={photoPreview.url}
-                  alt={photoPreview.caption}
+                  src={photoUrl}
+                  alt={activePhoto.caption}
                   className="meter-photo-lightbox-img"
                 />
               )}
@@ -189,7 +188,6 @@ const MeterHistoryModal = ({
                 </thead>
                 <tbody>
                   {history.map((row) => {
-                    const statusMeta = READING_STATUS_BADGE[row.status] || { label: row.status, cls: '' };
                     const partner = getEffectivePartner(row);
                     const links = Array.isArray(row.links) ? row.links : [];
                     return (
@@ -208,7 +206,7 @@ const MeterHistoryModal = ({
                           {links.length > 0 ? (
                             <button
                               type="button"
-                              className="halo-button billing-dir-row-btn"
+                              className="billing-ghost-btn billing-dir-row-btn"
                               onClick={() => handleOpenPhoto(row, links[0])}
                             >
                               Photo{links.length > 1 ? ` (${links.length})` : ''}
@@ -219,7 +217,7 @@ const MeterHistoryModal = ({
                         </td>
                         <td>
                           <div className="u-flex-wrap-gap-8 u-items-center">
-                            <span className={`badge-base ${statusMeta.cls}`}>{statusMeta.label}</span>
+                            <ReadingStatusBadge status={row.status} />
                             {row.entry_type === 'baseline' && (
                               <span className="badge-base">Baseline</span>
                             )}
@@ -240,7 +238,7 @@ const MeterHistoryModal = ({
                             ) : isMasterAdmin && row.status === 'approved' ? (
                               <button
                                 type="button"
-                                className="meter-review-ghost-btn"
+                                className="billing-ghost-btn billing-dir-row-btn"
                                 onClick={() =>
                                   onReviewReading({ ...row, meter, hub: meter?.hub || row.hub })
                                 }
@@ -294,7 +292,7 @@ const MeterHistoryModal = ({
               {recalculating ? 'Recalculating...' : 'Recalculate Units'}
             </button>
           )}
-          <button type="button" className="halo-button" onClick={onClose}>
+          <button type="button" className="billing-ghost-btn" onClick={onClose}>
             Close
           </button>
         </div>

@@ -1,5 +1,6 @@
 import { supabase } from '../core/supabaseClient';
 import { isOfflineBypassEnv } from '../core/offlineSnapshotService';
+import { splitDelimitedLine } from './billingUtils';
 import {
   getOfflineHubs,
   getOfflineMetersRaw,
@@ -135,36 +136,6 @@ const formatMeterDbError = (error, fallback) => {
 };
 
 /**
- * Splits a single CSV or TSV line, respecting quoted commas when CSV.
- */
-const splitRowCells = (line, delimiter) => {
-  if (delimiter === '\t') {
-    return line.split('\t').map((c) => c.trim());
-  }
-  const cells = [];
-  let current = '';
-  let inQuotes = false;
-  for (let i = 0; i < line.length; i += 1) {
-    const ch = line[i];
-    if (ch === '"') {
-      if (inQuotes && line[i + 1] === '"') {
-        current += '"';
-        i += 1;
-      } else {
-        inQuotes = !inQuotes;
-      }
-    } else if (ch === ',' && !inQuotes) {
-      cells.push(current.trim());
-      current = '';
-    } else {
-      current += ch;
-    }
-  }
-  cells.push(current.trim());
-  return cells;
-};
-
-/**
  * Parses Excel/Google Sheets paste (TSV) or CSV text into validated meter rows.
  * Supports both:
  *   - Multi-hub (8 cols): hub_code, meter_code, serial_number, meter_label, meter_group, default_partner_code, unit, multiplier
@@ -200,7 +171,7 @@ export const parseBulkMetersText = (
   const seenBatchSerials = new Set();
 
   const firstDelimiter = rawLines[0].includes('\t') ? '\t' : ',';
-  const firstCells = splitRowCells(rawLines[0], firstDelimiter);
+  const firstCells = splitDelimitedLine(rawLines[0], firstDelimiter);
   const firstHeader = (firstCells[0] || '').toLowerCase().replace(/\s+/g, '_');
   const headerHasHub = firstHeader === 'hub_code' || firstHeader === 'hub';
   const hasHeader = headerHasHub || firstHeader === 'meter_code' || firstHeader === 'code';
@@ -209,7 +180,7 @@ export const parseBulkMetersText = (
 
   const rows = dataLines.map((line, idx) => {
     const delimiter = line.includes('\t') ? '\t' : ',';
-    const cells = splitRowCells(line, delimiter);
+    const cells = splitDelimitedLine(line, delimiter);
     const offset = hasHubColumn ? 1 : 0;
     const rawHubCode = hasHubColumn ? (cells[0] || '') : '';
     const [
@@ -348,6 +319,47 @@ const updateOfflineMeterRecord = (meterId, patch) => {
   if (!updated) throw new Error('Meter not found.');
   setOfflineMetersRaw(next);
   return hydrateOfflineMeter(updated);
+};
+
+// Shared lifecycle patch + assignment-history writer used by move, spare, and retire flows
+const applyMeterLifecyclePatch = async ({
+  meter,
+  patch,
+  errorFallback,
+  toHubId,
+  toPartnerId,
+  handoffReading = null,
+  reason,
+  action,
+  toStatus,
+  movedBy = null,
+}) => {
+  let data;
+  if (isOfflineBypassEnv()) {
+    data = updateOfflineMeterRecord(meter.id, patch);
+  } else {
+    const res = await supabase
+      .from('billing_hub_meters')
+      .update(patch)
+      .eq('id', meter.id)
+      .select(METER_SELECT)
+      .single();
+    if (res.error) throw new Error(formatMeterDbError(res.error, errorFallback));
+    data = res.data;
+  }
+
+  await logAssignmentHistory({
+    meter,
+    toHubId,
+    toPartnerId,
+    handoffReading,
+    reason,
+    action,
+    toStatus,
+    movedBy,
+  });
+
+  return data;
 };
 
 export const billingMeterService = {
@@ -585,12 +597,41 @@ export const billingMeterService = {
       cleanPatch.multiplier = mult;
     }
     if ('mapped_machines' in cleanPatch) {
-      const baseExtra =
-        cleanPatch.extra_data && typeof cleanPatch.extra_data === 'object'
-          ? cleanPatch.extra_data
-          : {};
+      let existingExtra = {};
+      if (
+        cleanPatch.extra_data &&
+        typeof cleanPatch.extra_data === 'object' &&
+        !Array.isArray(cleanPatch.extra_data)
+      ) {
+        existingExtra = cleanPatch.extra_data;
+      } else if (isOfflineBypassEnv()) {
+        const currentMeter = getOfflineMetersRaw().find((m) => m.id === meterId);
+        if (
+          currentMeter?.extra_data &&
+          typeof currentMeter.extra_data === 'object' &&
+          !Array.isArray(currentMeter.extra_data)
+        ) {
+          existingExtra = currentMeter.extra_data;
+        }
+      } else {
+        const { data: existingRow, error: fetchErr } = await supabase
+          .from('billing_hub_meters')
+          .select('extra_data')
+          .eq('id', meterId)
+          .maybeSingle();
+        if (fetchErr) {
+          throw new Error(formatMeterDbError(fetchErr, 'Failed to load existing meter metadata'));
+        }
+        if (
+          existingRow?.extra_data &&
+          typeof existingRow.extra_data === 'object' &&
+          !Array.isArray(existingRow.extra_data)
+        ) {
+          existingExtra = existingRow.extra_data;
+        }
+      }
       cleanPatch.extra_data = {
-        ...baseExtra,
+        ...existingExtra,
         mapped_machines: normalizeMappedMachines(cleanPatch.mapped_machines),
       };
       delete cleanPatch.mapped_machines;
@@ -611,28 +652,6 @@ export const billingMeterService = {
     return data;
   },
 
-  async reorderMeters(orderedMeters = []) {
-    const updates = orderedMeters
-      .map((meter, idx) => ({ id: meter.id, prev: meter.display_order, next: idx }))
-      .filter((item) => item.prev !== item.next);
-
-    if (updates.length === 0) return;
-
-    const results = await Promise.all(
-      updates.map((item) =>
-        supabase
-          .from('billing_hub_meters')
-          .update({ display_order: item.next, updated_at: new Date().toISOString() })
-          .eq('id', item.id)
-      )
-    );
-
-    const failed = results.find((r) => r.error);
-    if (failed?.error) {
-      throw new Error(formatMeterDbError(failed.error, 'Failed to save meter order'));
-    }
-  },
-
   async moveMeter({ meter, toHubId, toPartnerId = null, handoffReading = null, reason = '', movedBy = null }) {
     if (!meter?.id) throw new Error('Meter is required.');
     if (meter.status === 'spoilt_retired') {
@@ -642,29 +661,15 @@ export const billingMeterService = {
 
     const parsedHandoff = parseOptionalHandoffReading(handoffReading);
 
-    const patch = {
-      hub_id: toHubId,
-      default_tentative_partner_id: toPartnerId || null,
-      status: 'active',
-      updated_at: new Date().toISOString(),
-    };
-
-    let data;
-    if (isOfflineBypassEnv()) {
-      data = updateOfflineMeterRecord(meter.id, patch);
-    } else {
-      const res = await supabase
-        .from('billing_hub_meters')
-        .update(patch)
-        .eq('id', meter.id)
-        .select(METER_SELECT)
-        .single();
-      if (res.error) throw new Error(formatMeterDbError(res.error, 'Failed to move meter'));
-      data = res.data;
-    }
-
-    await logAssignmentHistory({
+    return applyMeterLifecyclePatch({
       meter,
+      patch: {
+        hub_id: toHubId,
+        default_tentative_partner_id: toPartnerId || null,
+        status: 'active',
+        updated_at: new Date().toISOString(),
+      },
+      errorFallback: 'Failed to move meter',
       toHubId,
       toPartnerId: toPartnerId || null,
       handoffReading: parsedHandoff,
@@ -673,8 +678,6 @@ export const billingMeterService = {
       toStatus: 'active',
       movedBy,
     });
-
-    return data;
   },
 
   async moveToSparePool({ meter, handoffReading = null, reason = '', movedBy = null }) {
@@ -684,28 +687,15 @@ export const billingMeterService = {
     }
 
     const parsedHandoff = parseOptionalHandoffReading(handoffReading);
-    const patch = {
-      hub_id: null,
-      status: 'spare',
-      updated_at: new Date().toISOString(),
-    };
 
-    let data;
-    if (isOfflineBypassEnv()) {
-      data = updateOfflineMeterRecord(meter.id, patch);
-    } else {
-      const res = await supabase
-        .from('billing_hub_meters')
-        .update(patch)
-        .eq('id', meter.id)
-        .select(METER_SELECT)
-        .single();
-      if (res.error) throw new Error(formatMeterDbError(res.error, 'Failed to move meter to Spare Pool'));
-      data = res.data;
-    }
-
-    await logAssignmentHistory({
+    return applyMeterLifecyclePatch({
       meter,
+      patch: {
+        hub_id: null,
+        status: 'spare',
+        updated_at: new Date().toISOString(),
+      },
+      errorFallback: 'Failed to move meter to Spare Pool',
       toHubId: null,
       toPartnerId: meter.default_tentative_partner_id || null,
       handoffReading: parsedHandoff,
@@ -714,8 +704,6 @@ export const billingMeterService = {
       toStatus: 'spare',
       movedBy,
     });
-
-    return data;
   },
 
   async retireSpoiltMeter({ meter, retiredReason, movedBy = null }) {
@@ -726,29 +714,16 @@ export const billingMeterService = {
     }
 
     const nowIso = new Date().toISOString();
-    const patch = {
-      status: 'spoilt_retired',
-      retired_at: nowIso,
-      retired_reason: cleanReason,
-      updated_at: nowIso,
-    };
 
-    let data;
-    if (isOfflineBypassEnv()) {
-      data = updateOfflineMeterRecord(meter.id, patch);
-    } else {
-      const res = await supabase
-        .from('billing_hub_meters')
-        .update(patch)
-        .eq('id', meter.id)
-        .select(METER_SELECT)
-        .single();
-      if (res.error) throw new Error(formatMeterDbError(res.error, 'Failed to retire meter'));
-      data = res.data;
-    }
-
-    await logAssignmentHistory({
+    return applyMeterLifecyclePatch({
       meter,
+      patch: {
+        status: 'spoilt_retired',
+        retired_at: nowIso,
+        retired_reason: cleanReason,
+        updated_at: nowIso,
+      },
+      errorFallback: 'Failed to retire meter',
       toHubId: meter.hub_id || null,
       toPartnerId: meter.default_tentative_partner_id || null,
       handoffReading: null,
@@ -757,7 +732,5 @@ export const billingMeterService = {
       toStatus: 'spoilt_retired',
       movedBy,
     });
-
-    return data;
   },
 };

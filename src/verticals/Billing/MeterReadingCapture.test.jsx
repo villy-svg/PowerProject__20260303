@@ -24,8 +24,8 @@ describe('MeterReadingCapture (Sub-Runbook 1C)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
-    global.URL.createObjectURL = vi.fn(() => 'blob:mock-meter-photo');
-    global.URL.revokeObjectURL = vi.fn();
+    globalThis.URL.createObjectURL = vi.fn(() => 'blob:mock-meter-photo');
+    globalThis.URL.revokeObjectURL = vi.fn();
   });
 
   it('asks for one-time hub confirmation, remembers it, and shows ONLY active meters for that hub', async () => {

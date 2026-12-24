@@ -1,24 +1,13 @@
 import { supabase } from '../core/supabaseClient';
 import { isOfflineBypassEnv } from '../core/offlineSnapshotService';
+import { round3 } from './billingUtils';
 import {
   getOfflineMetersRaw,
   getOfflineReadingsRaw,
   setOfflineReadingsRaw,
-  getOfflineEventsRaw,
-  setOfflineEventsRaw,
+  appendOfflineEvent,
   hydrateOfflineReading,
-  makeOfflineId,
 } from './billingOfflineStore';
-
-const round3 = (val) => Math.round(Number(val) * 1000) / 1000;
-
-// Shared offline audit-event helper to avoid duplicating prepend boilerplate across actions
-const appendOfflineApprovalEvent = (event) => {
-  setOfflineEventsRaw([
-    { id: makeOfflineId('evt'), created_at: new Date().toISOString(), ...event },
-    ...getOfflineEventsRaw(),
-  ]);
-};
 
 // Normalizes PostgREST/RPC errors with parsed machine-readable code
 const throwRpcError = (error) => {
@@ -32,6 +21,8 @@ export const ANOMALY_FLAG_LABELS = {
   lower_than_previous: 'Lower than previous',
   zero_consumption: 'Zero consumption',
   high_spike: 'High spike (>2x avg)',
+  meter_reset: 'Meter reset / replaced',
+  backdated_entry: 'Backdated (>7d)',
   unable_to_read: 'Unable to read',
   unlisted_meter_flag: 'Unlisted meter',
 };
@@ -92,7 +83,13 @@ export const parseApprovalRpcError = (err) => {
   if (raw.includes('MAKER_CHECKER_BLOCKED')) {
     return {
       code: 'MAKER_CHECKER_BLOCKED',
-      message: 'Maker-Checker rule: You cannot approve your own meter reading submission.',
+      message: 'Maker-Checker rule: You cannot approve or accept anomalies on your own meter reading submission.',
+    };
+  }
+  if (raw.includes('NO_ACTIVE_ANOMALIES')) {
+    return {
+      code: 'NO_ACTIVE_ANOMALIES',
+      message: 'This reading has no active anomalies to accept.',
     };
   }
   if (raw.includes('ALREADY_PROCESSED')) {
@@ -140,6 +137,7 @@ const offlineReviewReading = ({
   const trimmedReason = String(reason || '').trim();
   const actorId = actorUser?.id || 'offline-checker';
   const isMasterAdmin = actorUser?.roleId === 'master_admin';
+  const nowIso = new Date().toISOString();
 
   if (decision === 'revision_requested' || decision === 'rejected') {
     if (!trimmedReason) {
@@ -150,14 +148,14 @@ const offlineReviewReading = ({
       status: decision,
       rejection_reason: trimmedReason,
       approved_by: actorId,
-      approved_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
+      approved_at: nowIso,
+      updated_at: nowIso,
     };
     const nextRows = [...rows];
     nextRows[idx] = updated;
     setOfflineReadingsRaw(nextRows);
 
-    appendOfflineApprovalEvent({
+    appendOfflineEvent({
       reading_id: row.id,
       action: decision,
       from_status: 'pending_approval',
@@ -165,6 +163,7 @@ const offlineReviewReading = ({
       actor_id: actorId,
       reason: trimmedReason,
       extra_data: {},
+      created_at: nowIso,
     });
     return hydrateOfflineReading(updated);
   }
@@ -245,13 +244,13 @@ const offlineReviewReading = ({
     approved_reading: finalReading,
     approved_tentative_partner_id: finalPartnerId,
     approved_by: actorId,
-    approved_at: new Date().toISOString(),
+    approved_at: nowIso,
     previous_reading: prevVal,
     units_consumed: units,
     is_meter_reset: effectiveReset,
     correction_reason: wasEdited ? trimmedReason : null,
     rejection_reason: null,
-    updated_at: new Date().toISOString(),
+    updated_at: nowIso,
   };
 
   const nextRows = [...rows];
@@ -282,13 +281,13 @@ const offlineReviewReading = ({
             multiplier,
             isMeterReset: false,
           }),
-      updated_at: new Date().toISOString(),
+      updated_at: nowIso,
     };
   }
 
   setOfflineReadingsRaw(nextRows);
 
-  appendOfflineApprovalEvent({
+  appendOfflineEvent({
     reading_id: row.id,
     action: wasEdited ? 'approved_with_correction' : 'approved',
     from_status: 'pending_approval',
@@ -300,6 +299,7 @@ const offlineReviewReading = ({
       approved_reading: finalReading,
       self_approval_override: Boolean(isSelfSubmission(row, actorId) && allowSelfOverride),
     },
+    created_at: nowIso,
   });
 
   return hydrateOfflineReading(updated);
@@ -321,6 +321,7 @@ const offlineReopenReading = ({ readingId, reason = '', actorUser = null }) => {
     throw new Error(`Only approved readings can be re-opened (current status: ${row.status}).`);
   }
 
+  const nowIso = new Date().toISOString();
   const updated = {
     ...row,
     status: 'pending_approval',
@@ -329,21 +330,135 @@ const offlineReopenReading = ({ readingId, reason = '', actorUser = null }) => {
     approved_by: null,
     approved_at: null,
     correction_reason: null,
-    updated_at: new Date().toISOString(),
+    updated_at: nowIso,
   };
 
   const nextRows = [...rows];
   nextRows[idx] = updated;
+
+  // Refresh immediately following approved reading's delta pointer (mirrors reopen_billing_meter_reading RPC)
+  if (row.meter_id) {
+    const meter = getOfflineMetersRaw().find((m) => m.id === row.meter_id);
+    const multiplier = Number(meter?.multiplier || 1);
+
+    const following = nextRows
+      .filter(
+        (r) =>
+          r.id !== row.id &&
+          r.meter_id === row.meter_id &&
+          r.status === 'approved' &&
+          String(r.reading_date) > String(row.reading_date)
+      )
+      .sort((a, b) => {
+        const dCmp = String(a.reading_date).localeCompare(String(b.reading_date));
+        return dCmp !== 0 ? dCmp : String(a.submitted_at || '').localeCompare(String(b.submitted_at || ''));
+      })[0];
+
+    if (following) {
+      const priorApproved = nextRows
+        .filter(
+          (r) =>
+            r.id !== row.id &&
+            r.id !== following.id &&
+            r.meter_id === row.meter_id &&
+            r.status === 'approved' &&
+            String(r.reading_date) < String(following.reading_date)
+        )
+        .sort((a, b) => {
+          const dCmp = String(b.reading_date).localeCompare(String(a.reading_date));
+          return dCmp !== 0 ? dCmp : String(b.submitted_at || '').localeCompare(String(a.submitted_at || ''));
+        })[0];
+
+      const priorReading = priorApproved
+        ? Number(priorApproved.approved_reading ?? priorApproved.submitted_reading)
+        : null;
+      const followingVal = following.approved_reading ?? following.submitted_reading;
+      const fIdx = nextRows.findIndex((r) => r.id === following.id);
+      nextRows[fIdx] = {
+        ...following,
+        previous_reading: priorReading,
+        units_consumed:
+          following.is_meter_reset || priorReading === null || followingVal === null || followingVal === undefined
+            ? null
+            : computePreviewUnits({
+                approvedReading: Number(followingVal),
+                previousReading: priorReading,
+                multiplier,
+                isMeterReset: false,
+              }),
+        updated_at: nowIso,
+      };
+    }
+  }
+
   setOfflineReadingsRaw(nextRows);
 
-  appendOfflineApprovalEvent({
+  appendOfflineEvent({
     reading_id: row.id,
     action: 'reopened',
     from_status: 'approved',
     to_status: 'pending_approval',
     actor_id: actorUser.id,
     reason: trimmedReason,
-    extra_data: { prior_approved_reading: row.approved_reading },
+    extra_data: {
+      prior_approved_reading: row.approved_reading,
+      prior_approved_partner_id: row.approved_tentative_partner_id ?? null,
+    },
+    created_at: nowIso,
+  });
+
+  return hydrateOfflineReading(updated);
+};
+
+// Offline mirror of accept_billing_meter_anomalies: moves active flags into accepted_anomaly_flags
+const offlineAcceptAnomalies = ({ readingId, reason = '', allowSelfOverride = false, actorUser = null }) => {
+  const trimmedReason = String(reason || '').trim();
+  if (!trimmedReason) throw new Error('A reason is required to accept an anomaly.');
+
+  const rows = getOfflineReadingsRaw();
+  const idx = rows.findIndex((r) => r.id === readingId);
+  if (idx === -1) throw new Error('Meter reading not found.');
+  const row = rows[idx];
+  if (row.status !== 'pending_approval' && row.status !== 'approved') {
+    throw new Error(
+      `Anomalies can only be accepted on pending or approved readings (current status: ${row.status}).`
+    );
+  }
+  const active = Array.isArray(row.anomaly_flags) ? row.anomaly_flags : [];
+  if (active.length === 0) {
+    throw new Error('NO_ACTIVE_ANOMALIES: This reading has no active anomalies to accept.');
+  }
+
+  const actorId = actorUser?.id || 'offline-checker';
+  const isMasterAdmin = actorUser?.roleId === 'master_admin';
+  if (isSelfSubmission(row, actorId) && !(isMasterAdmin && allowSelfOverride)) {
+    throw new Error(
+      'MAKER_CHECKER_BLOCKED: You cannot accept anomalies on your own meter reading submission.'
+    );
+  }
+
+  const now = new Date().toISOString();
+  const updated = {
+    ...row,
+    accepted_anomaly_flags: Array.from(new Set([...(row.accepted_anomaly_flags || []), ...active])),
+    anomaly_flags: [],
+    anomalies_accepted_by: actorId,
+    anomalies_accepted_at: now,
+    anomalies_accept_reason: trimmedReason,
+    updated_at: now,
+  };
+  const nextRows = [...rows];
+  nextRows[idx] = updated;
+  setOfflineReadingsRaw(nextRows);
+
+  appendOfflineEvent({
+    reading_id: row.id,
+    action: 'anomalies_accepted',
+    from_status: row.status,
+    to_status: row.status,
+    actor_id: actorId,
+    reason: trimmedReason,
+    extra_data: { accepted_flags: active },
   });
 
   return hydrateOfflineReading(updated);
@@ -389,11 +504,20 @@ export const billingMeterApprovalService = {
     actorUser = null,
   }) {
     if (!readingId) throw new Error('readingId is required');
+
+    const rawApproved = typeof approvedReading === 'string' ? approvedReading.trim() : approvedReading;
+    const hasApprovedReading =
+      rawApproved !== '' && rawApproved !== null && rawApproved !== undefined;
+    const numericReading = hasApprovedReading ? Number(rawApproved) : null;
+    if (hasApprovedReading && !Number.isFinite(numericReading)) {
+      throw new Error('Approved reading must be a valid number.');
+    }
+
     if (isOfflineBypassEnv()) {
       return offlineReviewReading({
         readingId,
         decision,
-        approvedReading,
+        approvedReading: numericReading,
         approvedPartnerId,
         reason,
         isMeterReset,
@@ -402,15 +526,10 @@ export const billingMeterApprovalService = {
       });
     }
 
-    const numericReading =
-      approvedReading === '' || approvedReading === null || approvedReading === undefined
-        ? null
-        : Number(approvedReading);
-
     const { data, error } = await supabase.rpc('review_billing_meter_reading', {
       p_reading_id: readingId,
       p_decision: decision,
-      p_approved_reading: Number.isFinite(numericReading) ? numericReading : null,
+      p_approved_reading: numericReading,
       p_approved_tentative_partner_id: approvedPartnerId || null,
       p_reason: String(reason || '').trim() || null,
       p_is_meter_reset: isMeterReset === null || isMeterReset === undefined ? null : Boolean(isMeterReset),
@@ -430,6 +549,22 @@ export const billingMeterApprovalService = {
     const { data, error } = await supabase.rpc('reopen_billing_meter_reading', {
       p_reading_id: readingId,
       p_reason: String(reason || '').trim(),
+    });
+
+    if (error) throwRpcError(error);
+    return data;
+  },
+
+  async acceptAnomalies({ readingId, reason = '', allowSelfOverride = false, actorUser = null }) {
+    if (!readingId) throw new Error('readingId is required');
+    if (isOfflineBypassEnv()) {
+      return offlineAcceptAnomalies({ readingId, reason, allowSelfOverride, actorUser });
+    }
+
+    const { data, error } = await supabase.rpc('accept_billing_meter_anomalies', {
+      p_reading_id: readingId,
+      p_reason: String(reason || '').trim(),
+      p_allow_self_override: Boolean(allowSelfOverride),
     });
 
     if (error) throwRpcError(error);

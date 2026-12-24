@@ -1,4 +1,7 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import TaskModal from '../../components/modals/TaskModal';
+import StatusMsg from '../../components/ui/StatusMsg';
+import { formatCurrency } from './utils/billingFormatters';
 
 const createEmptyLineItem = () => ({
   rowId: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -39,20 +42,8 @@ const generateIdempotencyKey = () => {
   return `zoho-draft-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 };
 
-const formatCurrency = (amount, currencyCode = 'INR') => {
-  const num = Number(amount) || 0;
-  try {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: currencyCode || 'INR',
-      maximumFractionDigits: 2,
-    }).format(num);
-  } catch {
-    return `${currencyCode || 'INR'} ${num.toFixed(2)}`;
-  }
-};
-
 const DraftInvoiceModal = ({
+  isOpen = true,
   customers = [],
   items = [],
   taxes = [],
@@ -71,6 +62,16 @@ const DraftInvoiceModal = ({
   const [lineItems, setLineItems] = useState(() => [createEmptyLineItem()]);
   const [validationError, setValidationError] = useState('');
   const [idempotencyKey] = useState(generateIdempotencyKey);
+
+  // Close on Escape key when not actively submitting
+  useEffect(() => {
+    if (!isOpen || submitting) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, submitting, onClose]);
 
   const filteredCustomers = useMemo(() => {
     const q = customerSearch.trim().toLowerCase();
@@ -236,32 +237,24 @@ const DraftInvoiceModal = ({
   };
 
   return (
-    <div className="billing-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="zoho-draft-modal-title">
-      <div className="billing-modal-card">
-        <div className="billing-modal-header">
-          <div>
-            <h2 id="zoho-draft-modal-title" className="billing-modal-title">
-              New Zoho Books Draft Invoice
-            </h2>
-            <p className="billing-modal-subtitle">
-              Saved strictly as a <strong>Draft</strong> in Zoho Books (1 API call; never auto-sent).
-            </p>
-          </div>
-          <button
-            type="button"
-            className="billing-modal-close"
-            onClick={onClose}
-            disabled={submitting}
-            aria-label="Close modal"
-          >
-            ✕
-          </button>
-        </div>
+    <TaskModal
+      isOpen={Boolean(isOpen)}
+      onClose={submitting ? null : onClose}
+      title="New Zoho Books Draft Invoice"
+      className="large-modal"
+    >
+      <form
+        onSubmit={handleSubmit}
+        className="vertical-task-form billing-modal-form"
+      >
+        <div className="modal-content-area billing-modal-body">
+          <p className="billing-modal-subtitle">
+            Saved strictly as a <strong>Draft</strong> in Zoho Books (1 API call; never auto-sent).
+          </p>
 
-        <form onSubmit={handleSubmit} className="billing-modal-form">
           {validationError && (
-            <div className="billing-alert billing-alert-error" role="alert">
-              {validationError}
+            <div role="alert">
+              <StatusMsg msg={{ type: 'error', text: validationError }} />
             </div>
           )}
 
@@ -281,7 +274,7 @@ const DraftInvoiceModal = ({
             <select
               id="zoho-customer-select"
               aria-label="Select Customer"
-              className="billing-select"
+              className="master-dropdown"
               value={selectedCustomerId}
               onChange={(e) => handleCustomerChange(e.target.value)}
               required
@@ -363,7 +356,7 @@ const DraftInvoiceModal = ({
           <div className="billing-form-section">
             <div className="billing-section-bar">
               <span className="billing-label">Line Items *</span>
-              <button type="button" className="billing-secondary-btn" onClick={addLineItem}>
+              <button type="button" className="billing-ghost-btn billing-ghost-btn--sm" onClick={addLineItem}>
                 + Add Line
               </button>
             </div>
@@ -390,7 +383,7 @@ const DraftInvoiceModal = ({
                       <div className="billing-field billing-field-wide">
                         <label className="billing-sub-label">Zoho Catalog Item</label>
                         <select
-                          className="billing-select"
+                          className="master-dropdown"
                           value={row.item_id}
                           onChange={(e) => handleItemSelect(row.rowId, e.target.value)}
                           aria-label={`Catalog item for line ${idx + 1}`}
@@ -445,7 +438,7 @@ const DraftInvoiceModal = ({
                       <div className="billing-field">
                         <label className="billing-sub-label">Tax</label>
                         <select
-                          className="billing-select"
+                          className="master-dropdown"
                           value={row.tax_id}
                           onChange={(e) => handleTaxSelect(row.rowId, e.target.value)}
                           aria-label={`Tax for line ${idx + 1}`}
@@ -510,41 +503,41 @@ const DraftInvoiceModal = ({
               />
             </div>
           </div>
+        </div>
 
-          {/* Summary & Actions */}
-          <div className="billing-modal-footer">
-            <div className="billing-totals-summary">
-              <div className="billing-total-row">
-                <span>Subtotal</span>
-                <span className="billing-mono-val">{formatCurrency(totals.subTotal, currencyCode)}</span>
-              </div>
-              <div className="billing-total-row">
-                <span>Estimated Tax</span>
-                <span className="billing-mono-val">{formatCurrency(totals.taxTotal, currencyCode)}</span>
-              </div>
-              <div className="billing-total-row billing-total-grand">
-                <span>Estimated Total</span>
-                <span className="billing-mono-val">{formatCurrency(totals.grandTotal, currencyCode)}</span>
-              </div>
+        {/* Summary & Actions */}
+        <div className="modal-footer billing-modal-footer">
+          <div className="billing-totals-summary">
+            <div className="billing-total-row">
+              <span>Subtotal</span>
+              <span className="billing-mono-val">{formatCurrency(totals.subTotal, currencyCode)}</span>
             </div>
-
-            <div className="billing-modal-actions">
-              <button
-                type="button"
-                className="billing-secondary-btn"
-                onClick={onClose}
-                disabled={submitting}
-              >
-                Cancel
-              </button>
-              <button type="submit" className="halo-button" disabled={submitting}>
-                {submitting ? 'Saving Draft...' : 'Save Draft in Zoho Books'}
-              </button>
+            <div className="billing-total-row">
+              <span>Estimated Tax</span>
+              <span className="billing-mono-val">{formatCurrency(totals.taxTotal, currencyCode)}</span>
+            </div>
+            <div className="billing-total-row billing-total-grand">
+              <span>Estimated Total</span>
+              <span className="billing-mono-val">{formatCurrency(totals.grandTotal, currencyCode)}</span>
             </div>
           </div>
-        </form>
-      </div>
-    </div>
+
+          <div className="billing-modal-actions">
+            <button
+              type="button"
+              className="billing-ghost-btn"
+              onClick={onClose}
+              disabled={submitting}
+            >
+              Cancel
+            </button>
+            <button type="submit" className="halo-button" disabled={submitting}>
+              {submitting ? 'Saving Draft...' : 'Save Draft in Zoho Books'}
+            </button>
+          </div>
+        </div>
+      </form>
+    </TaskModal>
   );
 };
 

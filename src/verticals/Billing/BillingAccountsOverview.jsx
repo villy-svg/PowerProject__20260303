@@ -3,6 +3,8 @@ import MasterPageHeader from '../../components/layout/MasterPageHeader';
 import RBACManageButton from '../../components/ui/RBACManageButton';
 import BillingAccessDenied from './BillingAccessDenied';
 import BillingPartnerManagement from './BillingPartnerManagement';
+import { canManageBillingPartners } from './utils/billingFormatters';
+import './BillingDirectory.css';
 import './MeterReadingsBoard.css';
 
 /**
@@ -27,12 +29,7 @@ const BillingAccountsOverview = ({
   const billingId = verticals?.BILLING?.id || 'BILLING';
   const canOpenMeterReadings = permissions?.canAccessMeterReadings !== false;
   const canOpenMeterSetup = permissions?.canAccessMeterSetup !== false;
-  const canManagePartners = Boolean(
-    permissions?.canAccessConfig ||
-    permissions?.canDeleteMeterReadings ||
-    permissions?.canDeleteMeterSetup ||
-    user?.roleId === 'master_admin'
-  );
+  const canManagePartners = canManageBillingPartners(permissions, user);
   const partnerActionsRef = useRef(null);
   const canAccess =
     (canOpenMeterReadings || canOpenMeterSetup) &&
@@ -68,7 +65,7 @@ const BillingAccountsOverview = ({
             {canOpenMeterReadings && (
               <button
                 type="button"
-                className="halo-button master-action-btn"
+                className="billing-ghost-btn master-action-btn"
                 onClick={() => setActiveVertical('meter_readings')}
               >
                 Open Meter Readings
@@ -77,7 +74,7 @@ const BillingAccountsOverview = ({
             {canOpenMeterSetup && (
               <button
                 type="button"
-                className="halo-button master-action-btn"
+                className="billing-ghost-btn master-action-btn"
                 onClick={() => setActiveVertical('meter_setup')}
               >
                 Meter Setup
@@ -99,8 +96,6 @@ const BillingAccountsOverview = ({
         actionsRef={partnerActionsRef}
         user={user}
         permissions={permissions}
-        setActiveVertical={setActiveVertical}
-        onShowBottomNav={onShowBottomNav}
       />
     </div>
   );
