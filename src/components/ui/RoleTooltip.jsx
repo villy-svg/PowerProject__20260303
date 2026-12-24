@@ -21,7 +21,23 @@ import './RoleTooltip.css';
  */
 
 const TOOLTIP_WIDTH = 280;
+const HALF_WIDTH = TOOLTIP_WIDTH / 2;
+const VIEWPORT_PAD = 10;
 const TOOLTIP_HEIGHT_ESTIMATE = 260; // px — used for viewport edge detection
+
+function renderPermList(items, variant, icon) {
+  if (!items.length) return null;
+  return (
+    <ul className={`role-tooltip-list role-tooltip-list--${variant}`}>
+      {items.map((item, i) => (
+        <li key={i}>
+          <span className={`perm-icon perm-icon--${variant === 'can' ? 'yes' : 'no'}`}>{icon}</span>
+          {item}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 const RoleTooltip = ({
   level,
@@ -49,28 +65,17 @@ const RoleTooltip = ({
     if (anchorRef.current) {
       const rect = anchorRef.current.getBoundingClientRect();
       const centreX = rect.left + rect.width / 2;
-      const spaceAbove = rect.top;
-      const flipBelow = spaceAbove < TOOLTIP_HEIGHT_ESTIMATE + 12;
-
-      let finalLeft = centreX;
-      let caretOffset = 0;
-
-      // Prevent tooltip from overflowing the right edge of the viewport
-      if (finalLeft + (TOOLTIP_WIDTH / 2) > window.innerWidth - 10) {
-        finalLeft = window.innerWidth - (TOOLTIP_WIDTH / 2) - 10;
-        caretOffset = centreX - finalLeft; // Shift caret right to keep pointing at the anchor
-      }
-      // Prevent tooltip from overflowing the left edge
-      if (finalLeft - (TOOLTIP_WIDTH / 2) < 10) {
-        finalLeft = (TOOLTIP_WIDTH / 2) + 10;
-        caretOffset = centreX - finalLeft; // Shift caret left
-      }
+      const flipBelow = rect.top < TOOLTIP_HEIGHT_ESTIMATE + 12;
+      const finalLeft = Math.max(
+        HALF_WIDTH + VIEWPORT_PAD,
+        Math.min(centreX, window.innerWidth - HALF_WIDTH - VIEWPORT_PAD)
+      );
 
       setCoords({
         top: flipBelow ? rect.bottom + 10 : rect.top,
         left: finalLeft,
         flipBelow,
-        caretOffset,
+        caretOffset: centreX - finalLeft,
       });
     }
     setIsVisible(true);
@@ -113,26 +118,8 @@ const RoleTooltip = ({
 
           {/* Permissions */}
           <div className="role-tooltip-perms">
-            {can.length > 0 && (
-              <ul className="role-tooltip-list role-tooltip-list--can">
-                {can.map((item, i) => (
-                  <li key={i}>
-                    <span className="perm-icon perm-icon--yes">✓</span>
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {cannot.length > 0 && (
-              <ul className="role-tooltip-list role-tooltip-list--cannot">
-                {cannot.map((item, i) => (
-                  <li key={i}>
-                    <span className="perm-icon perm-icon--no">✕</span>
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            )}
+            {renderPermList(can, 'can', '✓')}
+            {renderPermList(cannot, 'cannot', '✕')}
           </div>
 
           {/* Summary */}

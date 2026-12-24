@@ -6,16 +6,8 @@ import {
   LARGE_DISTANCE_SHEET_NAME,
   LARGE_DISTANCE_THRESHOLD_M,
 } from '../utils/attendanceExportUtils';
+import { formatReadableDate } from '../utils/attendanceDateUtils';
 import './AttendanceDownloadModal.css';
-
-const formatReadableDate = (dateStr) => {
-  if (!dateStr || typeof dateStr !== 'string') return '—';
-  const [y, m, d] = dateStr.slice(0, 10).split('-').map(Number);
-  if (!y || !m || !d) return dateStr;
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-IN', {
-    day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC',
-  });
-};
 
 const SHEET_ITEMS = [
   {

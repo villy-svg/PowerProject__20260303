@@ -975,42 +975,35 @@ export const normalizeContextName = (label) => {
   return CANONICAL_LOWER_MAP[lower] || CONTEXT_ALIASES[lower] || trimmed;
 };
 
+const NON_ROLE_TOOLTIP_MAP = {
+  scope: (level) => ({
+    badge: level?.toUpperCase() || 'SCOPE',
+    entry: SCOPE_ACCESS[level] || GENERIC_ACCESS.none,
+  }),
+  level: (level, base) => ({
+    badge: level?.toUpperCase() || 'LEVEL',
+    headline: `${base.headline} (Max Ceiling)`,
+    entry: LEVEL_CARD_ACCESS[level] || GENERIC_ACCESS[level] || GENERIC_ACCESS.none,
+  }),
+  master: (level) => ({
+    badge: `MASTER ${level?.toUpperCase() || ''}`.trim(),
+    entry: MASTER_ROLE_ACCESS[level] || GENERIC_ACCESS[level] || GENERIC_ACCESS.none,
+  }),
+};
+
 /**
- * Resolves tooltip content ({ can, cannot, summary, headline }) for any tooltipType + level + contextName.
+ * Resolves tooltip content ({ badge, headline, color, can, cannot, summary }) for any tooltipType + level + contextName.
  * @param {{ tooltipType?: 'role'|'scope'|'level'|'master', level: string, contextName?: string }} params
  */
 export const resolveTooltipContent = ({ tooltipType = 'role', level, contextName }) => {
   const base = ROLE_BASE[level] || ROLE_BASE.none;
+  const nonRoleResolver = NON_ROLE_TOOLTIP_MAP[tooltipType];
 
-  if (tooltipType === 'scope') {
-    const entry = SCOPE_ACCESS[level] || GENERIC_ACCESS.none;
+  if (nonRoleResolver) {
+    const { badge, headline, entry } = nonRoleResolver(level, base);
     return {
-      badge: level?.toUpperCase() || 'SCOPE',
-      headline: base.headline,
-      color: base.color,
-      can: entry.can || [],
-      cannot: entry.cannot || [],
-      summary: entry.summary || '',
-    };
-  }
-
-  if (tooltipType === 'level') {
-    const entry = LEVEL_CARD_ACCESS[level] || GENERIC_ACCESS[level] || GENERIC_ACCESS.none;
-    return {
-      badge: level?.toUpperCase() || 'LEVEL',
-      headline: `${base.headline} (Max Ceiling)`,
-      color: base.color,
-      can: entry.can || [],
-      cannot: entry.cannot || [],
-      summary: entry.summary || '',
-    };
-  }
-
-  if (tooltipType === 'master') {
-    const entry = MASTER_ROLE_ACCESS[level] || GENERIC_ACCESS[level] || GENERIC_ACCESS.none;
-    return {
-      badge: `MASTER ${level?.toUpperCase() || ''}`.trim(),
-      headline: entry.headline || base.headline,
+      badge,
+      headline: headline || entry.headline || base.headline,
       color: base.color,
       can: entry.can || [],
       cannot: entry.cannot || [],

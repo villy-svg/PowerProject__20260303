@@ -1,15 +1,10 @@
 /**
  * Employee Status Service
- * Database-driven registry and capability helpers for extensible employee states
- * (Active, On Hold, Inactive, and any future rows in public.employee_status_definitions).
- * Canonical location: src/services/employees/employeeStatusService.js
+ * Database-driven registry and capability helpers for extensible employee states.
+ * Fallback definitions stay in lockstep with 20261201120000_extensible_employee_states.sql.
  */
 import { supabase } from '../core/supabaseClient';
 
-/**
- * Fallback definitions used when offline or before the migration is applied
- * to an environment. Kept in lockstep with 20261201120000_extensible_employee_states.sql.
- */
 export const DEFAULT_EMPLOYEE_STATUS_DEFINITIONS = [
   {
     code: 'Pre-Joining',
@@ -81,11 +76,9 @@ export const DEFAULT_EMPLOYEE_STATUS_DEFINITIONS = [
   },
 ];
 
-/**
- * Fetch employee status definitions from Supabase, falling back safely to
- * DEFAULT_EMPLOYEE_STATUS_DEFINITIONS if offline or the table is unavailable.
- * @returns {Promise<Object[]>}
- */
+const VALID_VARIANTS = new Set(['success', 'warning', 'danger', 'neutral']);
+
+/** Fetches status definitions from Supabase, falling back safely to defaults when offline/unavailable. */
 export async function fetchEmployeeStatusDefinitions() {
   try {
     const { data, error } = await supabase
@@ -95,12 +88,9 @@ export async function fetchEmployeeStatusDefinitions() {
       .order('code', { ascending: true });
 
     if (error || !Array.isArray(data) || data.length === 0) {
-      if (error) {
-        console.warn('[employeeStatusService] Falling back to default status definitions:', error.message);
-      }
+      if (error) console.warn('[employeeStatusService] Falling back to default status definitions:', error.message);
       return DEFAULT_EMPLOYEE_STATUS_DEFINITIONS;
     }
-
     return data;
   } catch (err) {
     console.warn('[employeeStatusService] Fetch failed, using fallback definitions:', err?.message);
@@ -108,41 +98,23 @@ export async function fetchEmployeeStatusDefinitions() {
   }
 }
 
-/**
- * Build a lookup map keyed by status code.
- * @param {Object[]} [definitions]
- * @returns {Record<string, Object>}
- */
 export function buildStatusMap(definitions = DEFAULT_EMPLOYEE_STATUS_DEFINITIONS) {
   const list = Array.isArray(definitions) && definitions.length > 0
     ? definitions
     : DEFAULT_EMPLOYEE_STATUS_DEFINITIONS;
-
-  const map = {};
-  for (const def of list) {
-    if (def?.code) {
-      map[def.code] = def;
-    }
-  }
-  return map;
+  return list.reduce((map, def) => {
+    if (def?.code) map[def.code] = def;
+    return map;
+  }, {});
 }
 
 const DEFAULT_STATUS_MAP = buildStatusMap(DEFAULT_EMPLOYEE_STATUS_DEFINITIONS);
 
-/**
- * Resolve the definition for a given status code (safe for unknown/custom codes).
- * @param {string} statusCode
- * @param {Record<string, Object>} [statusMap]
- * @returns {Object}
- */
+/** Resolves a status definition by code (returns safe default shape for unknown/custom codes). */
 export function getStatusDefinition(statusCode, statusMap = DEFAULT_STATUS_MAP) {
   const map = statusMap || DEFAULT_STATUS_MAP;
-  if (statusCode && map[statusCode]) {
-    return map[statusCode];
-  }
-  if (statusCode && DEFAULT_STATUS_MAP[statusCode]) {
-    return DEFAULT_STATUS_MAP[statusCode];
-  }
+  if (statusCode && map[statusCode]) return map[statusCode];
+  if (statusCode && DEFAULT_STATUS_MAP[statusCode]) return DEFAULT_STATUS_MAP[statusCode];
   return {
     code: statusCode || 'Active',
     label: statusCode || 'Active',
@@ -161,86 +133,50 @@ export function getStatusDefinition(statusCode, statusMap = DEFAULT_STATUS_MAP) 
   };
 }
 
-/**
- * Map a status's semantic badge_variant to its CSS modifier class.
- * Uses the Global Unified 4-Color Status Palette (ui-design-system §7).
- * @param {string} statusCode
- * @param {Record<string, Object>} [statusMap]
- * @returns {string}
- */
 export function getStatusBadgeVariant(statusCode, statusMap = DEFAULT_STATUS_MAP) {
   const variant = getStatusDefinition(statusCode, statusMap)?.badge_variant;
-  if (variant === 'success' || variant === 'warning' || variant === 'danger' || variant === 'neutral') {
-    return variant;
-  }
-  return 'neutral';
+  return VALID_VARIANTS.has(variant) ? variant : 'neutral';
 }
 
-/**
- * Returns the canonical globalTheme.css badge classes for a status code
- * (reuses .badge-base + .badge-success/warning/danger/info — zero duplicate CSS).
- */
+/** Canonical globalTheme.css badge classes for a status code. */
 export function getStatusBadgeClass(statusCode, statusMap = DEFAULT_STATUS_MAP) {
   const variant = getStatusBadgeVariant(statusCode, statusMap);
   return `badge-base badge-${variant === 'neutral' ? 'info' : variant}`;
 }
 
-export function statusTracksAttendance(statusCode, statusMap = DEFAULT_STATUS_MAP) {
-  return Boolean(getStatusDefinition(statusCode, statusMap).tracks_attendance);
-}
+export const statusTracksAttendance = (statusCode, statusMap = DEFAULT_STATUS_MAP) =>
+  Boolean(getStatusDefinition(statusCode, statusMap).tracks_attendance);
 
-export function statusCanBeManager(statusCode, statusMap = DEFAULT_STATUS_MAP) {
-  return Boolean(getStatusDefinition(statusCode, statusMap).can_be_manager);
-}
+export const statusCanBeManager = (statusCode, statusMap = DEFAULT_STATUS_MAP) =>
+  Boolean(getStatusDefinition(statusCode, statusMap).can_be_manager);
 
-export function statusCanBeTaskAssignee(statusCode, statusMap = DEFAULT_STATUS_MAP) {
-  return Boolean(getStatusDefinition(statusCode, statusMap).can_be_task_assignee);
-}
+export const statusCanBeTaskAssignee = (statusCode, statusMap = DEFAULT_STATUS_MAP) =>
+  Boolean(getStatusDefinition(statusCode, statusMap).can_be_task_assignee);
 
-export function statusIsDefaultVisible(statusCode, statusMap = DEFAULT_STATUS_MAP) {
-  return Boolean(getStatusDefinition(statusCode, statusMap).is_default_visible);
-}
+export const statusIsDefaultVisible = (statusCode, statusMap = DEFAULT_STATUS_MAP) =>
+  Boolean(getStatusDefinition(statusCode, statusMap).is_default_visible);
 
-/**
- * Return human-readable effect bullets describing what moving an employee from
- * `fromCode` to `toCode` will apply under destination-state absolute rules.
- * @param {string} fromCode
- * @param {string} toCode
- * @param {Record<string, Object>} [statusMap]
- * @returns {string[]}
- */
+/** Human-readable effect bullets describing destination-state rules when transitioning statuses. */
 export function getStatusTransitionEffects(fromCode, toCode, statusMap = DEFAULT_STATUS_MAP) {
   const fromDef = getStatusDefinition(fromCode, statusMap);
   const toDef = getStatusDefinition(toCode, statusMap);
-  const effects = [];
 
-  if (toDef.wipes_access_grants) {
-    effects.push('Disables app login, wipes vertical/feature permissions, and demotes account to Viewer.');
-  } else if (!toDef.allows_login) {
-    effects.push('Suspends app login (preserves existing role and permissions).');
-  } else if (!fromDef.allows_login) {
-    effects.push('Re-enables app login (Master Admin must re-grant vertical/feature permissions in User Management).');
-  } else {
-    effects.push('Keeps app login and existing RBAC permissions intact.');
-  }
+  const loginEffect = toDef.wipes_access_grants
+    ? 'Disables app login, wipes vertical/feature permissions, and demotes account to Viewer.'
+    : !toDef.allows_login
+      ? 'Suspends app login (preserves existing role and permissions).'
+      : !fromDef.allows_login
+        ? 'Re-enables app login (Master Admin must re-grant vertical/feature permissions in User Management).'
+        : 'Keeps app login and existing RBAC permissions intact.';
 
-  if (toDef.tracks_attendance) {
-    effects.push('Includes employee in Attendance Board tracking and unmarked attendance monitoring.');
-  } else {
-    effects.push('Excludes employee from attendance tracking and auto-deprioritizes open unmarked attendance tasks.');
-  }
-
-  if (toDef.accrues_leave) {
-    effects.push('Resumes monthly leave accrual.');
-  } else {
-    effects.push('Pauses monthly leave accrual.');
-  }
-
-  if (toDef.reassigns_reportees) {
-    effects.push('Reassigns all direct reportees upward to this employee\'s reporting manager.');
-  } else {
-    effects.push('Keeps reporting hierarchy and direct reportees intact.');
-  }
-
-  return effects;
+  return [
+    loginEffect,
+    toDef.tracks_attendance
+      ? 'Includes employee in Attendance Board tracking and unmarked attendance monitoring.'
+      : 'Excludes employee from attendance tracking and auto-deprioritizes open unmarked attendance tasks.',
+    toDef.accrues_leave ? 'Resumes monthly leave accrual.' : 'Pauses monthly leave accrual.',
+    toDef.reassigns_reportees
+      ? 'Reassigns all direct reportees upward to this employee\'s reporting manager.'
+      : 'Keeps reporting hierarchy and direct reportees intact.',
+  ];
 }

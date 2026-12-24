@@ -9,10 +9,7 @@ import BoardFilterPill from '../../../../components/ui/board-menu/BoardFilterPil
 import { IconRefresh, IconDownload, IconChevronLeft, IconChevronRightSingle } from '../../../../components/ui/Icons';
 import { ATTENDANCE_DATE_PRESETS } from '../utils/attendanceDateUtils';
 
-// TODO(future-rebuild): Complex bulk Schedule Planner header controls (Week Picker,
-// Paintbrush Status/Hub selectors, Save Draft / Submit Plan, Pending Plans button,
-// and My Plans History button) were stripped per Section A.2/A.4/A.5.
-// Replaced with a single "Multi-Day Update" button (1 employee, multiple days).
+// TODO(future-rebuild): Bulk Schedule Planner controls parked per A.2/A.4/A.5; replaced by "+ Multi" button.
 // External wiring (useSchedulePlanner + schedulePlannerService) remains intact.
 
 const CustomDateInput = React.forwardRef(({ value, onClick, className, placeholder }, ref) => {
@@ -52,6 +49,12 @@ const AttendanceBoardHeader = ({
   // Attendance Board Search (records-mode SearchBar)
   searchRecords, recordType, searchPlaceholder, searchScopeLabel, onSearchSelect, onSearchQueryChange
 }) => {
+  const downloadTitle = isDownloading
+    ? 'Preparing attendance export…'
+    : exportCount > 0
+      ? `Download attendance for ${exportCount} ${exportCount === 1 ? 'employee' : 'employees'} (.xlsx)`
+      : 'Download attendance (.xlsx)';
+
   const headerLeftActions = (
     <div className="attendance-board__left-actions">
       {viewMode === 'pending-requests' ? (
@@ -143,13 +146,7 @@ const AttendanceBoardHeader = ({
               className="halo-button attendance-board__download-btn"
               onClick={onDownload}
               disabled={!canDownload || isBoardLoading || isDownloading}
-              title={
-                isDownloading
-                  ? 'Preparing attendance export…'
-                  : exportCount > 0
-                    ? `Download attendance for ${exportCount} ${exportCount === 1 ? 'employee' : 'employees'} (.xlsx)`
-                    : 'Download attendance (.xlsx)'
-              }
+              title={downloadTitle}
               aria-label="Download attendance"
             >
               <IconDownload size={16} strokeWidth={1.8} />

@@ -1,7 +1,32 @@
 // @prod-critical
 import { useMemo } from 'react';
 import { getPermissionsForLevel, getMinLevel } from '../constants/roles';
- import { hierarchyService } from '../services/rules/hierarchyService';
+import { hierarchyService } from '../services/rules/hierarchyService';
+
+const MASTER_FEATURES = [
+  'Clients', 'ClientTasks', 'LeadsFunnel',
+  'Employees', 'EmployeeTasks', 'HubTasks', 'DailyHubTasks', 'DailyTaskTemplates',
+  'DataSheetBoard', 'ModelVerificationBoard', 'EmployeeAttendanceBoard',
+  'EmployeeRulesBoard', 'AttendanceSelfService', 'EscalationTasks', 'LeaveWallet',
+  'MeterReadings', 'MeterSetup', 'ZohoInvoicing',
+];
+
+const SUB_VIEW_VERTICAL_GROUPS = [
+  ['CHARGING_HUBS', ['hub_tasks', 'daily_hub_tasks', 'daily_task_templates', 'escalation_tasks']],
+  ['CLIENTS', ['client_tasks', 'leads_funnel']],
+  ['EMPLOYEES', ['employee_tasks', 'employee_rules_board', 'employee_attendance_board', 'attendance_self_service', 'leave_wallet']],
+  ['BILLING', ['meter_readings', 'meter_setup', 'zoho_invoicing', 'billing_partner_management']],
+  ['DATA_MANAGER', ['model_verification_board']],
+];
+
+function resolveRootVerticalId(current, verticals) {
+  for (const [key, views] of SUB_VIEW_VERTICAL_GROUPS) {
+    if (current === verticals[key]?.id || views.includes(current)) {
+      return key === 'BILLING' ? (verticals.BILLING?.id || 'BILLING') : verticals[key]?.id;
+    }
+  }
+  return current.toUpperCase();
+}
 
 /**
  * useRBAC Hook
@@ -54,15 +79,7 @@ export const useRBAC = (user, activeVertical, verticals = {}) => {
       };
 
       // Ensure feature-specific CRUD flags match global CRUD flags for master roles
-      const features = [
-        'Clients', 'ClientTasks', 'LeadsFunnel', 
-        'Employees', 'EmployeeTasks', 'HubTasks', 'DailyHubTasks', 'DailyTaskTemplates',
-        'DataSheetBoard', 'ModelVerificationBoard', 'EmployeeAttendanceBoard',
-        'EmployeeRulesBoard', 'AttendanceSelfService', 'EscalationTasks', 'LeaveWallet',
-        'MeterReadings', 'MeterSetup', 'ZohoInvoicing'
-      ];
-
-      features.forEach(feat => {
+      MASTER_FEATURES.forEach((feat) => {
         masterPerms[`canCreate${feat}`] = !!baseCaps.canCreate;
         masterPerms[`canRead${feat}`]   = !!baseCaps.canRead;
         masterPerms[`canUpdate${feat}`] = !!baseCaps.canUpdate;
@@ -78,13 +95,7 @@ export const useRBAC = (user, activeVertical, verticals = {}) => {
     const current = activeVertical || 'home';
 
     // Normalize sub-views back to their root vertical ID
-    const rootVerticalId = 
-      (current === verticals.CHARGING_HUBS?.id || current === 'hub_tasks' || current === 'daily_hub_tasks' || current === 'daily_task_templates' || current === 'escalation_tasks') ? verticals.CHARGING_HUBS?.id :
-      (current === verticals.CLIENTS?.id || current === 'client_tasks' || current === 'leads_funnel') ? verticals.CLIENTS?.id :
-      (current === verticals.EMPLOYEES?.id || current === 'employee_tasks' || current === 'employee_rules_board' || current === 'employee_attendance_board' || current === 'attendance_self_service' || current === 'leave_wallet') ? verticals.EMPLOYEES?.id :
-      (current === verticals.BILLING?.id || current === 'meter_readings' || current === 'meter_setup' || current === 'zoho_invoicing' || current === 'billing_partner_management') ? (verticals.BILLING?.id || 'BILLING') :
-      (current === verticals.DATA_MANAGER?.id || current === 'model_verification_board') ? verticals.DATA_MANAGER?.id :
-      current.toUpperCase();
+    const rootVerticalId = resolveRootVerticalId(current, verticals);
 
     const permData = user.verticalPermissions?.[rootVerticalId];
     const verticalLevel = permData?.level || 'none';

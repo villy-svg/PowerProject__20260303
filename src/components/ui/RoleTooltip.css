@@ -1,35 +1,25 @@
-/* ==========================================================================
-   RoleTooltip — portal-based fixed tooltip for RBAC role-level buttons.
-   Rendered into document.body via createPortal to escape overflow:hidden/auto
-   parents (modal scroll containers, flex panels, etc.)
-   ========================================================================== */
+/* Portal-based fixed tooltip for RBAC buttons (rendered into document.body to escape overflow clipping). */
 
-/* --- Anchor wrapper (inline-flex so it doesn't disrupt button layout) --- */
 .role-tooltip-anchor {
   position: relative;
   display: inline-flex;
 }
 
-/* Block modifier for full-width cards (e.g. Step 1/Step 2 cards in UserEditorModal) */
 .role-tooltip-anchor--block {
   display: block;
   width: 100%;
 }
 
-/* ==========================================================================
-   Tooltip panel — position:fixed, coordinates set by JS via inline style.
-   Transform positions it ABOVE & centred on the anchor button.
-   ========================================================================== */
+/* Position:fixed; JS supplies dynamic top/left, --tooltip-accent, and --caret-offset. */
 .role-tooltip {
+  --tooltip-border: 1px solid color-mix(in srgb, var(--tooltip-accent, var(--brand-green)), transparent 55%);
   position: fixed;
-  /* JS sets top = rect.top (above) or rect.bottom (below).
-     Default: shift UP by own height + 12px gap so bottom-of-tooltip = top-of-button - 12px */
   transform: translateX(-50%) translateY(calc(-100% - 12px));
   width: 280px;
   z-index: 99999;
 
   background: color-mix(in srgb, var(--bg-color), white 5%);
-  border: 1px solid color-mix(in srgb, var(--tooltip-accent, var(--brand-green)), transparent 55%);
+  border: var(--tooltip-border);
   border-radius: 12px;
   padding: 12px;
 
@@ -187,8 +177,8 @@
   width: 9px;
   height: 9px;
   background: color-mix(in srgb, var(--bg-color), white 5%);
-  border-right: 1px solid color-mix(in srgb, var(--tooltip-accent, var(--brand-green)), transparent 55%);
-  border-bottom: 1px solid color-mix(in srgb, var(--tooltip-accent, var(--brand-green)), transparent 55%);
+  border-right: var(--tooltip-border);
+  border-bottom: var(--tooltip-border);
 }
 
 /* Upward caret — points at button above (flipped: tooltip below button) */
@@ -197,6 +187,6 @@
   top: -5px;
   border-right: none;
   border-bottom: none;
-  border-left: 1px solid color-mix(in srgb, var(--tooltip-accent, var(--brand-green)), transparent 55%);
-  border-top: 1px solid color-mix(in srgb, var(--tooltip-accent, var(--brand-green)), transparent 55%);
+  border-left: var(--tooltip-border);
+  border-top: var(--tooltip-border);
 }

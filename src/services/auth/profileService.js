@@ -12,6 +12,11 @@
 import { supabase } from '../core/supabaseClient';
 import { hierarchyUtils } from '../../utils/hierarchyUtils';
 
+function failProfileLoad(logMsg) {
+  console.error(logMsg);
+  throw new Error('Your profile could not be loaded. Please sign out and sign back in.');
+}
+
 export const profileService = {
   /**
    * Fetches all user profile data and assembles a normalized user object.
@@ -22,9 +27,7 @@ export const profileService = {
    * @throws {Error} If the user_profiles fetch fails.
    */
   async fetchUserProfile(userId) {
-    // -------------------------------------------------------------------------
-    // OFFLINE BYPASS: Provide mock profile from cache or template.
-    // -------------------------------------------------------------------------
+    // Offline dev bypass: return cached profile or Master Admin template.
     if (import.meta.env.DEV && userId === 'dev-bypass-user-id') {
       const cached = localStorage.getItem('power_project_user');
       if (cached) {
@@ -127,12 +130,10 @@ export const profileService = {
               fetchedFAccess: effectiveFAccess,
             } = await fetchProfileAndAccess());
             if (!profile) {
-              console.error('Profile re-fetch after conflict returned empty.');
-              throw new Error('Your profile could not be loaded. Please sign out and sign back in.');
+              failProfileLoad('Profile re-fetch after conflict returned empty.');
             }
           } else {
-            console.error('Profile recovery failed:', insertError.message);
-            throw new Error('Your profile could not be loaded. Please sign out and sign back in.');
+            failProfileLoad(`Profile recovery failed: ${insertError.message}`);
           }
         } else {
           profile = recovered;

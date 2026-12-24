@@ -24,7 +24,12 @@ import AttendanceSuggestEditModal from './attendance/AttendanceSuggestEditModal'
 import SingleEmployeeBulkUpdateModal from './attendance/SingleEmployeeBulkUpdateModal';
 import AttendanceBoardHeader from './attendance/components/AttendanceBoardHeader';
 import AttendanceDownloadModal from './attendance/components/AttendanceDownloadModal';
-import { filterRecordsBySmartSearch } from '../../features/smart-search/smartSearchFilter';
+import {
+  buildHubOptions,
+  buildAttendanceSearchRecords,
+  filterAndSortBoardEmployees,
+  filterRecordsBySmartSearch,
+} from './attendance/utils/attendanceBoardUtils';
 import AttendanceMobileBar from './attendance/components/AttendanceMobileBar';
 import {
   toISTDateString,
@@ -88,19 +93,14 @@ const EmployeeAttendanceBoard = ({
   const [selectedHubId, setSelectedHubId] = useState('');
   const [groupByHub, setGroupByHub] = useState(false);
 
+  // Single canonical employee pool for board, search, filters, and export (avoids repeating fallback)
+  const baseEmployees = useMemo(
+    () => (allEmployees.length > 0 ? allEmployees : employees),
+    [allEmployees, employees]
+  );
+
   // Derive unique Hub filter options from loaded employees (zero extra DB queries; Desktop-only per C.1)
-  const hubOptions = useMemo(() => {
-    const map = new Map();
-    (allEmployees || []).forEach((emp) => {
-      if (emp.hubs?.id) {
-        map.set(emp.hubs.id, emp.hubs.hub_code || emp.hubs.name);
-      }
-    });
-    const sorted = Array.from(map.entries())
-      .sort((a, b) => a[1].localeCompare(b[1]))
-      .map(([value, label]) => ({ value, label }));
-    return [{ value: '', label: 'All Hubs' }, ...sorted];
-  }, [allEmployees]);
+  const hubOptions = useMemo(() => buildHubOptions(allEmployees), [allEmployees]);
 
   const handleHubChange = useCallback((hubId) => {
     setSelectedHubId(hubId || '');
@@ -115,102 +115,16 @@ const EmployeeAttendanceBoard = ({
   }, [setPage]);
 
   // Build Attendance Board search index (employee + hub/dept + attendance statuses in active date range)
-  // Omits raw employee email so SearchBar displays board attendance summary instead of employee directory records.
-  const searchRecords = useMemo(() => {
-    const source = allEmployees.length > 0 ? allEmployees : employees;
-    const days = Array.isArray(dateRange) ? dateRange : [];
-    return source.map(emp => {
-      let present = 0;
-      let weekOff = 0;
-      let leave = 0;
-      let absent = 0;
-      let pending = 0;
-      let unmarked = 0;
-      const statusTokens = new Set();
-
-      days.forEach((date) => {
-        const rec = getCellData(emp.id, date);
-        const st = rec?.attendance_status || 'null';
-        if (rec?.has_pending_edit) {
-          pending++;
-          statusTokens.add('pending');
-        }
-        if (st === 'present') {
-          present++;
-          statusTokens.add('present');
-          if (rec?.shift_type) statusTokens.add(rec.shift_type);
-        } else if (st === 'week-off') {
-          weekOff++;
-          statusTokens.add('week-off');
-          statusTokens.add('wo');
-        } else if (st === 'leave') {
-          leave++;
-          statusTokens.add('leave');
-        } else if (st === 'absent' || st === 'no-show' || st === 'no-call-no-show') {
-          absent++;
-          statusTokens.add('absent');
-          statusTokens.add(st);
-        } else {
-          unmarked++;
-          statusTokens.add('not marked');
-          statusTokens.add('unmarked');
-        }
-      });
-
-      const summaryParts = [];
-      if (emp.emp_code) summaryParts.push(emp.emp_code);
-      if (present) summaryParts.push(`${present}P`);
-      if (weekOff) summaryParts.push(`${weekOff}WO`);
-      if (leave) summaryParts.push(`${leave}L`);
-      if (absent) summaryParts.push(`${absent}A`);
-      if (pending) summaryParts.push(`${pending} Pending`);
-      if (summaryParts.length === (emp.emp_code ? 1 : 0) && unmarked) {
-        summaryParts.push(`${unmarked} Unmarked`);
-      }
-
-      const hubCode = emp.hubs?.hub_code || '';
-      const hubName = emp.hubs?.name || '';
-      const deptCode = emp.departments?.dept_code || '';
-
-      return {
-        id: emp.id,
-        full_name: emp.full_name,
-        dept_code: deptCode,
-        hub_code: hubCode,
-        // Shows compact emp_code + attendance summary in SearchBar secondary line (emp_code omitted so description renders)
-        description: summaryParts.join(' · '),
-        search_text: [
-          emp.full_name,
-          emp.emp_code,
-          hubCode,
-          hubName,
-          deptCode,
-          ...statusTokens,
-        ].filter(Boolean).join(' '),
-      };
-    });
-  }, [allEmployees, employees, dateRange, getCellData]);
+  const searchRecords = useMemo(
+    () => buildAttendanceSearchRecords(baseEmployees, dateRange, getCellData),
+    [baseEmployees, dateRange, getCellData]
+  );
 
   // Desktop: apply search, Hub filter, and optional By-Hub sort (paginated 50/page)
-  const desktopOrderedPool = useMemo(() => {
-    const source = allEmployees.length > 0 ? allEmployees : employees;
-    const filtered = selectedHubId
-      ? source.filter(e => e.hubs?.id === selectedHubId || e.hub_id === selectedHubId)
-      : source;
-
-    if (!groupByHub) return filtered;
-
-    // Sort by Hub name A-Z ('Unassigned' last), then employee full_name A-Z
-    return [...filtered].sort((a, b) => {
-      const hubA = a.hubs?.name || a.hubs?.hub_code || '';
-      const hubB = b.hubs?.name || b.hubs?.hub_code || '';
-      if (!hubA && hubB) return 1;
-      if (hubA && !hubB) return -1;
-      const hubCmp = hubA.localeCompare(hubB);
-      if (hubCmp !== 0) return hubCmp;
-      return (a.full_name || '').localeCompare(b.full_name || '');
-    });
-  }, [employees, allEmployees, selectedHubId, groupByHub]);
+  const desktopOrderedPool = useMemo(
+    () => filterAndSortBoardEmployees(baseEmployees, selectedHubId, groupByHub),
+    [baseEmployees, selectedHubId, groupByHub]
+  );
 
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -231,32 +145,36 @@ const EmployeeAttendanceBoard = ({
   }, [desktopOrderedPool.length, searchedEmployee, searchQuery, selectedHubId, groupByHub, page, hasMore]);
 
   const mobileEmployees = useMemo(() => {
-    const base = allEmployees.length > 0 ? allEmployees : employees;
     if (searchQuery.trim()) {
-      return filterRecordsBySmartSearch(base, searchQuery);
+      return filterRecordsBySmartSearch(baseEmployees, searchQuery);
     }
-    if (!searchedEmployee) return base;
-    const alreadyPresent = base.some(e => e.id === searchedEmployee.id);
-    return alreadyPresent ? base : [searchedEmployee, ...base];
-  }, [allEmployees, employees, searchedEmployee, searchQuery]);
+    if (!searchedEmployee) return baseEmployees;
+    return baseEmployees.some((e) => e.id === searchedEmployee.id)
+      ? baseEmployees
+      : [searchedEmployee, ...baseEmployees];
+  }, [baseEmployees, searchedEmployee, searchQuery]);
 
   const displayedEmployees = shellType === 'mobile' ? mobileEmployees : desktopFilteredEmployees;
+
+  const findEmployeeById = useCallback(
+    (empId) => baseEmployees.find((e) => e.id === empId) || null,
+    [baseEmployees]
+  );
 
   const handleSearchSelect = useCallback((item) => {
     if (!item) return;
     // Resolve full employee record (with hubs, joining_date, exit_date) from board pool
-    const fullEmp = allEmployees.find(e => e.id === item.id) || employees.find(e => e.id === item.id) || item;
-    setSearchedEmployee(fullEmp);
-  }, [allEmployees, employees]);
+    setSearchedEmployee(findEmployeeById(item.id) || item);
+  }, [findEmployeeById]);
 
   const handleMobileSelectEmployee = useCallback((empId) => {
     if (!empId) {
       setSearchedEmployee(null);
       return;
     }
-    const found = allEmployees.find(e => e.id === empId) || employees.find(e => e.id === empId);
+    const found = findEmployeeById(empId);
     if (found) setSearchedEmployee(found);
-  }, [allEmployees, employees]);
+  }, [findEmployeeById]);
 
   const handleSetPage = useCallback((updater) => {
     setSearchedEmployee(null);
@@ -360,7 +278,7 @@ const EmployeeAttendanceBoard = ({
 
   const handleCellClick = useCallback((empId, date) => {
     const record = getCellData(empId, date);
-    const emp = displayedEmployees.find(e => e.id === empId) || allEmployees.find(e => e.id === empId);
+    const emp = displayedEmployees.find((e) => e.id === empId) || findEmployeeById(empId);
     const joiningDate = getEmployeeJoiningDate(emp);
     const exitDate = getEmployeeExitDate(emp);
 
@@ -379,7 +297,7 @@ const EmployeeAttendanceBoard = ({
     if (canApprove && record?.has_pending_edit) {
       setViewMode('pending-requests');
     }
-  }, [getCellData, canApprove, displayedEmployees, allEmployees]);
+  }, [getCellData, canApprove, displayedEmployees, findEmployeeById]);
 
   const handleCloseModal = useCallback(() => {
     setSelectedCell(null);
@@ -404,36 +322,32 @@ const EmployeeAttendanceBoard = ({
     setInputEnd(end ? toISTDateString(new Date(end)) : '');
   };
 
-  const handleApplyDates = () => {
-    if (!inputStart || !inputEnd || inputEnd < inputStart) return;
-    setStartDate(inputStart);
-    setEndDate(inputEnd);
-    setPage(1);
-    setShowMobileDatePicker(false);
-  };
-
-  // Mobile 1-tap week shift (◀ / ▶)
-  const handleShiftWeek = useCallback((deltaDays) => {
-    const nextStart = shiftDateString(startDate, deltaDays);
-    const nextEnd = shiftDateString(endDate, deltaDays);
+  const applyDateRange = useCallback((nextStart, nextEnd, closeMobilePicker = false) => {
+    if (!nextStart || !nextEnd || nextEnd < nextStart) return;
     setInputStart(nextStart);
     setInputEnd(nextEnd);
     setStartDate(nextStart);
     setEndDate(nextEnd);
     setPage(1);
-  }, [startDate, endDate, setStartDate, setEndDate, setPage]);
+    if (closeMobilePicker) setShowMobileDatePicker(false);
+  }, [setStartDate, setEndDate, setPage]);
+
+  const handleApplyDates = useCallback(
+    () => applyDateRange(inputStart, inputEnd, true),
+    [applyDateRange, inputStart, inputEnd]
+  );
+
+  // Mobile 1-tap week shift (◀ / ▶)
+  const handleShiftWeek = useCallback(
+    (deltaDays) => applyDateRange(shiftDateString(startDate, deltaDays), shiftDateString(endDate, deltaDays)),
+    [applyDateRange, startDate, endDate]
+  );
 
   // Quick date presets (This Week / Last 14 Days / Current Month / Last Month)
   const handleApplyPreset = useCallback((preset) => {
     const { startDate: fromStr, endDate: toStr } = getPresetDateRange(preset);
-    if (!fromStr || !toStr) return;
-    setInputStart(fromStr);
-    setInputEnd(toStr);
-    setStartDate(fromStr);
-    setEndDate(toStr);
-    setPage(1);
-    setShowMobileDatePicker(false);
-  }, [setStartDate, setEndDate, setPage]);
+    applyDateRange(fromStr, toStr, true);
+  }, [applyDateRange]);
 
   // Guard: RBAC access check
   if (!permissions?.canAccessEmployeeAttendanceBoard) {
@@ -595,7 +509,7 @@ const EmployeeAttendanceBoard = ({
       {/* Simplified A.2: Single-employee, multi-day updater */}
       {showBulkUpdateModal && canSuggestEdit && (
         <SingleEmployeeBulkUpdateModal
-          employees={allEmployees.length > 0 ? allEmployees : employees}
+          employees={baseEmployees}
           dateRange={dateRange}
           getCellData={getCellData}
           initialEmployeeId={searchedEmployee?.id || ''}
