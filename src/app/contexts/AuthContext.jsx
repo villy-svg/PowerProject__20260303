@@ -114,6 +114,10 @@ export function AuthProvider({ children }) {
     try {
       localStorage.removeItem('power_project_user');
       localStorage.removeItem('powerpod_tasks_v5');
+      localStorage.removeItem('powerpod_tasks_version');
+      localStorage.removeItem('powerpod_tasks_meta');
+      localStorage.removeItem('power_project_cache_verticals');
+      localStorage.removeItem('power_project_cache_verticals_ts');
       localStorage.removeItem('power_project_react_query_cache');
       pushNotificationService.clearSyncedFCMTokenCache();
     } catch (err) {
@@ -147,21 +151,25 @@ export function AuthProvider({ children }) {
   // ── Foreground Permission Sync ────────────────────────────────────────────
   // Re-fetch user profile (and RBAC permissions) when the app returns to the
   // foreground so admin permission updates take effect without re-login.
+  // Uses visibilitychange only (no duplicate window focus listener) and a 5-min
+  // cooldown to prevent DB storms during rapid app switches on mobile.
+  // Postgres RLS still enforces revoked permissions immediately on every request.
+  const FOREGROUND_PROFILE_REFRESH_COOLDOWN_MS = 5 * 60 * 1000;
   const lastProfileRefreshRef = useRef(0);
   useEffect(() => {
     if (!session?.user?.id) return;
-    const handleVisibilityOrFocus = () => {
-      if (document.visibilityState === 'hidden') return;
+    // Seed cooldown on session mount so immediate visibility jitter right after boot is ignored
+    lastProfileRefreshRef.current = Date.now();
+    const handleVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') return;
       const now = Date.now();
-      if (now - lastProfileRefreshRef.current < 15000) return;
+      if (now - lastProfileRefreshRef.current < FOREGROUND_PROFILE_REFRESH_COOLDOWN_MS) return;
       lastProfileRefreshRef.current = now;
       fetchUserProfile(session.user.id);
     };
-    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
-    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
-      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [session?.user?.id, fetchUserProfile]);
 

@@ -35,9 +35,11 @@ export function TaskBoardProvider({ user, verticals = {}, children }) {
   } = useTasks(user);
 
   // ── Initial Data Load ─────────────────────────────────────────────────────
+  // Use force: false on boot so warm OTA restarts hydrate from the 5-min
+  // user-scoped localStorage cache instead of hammering the DB with a 6-join scan.
   useEffect(() => {
     if (user?.id) {
-      fetchTasks();
+      fetchTasks(true, { force: false });
     }
   }, [user?.id, fetchTasks]);
 

@@ -32,6 +32,10 @@ const applyLockOverrides = (result) => {
   return { list, map };
 };
 
+const VERTICALS_CACHE_KEY = 'power_project_cache_verticals';
+const VERTICALS_CACHE_TS_KEY = 'power_project_cache_verticals_ts';
+export const VERTICALS_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+
 export const verticalService = {
   /**
    * Synchronously reads cached vertical configurations from localStorage
@@ -40,7 +44,7 @@ export const verticalService = {
    */
   getCachedVerticals() {
     try {
-      const cached = localStorage.getItem('power_project_cache_verticals');
+      const cached = localStorage.getItem(VERTICALS_CACHE_KEY);
       if (!cached) return null;
       const parsed = JSON.parse(cached);
       if (!parsed || !Array.isArray(parsed.list) || parsed.list.length === 0) return null;
@@ -48,6 +52,19 @@ export const verticalService = {
     } catch (err) {
       console.warn('[verticalService] Failed to parse cached verticals:', err);
       return null;
+    }
+  },
+
+  /**
+   * Returns true if cached verticals exist and are within the 6-hour TTL.
+   */
+  isCacheFresh(ttlMs = VERTICALS_CACHE_TTL_MS) {
+    try {
+      const ts = parseInt(localStorage.getItem(VERTICALS_CACHE_TS_KEY) || '0', 10);
+      if (!ts) return false;
+      return (Date.now() - ts) < ttlMs && !!this.getCachedVerticals();
+    } catch {
+      return false;
     }
   },
 
@@ -97,9 +114,10 @@ export const verticalService = {
       };
 
       // -------------------------------------------------------------------------
-      // CACHE PERSISTENCE: Save for offline use
+      // CACHE PERSISTENCE: Save for offline use & 6-hour TTL boot skip
       // -------------------------------------------------------------------------
-      localStorage.setItem('power_project_cache_verticals', JSON.stringify(result));
+      localStorage.setItem(VERTICALS_CACHE_KEY, JSON.stringify(result));
+      localStorage.setItem(VERTICALS_CACHE_TS_KEY, String(Date.now()));
 
       return result;
     } catch (err) {

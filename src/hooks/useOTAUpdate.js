@@ -24,7 +24,30 @@ import { otaUpdateService } from '../services/core/otaUpdateService';
 import { OTA_CONFIG } from '../constants/appVersion';
 
 const LAST_CHECK_KEY = 'ota_last_check_timestamp';
+const OTA_JITTER_KEY = 'ota_device_rollout_jitter_ms';
 const MANUAL_STATUS_RESET_MS = 3500;
+// Spread automatic OTA checks across a 0-45 min per-device window so a new
+// release never triggers a synchronized thundering-herd reload storm on Supabase.
+const MAX_ROLLOUT_JITTER_MS = 45 * 60 * 1000;
+const STARTUP_CHECK_MIN_DELAY_MS = 5000;
+const STARTUP_CHECK_JITTER_MS = 25000;
+
+function getDeviceRolloutJitterMs() {
+  try {
+    const saved = localStorage.getItem(OTA_JITTER_KEY);
+    if (saved !== null) {
+      const parsed = parseInt(saved, 10);
+      if (!Number.isNaN(parsed) && parsed >= 0 && parsed <= MAX_ROLLOUT_JITTER_MS) {
+        return parsed;
+      }
+    }
+    const jitter = Math.floor(Math.random() * MAX_ROLLOUT_JITTER_MS);
+    localStorage.setItem(OTA_JITTER_KEY, String(jitter));
+    return jitter;
+  } catch {
+    return 0;
+  }
+}
 
 export function useOTAUpdate() {
   // updateAvailable: true once we confirm GitHub has a newer version
@@ -79,15 +102,17 @@ export function useOTAUpdate() {
     if (!Capacitor.isNativePlatform() && !isForced) return;
     if (inFlightRef.current) return;
 
-    // Throttle automatic checks: Don't check more often than the configured interval (default: 1 hr).
+    // Throttle automatic checks: Don't check more often than the configured interval
+    // plus a persistent per-device rollout jitter (0-45 min) to prevent OTA reload storms.
     // Manual checks (force: true) bypass this throttle so users can pull updates on demand.
     if (!isForced) {
       try {
         const lastCheck = localStorage.getItem(LAST_CHECK_KEY);
         if (lastCheck) {
           const elapsed = Date.now() - parseInt(lastCheck, 10);
-          if (elapsed < OTA_CONFIG.checkIntervalMs) {
-            console.log('[useOTAUpdate] Skipping check — within throttle interval');
+          const effectiveIntervalMs = OTA_CONFIG.checkIntervalMs + getDeviceRolloutJitterMs();
+          if (elapsed < effectiveIntervalMs) {
+            console.log('[useOTAUpdate] Skipping check — within staggered throttle interval');
             return;
           }
         }
@@ -168,13 +193,15 @@ export function useOTAUpdate() {
     }
   }, []);
 
-  // Auto-check on mount — delayed by 3 seconds to not block app startup rendering
+  // Auto-check on mount — delayed by 5-30s (randomized) to stay off the critical
+  // boot path and stagger GitHub/reload traffic across active devices.
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
 
+    const delayMs = STARTUP_CHECK_MIN_DELAY_MS + Math.floor(Math.random() * STARTUP_CHECK_JITTER_MS);
     const timer = setTimeout(() => {
       checkForUpdate({ force: false });
-    }, 3000);
+    }, delayMs);
     return () => clearTimeout(timer);
   }, [checkForUpdate]);
 

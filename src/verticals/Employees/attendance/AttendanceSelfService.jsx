@@ -85,32 +85,86 @@ const NO_CASH_FLOW = {
 const NO_CASH_VIEWER_PERMISSIONS = { canSkipTutorial: false, canManageRoles: false };
 
 
+const ACTIVE_HUBS_CACHE_KEY = 'power_project_cache_active_hubs_v1';
+const ACTIVE_HUBS_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+let inFlightHubsPromise = null;
+
+function readCachedActiveHubs() {
+  try {
+    const raw = localStorage.getItem(ACTIVE_HUBS_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.data) || typeof parsed.fetchedAt !== 'number') return null;
+    if ((Date.now() - parsed.fetchedAt) >= ACTIVE_HUBS_TTL_MS) return null;
+    return parsed.data;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedActiveHubs(hubs) {
+  try {
+    localStorage.setItem(ACTIVE_HUBS_CACHE_KEY, JSON.stringify({ data: hubs, fetchedAt: Date.now() }));
+  } catch {
+    // Non-fatal: storage quota or private browsing
+  }
+}
+
 // ---------------------------------------------------------------------------
-// HubSelector — fetches hubs and renders a select element.
-// Extracted as a sub-component to follow single-responsibility principle.
+// HubSelector — fetches hubs (with 6-hour localStorage TTL cache) and renders
+// a select element. Extracted as a sub-component for single-responsibility.
 // ---------------------------------------------------------------------------
 // onHubSelected (optional): called with (id, name) when the user picks a hub.
 // This allows the parent to track the resolved hub name for the receipt
 // screen fix — so successData.hubName is set synchronously at check-in time,
 // eliminating the useMemo race condition in AttendanceReceiptScreen.
 const HubSelector = ({ selectedHubId, onSelect, onHubSelected }) => {
-  const [hubs, setHubs] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [hubs, setHubs] = useState(() => readCachedActiveHubs() || []);
+  const [loading, setLoading] = useState(() => !readCachedActiveHubs());
 
   useEffect(() => {
-    const fetchHubs = async () => {
-      // BUG-6 fix: exclude aggregate hubs (ALL, MULTI) — employees cannot
-      // physically check in at an aggregate hub.
-      const { data } = await supabase
-        .from('hubs')
-        .select('id, name, hub_code')
-        .eq('status', 'active')
-        .not('hub_code', 'in', '(ALL,MULTI)')
-        .order('name');
-      setHubs(data || []);
+    const cached = readCachedActiveHubs();
+    if (cached) {
+      setHubs(cached);
       setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    const fetchHubs = async () => {
+      try {
+        if (!inFlightHubsPromise) {
+          // BUG-6 fix: exclude aggregate hubs (ALL, MULTI) — employees cannot
+          // physically check in at an aggregate hub.
+          inFlightHubsPromise = supabase
+            .from('hubs')
+            .select('id, name, hub_code')
+            .eq('status', 'active')
+            .not('hub_code', 'in', '(ALL,MULTI)')
+            .order('name')
+            .then(({ data }) => {
+              const rows = data || [];
+              if (rows.length > 0) writeCachedActiveHubs(rows);
+              return rows;
+            })
+            .finally(() => {
+              inFlightHubsPromise = null;
+            });
+        }
+        const rows = await inFlightHubsPromise;
+        if (!cancelled) {
+          setHubs(rows);
+          setLoading(false);
+        }
+      } catch (err) {
+        console.warn('[HubSelector] Failed to load active hubs:', err);
+        if (!cancelled) setLoading(false);
+      }
     };
     fetchHubs();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Hub change handler: calls onSelect (id only — existing contract) and

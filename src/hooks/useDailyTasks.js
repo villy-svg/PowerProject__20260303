@@ -54,9 +54,6 @@ export const useDailyTasks = (allTasks = [], setAllTasks, user, onRefresh) => {
       setAllTasks(prev => [...newTasks, ...prev]);
     }
 
-    // Background reconciliation with server
-    if (onRefresh) onRefresh(false);
-
     return newTasks[0];
   };
 
@@ -74,12 +71,13 @@ export const useDailyTasks = (allTasks = [], setAllTasks, user, onRefresh) => {
       setAllTasks(prev => prev.map(t => t.id === taskId ? { ...t, stageId: newStageId } : t));
     }
     try {
-      await dailyTaskService.updateTaskStage(taskId, newStageId, user?.id);
-      // Background reconciliation on success
-      if (onRefresh) onRefresh(false);
+      const updated = await dailyTaskService.updateTaskStage(taskId, newStageId, user?.id);
+      if (updated && setAllTasks) {
+        setAllTasks(prev => prev.map(t => t.id === taskId ? updated : t));
+      }
     } catch (err) {
       // Revert on failure by triggering a full refresh
-      if (onRefresh) onRefresh(false);
+      if (onRefresh) onRefresh(false, { force: true });
       throw err;
     }
   };

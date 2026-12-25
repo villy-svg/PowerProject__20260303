@@ -19,6 +19,33 @@ import { fixAllTasks } from './taskFixService';
 const TASK_CACHE_VERSION = 5;
 const TASK_CACHE_KEY = 'powerpod_tasks_v5';
 const TASK_CACHE_VERSION_KEY = 'powerpod_tasks_version';
+const TASK_CACHE_META_KEY = 'powerpod_tasks_meta';
+export const TASK_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+
+function readTaskCacheMeta() {
+  try {
+    const raw = localStorage.getItem(TASK_CACHE_META_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed.fetchedAt !== 'number') return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeTaskCache(tasks, userId = null) {
+  try {
+    localStorage.setItem(TASK_CACHE_KEY, JSON.stringify(tasks));
+    localStorage.setItem(TASK_CACHE_VERSION_KEY, String(TASK_CACHE_VERSION));
+    localStorage.setItem(
+      TASK_CACHE_META_KEY,
+      JSON.stringify({ userId: userId || null, fetchedAt: Date.now() })
+    );
+  } catch (err) {
+    console.warn('[taskService] Failed to persist task cache:', err);
+  }
+}
 
 
 // ---------------------------------------------------------------------------
@@ -95,10 +122,44 @@ export const syncContextLinks = async (sourceId, sourceType, entityType, entityI
 
 export const taskService = {
   /**
+   * Synchronously reads cached tasks scoped to `userId`.
+   * Returns `{ tasks, isFresh }` or `null` if missing, wrong version, or wrong user.
+   */
+  getCachedTasks(userId, ttlMs = TASK_CACHE_TTL_MS) {
+    if (!userId) return null;
+    try {
+      const cachedVersion = parseInt(localStorage.getItem(TASK_CACHE_VERSION_KEY) || '0', 10);
+      if (cachedVersion !== TASK_CACHE_VERSION) return null;
+
+      const meta = readTaskCacheMeta();
+      if (!meta || meta.userId !== userId) return null;
+
+      const raw = localStorage.getItem(TASK_CACHE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return null;
+
+      const isFresh = (Date.now() - meta.fetchedAt) < ttlMs;
+      return { tasks: parsed, isFresh };
+    } catch {
+      return null;
+    }
+  },
+
+  /**
+   * Updates the persisted task cache after local mutations so reloads stay consistent.
+   */
+  saveCachedTasks(tasks, userId = null) {
+    if (!userId || !Array.isArray(tasks)) return;
+    writeTaskCache(tasks, userId);
+  },
+
+  /**
    * Fetch all tasks, joined with employee names for assignees.
+   * @param {string|null} [userId=null] - Authenticated user ID used to scope local cache.
    * @returns {Array} Normalized task array.
    */
-  async getTasks() {
+  async getTasks(userId = null) {
     try {
       // -------------------------------------------------------------------------
       // OFFLINE BYPASS: Immediate cache retrieval
@@ -169,20 +230,16 @@ export const taskService = {
       const sorted = results.sort((a, b) => (a.updatedAt || a.createdAt) > (b.updatedAt || b.createdAt) ? 1 : -1);
 
       // -------------------------------------------------------------------------
-      // CACHE PERSISTENCE: Save for offline use
+      // CACHE PERSISTENCE: Save for offline use & warm-start OTA reloads
       // -------------------------------------------------------------------------
-      localStorage.setItem(TASK_CACHE_KEY, JSON.stringify(sorted));
-      localStorage.setItem(TASK_CACHE_VERSION_KEY, String(TASK_CACHE_VERSION));
+      writeTaskCache(sorted, userId);
 
       return sorted;
     } catch (err) {
       console.error('TaskService Error:', err);
-      // Fallback to cache on any error if we have it and it's valid
-      const cachedVersion = parseInt(localStorage.getItem(TASK_CACHE_VERSION_KEY) || '0', 10);
-      const cached = (cachedVersion === TASK_CACHE_VERSION)
-        ? localStorage.getItem(TASK_CACHE_KEY)
-        : null;
-      if (cached) return JSON.parse(cached);
+      // Fallback to user-scoped cache on any error if we have it and it's valid
+      const cachedEntry = userId ? taskService.getCachedTasks(userId, Infinity) : null;
+      if (cachedEntry?.tasks) return cachedEntry.tasks;
       throw err;
     }
   },

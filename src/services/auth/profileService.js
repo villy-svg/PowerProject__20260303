@@ -17,6 +17,62 @@ function failProfileLoad(logMsg) {
   throw new Error('Your profile could not be loaded. Please sign out and sign back in.');
 }
 
+/**
+ * Shared normalizer for both the single-RPC bootstrap fast path and the legacy
+ * multi-query fallback so the returned user shape is 100% identical.
+ */
+function buildNormalizedUser({
+  profile,
+  verticalAccess = [],
+  featureAccess = [],
+  rolePermissions = {},
+  employeeData = null,
+  reporteeEmployeeIds = [],
+  reporteeUserIds = [],
+}) {
+  const vPermsMap = {};
+  (verticalAccess || []).forEach(v => {
+    const vid = (v.vertical_id || '').toUpperCase();
+    if (vid) vPermsMap[vid] = { level: v.access_level, features: {} };
+  });
+
+  (featureAccess || []).forEach(f => {
+    const vid = (f.vertical_id || '').toUpperCase();
+    if (vPermsMap[vid]) {
+      vPermsMap[vid].features[f.feature_id] = f.access_level;
+    }
+  });
+
+  const seniority = employeeData
+    ? (employeeData.employee_roles?.seniority_level || 1)
+    : 100; // Default high seniority when not linked to an employee record
+
+  return {
+    id: profile.id,
+    name: profile.name || 'User',
+    needsNameSetup: !profile.name, // true when registered without a name — triggers ProfileNameSetup gate
+    email: profile.email,
+    role: profile.role_id,
+    roleId: profile.role_id,
+    isActive: profile.is_active,
+    employeeId: employeeData?.id || null,
+    managerId: employeeData?.manager_id || null,
+    seniority,
+    reporteeUserIds: Array.isArray(reporteeUserIds) ? reporteeUserIds : [],
+    reporteeEmployeeIds: Array.isArray(reporteeEmployeeIds) ? reporteeEmployeeIds : [],
+    assignedVerticals: Array.from(new Set((verticalAccess || []).map(v => (v.vertical_id || '').toUpperCase()).filter(Boolean))),
+    verticalPermissions: vPermsMap,
+    baseCapabilities: rolePermissions || {},
+    bankDetails: employeeData ? {
+      accountNumber: employeeData.account_number,
+      ifscCode: employeeData.ifsc_code,
+      accountName: employeeData.account_name,
+      panNumber: employeeData.pan_number,
+    } : null,
+    employeeRole: employeeData?.employee_roles?.role_code || null,
+  };
+}
+
 export const profileService = {
   /**
    * Fetches all user profile data and assembles a normalized user object.
@@ -58,6 +114,44 @@ export const profileService = {
           canAccessConfig: true, canManageRoles: true, scope: 'global'
         }
       };
+    }
+
+    // FAST PATH: Single-RPC bootstrap collapses 6-7 queries + full employees table scan
+    // into 1 STABLE SQL call. Falls back cleanly to legacy multi-query path if the RPC
+    // is not yet deployed, returns null (missing/stale-JWT recovery), or needs email self-healing.
+    if (typeof supabase.rpc === 'function') {
+      try {
+        const { data: bootstrap, error: rpcError } = await supabase.rpc('rpc_get_user_bootstrap', {
+          p_target_user_id: userId,
+        });
+
+        if (!rpcError && bootstrap?.profile && bootstrap.profile.employee_id) {
+          return buildNormalizedUser({
+            profile: bootstrap.profile,
+            verticalAccess: bootstrap.vertical_access,
+            featureAccess: bootstrap.feature_access,
+            rolePermissions: bootstrap.role_permissions,
+            employeeData: bootstrap.employee,
+            reporteeEmployeeIds: bootstrap.reportee_employee_ids,
+            reporteeUserIds: bootstrap.reportee_user_ids,
+          });
+        }
+
+        // If profile exists without employee_id and no email to self-heal, still take fast path
+        if (!rpcError && bootstrap?.profile && !bootstrap.profile.email) {
+          return buildNormalizedUser({
+            profile: bootstrap.profile,
+            verticalAccess: bootstrap.vertical_access,
+            featureAccess: bootstrap.feature_access,
+            rolePermissions: bootstrap.role_permissions,
+            employeeData: bootstrap.employee,
+            reporteeEmployeeIds: bootstrap.reportee_employee_ids,
+            reporteeUserIds: bootstrap.reportee_user_ids,
+          });
+        }
+      } catch (rpcErr) {
+        console.warn('[profileService] Bootstrap RPC unavailable, using legacy path:', rpcErr?.message || rpcErr);
+      }
     }
 
     // Helper: fetch base profile, vertical access, and feature access in parallel
@@ -141,23 +235,8 @@ export const profileService = {
       }
     }
 
-    // 2. Build vertical permissions map: { [vertical_id]: { level, features: {} } }
-    const vPermsMap = {};
-    (effectiveVAccess || []).forEach(v => {
-      const vid = (v.vertical_id || '').toUpperCase();
-      if (vid) vPermsMap[vid] = { level: v.access_level, features: {} };
-    });
-
-    // 3. Add feature-level access into the vertical map
-    (effectiveFAccess || []).forEach(f => {
-      if (vPermsMap[(f.vertical_id || '').toUpperCase()]) {
-        vPermsMap[(f.vertical_id || '').toUpperCase()].features[f.feature_id] = f.access_level;
-      }
-    });
-
-    // 4. Fetch linked employee, role permissions, and reporting tree in parallel
+    // 2. Fetch linked employee, role permissions, and reporting tree in parallel
     let employeeData = null;
-    let seniority = 100; // Default high seniority
     let reporteeUserIds = [];
     let reporteeEmployeeIds = [];
 
@@ -214,7 +293,6 @@ export const profileService = {
 
       if (emp) {
         employeeData = emp;
-        seniority = emp.employee_roles?.seniority_level || 1;
 
         // FETCH REPORTING TREE for all users (ensures reporteeUserIds populated for both managers and assignees)
         if (allEmps) {
@@ -245,29 +323,14 @@ export const profileService = {
     }
 
     // 6. Return normalized user object
-    return {
-      id: profile.id,
-      name: profile.name || 'User',
-      needsNameSetup: !profile.name, // true when registered without a name — triggers ProfileNameSetup gate
-      email: profile.email,
-      role: profile.role_id,
-      roleId: profile.role_id,
-      isActive: profile.is_active,
-      employeeId: employeeData?.id || null,
-      managerId: employeeData?.manager_id || null,
-      seniority: seniority,
-      reporteeUserIds: reporteeUserIds,
-      reporteeEmployeeIds: reporteeEmployeeIds,
-      assignedVerticals: Array.from(new Set((effectiveVAccess || []).map(v => (v.vertical_id || '').toUpperCase()).filter(Boolean))),
-      verticalPermissions: vPermsMap,
-      baseCapabilities: rolePerms?.permissions || {},
-      bankDetails: employeeData ? {
-        accountNumber: employeeData.account_number,
-        ifscCode: employeeData.ifsc_code,
-        accountName: employeeData.account_name,
-        panNumber: employeeData.pan_number,
-      } : null,
-      employeeRole: employeeData?.employee_roles?.role_code || null,
-    };
+    return buildNormalizedUser({
+      profile,
+      verticalAccess: effectiveVAccess,
+      featureAccess: effectiveFAccess,
+      rolePermissions: rolePerms?.permissions || {},
+      employeeData,
+      reporteeEmployeeIds,
+      reporteeUserIds,
+    });
   },
 };

@@ -361,11 +361,17 @@ export function useAttendanceSelfService(userId) {
     throw lastError;
   }, []);
 
+  // Track foreground refresh cooldown and last shift bucket to prevent duplicate DB bursts
+  const FOREGROUND_REFRESH_COOLDOWN_MS = 60000;
+  const lastForegroundRefreshRef = useRef(0);
+  const lastShiftTypeRef = useRef(getDefaultShiftType());
+
   // ---------------------------------------------------------------------------
   // Fetch today's attendance record
   // ---------------------------------------------------------------------------
   const loadTodayRecord = useCallback(async () => {
     if (!userId) return; // Wait until auth provides userId
+    lastForegroundRefreshRef.current = Date.now();
     setIsLoading(true);
     setError(null);
     try {
@@ -389,24 +395,34 @@ export function useAttendanceSelfService(userId) {
   }, [loadTodayRecord]);
 
   // ---------------------------------------------------------------------------
-  // Auto-Update 1: Refresh when app comes to foreground (tab focus)
+  // Auto-Update 1: Refresh when app comes to foreground
   // Handles stale data, shift boundary crossover (6 AM / 6 PM IST), and
   // overnight previous-day Week-Off prompt checks if left open in background.
+  // Uses visibilitychange only (no duplicate window focus listener) with a 60s
+  // cooldown, bypassed immediately if the IST shift boundary crossed.
+  // Real-time manager/cron edits still arrive instantly via the Realtime channel below.
   // ---------------------------------------------------------------------------
   useEffect(() => {
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        setSelectedShiftType(getDefaultShiftType());
-        loadTodayRecord();
-        loadPreviousShiftWeekOffPrompt();
+      if (document.visibilityState !== 'visible') return;
+      const nextShiftType = getDefaultShiftType();
+      const shiftCrossed = nextShiftType !== lastShiftTypeRef.current;
+      const now = Date.now();
+
+      if (!shiftCrossed && (now - lastForegroundRefreshRef.current) < FOREGROUND_REFRESH_COOLDOWN_MS) {
+        return;
       }
+
+      lastShiftTypeRef.current = nextShiftType;
+      lastForegroundRefreshRef.current = now;
+      setSelectedShiftType(nextShiftType);
+      loadTodayRecord();
+      loadPreviousShiftWeekOffPrompt();
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('focus', handleVisibilityChange);
 
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('focus', handleVisibilityChange);
     };
   }, [loadTodayRecord, loadPreviousShiftWeekOffPrompt]);
 

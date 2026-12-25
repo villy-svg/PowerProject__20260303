@@ -577,20 +577,23 @@ function App() {
         }
         // ---------------------------------------------
 
-        // Refresh verticals in the background without blocking splash screen exit
-        const verticalsStart = performance.now();
-        verticalService.getVerticals()
-          .then((vResult) => {
-            const verticalsMs = Math.round(performance.now() - verticalsStart);
-            console.info(`[Perf:Boot] getVerticals (background): ${verticalsMs}ms`);
-            if (!cancelled && vResult?.list && vResult.list.length > 0) {
-              setVerticalState({ map: vResult.map, list: vResult.list });
-              updateStaticVerticals(vResult.list);
-            }
-          })
-          .catch((err) => {
-            console.warn('Falling back to cached/static verticals.', err);
-          });
+        // Refresh verticals in the background only when the 6-hour localStorage cache is stale.
+        // Prevents every OTA reload / cold boot from hitting the `verticals` table unnecessarily.
+        if (!verticalService.isCacheFresh?.()) {
+          const verticalsStart = performance.now();
+          verticalService.getVerticals()
+            .then((vResult) => {
+              const verticalsMs = Math.round(performance.now() - verticalsStart);
+              console.info(`[Perf:Boot] getVerticals (background): ${verticalsMs}ms`);
+              if (!cancelled && vResult?.list && vResult.list.length > 0) {
+                setVerticalState({ map: vResult.map, list: vResult.list });
+                updateStaticVerticals(vResult.list);
+              }
+            })
+            .catch((err) => {
+              console.warn('Falling back to cached/static verticals.', err);
+            });
+        }
 
         const sessionStart = performance.now();
         const sessionData = await withTimeout(

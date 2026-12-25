@@ -1,13 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { mockFrom, mockGetUser } = vi.hoisted(() => ({
+const { mockFrom, mockGetUser, mockRpc } = vi.hoisted(() => ({
   mockFrom: vi.fn(),
   mockGetUser: vi.fn(),
+  mockRpc: vi.fn(),
 }));
 
 vi.mock('../core/supabaseClient', () => ({
   supabase: {
     from: mockFrom,
+    rpc: mockRpc,
     auth: {
       getUser: mockGetUser,
     },
@@ -32,6 +34,8 @@ function createQueryChain(result) {
 describe('profileService.fetchUserProfile — anti-self-deactivation safeguards', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Default: simulate pre-migration environment so legacy fallback tests exercise the full recovery path
+    mockRpc.mockResolvedValue({ data: null, error: { code: '42883', message: 'function does not exist' } });
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
@@ -180,5 +184,52 @@ describe('profileService.fetchUserProfile — anti-self-deactivation safeguards'
     expect(mockInsert).toHaveBeenCalledTimes(1);
     expect(result.roleId).toBe('master_admin');
     expect(result.isActive).toBe(true);
+  });
+
+  it('uses rpc_get_user_bootstrap fast path (1 query, zero .from calls) when deployed', async () => {
+    mockRpc.mockResolvedValueOnce({
+      data: {
+        profile: {
+          id: 'emp-user-1',
+          name: 'Asha',
+          email: 'asha@powerpod.in',
+          role_id: 'vertical_editor',
+          is_active: true,
+          employee_id: 'emp-1',
+        },
+        vertical_access: [{ vertical_id: 'charging_hubs', access_level: 'editor' }],
+        feature_access: [{ vertical_id: 'charging_hubs', feature_id: 'hub_tasks', access_level: 'admin' }],
+        role_permissions: { canRead: true, scope: 'assigned' },
+        employee: {
+          id: 'emp-1',
+          role_id: 'role-sm',
+          manager_id: 'mgr-1',
+          account_number: '1234',
+          ifsc_code: 'HDFC0001',
+          account_name: 'Asha',
+          pan_number: 'ABCDE1234F',
+          employee_roles: { role_code: 'SM', seniority_level: 5 },
+        },
+        reportee_employee_ids: ['emp-1', 'emp-2'],
+        reportee_user_ids: ['emp-user-1', 'emp-user-2'],
+      },
+      error: null,
+    });
+
+    const result = await profileService.fetchUserProfile('emp-user-1');
+
+    expect(mockRpc).toHaveBeenCalledWith('rpc_get_user_bootstrap', { p_target_user_id: 'emp-user-1' });
+    expect(mockFrom).not.toHaveBeenCalled();
+    expect(result.id).toBe('emp-user-1');
+    expect(result.employeeId).toBe('emp-1');
+    expect(result.seniority).toBe(5);
+    expect(result.employeeRole).toBe('SM');
+    expect(result.reporteeEmployeeIds).toEqual(['emp-1', 'emp-2']);
+    expect(result.reporteeUserIds).toEqual(['emp-user-1', 'emp-user-2']);
+    expect(result.assignedVerticals).toEqual(['CHARGING_HUBS']);
+    expect(result.verticalPermissions.CHARGING_HUBS).toEqual({
+      level: 'editor',
+      features: { hub_tasks: 'admin' },
+    });
   });
 });
