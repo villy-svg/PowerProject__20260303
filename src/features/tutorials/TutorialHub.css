@@ -44,8 +44,8 @@
   padding: 6px 12px;
   border-radius: 8px;
   border: none;
-  background: transparent;
-  color: var(--tutorial-muted);
+  background: var(--halo-bg);
+  color: var(--brand-green);
   font-family: var(--font-main);
   font-size: 0.78rem;
   font-weight: 600;
@@ -57,8 +57,7 @@
 }
 
 .play-all-btn:hover {
-  background: var(--tutorial-surface-hover);
-  color: var(--brand-green);
+  background: color-mix(in srgb, var(--brand-green), transparent 84%);
 }
 
 .category-flows-grid {
@@ -83,7 +82,7 @@
 .tutorial-flow-card:hover {
   transform: translateY(-2px);
   background: var(--tutorial-surface-hover);
-  border-color: color-mix(in srgb, var(--text-color), transparent 82%);
+  border-color: color-mix(in srgb, var(--brand-green), transparent 60%);
 }
 
 .flow-card-top {
@@ -91,6 +90,31 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
+}
+
+.flow-card-logo {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--text-color), transparent 95%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  box-sizing: border-box;
+}
+
+.flow-card-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0.82;
+  transition: opacity 0.18s ease;
+}
+
+.tutorial-flow-card:hover .flow-card-logo img {
+  opacity: 1;
 }
 
 .flow-card-title {
@@ -109,7 +133,7 @@
   align-items: center;
   gap: 2px;
   flex-shrink: 0;
-  opacity: 0.28;
+  opacity: 0.44;
   transition: opacity 0.18s ease;
 }
 
@@ -133,8 +157,8 @@
 }
 
 .flow-icon-btn:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--text-color), transparent 90%);
-  color: var(--text-color);
+  background: var(--halo-bg);
+  color: var(--brand-green);
 }
 
 .flow-icon-btn--danger:hover:not(:disabled) {
@@ -206,14 +230,19 @@
   color: var(--text-color);
 }
 
-.flow-startup-opt.active {
-  background: color-mix(in srgb, var(--text-color), transparent 88%);
+.flow-startup-opt--off.active {
+  background: color-mix(in srgb, var(--text-color), transparent 89%);
   color: var(--text-color);
 }
 
-.tutorial-flow-card:hover .flow-startup-opt.active {
+.flow-startup-opt--skip.active {
   background: color-mix(in srgb, var(--brand-green), transparent 86%);
   color: var(--brand-green);
+}
+
+.flow-startup-opt--compulsory.active {
+  background: color-mix(in srgb, var(--status-warning), transparent 86%);
+  color: var(--status-warning);
 }
 
 .flow-startup-opt:disabled {
@@ -233,4 +262,9 @@
   font-size: 0.74rem;
   font-weight: 500;
   color: var(--tutorial-muted);
+}
+
+.flow-card-steps-accent {
+  color: color-mix(in srgb, var(--brand-green), var(--text-color) 35%);
+  font-weight: 600;
 }

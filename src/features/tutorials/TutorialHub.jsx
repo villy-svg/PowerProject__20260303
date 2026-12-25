@@ -18,6 +18,13 @@ import {
   updateStartupTutorialsConfig,
 } from '../../services/core/systemSettingsService';
 import { buildRuleFlow, parseRuleSlides, serializeSlidesToRuleContent } from './tutorialUtils';
+
+const DEFAULT_LOGO = '/logos/powerpod-logo.svg';
+
+const getFlowLogo = (flow) => {
+  const firstSlide = flow.desktopSlides?.[0] || flow.mobileSlides?.[0];
+  return firstSlide?.image || firstSlide?.fallbackImage || DEFAULT_LOGO;
+};
 import { useSmartSearch } from '../smart-search/useSmartSearch';
 import { useLayoutShell } from '../../app/shells/useLayoutShell';
 import { useQuery } from '@tanstack/react-query';
@@ -379,6 +386,18 @@ const TutorialHub = ({ user, permissions, setActiveVertical, onShowBottomNav }) 
                   onClick={() => setActiveFlow(flow)}
                 >
                   <div className="flow-card-top">
+                    <span className="flow-card-logo" aria-hidden="true">
+                      <img
+                        src={getFlowLogo(flow)}
+                        alt=""
+                        loading="lazy"
+                        onError={(e) => {
+                          if (e.currentTarget.dataset.fallbackApplied) return;
+                          e.currentTarget.dataset.fallbackApplied = '1';
+                          e.currentTarget.src = DEFAULT_LOGO;
+                        }}
+                      />
+                    </span>
                     <h4 className="flow-card-title">{flow.title}</h4>
                     {isMasterAdmin && (
                       <div className="flow-card-actions">
@@ -441,7 +460,7 @@ const TutorialHub = ({ user, permissions, setActiveVertical, onShowBottomNav }) 
                         <div className="flow-startup-track" role="group" aria-label={`Startup mode for ${flow.title}`}>
                           <button
                             type="button"
-                            className={`flow-startup-opt ${configuredMode === 'off' ? 'active' : ''}`}
+                            className={`flow-startup-opt flow-startup-opt--off ${configuredMode === 'off' ? 'active' : ''}`}
                             aria-pressed={configuredMode === 'off'}
                             disabled={startupConfigSavingId === flow.id}
                             onClick={(e) => handleSetTutorialStartupMode(e, flow.id, 'off')}
@@ -450,7 +469,7 @@ const TutorialHub = ({ user, permissions, setActiveVertical, onShowBottomNav }) 
                           </button>
                           <button
                             type="button"
-                            className={`flow-startup-opt ${configuredMode === 'skippable' ? 'active' : ''}`}
+                            className={`flow-startup-opt flow-startup-opt--skip ${configuredMode === 'skippable' ? 'active' : ''}`}
                             aria-pressed={configuredMode === 'skippable'}
                             disabled={startupConfigSavingId === flow.id}
                             onClick={(e) => handleSetTutorialStartupMode(e, flow.id, 'skippable')}
@@ -459,7 +478,7 @@ const TutorialHub = ({ user, permissions, setActiveVertical, onShowBottomNav }) 
                           </button>
                           <button
                             type="button"
-                            className={`flow-startup-opt ${configuredMode === 'compulsory' ? 'active' : ''}`}
+                            className={`flow-startup-opt flow-startup-opt--compulsory ${configuredMode === 'compulsory' ? 'active' : ''}`}
                             aria-pressed={configuredMode === 'compulsory'}
                             disabled={startupConfigSavingId === flow.id}
                             onClick={(e) => handleSetTutorialStartupMode(e, flow.id, 'compulsory')}
@@ -472,7 +491,11 @@ const TutorialHub = ({ user, permissions, setActiveVertical, onShowBottomNav }) 
                   })()}
                   <div className="flow-card-footer">
                     <span className="flow-card-meta">
-                      {(flow.desktopSlides?.length || 0)} {(flow.desktopSlides?.length || 0) === 1 ? 'Step' : 'Steps'} · {flow.accessLevel}
+                      <span className="flow-card-steps-accent">
+                        {(flow.desktopSlides?.length || 0)} {(flow.desktopSlides?.length || 0) === 1 ? 'Step' : 'Steps'}
+                      </span>
+                      <span aria-hidden="true"> · </span>
+                      <span>{flow.accessLevel}</span>
                     </span>
                   </div>
                 </div>
