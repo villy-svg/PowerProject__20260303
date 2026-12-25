@@ -144,4 +144,90 @@ describe('useRBAC', () => {
     const { result: editorResult } = renderHook(() => useRBAC(billingEditor, 'billing_partner_management', VERTICALS));
     expect(editorResult.current.canAccessConfig).toBe(false);
   });
+
+  it('inherits vertical level for all EMPLOYEES features when feature_access rows are absent (Inherit)', () => {
+    const empEditor = {
+      roleId: 'vertical_editor',
+      verticalPermissions: {
+        EMPLOYEES: {
+          level: 'editor',
+          features: {},
+        },
+      },
+    };
+
+    const { result } = renderHook(() => useRBAC(empEditor, 'EMPLOYEES', VERTICALS));
+    expect(result.current.canAccessEmployees).toBe(true);
+    expect(result.current.canCreateEmployees).toBe(true);
+    expect(result.current.canReadEmployees).toBe(true);
+    expect(result.current.canUpdateEmployees).toBe(true);
+    expect(result.current.canDeleteEmployees).toBe(false);
+
+    expect(result.current.canAccessEmployeeTasks).toBe(true);
+    expect(result.current.canUpdateEmployeeTasks).toBe(true);
+    expect(result.current.canAccessEmployeeAttendanceBoard).toBe(true);
+    expect(result.current.canUpdateEmployeeAttendanceBoard).toBe(true);
+    expect(result.current.canAccessEmployeeRulesBoard).toBe(true);
+    expect(result.current.canAccessAttendanceSelfService).toBe(true);
+  });
+
+  it('inherits vertical level for CHARGING_HUBS features and respects explicit none overrides', () => {
+    const hubViewer = {
+      roleId: 'vertical_viewer',
+      verticalPermissions: {
+        CHARGING_HUBS: {
+          level: 'viewer',
+          features: {},
+        },
+      },
+    };
+
+    const { result: inherited } = renderHook(() => useRBAC(hubViewer, 'CHARGING_HUBS', VERTICALS));
+    expect(inherited.current.canAccessHubTasks).toBe(true);
+    expect(inherited.current.canReadHubTasks).toBe(true);
+    expect(inherited.current.canCreateHubTasks).toBe(false);
+    expect(inherited.current.canAccessEscalationTasks).toBe(true);
+    expect(inherited.current.canCreateEscalationTasks).toBe(true);
+
+    const blockedEscalation = {
+      roleId: 'vertical_editor',
+      verticalPermissions: {
+        CHARGING_HUBS: {
+          level: 'editor',
+          features: {
+            canAccessEscalationTasks: 'none',
+          },
+        },
+      },
+    };
+
+    const { result: blocked } = renderHook(() => useRBAC(blockedEscalation, 'escalation_tasks', VERTICALS));
+    expect(blocked.current.canAccessHubTasks).toBe(true);
+    expect(blocked.current.canAccessEscalationTasks).toBe(false);
+    expect(blocked.current.canCreateEscalationTasks).toBe(false);
+    expect(blocked.current.canReadEscalationTasks).toBe(false);
+    expect(blocked.current.canRead).toBe(false);
+  });
+
+  it('inherits BILLING Meter Setup CRUD flags when Meter Readings is explicitly none and Meter Setup is inherited', () => {
+    const billingUser = {
+      roleId: 'vertical_editor',
+      verticalPermissions: {
+        BILLING: {
+          level: 'editor',
+          features: {
+            canAccessMeterReadings: 'none',
+          },
+        },
+      },
+    };
+
+    const { result } = renderHook(() => useRBAC(billingUser, 'meter_readings', VERTICALS));
+    expect(result.current.canAccessMeterReadings).toBe(false);
+    expect(result.current.canReadMeterReadings).toBe(false);
+    expect(result.current.canAccessMeterSetup).toBe(true);
+    expect(result.current.canCreateMeterSetup).toBe(true);
+    expect(result.current.canUpdateMeterSetup).toBe(true);
+    expect(result.current.canDeleteMeterSetup).toBe(false);
+  });
 });

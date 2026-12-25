@@ -39,6 +39,7 @@ const UserList = ({
 
       return (
         <button
+          type="button"
           className="icon-btn icon-btn--danger"
           onClick={() => !blockedReason && onDeactivate && onDeactivate(user.id)}
           disabled={Boolean(blockedReason)}
@@ -52,6 +53,7 @@ const UserList = ({
 
     return (
       <button
+        type="button"
         className="icon-btn icon-btn--success"
         onClick={() => onReactivate && onReactivate(user.id)}
         title="Reactivate this user — restores base access only"
@@ -153,7 +155,7 @@ const UserList = ({
                 </td>
                 <td>
                   <div className="user-row-actions">
-                    <button className="icon-btn edit-user-btn" onClick={() => onEdit(u)} title="Edit User Permissions">
+                    <button type="button" className="icon-btn edit-user-btn" onClick={() => onEdit(u)} title="Edit User Permissions">
                       <IconEdit size={18} />
                     </button>
                     <ToggleStatusBtn user={u} />
@@ -244,7 +246,7 @@ const UserList = ({
               </span>
             </div>
             <div className="user-card-action-btns">
-              <button className="icon-btn edit-user-btn" onClick={() => onEdit(u)} title="Edit User Permissions">
+              <button type="button" className="icon-btn edit-user-btn" onClick={() => onEdit(u)} title="Edit User Permissions">
                 <IconEdit size={18} />
               </button>
               <ToggleStatusBtn user={u} />

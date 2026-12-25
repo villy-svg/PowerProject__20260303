@@ -133,9 +133,10 @@
   flex-wrap: wrap;
   gap: 6px;
 }
-.edit-user-btn:hover {
-  transform: translateY(-2px);
+.edit-user-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
   color: var(--brand-green);
+  background: color-mix(in srgb, var(--brand-green), transparent 90%);
 }
 
 /* ── User Modals (scoped to prevent leaking into ManagementForms.css) ── */
@@ -606,6 +607,7 @@
 .user-card-actions .icon-btn {
   width: 36px;
   height: 36px;
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -614,6 +616,12 @@
   background: transparent;
   border: none;
   color: var(--brand-green);
+}
+/* Override global .standard-icon { opacity: 0.6 } so action icons inherit button opacity cleanly without double-dimming */
+.user-row-actions .icon-btn .standard-icon,
+.user-card-actions .icon-btn .standard-icon {
+  opacity: 1;
+  flex-shrink: 0;
 }
 /* .v-tag.simple, .linked-active, .linked-inactive consolidated into Table Tags above */
 
@@ -664,13 +672,20 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
 }
 
 /* Modifiers for global .icon-btn — chained selectors raise specificity above
    the canonical .icon-btn:hover base rule in globalTheme.css. */
-.icon-btn.icon-btn--danger {
+.icon-btn.icon-btn--danger:not(:disabled) {
   color: var(--text-color);
-  opacity: 0.6;
+  opacity: 0.72;
+}
+.icon-btn.icon-btn--danger:disabled {
+  color: var(--text-color);
+  opacity: 0.3;
+  cursor: not-allowed;
+  transform: none;
 }
 .icon-btn.icon-btn--danger:hover:not(:disabled) {
   color: var(--badge-red-text);

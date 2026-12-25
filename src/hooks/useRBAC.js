@@ -1,6 +1,7 @@
 // @prod-critical
 import { useMemo } from 'react';
 import { getPermissionsForLevel, getMinLevel } from '../constants/roles';
+import { VERTICAL_FEATURES } from '../constants/verticalFeatures';
 import { hierarchyService } from '../services/rules/hierarchyService';
 
 const MASTER_FEATURES = [
@@ -101,6 +102,11 @@ export const useRBAC = (user, activeVertical, verticals = {}) => {
     const verticalLevel = permData?.level || 'none';
     const featureLevels = permData?.features || {};
 
+    const hubTasksRawLevel = featureLevels['canAccessHubTasks'];
+    const effectiveHubTasksLevel = hubTasksRawLevel !== undefined && hubTasksRawLevel !== null
+      ? getMinLevel(verticalLevel, hubTasksRawLevel)
+      : verticalLevel;
+
     // 1. Determine the active feature name (if any) to set the board's effective base level
     // This allows a "Contributor" on a specific board to be treated as a Contributor globally within that view.
     const isFeatureView = (current.includes('_') && !verticals[current] && current !== verticals.CHARGING_HUBS?.id) || current === 'DATA_MANAGER' || current === 'BILLING' || current === verticals.BILLING?.id;
@@ -124,22 +130,18 @@ export const useRBAC = (user, activeVertical, verticals = {}) => {
             featureKey = `canAccess${featureName}`;
         }
         
-        // Scenario 1 & 2: Get specific feature level if it exists, otherwise fallback to vertical level.
-        // Use ?? (nullish coalesce) not || so that an explicit 'none' override stored in the DB
-        // is respected rather than being treated as falsy and falling back to the vertical level.
+        // Scenario 1 & 2: Get specific feature level if it exists, otherwise fallback to vertical level
+        // (or effectiveHubTasksLevel for Escalation Tasks). Use ?? (nullish coalesce) not || so that
+        // an explicit 'none' override stored in the DB is respected rather than falling back.
         // THEN cap it by the vertical level using getMinLevel (Scenario 2).
-        const rawFeatureLevel = featureLevels[featureKey] ?? verticalLevel;
+        const fallbackLevel = featureKey === 'canAccessEscalationTasks' ? effectiveHubTasksLevel : verticalLevel;
+        const rawFeatureLevel = featureLevels[featureKey] ?? fallbackLevel;
         activeFeatureLevel = getMinLevel(verticalLevel, rawFeatureLevel);
     }
     
     // 3. The base view caps are now derived from the active feature's capped level, not just the vertical
     // This solves Scenario 1 where `editor` on vertical but `contributor` on board allows edits incorrectly.
     const effectiveCaps = getPermissionsForLevel(activeFeatureLevel);
-
-    const hubTasksRawLevel = featureLevels['canAccessHubTasks'];
-    const effectiveHubTasksLevel = hubTasksRawLevel !== undefined
-      ? getMinLevel(verticalLevel, hubTasksRawLevel)
-      : verticalLevel;
 
     // Build final permissions map, starting with effectiveCaps
     const finalPerms = {
@@ -153,11 +155,18 @@ export const useRBAC = (user, activeVertical, verticals = {}) => {
     };
 
     // 4. Feature-granular CRUD flags
-    // Cap all granular features by the vertical level (Scenario 2 cascade)
-    Object.keys(featureLevels).forEach(fId => {
-      const dbFeatureLevel = featureLevels[fId];
+    // Iterate ALL features declared for rootVerticalId (union any explicit featureLevels keys)
+    // so inherited features (no row in feature_access) inherit verticalLevel instead of undefined.
+    const verticalFeatureIds = (VERTICAL_FEATURES[rootVerticalId] || []).map((f) => f.id);
+    const allFeatureIds = new Set([...verticalFeatureIds, ...Object.keys(featureLevels)]);
+
+    allFeatureIds.forEach(fId => {
+      const explicitLevel = featureLevels[fId];
+      const fallbackLevel = fId === 'canAccessEscalationTasks' ? effectiveHubTasksLevel : verticalLevel;
+      const rawFeatureLevel = explicitLevel ?? fallbackLevel;
+
       // Cascading downgrade: feature cannot exceed vertical level
-      const cappedLevel = getMinLevel(verticalLevel, dbFeatureLevel);
+      const cappedLevel = getMinLevel(verticalLevel, rawFeatureLevel);
       const featureCaps = getPermissionsForLevel(cappedLevel);
       const featureName = fId.replace('canAccess', '');
 
@@ -171,11 +180,11 @@ export const useRBAC = (user, activeVertical, verticals = {}) => {
       finalPerms[`canDelete${featureName}`] = featureCaps.canDelete;
     });
 
-    // --- ESCALATION BOARD CRUD ALIASING ---
-    finalPerms.canCreateEscalationTasks = !!(finalPerms.canCreateHubTasks || finalPerms.canCreate || finalPerms.canAccessEscalationTasks);
-    finalPerms.canReadEscalationTasks   = !!(finalPerms.canReadHubTasks   || finalPerms.canRead);
-    finalPerms.canUpdateEscalationTasks = !!(finalPerms.canUpdateHubTasks || finalPerms.canUpdate);
-    finalPerms.canDeleteEscalationTasks = !!(finalPerms.canDeleteHubTasks || finalPerms.canDelete);
+    // --- ESCALATION BOARD CREATE ACCESS ---
+    // Any user with Escalation access (including Viewer) may raise new escalation entries.
+    if (finalPerms.canAccessEscalationTasks) {
+      finalPerms.canCreateEscalationTasks = true;
+    }
 
      return finalPerms;
   }, [user, activeVertical, verticals]);

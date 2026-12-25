@@ -87,6 +87,8 @@ export const getPermissionsForLevel = (level) => {
       return { ...base, canCreate: true, canRead: true, canUpdate: true, canDelete: false };
     case 'contributor':
       return { ...base, canCreate: true, canRead: true, canUpdate: false, canDelete: false };
+    case 'none':
+      return { ...base, canCreate: false, canRead: false, canUpdate: false, canDelete: false };
     case 'viewer':
     default:
       return { ...base, canCreate: false, canRead: true, canUpdate: false, canDelete: false };

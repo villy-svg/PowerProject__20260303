@@ -49,11 +49,15 @@ describe('UserList deactivation safety guards', () => {
     const selfBtn = screen.getByRole('button', {
       name: /cannot deactivate your own account/i,
     });
+    expect(selfBtn).toHaveAttribute('type', 'button');
+    expect(selfBtn).toHaveClass('icon-btn', 'icon-btn--danger');
     expect(selfBtn).toBeDisabled();
     fireEvent.click(selfBtn);
     expect(onDeactivate).not.toHaveBeenCalled();
 
     const otherBtn = screen.getByRole('button', { name: 'Deactivate Charlie Ops' });
+    expect(otherBtn).toHaveAttribute('type', 'button');
+    expect(otherBtn).toHaveClass('icon-btn', 'icon-btn--danger');
     expect(otherBtn).not.toBeDisabled();
     fireEvent.click(otherBtn);
     expect(onDeactivate).toHaveBeenCalledWith('u-3');
