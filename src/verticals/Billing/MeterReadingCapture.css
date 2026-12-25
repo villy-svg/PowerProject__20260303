@@ -1,6 +1,6 @@
 /* MeterReadingCapture.css — Field Operator Meter Capture (Sub-Runbook 1C) */
 
-/* Shared structural primitives */
+/* Shared layout & surface primitives */
 .meter-capture-shell,
 .meter-capture-card,
 .meter-capture-card__header,
@@ -14,6 +14,7 @@
 }
 
 .meter-capture-topbar__hub,
+.meter-capture-topbar__identity,
 .meter-capture-topbar__meta,
 .meter-capture-row__top,
 .meter-capture-row__sub,
@@ -25,15 +26,21 @@
 }
 
 .meter-capture-topbar,
-.meter-capture-card,
-.meter-capture-row {
+.meter-capture-card {
   background: var(--surface-card, var(--bg-color));
-  border: 1px solid var(--border-color);
+  border: 1px solid color-mix(in srgb, var(--text-color), transparent 90%);
+}
+
+.meter-capture-row,
+.meter-capture-search,
+.meter-capture-refresh-btn,
+.meter-capture-input {
+  background: color-mix(in srgb, var(--text-color), transparent 97%);
+  border: 1px solid color-mix(in srgb, var(--text-color), transparent 90%);
 }
 
 .meter-capture-code-badge,
-.meter-capture-status-badge,
-.meter-capture-progress-pill {
+.meter-capture-status-badge {
   display: inline-flex;
   align-items: center;
   min-height: 20px;
@@ -55,9 +62,9 @@
   cursor: pointer;
 }
 
-/* Shell & Top Bar */
+/* Shell & Compact Context Bar */
 .meter-capture-shell {
-  gap: 0.9rem;
+  gap: 0.8rem;
   width: 100%;
   max-width: 720px;
   margin: 0 auto;
@@ -65,66 +72,160 @@
 }
 
 .meter-capture-topbar {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.75rem 1rem;
+  gap: 0.5rem 0.9rem;
+  padding: 0.65rem 0.9rem 0.75rem;
   border-radius: var(--radius-button);
+  overflow: hidden;
 }
 
-.meter-capture-topbar__hub,
-.meter-capture-topbar__meta {
-  gap: 0.5rem;
+.meter-capture-topbar__hub {
+  flex-wrap: nowrap;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.meter-capture-topbar__identity {
+  flex-wrap: nowrap;
+  gap: 0.45rem;
+  min-width: 0;
 }
 
 .meter-capture-topbar__name {
-  font-weight: 700;
-  font-size: 0.95rem;
+  font-weight: 800;
+  font-size: 1.02rem;
   color: var(--text-color);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .meter-capture-code-badge {
-  padding: 2px 8px;
-  font-size: 0.68rem;
-  background: var(--halo-bg);
-  border: 1px solid var(--border-color);
+  padding: 2px 7px;
+  font-size: 0.64rem;
+  background: color-mix(in srgb, var(--text-color), transparent 94%);
+  border: 1px solid color-mix(in srgb, var(--text-color), transparent 88%);
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+/* Quiet high-priority switcher: compact visual footprint with full 44px mobile touch target */
+.meter-capture-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--brand-green), transparent 65%);
+  border-radius: var(--radius-button);
+  background: color-mix(in srgb, var(--brand-green), transparent 92%);
+  color: var(--brand-green);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.meter-capture-switch-btn:hover {
+  background: color-mix(in srgb, var(--brand-green), transparent 85%);
+  border-color: var(--brand-green);
+}
+
+.meter-capture-topbar__meta {
+  flex-wrap: nowrap;
+  gap: 0.75rem;
+}
+
+/* Subordinate date chip: quiet text trigger with transparent full-area native date picker */
+.meter-capture-date-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.35rem;
+  margin-left: -0.35rem;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.meter-capture-date-chip:hover,
+.meter-capture-date-chip:focus-within {
+  background: color-mix(in srgb, var(--text-color), transparent 94%);
   color: var(--text-color);
 }
 
-.meter-capture-date-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--text-color);
-  opacity: 0.85;
+.meter-capture-date-chip__value {
+  white-space: nowrap;
 }
 
 .meter-capture-date-input {
-  min-height: 36px;
-  padding: 0.25rem 0.5rem;
-  border-radius: var(--radius-button);
-  border: 1px solid var(--border-color);
-  background: var(--halo-bg);
-  color: var(--text-color);
-  font-size: 0.82rem;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px;
 }
 
-.meter-capture-progress-pill {
-  padding: 0.25rem 0.65rem;
-  font-size: 0.72rem;
+[data-theme='dark'] .meter-capture-date-input {
+  color-scheme: dark;
+}
+
+.meter-capture-progress {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.meter-capture-progress__count {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.76rem;
+  font-weight: 800;
   color: var(--brand-green);
-  background: var(--halo-bg);
-  border: 1px solid color-mix(in srgb, var(--brand-green), transparent 65%);
+}
+
+/* Slim bottom progress indicator (zero inline styles) */
+.meter-capture-progress-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 2px;
+  border: none;
+  appearance: none;
+  -webkit-appearance: none;
+  background: color-mix(in srgb, var(--text-color), transparent 94%);
+}
+
+.meter-capture-progress-bar::-webkit-progress-bar {
+  background: color-mix(in srgb, var(--text-color), transparent 94%);
+}
+
+.meter-capture-progress-bar::-webkit-progress-value {
+  background: var(--brand-green);
+  transition: width 0.25s ease;
+}
+
+.meter-capture-progress-bar::-moz-progress-bar {
+  background: var(--brand-green);
 }
 
 /* Cards & Typography */
 .meter-capture-card {
-  gap: 1rem;
-  padding: clamp(1rem, 2.5vw, 1.5rem);
+  gap: 0.9rem;
+  padding: clamp(1rem, 2.5vw, 1.4rem);
   border-radius: var(--radius-squircle);
 }
 
@@ -141,10 +242,9 @@
 
 .meter-capture-subtitle {
   margin: 0;
-  font-size: 0.86rem;
+  font-size: 0.85rem;
   line-height: 1.45;
-  color: var(--text-color);
-  opacity: 0.72;
+  color: var(--text-secondary);
 }
 
 /* Hub Picker (reuses .bd-mobile-sheet-list--grid from DropdownSystem.css) */
@@ -161,11 +261,11 @@
 
 /* Meter List & Toolbar */
 .meter-capture-section {
-  gap: 0.8rem;
+  gap: 0.7rem;
 }
 
 .meter-capture-toolbar {
-  gap: 0.65rem;
+  gap: 0.55rem;
 }
 
 .meter-capture-search-row {
@@ -182,8 +282,13 @@
   min-height: 44px;
   padding: 0 0.75rem;
   border-radius: var(--radius-button);
-  border: 1px solid var(--border-color);
-  background: var(--halo-bg);
+  color: var(--text-secondary);
+  box-sizing: border-box;
+  transition: border-color 0.16s ease;
+}
+
+.meter-capture-search:focus-within {
+  border-color: color-mix(in srgb, var(--brand-green), transparent 45%);
   color: var(--text-color);
 }
 
@@ -193,30 +298,51 @@
   border: none;
   background: transparent;
   color: var(--text-color);
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   outline: none;
 }
 
+.meter-capture-search input::placeholder {
+  color: var(--text-secondary);
+  opacity: 0.75;
+}
+
+.meter-capture-refresh-btn {
+  color: var(--text-secondary);
+}
+
 .meter-capture-list {
-  gap: 0.55rem;
+  gap: 0.5rem;
 }
 
 .meter-capture-row {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.7rem;
   padding: 0.75rem 0.9rem;
   border-radius: var(--radius-button);
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+
+@media (hover: hover) {
+  .meter-capture-row:hover {
+    background: color-mix(in srgb, var(--text-color), transparent 94%);
+    border-color: color-mix(in srgb, var(--text-color), transparent 84%);
+  }
+}
+
+.meter-capture-row:active {
+  transform: scale(0.99);
 }
 
 .meter-capture-row.is-captured {
-  opacity: 0.88;
+  opacity: 0.85;
 }
 
 .meter-capture-row__main {
   flex: 1;
   min-width: 0;
-  gap: 0.3rem;
+  gap: 0.25rem;
   border: none;
   background: transparent;
   color: var(--text-color);
@@ -233,12 +359,13 @@
   font-family: 'JetBrains Mono', monospace;
   font-size: 0.96rem;
   font-weight: 800;
+  letter-spacing: -0.01em;
   color: var(--text-color);
 }
 
 .meter-capture-status-badge {
   padding: 2px 7px;
-  font-size: 0.65rem;
+  font-size: 0.64rem;
   color: var(--badge-tone);
   background: color-mix(in srgb, var(--badge-tone), transparent 85%);
 }
@@ -249,19 +376,46 @@
 
 .meter-capture-row__sub {
   gap: 0.4rem;
-  font-size: 0.82rem;
-  opacity: 0.75;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
 }
 
-.meter-capture-machines {
+.meter-capture-machines,
+.meter-capture-ct-tag {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 0.74rem;
+  font-size: 0.71rem;
 }
 
 .meter-capture-row__stats {
-  gap: 0.75rem;
-  font-size: 0.8rem;
+  gap: 0.6rem;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.meter-capture-stat-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+}
+
+.meter-capture-stat-label {
   opacity: 0.85;
+}
+
+.meter-capture-stat-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  color: var(--text-color);
+  opacity: 0.88;
+}
+
+.meter-capture-row__chevron {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-secondary);
+  opacity: 0.5;
+  flex-shrink: 0;
+  pointer-events: none;
 }
 
 .meter-capture-footer-link {
@@ -270,8 +424,15 @@
   padding-top: 0.25rem;
 }
 
+.meter-capture-unlisted-btn {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--text-color), transparent 86%);
+  color: var(--text-secondary);
+}
+
 /* Capture Steps & Review Form */
-.meter-capture-step-head {
+.meter-capture-step-head,
+.meter-capture-label-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -284,46 +445,45 @@
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  opacity: 0.7;
+  color: var(--text-secondary);
 }
 
 .meter-capture-summary-strip {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 0.65rem;
-  padding: 0.75rem 0.9rem;
+  gap: 0.6rem;
+  padding: 0.7rem 0.85rem;
   border-radius: var(--radius-button);
   background: var(--halo-bg);
 }
 
 .meter-capture-field-label {
   display: block;
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.4px;
-  opacity: 0.65;
-  margin-bottom: 0.15rem;
+  color: var(--text-secondary);
+  margin-bottom: 0.12rem;
 }
 
 .meter-capture-summary-val {
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   font-weight: 700;
   color: var(--text-color);
   word-break: break-word;
 }
 
 .meter-capture-photo-cta {
-  gap: 0.65rem;
-  padding: 0.75rem 0;
+  gap: 0.6rem;
+  padding: 0.5rem 0;
 }
 
 .meter-capture-camera-btn {
-  min-height: 54px;
-  font-size: 0.95rem;
+  min-height: 52px;
+  font-size: 0.94rem;
 }
 
-/* Borderless tonal framing inside .meter-capture-card (§9 & §15) */
 .meter-capture-photo-preview {
   width: 100%;
   max-height: 220px;
@@ -341,13 +501,6 @@
   object-fit: contain;
 }
 
-.meter-capture-label-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
 .meter-capture-units-preview {
   font-family: 'JetBrains Mono', monospace;
   font-size: 0.8rem;
@@ -358,12 +511,12 @@
 .meter-capture-input {
   min-height: 44px;
   width: 100%;
+  box-sizing: border-box;
   padding: 0.55rem 0.8rem;
   border-radius: var(--radius-button);
-  border: 1px solid var(--border-color);
-  background: var(--halo-bg);
   color: var(--text-color);
   font-size: 0.95rem;
+  transition: border-color 0.16s ease;
 }
 
 .meter-capture-input:focus {
@@ -407,12 +560,12 @@
   cursor: pointer;
 }
 
-/* Actions & Buttons */
+/* Actions & Done Step */
 .meter-capture-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.65rem;
+  gap: 0.6rem;
 }
 
 .meter-capture-actions--stack {
@@ -422,14 +575,13 @@
 
 .meter-capture-actions__row {
   display: flex;
-  gap: 0.65rem;
+  gap: 0.6rem;
 }
 
 .meter-capture-actions__row > button {
   flex: 1;
 }
 
-/* Done & Caption */
 .meter-capture-done-head {
   display: flex;
   align-items: center;
@@ -448,10 +600,9 @@
   flex-shrink: 0;
 }
 
-/* Borderless tonal box inside .meter-capture-card (§9 & §15) */
 .meter-capture-caption-box {
   margin: 0;
-  padding: 0.85rem;
+  padding: 0.8rem;
   border-radius: var(--radius-button);
   background: var(--halo-bg);
   font-family: 'JetBrains Mono', monospace;
@@ -462,16 +613,75 @@
   color: var(--text-color);
 }
 
+/* Mobile Adaptations (Zero Desktop Impact) */
 @media screen and (max-width: 768px) {
+  .meter-capture-shell,
+  .meter-capture-section {
+    gap: 0.55rem;
+  }
+
+  .meter-capture-toolbar {
+    gap: 0.5rem;
+  }
+
+  /* Slim 2-line context card: Hero hub row + subtle single-line meta row (~78px total) */
+  .meter-capture-topbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+    padding: 0.55rem 0.8rem 0.55rem;
+  }
+
+  .meter-capture-topbar__hub {
+    justify-content: space-between;
+    width: 100%;
+    gap: 0.5rem;
+  }
+
+  .meter-capture-switch-btn {
+    min-height: 44px;
+    padding: 0 0.7rem;
+    margin: -0.25rem -0.2rem;
+    border-color: transparent;
+    background: transparent;
+  }
+
+  .meter-capture-topbar__meta {
+    justify-content: space-between;
+    width: 100%;
+    gap: 0.5rem;
+    padding-top: 0.3rem;
+    border-top: 1px solid color-mix(in srgb, var(--text-color), transparent 94%);
+  }
+
+  .meter-capture-date-chip {
+    min-height: 44px;
+    padding: 0 0.35rem;
+    margin: -0.4rem 0 -0.45rem -0.35rem;
+  }
+
+  .meter-capture-filter-bar .board-view-toggle {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .meter-capture-filter-bar .board-view-toggle__btn {
+    padding: 0 4px;
+    font-size: 0.7rem;
+    letter-spacing: 0.3px;
+  }
+
   .meter-capture-input,
-  .meter-capture-search input,
-  .meter-capture-date-input {
+  .meter-capture-search input {
     font-size: max(1rem, 1em);
   }
 
-  .meter-capture-date-input,
   .meter-capture-checkbox {
     min-height: 44px;
+  }
+
+  .meter-capture-summary-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .meter-capture-actions:not(.meter-capture-actions--stack) {
@@ -479,7 +689,15 @@
     align-items: stretch;
   }
 
-  .meter-capture-primary-btn {
+  .meter-capture-primary-btn,
+  .meter-capture-unlisted-btn {
     width: 100%;
+  }
+
+  .meter-capture-unlisted-btn {
+    white-space: normal;
+    text-align: center;
+    line-height: 1.35;
+    padding: 0.6rem 0.85rem;
   }
 }

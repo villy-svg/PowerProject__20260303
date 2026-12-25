@@ -91,8 +91,9 @@ const baseUser = {
 const masterAdmin = { ...baseUser, id: 'u-admin', name: 'Vikram Admin', roleId: 'master_admin' };
 
 const impersonationUsers = [
-  { id: 'u-2', name: 'Kiran Nair', role_id: 'vertical_viewer' },
+  { id: 'u-2', name: 'Kiran Nair', role_id: 'vertical_viewer', is_active: true },
   { id: 'u-3', name: 'Meera Das', role_id: 'vertical_editor' },
+  { id: 'u-4', name: 'Rohan Inactive', role_id: 'vertical_viewer', is_active: false },
 ];
 
 describe('UserProfile & MobileProfileSheet', () => {
@@ -197,7 +198,17 @@ describe('UserProfile & MobileProfileSheet', () => {
     await user.click(screen.getByRole('button', { name: /Vikram Admin/i }));
     await user.click(screen.getByRole('button', { name: /Simulate User/i }));
 
+    // Inactive user is excluded from the initial list
+    expect(screen.getByText('Kiran Nair')).toBeInTheDocument();
+    expect(screen.getByText('Meera Das')).toBeInTheDocument();
+    expect(screen.queryByText('Rohan Inactive')).not.toBeInTheDocument();
+
     const searchInput = screen.getByPlaceholderText(/Search users/i);
+    await user.type(searchInput, 'Rohan');
+    expect(screen.queryByText('Rohan Inactive')).not.toBeInTheDocument();
+    expect(screen.getByText('No users found')).toBeInTheDocument();
+
+    await user.clear(searchInput);
     await user.type(searchInput, 'Kiran');
     expect(screen.getByText('Kiran Nair')).toBeInTheDocument();
     expect(screen.queryByText('Meera Das')).not.toBeInTheDocument();
@@ -205,6 +216,47 @@ describe('UserProfile & MobileProfileSheet', () => {
     await user.click(screen.getByRole('button', { name: /Kiran Nair/i }));
     expect(onImpersonate).toHaveBeenCalledWith('u-2');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('excludes inactive users from the desktop user simulation dropdown and shows empty state when none are active', async () => {
+    mockIsMobile = false;
+    const user = userEvent.setup();
+    const onImpersonate = vi.fn();
+
+    const { rerender } = render(
+      <UserProfile
+        user={masterAdmin}
+        realUser={masterAdmin}
+        impersonationUsers={impersonationUsers}
+        onConfigClick={vi.fn()}
+        onLogout={vi.fn()}
+        onImpersonate={onImpersonate}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /Vikram Admin/i }));
+    await user.click(screen.getByRole('button', { name: /Simulate User/i }));
+
+    expect(screen.getByText('Kiran Nair')).toBeInTheDocument();
+    expect(screen.getByText('Meera Das')).toBeInTheDocument();
+    expect(screen.queryByText('Rohan Inactive')).not.toBeInTheDocument();
+
+    // When all users are inactive, empty state is shown
+    rerender(
+      <UserProfile
+        user={masterAdmin}
+        realUser={masterAdmin}
+        impersonationUsers={[
+          { id: 'u-4', name: 'Rohan Inactive', role_id: 'vertical_viewer', is_active: false },
+        ]}
+        onConfigClick={vi.fn()}
+        onLogout={vi.fn()}
+        onImpersonate={onImpersonate}
+      />
+    );
+
+    expect(screen.queryByText('Rohan Inactive')).not.toBeInTheDocument();
+    expect(screen.getByText('No users found')).toBeInTheDocument();
   });
 
   it('handles empty bank details, pending bank status, View ID, and Log Out on mobile', async () => {

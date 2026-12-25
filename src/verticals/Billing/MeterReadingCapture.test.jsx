@@ -49,6 +49,11 @@ describe('MeterReadingCapture (Sub-Runbook 1C)', () => {
     expect(screen.getByText('SN-882014')).toBeInTheDocument();
     expect(screen.queryByText('SN-990112')).not.toBeInTheDocument();
     expect(screen.queryByText('SN-774510')).not.toBeInTheDocument();
+
+    // Context topbar shows hub switcher, accessible date picker, and capture progress readout
+    expect(screen.getByRole('button', { name: 'Change Hub' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Reading date (IST)')).toBeInTheDocument();
+    expect(screen.getByLabelText(/of \d+ meters captured/i)).toBeInTheDocument();
   });
 
   it('completes happy path: pick meter -> capture photo -> pre-filled review -> submit -> WhatsApp share', async () => {

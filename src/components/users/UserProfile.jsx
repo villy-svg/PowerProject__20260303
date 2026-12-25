@@ -213,9 +213,11 @@ const UserProfile = ({
 
   const filteredImpersonationUsers = useMemo(() => {
     if (!impersonationUsers) return [];
-    if (!searchQuery) return impersonationUsers;
+    // Exclude inactive accounts (is_active === false) from the user simulation list
+    const activeUsers = impersonationUsers.filter(u => u && u.is_active !== false);
+    if (!searchQuery) return activeUsers;
     const q = searchQuery.toLowerCase();
-    return impersonationUsers.filter(u =>
+    return activeUsers.filter(u =>
       (u.name || '').toLowerCase().includes(q) ||
       (u.role_id || '').toLowerCase().includes(q)
     );

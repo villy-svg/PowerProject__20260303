@@ -42,3 +42,9 @@
   line-height: 1.55;
   font-size: 0.92rem;
 }
+
+@media screen and (max-width: 768px) {
+  .meter-readings-board {
+    gap: 0.65rem;
+  }
+}

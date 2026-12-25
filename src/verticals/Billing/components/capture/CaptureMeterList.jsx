@@ -1,6 +1,6 @@
 import React from 'react';
 import { BoardViewToggle } from '../../../../components/ui/board-menu';
-import { IconSearch, IconRefresh } from '../../../../components/ui/Icons';
+import { IconSearch, IconRefresh, IconChevronRight } from '../../../../components/ui/Icons';
 import { getMappedMachines } from '../../../../services/billing/billingMeterService';
 import { formatMeterNumber } from '../../../../services/billing/billingMeterReadingsService';
 
@@ -34,20 +34,22 @@ const CaptureMeterList = ({
 }) => (
   <section className="meter-capture-section" aria-label="Hub meter checklist">
     <div className="meter-capture-toolbar">
-      <BoardViewToggle
-        options={FILTER_TABS.map((tab) => {
-          const count =
-            tab.id === 'remaining'
-              ? remainingCount
-              : tab.id === 'captured'
-                ? capturedCount
-                : meters.length;
-          return { value: tab.id, label: `${tab.label} (${count})` };
-        })}
-        value={listFilter}
-        onChange={onListFilterChange}
-        ariaLabel="Meter capture filter"
-      />
+      <div className="meter-capture-filter-bar">
+        <BoardViewToggle
+          options={FILTER_TABS.map((tab) => {
+            const count =
+              tab.id === 'remaining'
+                ? remainingCount
+                : tab.id === 'captured'
+                  ? capturedCount
+                  : meters.length;
+            return { value: tab.id, label: `${tab.label} (${count})` };
+          })}
+          value={listFilter}
+          onChange={onListFilterChange}
+          ariaLabel="Meter capture filter"
+        />
+      </div>
 
       <div className="meter-capture-search-row">
         <div className="meter-capture-search">
@@ -56,13 +58,13 @@ const CaptureMeterList = ({
             type="text"
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search meter number, asset key, or partner…"
+            placeholder="Search meter, asset key, partner…"
             aria-label="Search hub meters"
           />
         </div>
         <button
           type="button"
-          className="billing-ghost-btn billing-ghost-btn--icon"
+          className="billing-ghost-btn billing-ghost-btn--icon meter-capture-refresh-btn"
           onClick={onRefresh}
           title="Refresh hub meters"
           aria-label="Refresh hub meters"
@@ -139,31 +141,33 @@ const CaptureMeterList = ({
 
                 <div className="meter-capture-row__stats">
                   {captured ? (
-                    <span>
-                      {captured.status === 'revision_requested' ? 'Revision note: ' : 'Captured: '}
-                      <strong>
+                    <span className="meter-capture-stat-item">
+                      <span className="meter-capture-stat-label">
+                        {captured.status === 'revision_requested' ? 'Revision:' : 'Captured:'}
+                      </span>
+                      <span className="meter-capture-stat-val">
                         {captured.status === 'revision_requested'
                           ? captured.rejection_reason || 'Please retake meter photo'
                           : captured.entry_type === 'unable_to_read'
                             ? 'Unable to read'
                             : `${formatMeterNumber(captured.approved_reading ?? captured.submitted_reading)} ${meter.unit || 'kWh'}`}
-                      </strong>
+                      </span>
                     </span>
                   ) : (
-                    <span>
-                      Prev:{' '}
-                      <strong>
+                    <span className="meter-capture-stat-item">
+                      <span className="meter-capture-stat-label">Prev:</span>
+                      <span className="meter-capture-stat-val">
                         {prev ? `${formatMeterNumber(prev.value)} ${meter.unit || 'kWh'}` : 'First reading'}
-                      </strong>
+                      </span>
                     </span>
                   )}
                   {Number(meter.multiplier) !== 1 && (
-                    <span>CT ×{meter.multiplier}</span>
+                    <span className="meter-capture-ct-tag">CT ×{meter.multiplier}</span>
                   )}
                 </div>
               </button>
 
-              {captured?.whatsapp_caption_snapshot && (
+              {captured?.whatsapp_caption_snapshot ? (
                 <button
                   type="button"
                   className="billing-ghost-btn billing-ghost-btn--sm"
@@ -171,6 +175,12 @@ const CaptureMeterList = ({
                 >
                   Re-Share
                 </button>
+              ) : (
+                captured?.status !== 'approved' && (
+                  <span className="meter-capture-row__chevron" aria-hidden="true">
+                    <IconChevronRight size={16} />
+                  </span>
+                )
               )}
             </div>
           );
@@ -181,7 +191,7 @@ const CaptureMeterList = ({
     <div className="meter-capture-footer-link">
       <button
         type="button"
-        className="billing-ghost-btn"
+        className="billing-ghost-btn meter-capture-unlisted-btn"
         onClick={onStartUnlisted}
       >
         Meter not listed in {confirmedHub?.hub_code}? Flag Unlisted Meter

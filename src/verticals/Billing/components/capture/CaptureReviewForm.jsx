@@ -28,7 +28,7 @@ const CaptureReviewForm = ({
   onSubmit,
 }) => (
   <form
-    className="meter-capture-card"
+    className="meter-capture-card billing-form-reset"
     onSubmit={onSubmit}
     aria-label="Review and submit reading"
   >

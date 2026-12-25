@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import StatusMsg from '../../components/ui/StatusMsg';
-import { IconWarning } from '../../components/ui/Icons';
+import { IconWarning, IconChevronDown } from '../../components/ui/Icons';
 import { billingMeterService, getMappedMachines } from '../../services/billing/billingMeterService';
 import { billingPartnerService } from '../../services/billing/billingPartnerService';
 import {
@@ -21,6 +21,14 @@ import CaptureDoneStep from './components/capture/CaptureDoneStep';
 import '../../styles/ManagementForms.css';
 import './BillingDirectory.css';
 import './MeterReadingCapture.css';
+
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+const formatShortDate = (iso) => {
+  const [y, m, d] = String(iso || '').split('-');
+  const monthName = MONTHS_SHORT[Number(m) - 1];
+  return y && monthName && d ? `${Number(d)} ${monthName} ${y}` : iso || '—';
+};
 
 const createEmptySession = (overrides = {}) => ({
   step: 'list',
@@ -443,13 +451,16 @@ const MeterReadingCapture = ({ user = null }) => {
 
   return (
     <div className="meter-capture-shell">
+      {/* Compact context bar: Row 1 = Hub + Change Hub (primary), Row 2 = Date + progress (secondary) */}
       <div className="meter-capture-topbar">
         <div className="meter-capture-topbar__hub">
-          <span className="meter-capture-code-badge">{confirmedHub.hub_code || 'HUB'}</span>
-          <span className="meter-capture-topbar__name">{confirmedHub.name}</span>
+          <div className="meter-capture-topbar__identity">
+            <span className="meter-capture-code-badge">{confirmedHub.hub_code || 'HUB'}</span>
+            <span className="meter-capture-topbar__name">{confirmedHub.name}</span>
+          </div>
           <button
             type="button"
-            className="billing-ghost-btn billing-ghost-btn--sm"
+            className="meter-capture-switch-btn"
             onClick={handleOpenHubSwitcher}
           >
             Change Hub
@@ -458,22 +469,47 @@ const MeterReadingCapture = ({ user = null }) => {
 
         <div className="meter-capture-topbar__meta">
           <label className="meter-capture-date-chip" htmlFor="capture-reading-date">
-            <span>Date (IST)</span>
+            <span className="meter-capture-date-chip__value">
+              {formatShortDate(readingDate)} · IST
+            </span>
+            <IconChevronDown size={13} aria-hidden="true" />
             <input
               id="capture-reading-date"
               type="date"
               className="meter-capture-date-input"
+              aria-label="Reading date (IST)"
               value={readingDate}
               max={midnightCtx.todayIST}
+              onClick={(e) => {
+                try {
+                  e.currentTarget.showPicker?.();
+                } catch {
+                  // Fallback to native input click behavior on browsers without showPicker
+                }
+              }}
               onChange={(e) => {
                 if (e.target.value) setReadingDate(e.target.value);
               }}
             />
           </label>
-          <span className="meter-capture-progress-pill">
-            {capturedCount} / {meters.length} Captured
+
+          <span
+            className="meter-capture-progress"
+            aria-label={`${capturedCount} of ${meters.length} meters captured`}
+          >
+            <strong className="meter-capture-progress__count">
+              {capturedCount} / {meters.length}
+            </strong>{' '}
+            captured
           </span>
         </div>
+
+        <progress
+          className="meter-capture-progress-bar"
+          value={capturedCount}
+          max={Math.max(meters.length, 1)}
+          aria-hidden="true"
+        />
       </div>
 
       {midnightCtx.isLateMonthEnd && readingDate === midnightCtx.todayIST && (
