@@ -133,37 +133,46 @@
   flex-wrap: wrap;
   gap: 6px;
 }
-.edit-user-btn {
-  padding: 8px;
-  min-width: 36px;
-  height: 36px;
-  font-size: 1.2rem;
-  line-height: 1;
-  background: transparent;
-  border: none;
-}
 .edit-user-btn:hover {
   transform: translateY(-2px);
   color: var(--brand-green);
 }
-/* Modal Styling (overlay & shell merged into systemModals.css .sys-modal-overlay & .sys-modal-card) */
+
+/* ── User Modals (scoped to prevent leaking into ManagementForms.css) ── */
 .edit-modal {
   max-width: 500px;
-  padding: 32px;
+  padding: 28px;
   border-radius: 16px;
 }
-.modal-header {
+.edit-modal .modal-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 24px;
-  padding-bottom: 16px;
+  padding: 0 0 16px;
+  margin-bottom: 20px;
   border-bottom: 1px solid var(--border-color);
 }
-.modal-header h3 {
+.user-role-modal .modal-header h3 {
   font-size: 18px;
   font-weight: 700;
   margin: 0;
+  color: var(--text-color);
+}
+.user-role-modal .modal-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.user-role-modal .modal-subtitle {
+  font-size: 12px;
+  color: var(--text-secondary);
+  opacity: 0.75;
+}
+.user-role-modal .close-modal {
+  padding: 6px;
+  height: auto;
+  font-size: 1.25rem;
+  border-radius: 8px;
 }
 .form-section {
   display: flex;
@@ -180,15 +189,16 @@
   display: flex;
   justify-content: flex-end;
   gap: 12px;
-  margin-top: 32px;
+  margin-top: 24px;
 }
-.cancel-btn, .save-btn {
+.edit-modal .cancel-btn,
+.edit-modal .save-btn {
   padding: 12px 24px;
   border-radius: 8px;
   font-weight: 600;
   cursor: pointer;
 }
-.cancel-btn {
+.user-role-modal .cancel-btn {
   background: transparent;
   border: 1px solid var(--border-color);
   color: var(--text-color);
@@ -592,6 +602,7 @@
   align-items: center;
   flex-wrap: wrap;
 }
+.user-row-actions .icon-btn,
 .user-card-actions .icon-btn {
   width: 36px;
   height: 36px;
@@ -656,14 +667,14 @@
 }
 
 /* Modifiers for global .icon-btn — chained selectors raise specificity above
-   the .icon-btn:hover base rule in HubManagement.css, preventing the default
-   brand-green hover colour from overriding the semantic colour tokens here. */
+   the canonical .icon-btn:hover base rule in globalTheme.css. */
 .icon-btn.icon-btn--danger {
   color: var(--text-color);
   opacity: 0.6;
 }
-.icon-btn.icon-btn--danger:hover {
+.icon-btn.icon-btn--danger:hover:not(:disabled) {
   color: var(--badge-red-text);
+  background: color-mix(in srgb, var(--badge-red-text), transparent 90%);
   opacity: 1;
   transform: translateY(-1px);
 }
@@ -671,8 +682,9 @@
 .icon-btn.icon-btn--success {
   color: var(--badge-green-text);
 }
-.icon-btn.icon-btn--success:hover {
+.icon-btn.icon-btn--success:hover:not(:disabled) {
   color: var(--badge-green-text);
+  background: color-mix(in srgb, var(--badge-green-text), transparent 90%);
   transform: translateY(-1px);
 }
 
@@ -698,9 +710,6 @@
   .edit-modal {
     padding: 20px 20px max(20px, calc(16px + env(safe-area-inset-bottom, 0px)));
     width: 95%;
-  }
-  .sync-modal-content {
-    min-height: 0;
   }
   .role-config-grid {
     grid-template-columns: 1fr;
@@ -757,7 +766,7 @@
 }
 
 /* ==========================================================================
-   SYNC PERMISSIONS MODAL STYLES
+   SYNC & PRESET MODAL LAYOUT (Edge-to-edge header/body/footer, zero overlap)
    ========================================================================== */
 
 .view-mode-toggle--expanded {
@@ -780,44 +789,312 @@
   opacity: 0.5;
 }
 
-/* Desktop .header-action-btn inherits uniform sizing, fill, and border from .master-header-actions-row .halo-button */
+.sync-modal,
+.preset-modal {
+  padding: 0;
+  overflow: hidden;
+}
 
 .sync-modal {
-  max-width: 600px;
+  max-width: 820px;
+}
+
+.preset-modal {
+  max-width: 520px;
+}
+
+.sync-modal .modal-header,
+.preset-modal .modal-header {
+  padding: 18px 24px;
+  margin: 0;
+  border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
+}
+
+.sync-modal .vertical-task-form,
+.preset-modal .vertical-task-form {
+  gap: 0;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sync-modal .modal-content-area,
+.preset-modal .modal-content-area {
+  padding: 16px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  z-index: 1;
+}
+
+.sync-modal .form-group,
+.preset-modal .form-group {
+  padding: 0;
+  gap: 8px;
+  border: none;
+  border-radius: 0;
+}
+
+.sync-modal .form-group:focus-within,
+.preset-modal .form-group:focus-within {
+  background: transparent;
+  border-color: transparent;
+}
+
+.sync-modal .section-label,
+.preset-modal .section-label {
+  margin-bottom: 0;
+}
+
+.sync-modal .modal-footer,
+.preset-modal .modal-footer {
+  padding: 14px 24px;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 10;
 }
 
 .sync-modal-content {
-  min-height: 380px;
+  min-height: 0;
 }
 
-.sync-target-container {
-  min-height: auto;
-  padding: 0;
+.sync-empty-hint {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  opacity: 0.65;
+  padding: 2px 0;
+}
+
+.sync-empty-hint--padded {
+  padding: 24px 16px;
+  text-align: center;
+}
+
+/* ── Desktop Inline Target Directory (high-density role-grouped picker) ── */
+.sync-target-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sync-selected-count {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.sync-clear-btn {
+  color: var(--text-secondary);
+}
+
+.sync-target-directory {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  background: var(--halo-bg);
+  overflow: hidden;
+}
+
+.sync-selected-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 12px;
+  max-height: 76px;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--border-color);
+  background: color-mix(in srgb, var(--brand-green), transparent 96%);
+  scrollbar-width: thin;
+}
+
+.sync-selected-pill {
+  padding: 2px 6px 2px 10px;
+  font-size: 0.72rem;
+}
+
+.sync-target-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-color);
+  background: color-mix(in srgb, var(--surface-card), transparent 20%);
+}
+
+.sync-target-search-bar input {
+  flex: 1;
   background: transparent;
   border: none;
+  outline: none;
+  color: var(--text-color);
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+.sync-search-clear {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.sync-search-clear:hover {
+  color: var(--text-color);
+  background: color-mix(in srgb, var(--text-color), transparent 92%);
+}
+
+.sync-target-list {
+  max-height: 32dvh;
+  min-height: 160px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  scrollbar-width: thin;
+}
+
+.sync-role-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.sync-role-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+  background: var(--surface-card, var(--bg-color));
+  border-top: 1px solid color-mix(in srgb, var(--text-color), transparent 90%);
+  border-bottom: 1px solid color-mix(in srgb, var(--text-color), transparent 93%);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.sync-role-section:first-child .sync-role-header {
+  border-top: none;
+}
+
+.sync-role-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--brand-green);
+}
+
+.sync-role-count {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: var(--text-secondary);
+  background: color-mix(in srgb, var(--text-color), transparent 92%);
+}
+
+.sync-role-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.sync-target-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--border-color), transparent 35%);
+  background: color-mix(in srgb, var(--surface-card), transparent 35%);
+  color: var(--text-color);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+  min-width: 0;
+}
+
+.sync-target-item:hover {
+  border-color: color-mix(in srgb, var(--brand-green), transparent 55%);
+  background: color-mix(in srgb, var(--text-color), transparent 94%);
+}
+
+.sync-target-item.selected {
+  border-color: var(--brand-green);
+  background: color-mix(in srgb, var(--brand-green), transparent 90%);
+}
+
+.sync-target-item.selected .custom-dropdown-checkbox {
+  background: var(--brand-green);
+  border-color: var(--brand-green);
+}
+
+.sync-target-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.sync-target-name,
+.sync-target-sublabel {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sync-target-name {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-color);
+}
+
+.sync-target-item.selected .sync-target-name {
+  color: var(--brand-green);
+}
+
+.sync-target-sublabel {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  opacity: 0.75;
 }
 
 .sync-help-text {
   font-size: 12px;
-  opacity: 0.6;
-  margin-top: 8px;
+  opacity: 0.65;
+  margin: 0;
+  line-height: 1.4;
 }
 
 .sync-help-text.warning-text {
   color: var(--status-warning);
-  opacity: 0.8;
+  opacity: 0.85;
 }
 
 .form-group-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 8px;
+  gap: 12px;
 }
 
 .select-all-btn {
   background: transparent;
   border: none;
+  padding: 0;
   color: var(--brand-green);
   font-size: 11px;
   font-weight: 700;
@@ -827,20 +1104,6 @@
 
 .select-all-btn:hover {
   text-decoration: underline;
-}
-
-/* Scoped to .sync-modal so it does not collide with globalTheme.css .empty-state-text */
-.sync-modal .empty-state-text {
-  padding: 12px;
-  font-size: 13px;
-  opacity: 0.5;
-  text-align: center;
-  margin: 0;
-}
-.sync-target-container .empty-state-text {
-  padding: 8px;
-  font-size: 0.9rem;
-  text-align: left;
 }
 
 .halo-button.save-btn.disabled {

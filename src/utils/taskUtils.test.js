@@ -120,6 +120,65 @@ describe('taskUtils', () => {
       expect(taskUtils.canUserEditField({ ...task, createdBy: 'u-1' }, 'priority', contrib, user)).toBe(true);
       expect(taskUtils.canUserEditField({ ...task, assigned_to: ['emp-9'] }, 'description', viewer, user)).toBe(false);
     });
+
+    it('locks assigned Remarks Manager items to Remarks/Master Admin only', () => {
+      const remark = {
+        id: 'rem-1',
+        verticalId: 'EMPLOYEES',
+        task_board: ['Employees'],
+        stageId: 'BACKLOG',
+        priority: 'High',
+        createdBy: 'u-1',
+        assigned_to: ['emp-1'],
+      };
+      const otherRemark = { ...remark, id: 'rem-2', assigned_to: ['emp-99'] };
+      const hubTask = {
+        id: 'hub-1',
+        verticalId: 'CHARGING_HUBS',
+        task_board: ['Hubs'],
+        stageId: 'BACKLOG',
+        createdBy: 'u-2',
+        assigned_to: ['emp-1'],
+      };
+
+      const viewer = { level: 'viewer', canUpdate: false, canDeleteEmployeeTasks: false };
+      const contrib = { level: 'contributor', canUpdate: false, canDeleteEmployeeTasks: false };
+      const editor = { level: 'editor', canUpdate: true, canDeleteEmployeeTasks: false };
+      const downgradedAdmin = { level: 'admin', canUpdate: true, canDeleteEmployeeTasks: false };
+      const remarksAdmin = { level: 'admin', canUpdate: true, canDeleteEmployeeTasks: true };
+      const masterAdminUser = { ...user, roleId: 'master_admin' };
+
+      // Identification
+      expect(taskUtils.isRemarkTask(remark)).toBe(true);
+      expect(taskUtils.isRemarkTask({ vertical_id: 'employee_tasks' })).toBe(true);
+      expect(taskUtils.isRemarkTask({ task_board: ['Employees'] })).toBe(true);
+      expect(taskUtils.isRemarkTask(hubTask)).toBe(false);
+
+      // Non-admin assignees are locked out of editing and moving their own remark
+      for (const perms of [viewer, contrib, editor, downgradedAdmin]) {
+        expect(taskUtils.isAssignedRemarkLocked(remark, perms, user)).toBe(true);
+        expect(taskUtils.canUserEditField(remark, 'description', perms, user)).toBe(false);
+        expect(taskUtils.canUserEditField(remark, 'priority', perms, user)).toBe(false);
+        expect(taskUtils.canUserMoveTask(remark, 'Low', perms, user)).toBe(false);
+      }
+
+      // Remarks Admin and Master Admin CAN modify remarks assigned to themselves
+      expect(taskUtils.isAssignedRemarkLocked(remark, remarksAdmin, user)).toBe(false);
+      expect(taskUtils.canUserEditField(remark, 'priority', remarksAdmin, user)).toBe(true);
+      expect(taskUtils.canUserMoveTask(remark, 'Low', remarksAdmin, user)).toBe(true);
+
+      expect(taskUtils.isAssignedRemarkLocked(remark, editor, masterAdminUser)).toBe(false);
+      expect(taskUtils.canUserEditField(remark, 'priority', editor, masterAdminUser)).toBe(true);
+
+      // Editor CAN still modify remarks assigned to OTHER employees
+      expect(taskUtils.isAssignedRemarkLocked(otherRemark, editor, user)).toBe(false);
+      expect(taskUtils.canUserEditField(otherRemark, 'priority', editor, user)).toBe(true);
+      expect(taskUtils.canUserMoveTask(otherRemark, 'Low', editor, user)).toBe(true);
+
+      // Non-remark tasks remain unaffected
+      expect(taskUtils.isAssignedRemarkLocked(hubTask, viewer, user)).toBe(false);
+      expect(taskUtils.canUserEditField(hubTask, 'description', viewer, user)).toBe(true);
+    });
   });
 
   describe('getTaskHub', () => {

@@ -120,7 +120,7 @@ export const MASTER_ROLE_ACCESS = {
       'Read-only access across all unlocked verticals & boards (Hubs, Employees, Billing)',
       'Bypasses Sphere of Influence (sees all tasks & remarks regardless of seniority)',
       'Submit self-service attendance check-in/out & self-only bank/PAN update requests',
-      'Raise Escalation tasks & make field-restricted edits on own/assigned tasks',
+      'Raise Escalation tasks & make field-restricted edits on own/assigned tasks (assigned Remarks remain read-only except Proof of Work)',
     ],
     cannot: [
       'Create, edit, or delete general records',
@@ -138,7 +138,7 @@ export const MASTER_ROLE_ACCESS = {
       'Onboard new employees & add initial bank details; create tasks & remarks',
     ],
     cannot: [
-      'Edit or delete existing records (except field-restricted edits on own/assigned tasks)',
+      'Edit or delete existing records (except field-restricted edits on own/assigned non-remark tasks; assigned Remarks remain read-only except Proof of Work)',
       'Approve employee requests or attendance edits (Checker)',
       'Access System Configuration or User/Role Management',
     ],
@@ -155,7 +155,7 @@ export const MASTER_ROLE_ACCESS = {
       'Act as upward-manager Maker on Unmarked Attendance / Week-Off closure tasks',
     ],
     cannot: [
-      'Permanently delete records or employee documents',
+      'Permanently delete records or employee documents, or edit Remarks assigned to yourself (Admin only)',
       'Change employee statuses directly (all transitions require Maker-Checker approval)',
       'Access System Configuration, User/Role Management, or Force Checkout',
     ],
@@ -270,7 +270,7 @@ export const RAW_CONTEXT = {
         'Create & update employee profiles; submit any-to-any status change, bank/PAN, and profile picture update requests',
         'Approve/reject pending Employee Bank/PAN, Status Change, and Profile Picture requests (no self-approval or approving own/master records)',
         'Org-wide Attendance Board: approve/reject edits & closure tasks (Checker; no self-approval), directly correct attendance, copy unmarked attendances on 2+ day old dates (Desktop), and act as upward-manager Maker on Unmarked Attendance / Week-Off closure tasks',
-        'Create & edit Remarks (Sphere applies if Seniority ≤ 6); read Rules & Regulations',
+        'Create & edit Remarks for other employees (Sphere applies if Seniority ≤ 6; remarks assigned to yourself are Admin-only); read Rules & Regulations',
       ],
       cannot: [
         'Delete employee/attendance/remark records or access Employee Configuration',
@@ -353,42 +353,44 @@ export const RAW_CONTEXT = {
     viewer: {
       can: [
         'View remarks and their history (Limited by Sphere of Influence if Seniority ≤ 6)',
-        'Make field-restricted edits on remarks you created or are assigned to',
+        'Submit Proof of Work on remarks assigned to you',
       ],
       cannot: [
-        'Create new remarks, edit others\' remarks, or delete remarks',
+        'Create new remarks, edit/re-grade any remarks (including those assigned to you — Admin only), or delete remarks',
       ],
-      summary: 'Read-only oversight. Junior staff (Seniority ≤ 6) only see remarks tied to them or their reportees.',
+      summary: 'Read-only oversight (plus Proof of Work on own assigned remarks). Junior staff (Seniority ≤ 6) only see remarks tied to them or their reportees.',
     },
     contributor: {
       can: [
         'View remarks (Limited by Sphere of Influence if Seniority ≤ 6)',
-        'Submit new remarks and add subtasks/clones on own or assigned remarks',
-        'Make field-restricted edits on remarks you created or are assigned to',
+        'Submit new remarks and make field-restricted edits on remarks you created (unless assigned to you)',
+        'Submit Proof of Work on remarks assigned to you',
       ],
       cannot: [
-        'Edit others\' remarks or delete remark entries',
+        'Edit, re-grade, or delete remarks assigned to yourself (Admin only), or edit others\' remarks',
       ],
-      summary: 'For team leads logging remarks. Visibility restricted by Sphere of Influence for Seniority ≤ 6.',
+      summary: 'For team leads logging remarks. Remarks assigned to yourself are locked to Admin only (Proof of Work remains enabled).',
     },
     editor: {
       can: [
         'View remarks (Limited by Sphere of Influence if Seniority ≤ 6)',
-        'Submit new remarks and edit existing remark entries',
+        'Submit new remarks and edit/re-grade remark entries assigned to other employees',
+        'Submit Proof of Work on remarks assigned to you',
       ],
       cannot: [
+        'Edit, re-grade, self-review, or delete remarks assigned to yourself (Admin only)',
         'Delete remark entries',
       ],
-      summary: 'For managers maintaining remarks. Visibility restricted by Sphere of Influence for Seniority ≤ 6.',
+      summary: 'For managers maintaining others\' remarks. Any remark assigned to yourself can only be changed by an Admin.',
     },
     admin: {
       can: [
-        'Full CRUD — add, edit, and permanently delete remark entries',
+        'Full CRUD — add, edit, re-grade, and permanently delete remark entries (including remarks assigned to yourself)',
       ],
       cannot: [
         'Vertical Admins with Seniority ≤ 6 still follow Sphere of Influence (only Master Scope bypasses Sphere)',
       ],
-      summary: 'Complete authority over the Remarks Manager.',
+      summary: 'Complete authority over the Remarks Manager — only Admins can modify remarks assigned to themselves.',
     },
   },
 

@@ -183,30 +183,7 @@
   gap: 8px;
   justify-content: flex-end;
 }
-.icon-btn {
-  background: transparent;
-  border: 1px solid var(--border-color);
-  color: var(--text-color);
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all 0.2s;
-  font-size: 1rem;
-}
-.icon-btn:hover {
-  background: color-mix(in srgb, var(--text-color), transparent 95%);
-  border-color: var(--brand-green);
-  color: var(--brand-green);
-  transform: translateY(-2px);
-}
-.icon-btn.delete:hover {
-  border-color: var(--brand-red);
-  color: var(--brand-red);
-}
+/* .icon-btn base styles live canonically in globalTheme.css */
 .code-font {
   font-family: 'JetBrains Mono', monospace;
   font-size: 0.8rem;

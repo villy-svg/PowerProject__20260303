@@ -1,292 +1,65 @@
-import React, { useState, useEffect } from 'react';
-import { supabase } from '../../services/core/supabaseClient';
+import React from 'react';
 import './HubFunctionManagement.css';
+import LookupCrudBoard from '../../components/workspaces/LookupCrudBoard';
 import FunctionCSVDownload from './FunctionCSVDownload';
 import FunctionCSVImport from './FunctionCSVImport';
-import MasterPageHeader from '../../components/layout/MasterPageHeader';
-import { BoardViewToggle, DataOperationsDropdown } from '../../components/ui/board-menu';
-import { useSmartSearch } from '../../features/smart-search/useSmartSearch';
 
-const HubFunctionManagement = ({ user = {}, permissions = {}, setActiveVertical, onShowBottomNav }) => {
-  const [functions, setFunctions] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingFunction, setEditingFunction] = useState(null);
-  const [formData, setFormData] = useState({ name: '', function_code: '', description: '' });
-  const [statusMsg, setStatusMsg] = useState({ type: '', text: '' });
-  const [isActionsDropdownOpen, setIsActionsDropdownOpen] = useState(false);
-  const [viewMode, setViewMode] = useState('grid');
-  const { searchQuery, setSearchQuery, filteredRecords: filteredFunctions } = useSmartSearch(functions);
+const FUNCTION_FIELDS = [
+  {
+    name: 'name',
+    label: 'Function Name',
+    placeholder: 'e.g. Maintenance, Inspection, Cleaning',
+    required: true,
+  },
+  {
+    name: 'function_code',
+    label: 'Function Code (Short ID)',
+    placeholder: 'e.g. MNT, CLN, INSP',
+  },
+  {
+    name: 'description',
+    label: 'Description',
+    type: 'textarea',
+    placeholder: 'What does this function involve?',
+    rows: 4,
+  },
+];
 
-  const fetchFunctions = async () => {
-    setLoading(true);
-    const { data, error } = await supabase
-      .from('hub_functions')
-      .select('*')
-      .order('name', { ascending: true });
-
-    if (error) {
-      console.error('Error fetching functions:', error);
-    } else {
-      setFunctions(data || []);
-    }
-    setLoading(false);
-  };
-
-  useEffect(() => {
-    fetchFunctions();
-  }, []);
-
-  const handleOpenModal = (fn = null) => {
-    if (fn) {
-      setEditingFunction(fn);
-      setFormData({ 
-        name: fn.name, 
-        function_code: fn.function_code || '',
-        description: fn.description || ''
-      });
-    } else {
-      setEditingFunction(null);
-      setFormData({ name: '', function_code: '', description: '' });
-    }
-    setIsModalOpen(true);
-    setStatusMsg({ type: '', text: '' });
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setStatusMsg({ type: '', text: '' });
-
-    const functionData = {
-      ...formData,
-      updated_at: new Date().toISOString()
-    };
-
-    let error;
-    if (editingFunction) {
-      const { error: updateError } = await supabase
-        .from('hub_functions')
-        .update(functionData)
-        .eq('id', editingFunction.id);
-      error = updateError;
-    } else {
-      const { error: insertError } = await supabase
-        .from('hub_functions')
-        .insert([functionData]);
-      error = insertError;
-    }
-
-    if (error) {
-      setStatusMsg({ type: 'error', text: `Error: ${error.message}` });
-    } else {
-      setStatusMsg({ type: 'success', text: `Function ${editingFunction ? 'updated' : 'created'} successfully!` });
-      setTimeout(() => {
-        setIsModalOpen(false);
-        fetchFunctions();
-      }, 1000);
-    }
-    setLoading(false);
-  };
-
-  const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this functional category?')) return;
-
-    setLoading(true);
-    const { error } = await supabase.from('hub_functions').delete().eq('id', id);
-
-    if (error) {
-      alert(`Delete failed: ${error.message}`);
-    } else {
-      fetchFunctions();
-    }
-    setLoading(false);
-  };
-
-  return (
-    <div className="management-view-container">
-      <MasterPageHeader
-        title="Hub Function Management"
-        description="Define and manage functional categories for charging hub tasks."
-        setActiveVertical={setActiveVertical}
-        onShowBottomNav={onShowBottomNav}
-        hideMenuClose={true}
-        searchRecords={functions}
-        recordType="Functions"
-        searchPlaceholder="Filter hub functions… (name, code)"
-        onSearchQueryChange={setSearchQuery}
-        rightActions={
-          permissions.canCreate && (
-            <button className="halo-button master-action-btn" onClick={() => handleOpenModal()}>
-              + New Function
-            </button>
-          )
-        }
-        expandedLeft={
-          <BoardViewToggle
-            options={[
-              { value: 'grid', label: 'Grid' },
-              { value: 'list', label: 'List' },
-            ]}
-            value={viewMode}
-            onChange={setViewMode}
-          />
-        }
-        expandedRight={
-          <DataOperationsDropdown
-            isOpen={isActionsDropdownOpen}
-            onToggle={setIsActionsDropdownOpen}
-          >
-            <FunctionCSVDownload 
-              className="halo-button master-action-btn" 
-              data={functions} 
-              label="Export Functions" 
-              filename={`hub_functions_export_${new Date().toISOString().split('T')[0]}.csv`}
-            />
-            <FunctionCSVDownload className="halo-button master-action-btn" label="Download Template" />
-            {permissions.canCreate && (
-              <FunctionCSVImport className="master-action-btn" label="Import Functions" onImportComplete={fetchFunctions} />
-            )}
-          </DataOperationsDropdown>
-        }
-      />
-
-      {loading && !isModalOpen && <div className="loading-spinner">Loading Functions...</div>}
-
-      {viewMode === 'grid' ? (
-        <div className="hubs-grid">
-          {filteredFunctions.map(fn => (
-            <div key={fn.id} className="hub-card">
-              {/* Top row: function code badge + action buttons */}
-              <div className="hub-card-top-row">
-                <span className="hub-code-tag">{fn.function_code || '—'}</span>
-                <div className="hub-actions">
-                  {permissions.canUpdate && (
-                    <button className="edit-btn" onClick={() => handleOpenModal(fn)} title="Edit Function">✎</button>
-                  )}
-                  {permissions.canDelete && (
-                    <button className="delete-btn" onClick={() => handleDelete(fn.id)} title="Delete Function">×</button>
-                  )}
-                </div>
-              </div>
-              {/* Function name */}
-              <p className="hub-name-small">{fn.name}</p>
-              {/* Description */}
-              <p className="hub-city">{fn.description || 'No description provided.'}</p>
-            </div>
-          ))}
-          {filteredFunctions.length === 0 && !loading && (
-            <div className="empty-state">
-              <p>{searchQuery ? `No hub functions match "${searchQuery}".` : 'No functional categories found. Create your first function to get started!'}</p>
-            </div>
-          )}
-        </div>
-      ) : (
-        <div className="hubs-list-view responsive-table-wrapper">
-          <table className="management-table">
-            <thead>
-              <tr>
-                <th>Function Name</th>
-                <th>Code</th>
-                <th>Description</th>
-                <th className="u-text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredFunctions.map(fn => (
-                <tr key={fn.id}>
-                  <td className="name-cell">{fn.name}</td>
-                  <td><code className="code-font">{fn.function_code || '—'}</code></td>
-                  <td className="u-opacity-70 u-text-sm">{fn.description || '—'}</td>
-                  <td className="u-text-right">
-                    <div className="table-actions">
-                      {permissions.canUpdate && <button className="icon-btn edit" onClick={() => handleOpenModal(fn)} title="Edit">✎</button>}
-                      {permissions.canDelete && <button className="icon-btn delete" onClick={() => handleDelete(fn.id)} title="Delete">×</button>}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* ── Modal (sibling to grid/list, always accessible) ── */}
-      {isModalOpen && (
-        <div className="modal-overlay" onClick={() => setIsModalOpen(false)}>
-          <div className="modal-content hub-modal" onClick={(e) => e.stopPropagation()}>
-            {/* Modal Header */}
-            <header className="modal-header">
-              <h2>{editingFunction ? 'Edit Hub Function' : 'Create New Function'}</h2>
-              <button className="close-modal" onClick={() => setIsModalOpen(false)}>&times;</button>
-            </header>
-
-            {/* Scrollable Form Body */}
-            <form onSubmit={handleSubmit} className="vertical-task-form">
-              <div className="modal-content-area">
-                <div className="form-row-grid">
-                  {/* Function Name */}
-                  <div className="form-group">
-                    <label>Function Name</label>
-                    <div className="form-input-container">
-                      <input
-                        type="text"
-                        value={formData.name}
-                        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                        placeholder="e.g. Maintenance, Inspection, Cleaning"
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  {/* Function Code */}
-                  <div className="form-group">
-                    <label>Function Code (Short ID)</label>
-                    <div className="form-input-container">
-                      <input
-                        type="text"
-                        value={formData.function_code}
-                        onChange={(e) => setFormData({ ...formData, function_code: e.target.value })}
-                        placeholder="e.g. MNT, CLN, INSP"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Description */}
-                <div className="form-group">
-                  <label>Description</label>
-                  <div className="form-input-container">
-                    <textarea
-                      value={formData.description}
-                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                      placeholder="What does this function involve?"
-                      rows={4}
-                    />
-                  </div>
-                </div>
-
-                {statusMsg.text && (
-                  <div className={`status-message ${statusMsg.type}`}>
-                    {statusMsg.text}
-                  </div>
-                )}
-              </div>
-
-              {/* Sticky Modal Footer */}
-              <div className="modal-footer">
-                <button type="button" className="halo-button cancel-btn" onClick={() => setIsModalOpen(false)}>Cancel</button>
-                <button type="submit" className="halo-button save-btn" disabled={loading}>
-                  {loading ? 'Saving...' : (editingFunction ? 'Update' : 'Create')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-};
+const HubFunctionManagement = ({ permissions = {}, setActiveVertical, onShowBottomNav }) => (
+  <LookupCrudBoard
+    table="hub_functions"
+    title="Hub Function Management"
+    description="Define and manage functional categories for charging hub tasks."
+    entitySingular="Function"
+    entityPlural="Functions"
+    recordType="Functions"
+    searchPlaceholder="Filter hub functions… (name, code)"
+    codeField="function_code"
+    codeEmptyLabel="—"
+    emptyDescription="No description provided."
+    emptyStateText="No functional categories found. Create your first function to get started!"
+    deleteConfirmText="Are you sure you want to delete this functional category?"
+    modalTitles={{ create: 'Create New Function', edit: 'Edit Hub Function' }}
+    fields={FUNCTION_FIELDS}
+    headerProps={{ hideMenuClose: true }}
+    renderDataOperations={({ records, refresh, permissions: perms }) => (
+      <>
+        <FunctionCSVDownload
+          className="halo-button master-action-btn"
+          data={records}
+          label="Export Functions"
+          filename={`hub_functions_export_${new Date().toISOString().split('T')[0]}.csv`}
+        />
+        <FunctionCSVDownload className="halo-button master-action-btn" label="Download Template" />
+        {perms.canCreate && (
+          <FunctionCSVImport className="master-action-btn" label="Import Functions" onImportComplete={refresh} />
+        )}
+      </>
+    )}
+    permissions={permissions}
+    setActiveVertical={setActiveVertical}
+    onShowBottomNav={onShowBottomNav}
+  />
+);
 
 export default HubFunctionManagement;
-

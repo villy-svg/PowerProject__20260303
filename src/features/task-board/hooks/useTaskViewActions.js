@@ -72,6 +72,14 @@ export const useTaskViewActions = ({
   // ─── 4. Permission Fetchers ───────────────────────────────────────────
   const getTaskPermissions = useCallback((task) => {
     if (!task) return { canUpdate: false, canDelete: false };
+    // Assigned remarks on Remarks Manager can only be modified/deleted by Remarks/Master Admin
+    if (taskUtils.isAssignedRemarkLocked(task, permissions, currentUser)) {
+      return {
+        canUpdate: false,
+        canDelete: false,
+        canMove: () => false
+      };
+    }
     const isCreator = (task.createdBy || task.created_by) === currentUser?.id;
     const isEmpReqApprover = isEmployeeApprovalTask(task) && canReviewEmployeeRequests(currentUser);
     

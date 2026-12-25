@@ -1,11 +1,12 @@
-/* EmployeeRoleManagement specific styles */
-.hub-card .hub-code-tag {
+/* EmployeeRoleManagement specific styles (scoped to avoid leaking into other boards) */
+.employee-roles-view .hub-card .hub-code-tag {
   background: rgba(0, 255, 137, 0.1);
   color: var(--brand-green);
   font-size: 0.65rem;
   letter-spacing: 1px;
 }
-.hub-card .seniority-tag {
+
+.employee-roles-view .seniority-tag {
   background: color-mix(in srgb, var(--status-neutral), transparent 90%);
   color: var(--status-neutral);
   font-size: 0.6rem;

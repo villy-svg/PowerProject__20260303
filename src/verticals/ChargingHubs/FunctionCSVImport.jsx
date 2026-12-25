@@ -1,85 +1,28 @@
 import React from 'react';
-import CSVImportButton from '../../components/ui/CSVImportButton';
-import { supabase } from '../../services/core/supabaseClient';
+import LookupCSVImport from '../../components/ui/LookupCSVImport';
 
-/**
- * FunctionCSVImport — Thin Wrapper
- *
- * Defines hub function-specific import rules:
- *   - Conflict key: name (case-insensitive)
- *   - Upserts on 'name' in hub_functions
- *
- * All duplicate detection (in-file + DB) is handled by CSVImportButton.
- */
-const FunctionCSVImport = ({ onImportComplete, className, label = 'Import CSV' }) => {
-  const [loading, setLoading] = React.useState(false);
-  const [existingFns, setExistingFns] = React.useState(null);
+const mapFunctionImportRow = (row, { timestamp }) => ({
+  name: row.name,
+  function_code: row.function_code || null,
+  description: row.description || null,
+  updated_at: timestamp,
+});
 
-  const handleFocus = async () => {
-    if (existingFns) return;
-    setLoading(true);
-    try {
-      const { data } = await supabase.from('hub_functions').select('id, name');
-      setExistingFns(data || []);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Uniqueness: function name (case-insensitive)
-  const getConflictKey = (row) => (row.name || '').toLowerCase().trim();
-
-  const renderConflictTile = (conflict) => (
-    <div className="tile-content">
-      <h5 className="u-m-0 u-mb-4 u-fw-800 u-text-brand-green">
-        {conflict.csvRow.name}
-      </h5>
-      <div className="u-text-sm u-opacity-70 u-lh-1-4">
-        <strong>New Desc:</strong> {conflict.csvRow.description || 'N/A'}<br />
-        <em className="u-text-0-7rem">Will overwrite existing entry</em>
-      </div>
-    </div>
-  );
-
-  const handleDataParsed = async (rows) => {
-    try {
-      const rowsToInsert = rows.map(row => ({
-        name: row.name,
-        function_code: row.function_code || null,
-        description: row.description || null,
-        updated_at: new Date().toISOString(),
-      }));
-
-      const { error } = await supabase
-        .from('hub_functions')
-        .upsert(rowsToInsert, { onConflict: 'name' });
-
-      if (error) throw error;
-      alert(`Successfully processed ${rowsToInsert.length} functional categories.`);
-      setExistingFns(null); // Reset for next import
-      if (onImportComplete) onImportComplete();
-    } catch (err) {
-      console.error('Finalize Error:', err);
-      alert(`Error importing functions: ${err.message}`);
-    }
-  };
-
-  return (
-    <CSVImportButton
-      label={loading ? 'Loading...' : label}
-      onDataParsed={handleDataParsed}
-      requiredFields={['name']}
-      getConflictKey={getConflictKey}
-      existingData={existingFns}
-      renderConflictTile={renderConflictTile}
-      entityName="Functions"
-      className={className}
-      disabled={loading}
-      onFocus={handleFocus}
-    />
-  );
-};
+const FunctionCSVImport = ({ onImportComplete, className, label = 'Import CSV' }) => (
+  <LookupCSVImport
+    table="hub_functions"
+    select="id, name"
+    entityName="Functions"
+    entityPluralLower="functional categories"
+    nameColumn="name"
+    requiredFields={['name']}
+    matchStrategy="name-only"
+    onConflict="name"
+    mapRowToRecord={mapFunctionImportRow}
+    onImportComplete={onImportComplete}
+    className={className}
+    label={label}
+  />
+);
 
 export default FunctionCSVImport;

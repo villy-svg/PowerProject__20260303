@@ -173,10 +173,47 @@ export const taskUtils = {
   },
 
   /**
+   * Returns true if a task belongs to Employees -> Remarks Manager.
+   */
+  isRemarkTask(task) {
+    if (!task) return false;
+    const vid = String(task.verticalId || task.vertical_id || '').toUpperCase();
+    if (vid === 'EMPLOYEES' || vid === 'EMPLOYEE_TASKS') return true;
+    const boards = Array.isArray(task.task_board) ? task.task_board : [];
+    return boards.includes('Employees');
+  },
+
+  /**
+   * Returns true if the current user has Admin authority on Remarks Manager
+   * (either Master Admin or Remarks/Employees Admin).
+   */
+  isRemarksAdmin(permissions = {}, user = {}) {
+    if (user?.roleId === 'master_admin' || permissions?.roleId === 'master_admin') {
+      return true;
+    }
+    if (permissions?.canDeleteEmployeeTasks !== undefined) {
+      return Boolean(permissions.canDeleteEmployeeTasks);
+    }
+    return permissions?.level === 'admin';
+  },
+
+  /**
+   * Returns true when a Remarks Manager item is assigned to the current user
+   * and the user is NOT a Remarks/Master Admin.
+   * Only an Admin may modify (edit, re-grade, move, delete) a remark assigned to themselves.
+   */
+  isAssignedRemarkLocked(task, permissions = {}, user = {}) {
+    if (!task || !taskUtils.isRemarkTask(task)) return false;
+    if (!isAssignee(task, user)) return false;
+    return !taskUtils.isRemarksAdmin(permissions, user);
+  },
+
+  /**
    * RBAC: Can the user move this task to a specific stage?
    */
   canUserMoveTask(task, targetStageId, permissions, user) {
     if (!task || task.isContextOnly) return false;
+    if (taskUtils.isAssignedRemarkLocked(task, permissions, user)) return false;
     if (permissions.canUpdate) return true;
 
     const isCreator = (task.createdBy || task.created_by) === user.id;
@@ -202,6 +239,7 @@ export const taskUtils = {
   canUserEditField(task, fieldName, permissions, user) {
     if (!task) return true;
     if (task.isContextOnly) return false;
+    if (taskUtils.isAssignedRemarkLocked(task, permissions, user)) return false;
 
     const isCreator = (task.createdBy || task.created_by) === user.id;
 

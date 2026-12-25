@@ -1,15 +1,20 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { IconX, IconChevronLeft, IconChevronRight, IconPlus, IconEdit, IconTrash } from '../../components/ui/Icons';
+import { IconX, IconChevronLeft, IconChevronRight, IconPlus, IconCopy, IconEdit, IconTrash } from '../../components/ui/Icons';
 import { updateRule } from '../../services/employees/rulesService';
 import FormattedText from './FormattedText';
 import SlideTextToolbar from './SlideTextToolbar';
-import { normalizeTextAlign, getTextAlignClass, handleFormattingKeyDown } from './tutorialUtils';
+import {
+  normalizeTextAlign,
+  getTextAlignClass,
+  handleFormattingKeyDown,
+  serializeSlidesToRuleContent,
+} from './tutorialUtils';
 import './TutorialSlideshowViewer.css';
 
 // Mandatory per-slide wait duration (seconds) when canSkipTutorial is false
 const COMPULSORY_SLIDE_WAIT_SECONDS = 5;
 
-const TutorialSlideshowViewer = ({ flow, platform, onClose, user, permissions, onUpdate, preventSkip = false, onlyFirstSlide = false }) => {
+const TutorialSlideshowViewer = ({ flow, platform, onClose, user, permissions, onUpdate, preventSkip = false, onlyFirstSlide = false, isVoluntary = false }) => {
   const defaultAlign = flow.layout === 'onboarding' ? 'center' : 'left';
   const [slideIndex, setSlideIndex] = useState(0);
   const [isEditing, setIsEditing] = useState(false);
@@ -46,7 +51,7 @@ const TutorialSlideshowViewer = ({ flow, platform, onClose, user, permissions, o
     }
   }, [slideIndex, currentSlide, isEditing, defaultAlign]);
 
-  const canSkipTutorial = permissions?.canSkipTutorial;
+  const canSkipTutorial = isVoluntary || Boolean(permissions?.canSkipTutorial);
   const isMasterAdmin = user?.roleId === 'master_admin' || permissions?.canManageRoles;
 
   useEffect(() => {
@@ -85,10 +90,34 @@ const TutorialSlideshowViewer = ({ flow, platform, onClose, user, permissions, o
       fallbackImage: '/powerpod-logo.svg',
       annotations: []
     };
-    const updated = [...editableSlides, newSlide];
+    const insertAt = slideIndex + 1;
+    const updated = [
+      ...editableSlides.slice(0, insertAt),
+      newSlide,
+      ...editableSlides.slice(insertAt),
+    ];
     setEditableSlides(updated);
-    setSlideIndex(updated.length - 1);
+    setSlideIndex(insertAt);
     setIsEditing(true);
+  };
+
+  const handleDuplicateSlide = () => {
+    if (!currentSlide || saving) return;
+    const duplicate = {
+      ...currentSlide,
+      annotations: Array.isArray(currentSlide.annotations)
+        ? currentSlide.annotations.map((ann) => ({ ...ann }))
+        : [],
+    };
+    const insertAt = slideIndex + 1;
+    const updated = [
+      ...editableSlides.slice(0, insertAt),
+      duplicate,
+      ...editableSlides.slice(insertAt),
+    ];
+    setEditableSlides(updated);
+    setSlideIndex(insertAt);
+    saveModifications(updated);
   };
 
   const handleDeleteSlide = () => {
@@ -112,27 +141,8 @@ const TutorialSlideshowViewer = ({ flow, platform, onClose, user, permissions, o
     try {
       if (flow.id.startsWith('rule_')) {
         const ruleId = flow.id.replace('rule_', '');
-        let newTitle = flow.title;
-        let newContent = '';
-
-        if (slidesToSave.length === 1) {
-          newTitle = slidesToSave[0].title || flow.title;
-          newContent = slidesToSave[0].text || '';
-        } else {
-          // Persist manually added pages using an explicit ---PAGE_BREAK--- delimiter so bullet/number lists inside a page never auto-split
-          newTitle = slidesToSave[0].title || flow.title;
-          newContent = slidesToSave.map((s, idx) => {
-            const slideTitle = (s.title || '').trim();
-            const slideText = s.text || '';
-            if (idx > 0 && slideTitle) {
-              return `### ${slideTitle}\n${slideText}`;
-            }
-            return slideText;
-          }).join('\n---PAGE_BREAK---\n');
-        }
-
-        // Persist per-slide text alignment in existing employee_rules.metadata JSONB (zero migration, zero OTA breakage)
-        const slideAlignments = slidesToSave.map((s) => normalizeTextAlign(s.textAlign, defaultAlign));
+        const { title: newTitle, content: newContent, slideAlignments } =
+          serializeSlidesToRuleContent(slidesToSave, flow.title, defaultAlign);
         const nextMetadata = {
           ...(flow.metadata && typeof flow.metadata === 'object' ? flow.metadata : {}),
           slideAlignments
@@ -210,14 +220,25 @@ const TutorialSlideshowViewer = ({ flow, platform, onClose, user, permissions, o
         <button 
           className="halo-button secondary btn-icon" 
           onClick={handleAddSlide} 
-          title="Add Page"
-          aria-label="Add Page"
+          disabled={saving}
+          title="Insert Slide After"
+          aria-label="Insert Slide After"
         >
           <IconPlus size={16} />
         </button>
         <button 
           className="halo-button secondary btn-icon" 
+          onClick={handleDuplicateSlide} 
+          disabled={saving}
+          title="Duplicate Slide"
+          aria-label="Duplicate Slide"
+        >
+          <IconCopy size={16} />
+        </button>
+        <button 
+          className="halo-button secondary btn-icon" 
           onClick={() => setIsEditing(true)} 
+          disabled={saving}
           title="Edit Page"
           aria-label="Edit Page"
         >

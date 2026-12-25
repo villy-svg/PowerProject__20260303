@@ -2,6 +2,11 @@
 import { useState, useEffect, useCallback } from 'react';
 import { userService } from '../../services/auth/userService';
 import { supabase } from '../../services/core/supabaseClient';
+import { isOfflineBypassEnv } from '../../services/core/offlineSnapshotService';
+import {
+  hydrateOfflineEmployees,
+  getOfflineVerticalAccess,
+} from '../../services/auth/userManagementOfflineStore';
 import { getDefaultFeatures, VERTICAL_FEATURES, isFeatureLocked } from '../../constants/verticalFeatures';
 import { VERTICALS, isVerticalForceLocked } from '../../constants/verticals';
 import { ROLE_LEVELS } from '../../constants/roles';
@@ -85,11 +90,18 @@ export const useUserManagement = () => {
     if (showLoading) setLoading(true);
     try {
       // 1a. Fetch basic profiles, all employees (for self-healing matching), and vertical access
-      const [profiles, { data: allEmployees }, { data: vAccess }] = await Promise.all([
-        userService.fetchUsers(),
-        supabase.from('employees').select('*, employee_roles(role_code, seniority_level)'),
-        supabase.from('vertical_access').select('user_id, vertical_id, access_level')
-      ]);
+      const offline = isOfflineBypassEnv();
+      const [profiles, { data: allEmployees }, { data: vAccess }] = offline
+        ? [
+            await userService.fetchUsers(),
+            { data: hydrateOfflineEmployees() },
+            { data: getOfflineVerticalAccess() },
+          ]
+        : await Promise.all([
+            userService.fetchUsers(),
+            supabase.from('employees').select('*, employee_roles(role_code, seniority_level)'),
+            supabase.from('vertical_access').select('user_id, vertical_id, access_level')
+          ]);
 
       // 1b. Merge data and self-heal missing employee links
       const merged = (profiles || []).map(u => {
@@ -112,17 +124,19 @@ export const useUserManagement = () => {
               employee_roles: matched.employee_roles
             };
 
-            // Proactively heal database reference in background (non-blocking)
-            supabase.from('user_profiles')
-              .update({ employee_id: matched.id })
-              .eq('id', u.id)
-              .then(({ error }) => {
-                if (error) {
-                  console.warn(`[SelfHealing] Failed to heal employee link for user ${u.name}:`, error.message);
-                } else {
-                  console.log(`[SelfHealing] Successfully linked employee ${matched.full_name} to user ${u.name} in DB`);
-                }
-              });
+            // Proactively heal database reference in background (non-blocking; skipped in offline bypass)
+            if (!offline) {
+              supabase.from('user_profiles')
+                .update({ employee_id: matched.id })
+                .eq('id', u.id)
+                .then(({ error }) => {
+                  if (error) {
+                    console.warn(`[SelfHealing] Failed to heal employee link for user ${u.name}:`, error.message);
+                  } else {
+                    console.log(`[SelfHealing] Successfully linked employee ${matched.full_name} to user ${u.name} in DB`);
+                  }
+                });
+            }
           }
         }
 
@@ -311,17 +325,41 @@ export const useUserManagement = () => {
 
       // Fetch granular permissions from source
       const perms = await userService.fetchUserPermissions(sourceUserId);
-      
-      const vGrants = (perms.verticals || []).map(v => ({ 
-        vertical_id: v.vertical_id, 
-        access_level: v.access_level 
-      }));
+      const isSourceMaster = sourceUser.role_id?.startsWith('master_');
 
-      const fGrants = (perms.features || []).map(f => ({
-        vertical_id: f.vertical_id,
-        feature_id: f.feature_id,
-        access_level: f.access_level
-      }));
+      const vGrants = [];
+      const fGrants = [];
+
+      if (!isSourceMaster) {
+        const unlockedVerticalIds = new Set();
+        (perms.verticals || []).forEach(v => {
+          const vId = (v.vertical_id || '').toUpperCase();
+          if (!vId || VERTICALS[vId]?.locked || isVerticalForceLocked(vId) || v.access_level === 'none') return;
+          unlockedVerticalIds.add(vId);
+          vGrants.push({ vertical_id: vId, access_level: v.access_level });
+        });
+
+        const emittedByVertical = new Map();
+        (perms.features || []).forEach(f => {
+          const vId = (f.vertical_id || '').toUpperCase();
+          if (!unlockedVerticalIds.has(vId)) return;
+          const level = isFeatureLocked(f.feature_id) ? 'none' : f.access_level;
+          if (level !== undefined && level !== null) {
+            fGrants.push({ vertical_id: vId, feature_id: f.feature_id, access_level: level });
+            if (!emittedByVertical.has(vId)) emittedByVertical.set(vId, new Set());
+            emittedByVertical.get(vId).add(f.feature_id);
+          }
+        });
+
+        unlockedVerticalIds.forEach(vId => {
+          const emitted = emittedByVertical.get(vId) || new Set();
+          (VERTICAL_FEATURES[vId] || []).forEach(feat => {
+            if (feat.locked && !emitted.has(feat.id)) {
+              fGrants.push({ vertical_id: vId, feature_id: feat.id, access_level: 'none' });
+            }
+          });
+        });
+      }
 
       // Map through all target users sequentially
       for (const tId of targetUserIds) {
@@ -476,7 +514,7 @@ export const useUserManagement = () => {
   };
 
   return {
-    users, loading, viewMode, setViewMode, status, setStatus,
+    users, loading, fetchUsers, viewMode, setViewMode, status, setStatus,
     massSyncStatus, setMassSyncStatus,
     editingUser, openEditor, closeEditor, handleSyncPermissions, handleMassSyncPermissions,
     loadPresetPermissions,

@@ -1,0 +1,293 @@
+/* ==========================================================================
+   TUTORIAL HUB MOBILE STYLES
+   Clean Apple-inspired flat list for TutorialHubMobile.jsx
+   Zero desktop impact (rendered exclusively when shellType === 'mobile')
+   ========================================================================== */
+
+/* Match home page / iOS 16px total screen-edge inset (8px from .mobile-layout .app-content + 8px here) */
+.mobile-layout .tutorial-hub-page {
+  padding: 0 8px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mobile-layout .tutorial-hub-page .mobile-header-shell {
+  padding-top: 6px;
+  margin-bottom: 12px;
+}
+
+.tutorial-mobile-root {
+  --thm-track: color-mix(in srgb, var(--text-color), transparent 95%);
+  --thm-press: color-mix(in srgb, var(--text-color), transparent 94%);
+  --thm-divider: color-mix(in srgb, var(--text-color), transparent 92%);
+  --thm-muted: color-mix(in srgb, var(--text-color), transparent 46%);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: calc(96px + var(--safe-bottom, 0px));
+}
+
+body[data-keyboard="open"] .tutorial-mobile-root {
+  padding-bottom: 12px;
+}
+
+/* ── Smooth Segmented Category Track with Overflow Cue ──────────────────── */
+.thm-category-wrap {
+  position: relative;
+  border-radius: 14px;
+  background: var(--thm-track);
+  overflow: hidden;
+}
+
+.thm-category-track {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.thm-category-wrap[data-scroll-right="true"] .thm-category-track {
+  padding-right: 44px;
+  mask-image: linear-gradient(to right, black 0%, black 78%, transparent 95%);
+  -webkit-mask-image: linear-gradient(to right, black 0%, black 78%, transparent 95%);
+}
+
+.thm-category-wrap[data-scroll-left="true"] .thm-category-track {
+  mask-image: linear-gradient(to right, transparent 0%, black 12%, black 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, black 12%, black 100%);
+}
+
+.thm-category-wrap[data-scroll-left="true"][data-scroll-right="true"] .thm-category-track {
+  mask-image: linear-gradient(to right, transparent 0%, black 12%, black 80%, transparent 96%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, black 12%, black 80%, transparent 96%);
+}
+
+.thm-category-track::-webkit-scrollbar {
+  display: none;
+}
+
+.thm-pill {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 13px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--thm-muted);
+  font-family: var(--font-main);
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.thm-pill.active {
+  background: color-mix(in srgb, var(--brand-green), transparent 84%);
+  color: var(--brand-green);
+}
+
+.thm-category-more-cue {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border: none;
+  background: linear-gradient(to right, transparent, var(--bg-color) 65%);
+  color: var(--brand-green);
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 10px 0 0;
+  cursor: pointer;
+}
+
+/* ── Category Sections ───────────────────────────────────────────────────── */
+.thm-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.thm-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.thm-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 2px;
+}
+
+.thm-section-title {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--thm-muted);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.thm-play-all-btn {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 8px;
+  margin-right: -8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--brand-green);
+  font-family: var(--font-main);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  transition: opacity 0.16s ease;
+}
+
+.thm-play-all-btn:active {
+  opacity: 0.65;
+}
+
+/* ── Flat Hairline-Separated List ────────────────────────────────────────── */
+.thm-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.thm-list-row {
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 4px;
+  border: none;
+  border-bottom: 1px solid var(--thm-divider);
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.thm-list-row:last-child {
+  border-bottom: none;
+}
+
+.thm-list-row:active {
+  background: var(--thm-press);
+  border-radius: 10px;
+}
+
+.thm-row-logo {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: var(--thm-track);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px;
+  box-sizing: border-box;
+}
+
+.thm-row-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0.62;
+}
+
+.thm-row-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.thm-row-title {
+  font-family: var(--font-main);
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: var(--text-color);
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.thm-row-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-family: var(--font-main);
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: var(--thm-muted);
+  line-height: 1.25;
+}
+
+.thm-meta-dot {
+  opacity: 0.65;
+}
+
+.thm-startup-tag {
+  font-weight: 600;
+}
+
+.thm-startup-tag--compulsory {
+  color: var(--status-warning);
+}
+
+.thm-startup-tag--skippable {
+  color: var(--status-neutral);
+}
+
+.thm-row-chevron {
+  flex-shrink: 0;
+  color: var(--thm-muted);
+  opacity: 0.65;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* ── Empty State ─────────────────────────────────────────────────────────── */
+.thm-empty-state {
+  padding: 40px 16px;
+  text-align: center;
+}
+
+.thm-empty-title {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-color);
+}
+
+.thm-empty-sub {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--thm-muted);
+}

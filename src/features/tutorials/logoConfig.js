@@ -1,6 +1,13 @@
 /**
  * Centralized logo configurations and lookup keywords for rules & regulations tutorials.
+ *
+ * Stored/reserved assets in public/logos/ for future use:
+ *   - /logos/announcement_logo.jpg (megaphone / announcements)
  */
+export const RESERVED_LOGOS = {
+  announcement: '/logos/announcement_logo.jpg',
+};
+
 export const LOGO_KEYWORD_MAPPINGS = [
   {
     logo: '/logos/no_customer_vehicle_logo.png',
@@ -25,6 +32,18 @@ export const LOGO_KEYWORD_MAPPINGS = [
   {
     logo: '/logos/no_favoritism_logo.png',
     keywords: ['friendship', 'relations', 'secret', 'advantage', 'preferential treatment']
+  },
+  {
+    logo: '/logos/no_denying_charging_logo.jpg',
+    keywords: ['denying', 'delaying', 'charging service', 'no denying', 'refusing']
+  },
+  {
+    logo: '/logos/promotion_logo.jpg',
+    keywords: ['promotion', 'career growth', 'advancement', 'level up']
+  },
+  {
+    logo: '/logos/benefits_leave_hike_logo.jpg',
+    keywords: ['leave', 'ledger', 'hike', 'hikes', 'salary', 'increment', 'bonus', 'benefit', 'benefits', 'incentive', 'wallet']
   }
 ];
 

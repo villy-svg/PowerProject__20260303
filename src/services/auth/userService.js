@@ -1,5 +1,15 @@
 // @prod-critical
 import { supabase } from '../core/supabaseClient';
+import { isOfflineBypassEnv } from '../core/offlineSnapshotService';
+import {
+  hydrateOfflineUsers,
+  getOfflineVerticalAccess,
+  getOfflineFeatureAccess,
+  syncOfflineUserPermissions,
+  deactivateOfflineUser,
+  reactivateOfflineUser,
+  createOfflinePresetUser,
+} from './userManagementOfflineStore';
 
 /**
  * User Service
@@ -12,6 +22,10 @@ export const userService = {
    * Optimized for the UserManagement view.
    */
   async fetchUsers() {
+    if (isOfflineBypassEnv()) {
+      return hydrateOfflineUsers();
+    }
+
     const { data, error } = await supabase
       .from('user_profiles')
       .select(`
@@ -39,6 +53,13 @@ export const userService = {
    * Fetches detailed granular permissions for a specific user.
    */
   async fetchUserPermissions(userId) {
+    if (isOfflineBypassEnv()) {
+      return {
+        verticals: getOfflineVerticalAccess().filter(v => v.user_id === userId),
+        features: getOfflineFeatureAccess().filter(f => f.user_id === userId),
+      };
+    }
+
     const [vAccess, fAccess] = await Promise.all([
       supabase.from('vertical_access').select('*').eq('user_id', userId),
       supabase.from('feature_access').select('*').eq('user_id', userId)
@@ -56,6 +77,10 @@ export const userService = {
    * Optionally pass isActive to also set the is_active flag atomically.
    */
   async syncPermissions({ userId, roleId, verticalGrants, featureGrants, isActive = true }) {
+    if (isOfflineBypassEnv()) {
+      return syncOfflineUserPermissions({ userId, roleId, verticalGrants, featureGrants, isActive });
+    }
+
     // 1. Sanitize Data
     // Vertical grants: 'none' rows are not written — a missing row already means no access.
     const vAccess = verticalGrants
@@ -92,6 +117,10 @@ export const userService = {
    * @param {string} userId - The user_profiles.id of the user to deactivate.
    */
   async deactivateUser(userId) {
+    if (isOfflineBypassEnv()) {
+      return deactivateOfflineUser(userId);
+    }
+
     const { error } = await supabase.rpc('deactivate_user', {
       p_target_id: userId
     });
@@ -107,6 +136,10 @@ export const userService = {
    * @param {string} userId - The user_profiles.id of the user to reactivate.
    */
   async reactivateUser(userId) {
+    if (isOfflineBypassEnv()) {
+      return reactivateOfflineUser(userId);
+    }
+
     const { error } = await supabase.rpc('reactivate_user', {
       p_target_id: userId
     });
@@ -139,6 +172,9 @@ export const userService = {
    * @param {string} name - Display name (e.g. "Preset: Junior Operator")
    */
   async createPresetUser(name) {
+    if (isOfflineBypassEnv()) {
+      return createOfflinePresetUser(name);
+    }
     return this._userAdminAction('create_preset', { name });
   },
 };

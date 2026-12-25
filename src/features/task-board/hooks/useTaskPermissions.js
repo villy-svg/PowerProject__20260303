@@ -44,6 +44,8 @@ export const useTaskPermissions = ({
   const canManageHierarchy = useCallback((task) => {
     if (!task) return false;
     if (task.isContextOnly) return false;
+    // Assigned remarks can only be modified by Remarks/Master Admin
+    if (taskUtils.isAssignedRemarkLocked(task, permissions, user)) return false;
     
     // Managers/Seniors can manage anything
     if (user.seniority > MANAGER_SENIORITY_THRESHOLD) return true;
@@ -51,7 +53,7 @@ export const useTaskPermissions = ({
     // Others can only manage tasks they created
     const isCreator = (task.createdBy || task.created_by) === user.id;
     return isCreator;
-  }, [user.seniority, user.id]);
+  }, [user, permissions]);
 
   // 5. Task Editing Guard
   // Determines if the user can even *open* the Edit Modal (the ✎ button).
@@ -59,6 +61,8 @@ export const useTaskPermissions = ({
   const canEditTask = useCallback((task) => {
     if (!task) return false;
     if (task.isContextOnly) return false;
+    // Assigned remarks are read-only for non-admin assignees
+    if (taskUtils.isAssignedRemarkLocked(task, permissions, user)) return false;
 
     if (isEmployeeApprovalTask(task) && canReviewEmployeeRequests(user)) {
       return true;
@@ -79,7 +83,7 @@ export const useTaskPermissions = ({
     }
 
     return false;
-  }, [canUserUpdate, user, permissions.level]);
+  }, [canUserUpdate, user, permissions]);
 
   // 6. Subtask Creation Capability
   // Context-aware delegation: allows assignees (not just managers) to add child tasks.
@@ -93,6 +97,9 @@ export const useTaskPermissions = ({
     // isContextOnly is set by useTaskFilters when it creates synthetic grouping rows.
     if (task.isContextOnly) return false;
 
+    // Assigned remarks can only be modified by Remarks/Master Admin
+    if (taskUtils.isAssignedRemarkLocked(task, permissions, user)) return false;
+
     // RBAC Guard: User must possess baseline creation permissions for this vertical.
     // This is the featurized canCreate flag that accounts for vertical-specific access.
     if (!canUserCreate) return false;
@@ -105,7 +112,7 @@ export const useTaskPermissions = ({
 
     // Escalation 3: Delegated Assignee Authority — assignees can add subtasks
     return taskUtils.isAssignee(task, user);
-  }, [canUserCreate, user]);
+  }, [canUserCreate, user, permissions]);
 
   // 7. Cloning Capability
   // Clones are essentially pre-filled creations. 

@@ -113,6 +113,34 @@ export const buildRuleFlow = (rule) => {
 };
 
 /**
+ * Serialize an array of tutorial slides back into employee_rules title, content
+ * (using explicit ---PAGE_BREAK--- delimiters), and per-slide text alignments.
+ */
+export const serializeSlidesToRuleContent = (slides = [], fallbackTitle = '', defaultAlign = 'center') => {
+  const safeSlides = Array.isArray(slides) ? slides : [];
+  const title = safeSlides[0]?.title || fallbackTitle;
+  const slideAlignments = safeSlides.map((s) => normalizeTextAlign(s.textAlign, defaultAlign));
+
+  if (safeSlides.length <= 1) {
+    return {
+      title,
+      content: safeSlides[0]?.text || safeSlides[0]?.caption || '',
+      slideAlignments,
+    };
+  }
+
+  const content = safeSlides
+    .map((s, idx) => {
+      const slideTitle = (s.title || '').trim();
+      const slideText = s.text ?? s.caption ?? '';
+      return idx > 0 && slideTitle ? `### ${slideTitle}\n${slideText}` : slideText;
+    })
+    .join('\n---PAGE_BREAK---\n');
+
+  return { title, content, slideAlignments };
+};
+
+/**
  * Wrap the currently selected range in a textarea with prefix/suffix markers
  * (or toggle them off if already wrapped), then restore focus and selection.
  */

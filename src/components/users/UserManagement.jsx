@@ -113,6 +113,7 @@ const UserManagement = ({ currentUser, setActiveVertical, onShowBottomNav }) => 
   const {
     users,
     loading,
+    fetchUsers,
     viewMode,
     setViewMode,
     status,
@@ -220,9 +221,9 @@ const UserManagement = ({ currentUser, setActiveVertical, onShowBottomNav }) => 
 
     try {
       await userService.createPresetUser(name);
-      // Allow DB trigger to fire then reload
-      setTimeout(() => { window.location.reload(); }, 1000);
-      setStatus({ type: 'success', text: `Preset Profile "${name}" created. The page will refresh shortly.` });
+      await fetchUsers(false);
+      setProfileMode('preset');
+      setStatus({ type: 'success', text: `Preset Profile "${name}" created.` });
     } catch (err) {
       console.error(err);
       setStatus({ type: 'error', text: 'Failed to create preset. Ensure you are a master admin and the migration is applied.' });
@@ -250,6 +251,28 @@ const UserManagement = ({ currentUser, setActiveVertical, onShowBottomNav }) => 
         recordType="Users"
         searchPlaceholder="Filter users… (name, email, role, status:active)"
         onSearchQueryChange={setSearchQuery}
+        rightActions={
+          !isMobile && (
+            <>
+              <button
+                className="halo-button header-action-btn"
+                onClick={() => setIsSyncModalOpen(true)}
+                title="Clone permissions from one user to multiple others"
+              >
+                Mass Sync
+              </button>
+              {isMasterAdmin && (
+                <button
+                  className="halo-button header-action-btn"
+                  onClick={() => setIsPresetModalOpen(true)}
+                  title="Create a new preset profile"
+                >
+                  + Preset
+                </button>
+              )}
+            </>
+          )
+        }
         expandedLeft={
           <div className={isMobile ? "user-mgmt-mobile-menu" : "view-mode-toggle view-mode-toggle--expanded"}>
             {/* Profile Mode Toggle */}
@@ -288,27 +311,6 @@ const UserManagement = ({ currentUser, setActiveVertical, onShowBottomNav }) => 
               </div>
             )}
 
-            {!isMobile && (
-              <button
-                className="halo-button header-action-btn"
-                onClick={() => setIsSyncModalOpen(true)}
-                title="Clone permissions from one user to multiple others"
-              >
-                Mass Sync
-              </button>
-            )}
-
-            {/* Create Preset — master admin only (Desktop) */}
-            {!isMobile && isMasterAdmin && (
-              <button
-                className="halo-button header-action-btn"
-                onClick={() => setIsPresetModalOpen(true)}
-                title="Create a new dummy preset profile"
-              >
-                + Preset
-              </button>
-            )}
-
             {/* Mobile Actions Row */}
             {isMobile && (
               <div className="mobile-actions-row">
@@ -345,22 +347,45 @@ const UserManagement = ({ currentUser, setActiveVertical, onShowBottomNav }) => 
         </div>
       )}
 
-      {/* Lifecycle category sections — rendered in prescribed order */}
-      {CATEGORY_ORDER.map(categoryKey => (
-        <UserCategorySection
-          key={categoryKey}
-          categoryKey={categoryKey}
-          roleGroups={userCategories[categoryKey]}
-          viewMode={effectiveViewMode}
-          onEdit={openEditor}
-          onDeactivate={handleDeactivate}
-          onReactivate={handleReactivate}
-          currentUserId={currentUser?.id}
-          activeMasterAdminCount={activeMasterAdminCount}
-        />
-      ))}
+      {/* Presets render in a dedicated section; Actual users group by lifecycle category */}
+      {profileMode === 'preset' ? (
+        displayedUsers.length > 0 && (
+          <div className="user-category-section user-category-section--neutral">
+            <div className="user-category-header">
+              <div className="user-category-header-left">
+                <span className="user-category-label">Preset Profiles</span>
+                <span className="user-category-desc">Reusable permission templates for quick user setup and Mass Sync.</span>
+              </div>
+              <span className="user-category-badge user-category-badge--neutral">{displayedUsers.length}</span>
+            </div>
+            <UserList
+              users={displayedUsers}
+              viewMode={effectiveViewMode}
+              onEdit={openEditor}
+              onDeactivate={handleDeactivate}
+              onReactivate={handleReactivate}
+              currentUserId={currentUser?.id}
+              activeMasterAdminCount={activeMasterAdminCount}
+            />
+          </div>
+        )
+      ) : (
+        CATEGORY_ORDER.map(categoryKey => (
+          <UserCategorySection
+            key={categoryKey}
+            categoryKey={categoryKey}
+            roleGroups={userCategories[categoryKey]}
+            viewMode={effectiveViewMode}
+            onEdit={openEditor}
+            onDeactivate={handleDeactivate}
+            onReactivate={handleReactivate}
+            currentUserId={currentUser?.id}
+            activeMasterAdminCount={activeMasterAdminCount}
+          />
+        ))
+      )}
 
-      {allEmpty && !loading && (
+      {(profileMode === 'preset' ? displayedUsers.length === 0 : allEmpty) && !loading && (
         <div className="empty-state-container">
           <div className="empty-state-icon">👥</div>
           <h3 className="empty-state-title">

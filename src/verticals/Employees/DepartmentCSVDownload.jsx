@@ -1,57 +1,38 @@
 import React from 'react';
-import CSVDownloadButton from '../../components/ui/CSVDownloadButton';
-import { supabase } from '../../services/core/supabaseClient';
+import LookupCSVDownload from '../../components/ui/LookupCSVDownload';
 
-/**
- * DepartmentCSVDownload — Thin Wrapper
- * Uses CSVDownloadButton master for all Excel logic.
- */
-const DepartmentCSVDownload = ({ data = [], label, filename, isTemplate = false, className }) => {
-  const headers = ['Department Name', 'Code', 'Description'];
+const HEADERS = ['Department Name', 'Code', 'Description'];
+const TEMPLATE_ROWS = [
+  {
+    'Department Name': 'Engineering',
+    Code: 'ENG',
+    Description: 'Software development and infrastructure',
+  },
+];
 
-  const defaultLabel = isTemplate ? 'Download Template' : 'Export Departments';
-  const finalLabel = label || defaultLabel;
+const mapDepartmentRow = (dept) => ({
+  'Department Name': dept.name,
+  Code: dept.dept_code || '',
+  Description: dept.description || '',
+});
 
-  const handleDownload = async () => {
-    if (isTemplate) {
-      return [{
-        'Department Name': 'Engineering',
-        'Code': 'ENG',
-        'Description': 'Software development and infrastructure',
-      }];
-    } else {
-      let exportData = data;
-      if (!exportData || exportData.length === 0) {
-        const { data: fetchedData, error } = await supabase
-          .from('departments')
-          .select('name, dept_code, description')
-          .order('name');
-        if (error) {
-          console.error('Export fetch error:', error);
-          return [];
-        }
-        exportData = fetchedData;
-      }
-
-      return exportData.map(dept => ({
-        'Department Name': dept.name,
-        'Code': dept.dept_code || '',
-        'Description': dept.description || '',
-      }));
-    }
-  };
-
-  return (
-    <CSVDownloadButton
-      label={finalLabel}
-      format="xlsx"
-      worksheetName="Departments"
-      headers={headers}
-      filename={filename || (isTemplate ? 'department_template.xlsx' : `departments_export_${new Date().toISOString().split('T')[0]}.xlsx`)}
-      onDownload={handleDownload}
-      className={className}
-    />
-  );
-};
+const DepartmentCSVDownload = ({ data = [], label, filename, isTemplate = false, className }) => (
+  <LookupCSVDownload
+    table="departments"
+    select="name, dept_code, description"
+    headers={HEADERS}
+    worksheetName="Departments"
+    templateRows={TEMPLATE_ROWS}
+    mapRow={mapDepartmentRow}
+    data={data}
+    isTemplate={isTemplate}
+    label={label}
+    defaultExportLabel="Export Departments"
+    filename={filename}
+    templateFilename="department_template.xlsx"
+    exportPrefix="departments"
+    className={className}
+  />
+);
 
 export default DepartmentCSVDownload;

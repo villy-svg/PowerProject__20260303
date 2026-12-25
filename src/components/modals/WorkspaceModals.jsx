@@ -3,6 +3,7 @@ import TaskActionModals from './TaskActionModals';
 import SubmissionModal from './SubmissionModal';
 import RejectionModal from './RejectionModal';
 import { resolveVerticalComponents } from '../../registry/verticalRegistry';
+import { taskUtils } from '../../utils/taskUtils';
 import { canReviewEmployeeRequests, isEmployeeApprovalTask } from '../../services/employees/employeeRequestService';
 import {
   isAttendanceClosureTask,
@@ -54,7 +55,8 @@ const WorkspaceModals = ({
   const resolvedTaskFormComponent = TaskFormComponent || (editingTask?.verticalId ? resolveVerticalComponents(editingTask.verticalId, verticals).TaskFormComponent : null);
   const isSubjectAttendanceReadOnly =
     isSubjectEmployeeOfAttendanceTask(editingTask, user) && user?.roleId !== 'master_admin';
-  const resolvedPermissions = isSubjectAttendanceReadOnly
+  const isAssignedRemarkReadOnly = taskUtils.isAssignedRemarkLocked(editingTask, permissions, user);
+  const resolvedPermissions = (isSubjectAttendanceReadOnly || isAssignedRemarkReadOnly)
     ? { ...permissions, canUpdate: false, canDelete: false }
     : resolvedActiveVertical === 'escalation_tasks'
       ? { ...permissions, canCreate: true, canUpdate: true, level: 'admin', canCreateEscalationTasks: true }

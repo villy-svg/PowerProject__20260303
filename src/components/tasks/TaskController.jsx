@@ -147,6 +147,10 @@ const TaskController = (props) => {
   const handleGradeChange = (taskId, grade) => {
     const original = (tasks || []).find(t => t.id === taskId);
     if (!original || original.isContextOnly) return;
+    if (taskUtils.isAssignedRemarkLocked(original, permissions, user)) {
+      alert('Only an Admin can change a remark assigned to you.');
+      return;
+    }
     if (!taskUtils.canUserMoveTask(original, grade, permissions, user)) {
       alert('You do not have permission to change the grade of this remark.');
       return;

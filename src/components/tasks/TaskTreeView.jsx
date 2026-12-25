@@ -380,7 +380,7 @@ const TaskTreeView = ({
 
             {/* MANAGER APPROVE / REJECT */}
             {!task.isContextOnly && task.stageId === 'REVIEW' && (
-              (['editor', 'admin'].includes(permissions.level) && task.latestSubmission && task.latestSubmission.status === 'pending') ||
+              (!taskUtils.isAssignedRemarkLocked(task, permissions, currentUser) && ['editor', 'admin'].includes(permissions.level) && task.latestSubmission && task.latestSubmission.status === 'pending') ||
               (isEmployeeApprovalTask(task) && canReviewEmployeeRequests(currentUser)) ||
               (isAttendanceClosureTask(task) && canReviewAttendanceTask(task, currentUser))
             ) && (

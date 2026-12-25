@@ -139,7 +139,12 @@ const ListViewRow = ({
   const isQRSubmission = task.description?.includes('Public cleaning report submitted via QR code');
   const isEmpApproval = isEmployeeApprovalTask(task);
   const canReviewEmpApproval = isEmpApproval && canReviewEmployeeRequests(currentUser);
-  const canReviewSub = ['editor', 'admin'].includes(permissions.level) && task.latestSubmission && task.latestSubmission.status === 'pending';
+  const isRemarkLocked = taskUtils.isAssignedRemarkLocked(task, permissions, currentUser);
+  const canReviewSub =
+    !isRemarkLocked &&
+    ['editor', 'admin'].includes(permissions.level) &&
+    task.latestSubmission &&
+    task.latestSubmission.status === 'pending';
 
   const handleTouchEnd = (e) => {
     if (e.target.closest('button') || e.target.closest('.list-row-selection') || e.target.closest('.tree-expander') || e.target.closest('.list-hierarchy-badges')) return;
@@ -388,7 +393,7 @@ const ListViewRow = ({
             </button>
           )}
 
-          {!isAttendanceTask && permissions?.level === 'admin' && task.stageId !== 'COMPLETED' && !task.isContextOnly && (
+          {!isAttendanceTask && !isRemarkLocked && permissions?.level === 'admin' && task.stageId !== 'COMPLETED' && !task.isContextOnly && (
             <button
               className="card-mark-completed-button"
               onClick={(e) => { e.stopPropagation(); updateTaskStage(task.id, 'COMPLETED'); }}

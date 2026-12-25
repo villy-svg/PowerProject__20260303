@@ -46,8 +46,13 @@ const EmployeeRemarkForm = ({
   const [submissionCount, setSubmissionCount] = useState(0);
 
   const isEditMode = !!initialData?.id;
+  const isAssignedRemarkLocked = isEditMode && taskUtils.isAssignedRemarkLocked(initialData, permissions, currentUser);
+  const canSubmit = !isAssignedRemarkLocked && isDirty;
   const isMasterAdmin = currentUser?.roleId === 'master_admin' || permissions?.roleId === 'master_admin';
-  const assigneeDisabled = !taskUtils.canUserEditField(initialData, 'assigned_to', permissions, currentUser) || (isEditMode && !isMasterAdmin);
+  const assigneeDisabled =
+    isAssignedRemarkLocked ||
+    !taskUtils.canUserEditField(initialData, 'assigned_to', permissions, currentUser) ||
+    (isEditMode && !isMasterAdmin);
 
   const handleFiles = (newFiles) => {
     const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -81,6 +86,7 @@ const EmployeeRemarkForm = ({
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (isAssignedRemarkLocked) return;
     
     // Resolve Senior-most Assignee for Parent Assignment
     const leader = orchestrationService.getSeniorMostAssignee(formData.assigned_to, allEmployees);
@@ -172,58 +178,60 @@ const EmployeeRemarkForm = ({
               </div>
             </div>
 
-            <div className="form-group upload-section">
-              <div className="u-flex-between u-mb-4">
-                <label className="section-label">Attach Photo(s)</label>
+            {!isAssignedRemarkLocked && (
+              <div className="form-group upload-section">
+                <div className="u-flex-between u-mb-4">
+                  <label className="section-label">Attach Photo(s)</label>
+                  {files.length > 0 && (
+                    <span className="batch-counter u-text-sm u-opacity-60">
+                      {files.length} / 10 images
+                    </span>
+                  )}
+                </div>
+                <div 
+                  className={`form-upload-zone ${dragActive ? 'drag-active' : ''}`}
+                  onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setDragActive(true); }}
+                  onDragLeave={(e) => { e.preventDefault(); e.stopPropagation(); setDragActive(false); }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setDragActive(false);
+                    if (e.dataTransfer.files?.length > 0) {
+                      handleFiles(e.dataTransfer.files);
+                    }
+                  }}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <input 
+                    ref={fileInputRef}
+                    type="file" 
+                    multiple 
+                    accept="image/jpeg,image/png,image/webp" 
+                    onChange={(e) => {
+                      if (e.target.files?.length > 0) {
+                        handleFiles(e.target.files);
+                      }
+                    }} 
+                    className="u-hidden"
+                  />
+                  <div className="upload-icon">📸</div>
+                  <div className="upload-text">
+                    <strong>Click to browse</strong> or drag & drop photos here
+                  </div>
+                </div>
                 {files.length > 0 && (
-                  <span className="batch-counter u-text-sm u-opacity-60">
-                    {files.length} / 10 images
-                  </span>
+                  <div className="form-file-preview-strip">
+                    {files.map((file, idx) => (
+                      <div key={idx} className="file-chip">
+                        <img src={URL.createObjectURL(file)} alt="Preview" />
+                        <span className="file-chip-name">{file.name}</span>
+                        <button type="button" className="file-chip-remove" onClick={(e) => { e.stopPropagation(); removeFile(idx); }}>×</button>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
-              <div 
-                className={`form-upload-zone ${dragActive ? 'drag-active' : ''}`}
-                onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setDragActive(true); }}
-                onDragLeave={(e) => { e.preventDefault(); e.stopPropagation(); setDragActive(false); }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setDragActive(false);
-                  if (e.dataTransfer.files?.length > 0) {
-                    handleFiles(e.dataTransfer.files);
-                  }
-                }}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <input 
-                  ref={fileInputRef}
-                  type="file" 
-                  multiple 
-                  accept="image/jpeg,image/png,image/webp" 
-                  onChange={(e) => {
-                    if (e.target.files?.length > 0) {
-                      handleFiles(e.target.files);
-                    }
-                  }} 
-                  className="u-hidden"
-                />
-                <div className="upload-icon">📸</div>
-                <div className="upload-text">
-                  <strong>Click to browse</strong> or drag & drop photos here
-                </div>
-              </div>
-              {files.length > 0 && (
-                <div className="form-file-preview-strip">
-                  {files.map((file, idx) => (
-                    <div key={idx} className="file-chip">
-                      <img src={URL.createObjectURL(file)} alt="Preview" />
-                      <span className="file-chip-name">{file.name}</span>
-                      <button type="button" className="file-chip-remove" onClick={(e) => { e.stopPropagation(); removeFile(idx); }}>×</button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            )}
           </div>
         ) : (
           <div className="history-tab-content fade-in">
@@ -241,12 +249,12 @@ const EmployeeRemarkForm = ({
 
       <div className="form-footer">
         <button
-          type={isDirty ? "submit" : "button"}
-          className={`halo-button ${isDirty ? 'save-btn' : 'close-btn'}`}
-          onClick={isDirty ? undefined : onCancel}
+          type={canSubmit ? "submit" : "button"}
+          className={`halo-button ${canSubmit ? 'save-btn' : 'close-btn'}`}
+          onClick={canSubmit ? undefined : onCancel}
           disabled={loading}
         >
-          {loading ? 'Saving...' : (initialData?.id ? (isDirty ? 'Update Task' : 'Close') : 'Create Task')}
+          {loading ? 'Saving...' : (initialData?.id ? (canSubmit ? 'Update Task' : 'Close') : 'Create Task')}
         </button>
       </div>
     </form>

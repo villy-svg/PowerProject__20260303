@@ -2,23 +2,34 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import MasterPageHeader from '../../components/layout/MasterPageHeader';
 import TutorialSlideshowViewer from './TutorialSlideshowViewer';
 import TutorialFormModal from './TutorialFormModal';
+import TutorialHubMobile from './TutorialHubMobile';
 import { TUTORIAL_FLOWS } from './flows';
-import { fetchRules, deleteRule } from '../../services/employees/rulesService';
+import {
+  fetchRules,
+  createRule,
+  deleteRule,
+  fetchCategories,
+  createCategory,
+} from '../../services/employees/rulesService';
 import {
   DEFAULT_STARTUP_TUTORIALS_CONFIG,
   fetchStartupTutorialsConfig,
   getConfiguredTutorialMode,
   updateStartupTutorialsConfig,
 } from '../../services/core/systemSettingsService';
-import { buildRuleFlow, parseRuleSlides } from './tutorialUtils';
+import { buildRuleFlow, parseRuleSlides, serializeSlidesToRuleContent } from './tutorialUtils';
 import { useSmartSearch } from '../smart-search/useSmartSearch';
+import { useLayoutShell } from '../../app/shells/useLayoutShell';
 import { useQuery } from '@tanstack/react-query';
-import { IconEdit, IconPlus, IconTrash } from '../../components/ui/Icons';
+import { IconCopy, IconEdit, IconPlus, IconTrash } from '../../components/ui/Icons';
 export { TUTORIAL_FLOWS, parseRuleSlides };
 import './TutorialHub.css';
 
 const TutorialHub = ({ user, permissions, setActiveVertical, onShowBottomNav }) => {
-  const [platform, setPlatform] = useState('desktop'); // 'desktop' | 'mobile'
+  const { shellType } = useLayoutShell();
+  const isMobileShell = shellType === 'mobile';
+  const activePlatform = isMobileShell ? 'mobile' : 'desktop';
+
   const [activeFlow, setActiveFlow] = useState(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingFlow, setEditingFlow] = useState(null);
@@ -27,6 +38,7 @@ const TutorialHub = ({ user, permissions, setActiveVertical, onShowBottomNav }) 
   const [currentPlayIndex, setCurrentPlayIndex] = useState(-1);
   const [startupConfig, setStartupConfig] = useState(DEFAULT_STARTUP_TUTORIALS_CONFIG);
   const [startupConfigSavingId, setStartupConfigSavingId] = useState(null);
+  const [duplicatingId, setDuplicatingId] = useState(null);
 
   const { data: rulesData = [], refetch: refetchRulesData } = useQuery({
     queryKey: ['employee_rules', { activeOnly: true }],
@@ -89,6 +101,53 @@ const TutorialHub = ({ user, permissions, setActiveVertical, onShowBottomNav }) 
       alert(`Failed to update startup mode: ${err.message || err}`);
     } finally {
       setStartupConfigSavingId(null);
+    }
+  };
+
+  const handleDuplicateTutorial = async (flow) => {
+    if (!isMasterAdmin || duplicatingId) return;
+    setDuplicatingId(flow.id);
+    try {
+      let categoryId = flow.category_id;
+      if (!categoryId) {
+        const cats = await fetchCategories();
+        const catName = (flow.category || 'Getting Started').trim();
+        const existing = cats.find((c) => c.name?.toLowerCase() === catName.toLowerCase());
+        if (existing) {
+          categoryId = existing.id;
+        } else {
+          const createdCat = await createCategory({
+            name: catName,
+            sort_order: cats.length + 1,
+            description: 'Generated from tutorial duplication.',
+          });
+          categoryId = createdCat.id;
+        }
+      }
+
+      const slides = flow.desktopSlides?.length ? flow.desktopSlides : (flow.mobileSlides || []);
+      const defaultAlign = flow.layout === 'onboarding' ? 'center' : 'left';
+      const { content, slideAlignments } = serializeSlidesToRuleContent(slides, flow.title, defaultAlign);
+      const nextMetadata = {
+        ...(flow.metadata && typeof flow.metadata === 'object' ? flow.metadata : {}),
+        slideAlignments,
+      };
+
+      await createRule({
+        title: `${flow.title} (Copy)`,
+        impact: flow.description || '',
+        content,
+        category_id: categoryId,
+        is_active: true,
+        created_by: user?.id || null,
+        metadata: nextMetadata,
+      });
+      await refetchRulesData();
+    } catch (e) {
+      console.error('[TutorialHub] Duplicate failed:', e);
+      alert(`Failed to duplicate tutorial: ${e.message || e}`);
+    } finally {
+      setDuplicatingId(null);
     }
   };
 
@@ -243,6 +302,15 @@ const TutorialHub = ({ user, permissions, setActiveVertical, onShowBottomNav }) 
     setIsFormOpen(true);
   }, [allFlows, isMasterAdmin]);
 
+  const handleOpenCreateForm = useCallback(() => {
+    setEditingFlow(null);
+    setIsFormOpen(true);
+  }, []);
+
+  const handlePlayFlow = useCallback((flow) => {
+    setActiveFlow(flow);
+  }, []);
+
   return (
     <div className="management-view-container tutorial-hub-page">
       <MasterPageHeader
@@ -250,44 +318,21 @@ const TutorialHub = ({ user, permissions, setActiveVertical, onShowBottomNav }) 
         description="Explore step-by-step interactive slideshows detailing standard user tasks and manager normalisation flows."
         setActiveVertical={setActiveVertical}
         onShowBottomNav={onShowBottomNav}
+        canAdd={isMasterAdmin}
+        onAddClick={handleOpenCreateForm}
+        addLabel="Add Tutorial"
         searchRecords={tutorialSearchRecords}
         recordType="Tutorial"
         searchPlaceholder="Filter tutorials… (title, category, topic)"
         onSearchQueryChange={setSearchQuery}
         onSearchSelect={handleSearchSelect}
         onSearchEdit={isMasterAdmin ? handleSearchEdit : undefined}
-        expandedLeft={
-          <div className="platform-toggle-container">
-            <div className="platform-toggle-label">Target Environment:</div>
-            <div className="board-view-toggle" role="group" aria-label="Target Environment">
-              <button 
-                type="button"
-                className={`view-toggle-btn ${platform === 'desktop' ? 'active' : ''}`}
-                aria-pressed={platform === 'desktop'}
-                onClick={() => setPlatform('desktop')}
-              >
-                Desktop View
-              </button>
-              <button 
-                type="button"
-                className={`view-toggle-btn ${platform === 'mobile' ? 'active' : ''}`}
-                aria-pressed={platform === 'mobile'}
-                onClick={() => setPlatform('mobile')}
-              >
-                Mobile View
-              </button>
-            </div>
-          </div>
-        }
         rightActions={
           <div className="u-flex-center-gap">
             {isMasterAdmin && (
               <button 
                 className="halo-button master-action-btn"
-                onClick={() => {
-                  setEditingFlow(null);
-                  setIsFormOpen(true);
-                }}
+                onClick={handleOpenCreateForm}
               >
                 <IconPlus size={16} /> Add Tutorial
               </button>
@@ -302,13 +347,25 @@ const TutorialHub = ({ user, permissions, setActiveVertical, onShowBottomNav }) 
         }
       />
 
-      <div className="tutorial-categories-grid">
+      {isMobileShell ? (
+        <TutorialHubMobile
+          filteredFlows={filteredFlows}
+          categories={categories}
+          isStrictMasterAdmin={isStrictMasterAdmin}
+          startupConfig={startupConfig}
+          ruleByFlowId={ruleByFlowId}
+          onPlayFlow={handlePlayFlow}
+          onPlayAll={handlePlayAll}
+        />
+      ) : (
+        <div className="tutorial-categories-grid">
         {categories.map(category => (
           <div key={category} className="tutorial-category-section">
-            <div className="u-flex-between u-mb-16 u-flex-wrap-gap-8">
-              <h3 className="category-section-title u-m-0">{category}</h3>
+            <div className="tutorial-category-header">
+              <h3 className="category-section-title">{category}</h3>
               <button 
-                className="halo-button secondary play-all-btn" 
+                type="button"
+                className="play-all-btn" 
                 onClick={() => handlePlayAll(category)}
               >
                 ▶ Play All
@@ -321,16 +378,13 @@ const TutorialHub = ({ user, permissions, setActiveVertical, onShowBottomNav }) 
                   className="tutorial-flow-card"
                   onClick={() => setActiveFlow(flow)}
                 >
-                  <div className="flow-card-header">
-                    <span 
-                      className="access-level-badge"
-                    >
-                      {flow.accessLevel} Scope
-                    </span>
-                    <div className="flow-card-actions">
-                      {isMasterAdmin && (
+                  <div className="flow-card-top">
+                    <h4 className="flow-card-title">{flow.title}</h4>
+                    {isMasterAdmin && (
+                      <div className="flow-card-actions">
                         <button
-                          className="halo-button secondary btn-icon edit-tutorial-info-btn"
+                          type="button"
+                          className="flow-icon-btn"
                           onClick={(e) => {
                             e.stopPropagation();
                             setEditingFlow(flow);
@@ -339,12 +393,24 @@ const TutorialHub = ({ user, permissions, setActiveVertical, onShowBottomNav }) 
                           title="Edit Title / Description"
                           aria-label="Edit Title / Description"
                         >
-                          <IconEdit size={12} />
+                          <IconEdit size={13} />
                         </button>
-                      )}
-                      {isMasterAdmin && (
                         <button
-                          className="halo-button danger btn-icon delete-tutorial-btn"
+                          type="button"
+                          className="flow-icon-btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDuplicateTutorial(flow);
+                          }}
+                          disabled={duplicatingId === flow.id}
+                          title="Duplicate Tutorial"
+                          aria-label="Duplicate Tutorial"
+                        >
+                          <IconCopy size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          className="flow-icon-btn flow-icon-btn--danger"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleDeleteTutorial(flow);
@@ -352,21 +418,19 @@ const TutorialHub = ({ user, permissions, setActiveVertical, onShowBottomNav }) 
                           title="Delete Tutorial"
                           aria-label="Delete Tutorial"
                         >
-                          <IconTrash size={12} />
+                          <IconTrash size={13} />
                         </button>
-                      )}
-                      <span className="flow-indicator-icon">▶</span>
-                    </div>
+                      </div>
+                    )}
                   </div>
-                  <h4 className="flow-card-title">{flow.title}</h4>
                   <p className="flow-card-description">{flow.description}</p>
                   {isStrictMasterAdmin && (() => {
                     const configuredMode = getConfiguredTutorialMode(flow.id, startupConfig, ruleByFlowId[flow.id]);
                     const isGlobalOff = !startupConfig.compulsory_show && !startupConfig.skippable_show;
                     const isGlobalSkippable = !startupConfig.compulsory_show && startupConfig.skippable_show;
                     const labelSuffix = isGlobalOff
-                      ? ' (Global Off)'
-                      : (isGlobalSkippable && configuredMode === 'compulsory' ? ' (Global Skippable)' : '');
+                      ? ' · Global Off'
+                      : (isGlobalSkippable && configuredMode === 'compulsory' ? ' · Global Skip' : '');
 
                     return (
                       <div
@@ -374,10 +438,10 @@ const TutorialHub = ({ user, permissions, setActiveVertical, onShowBottomNav }) 
                         onClick={(e) => e.stopPropagation()}
                       >
                         <span className="flow-card-startup-label">Startup{labelSuffix}</span>
-                        <div className="board-view-toggle" role="group" aria-label={`Startup mode for ${flow.title}`}>
+                        <div className="flow-startup-track" role="group" aria-label={`Startup mode for ${flow.title}`}>
                           <button
                             type="button"
-                            className={`view-toggle-btn ${configuredMode === 'off' ? 'active' : ''}`}
+                            className={`flow-startup-opt ${configuredMode === 'off' ? 'active' : ''}`}
                             aria-pressed={configuredMode === 'off'}
                             disabled={startupConfigSavingId === flow.id}
                             onClick={(e) => handleSetTutorialStartupMode(e, flow.id, 'off')}
@@ -386,7 +450,7 @@ const TutorialHub = ({ user, permissions, setActiveVertical, onShowBottomNav }) 
                           </button>
                           <button
                             type="button"
-                            className={`view-toggle-btn ${configuredMode === 'skippable' ? 'active' : ''}`}
+                            className={`flow-startup-opt ${configuredMode === 'skippable' ? 'active' : ''}`}
                             aria-pressed={configuredMode === 'skippable'}
                             disabled={startupConfigSavingId === flow.id}
                             onClick={(e) => handleSetTutorialStartupMode(e, flow.id, 'skippable')}
@@ -395,7 +459,7 @@ const TutorialHub = ({ user, permissions, setActiveVertical, onShowBottomNav }) 
                           </button>
                           <button
                             type="button"
-                            className={`view-toggle-btn ${configuredMode === 'compulsory' ? 'active' : ''}`}
+                            className={`flow-startup-opt ${configuredMode === 'compulsory' ? 'active' : ''}`}
                             aria-pressed={configuredMode === 'compulsory'}
                             disabled={startupConfigSavingId === flow.id}
                             onClick={(e) => handleSetTutorialStartupMode(e, flow.id, 'compulsory')}
@@ -407,44 +471,27 @@ const TutorialHub = ({ user, permissions, setActiveVertical, onShowBottomNav }) 
                     );
                   })()}
                   <div className="flow-card-footer">
-                    <button 
-                      className={`halo-button flow-version-btn ${platform === 'desktop' ? 'active-version' : ''}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setPlatform('desktop');
-                        setActiveFlow(flow);
-                      }}
-                    >
-                      <span className="version-btn-title">Desktop Version</span>
-                      <span className="version-btn-subtitle">{flow.desktopSlides?.length || 0} Steps</span>
-                    </button>
-                    <button 
-                      className={`halo-button flow-version-btn ${platform === 'mobile' ? 'active-version' : ''}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setPlatform('mobile');
-                        setActiveFlow(flow);
-                      }}
-                    >
-                      <span className="version-btn-title">Mobile Version</span>
-                      <span className="version-btn-subtitle">{flow.mobileSlides?.length || 0} Steps</span>
-                    </button>
+                    <span className="flow-card-meta">
+                      {(flow.desktopSlides?.length || 0)} {(flow.desktopSlides?.length || 0) === 1 ? 'Step' : 'Steps'} · {flow.accessLevel}
+                    </span>
                   </div>
                 </div>
               ))}
             </div>
           </div>
         ))}
-      </div>
+        </div>
+      )}
 
       {activeFlow && (
         <TutorialSlideshowViewer
           flow={activeFlow}
-          platform={platform}
+          platform={activePlatform}
           onClose={handleViewerClose}
           user={user}
           permissions={permissions}
           onUpdate={loadRules}
+          isVoluntary={true}
         />
       )}
 

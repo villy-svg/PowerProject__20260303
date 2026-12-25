@@ -52,6 +52,7 @@ const BaseDropdown = ({
   maxSelect = null,
   limitToIds = null,
   loadMoreLabel = '+ Load more...',
+  keepOpenOnSelect = false,
 
   // ── LAYOUT
   fullWidthDropdown = false,
@@ -257,9 +258,9 @@ const BaseDropdown = ({
     // Auto-close logic:
     // On mobile: multi-select stays open by default with a sticky "Done" footer
     // (unless closeOnSelectMobile is explicitly true).
-    // On desktop: closes on first selection (openCount <= 1), stays open on reopen.
+    // On desktop: closes on first selection (openCount <= 1) unless keepOpenOnSelect is true.
     if (!isMobile) {
-      if (openCount <= 1 && !selectedValues.includes(val)) {
+      if (!keepOpenOnSelect && openCount <= 1 && !selectedValues.includes(val)) {
         setIsOpen(false);
       }
     } else if (closeOnSelectMobile && !selectedValues.includes(val)) {
@@ -337,17 +338,54 @@ const BaseDropdown = ({
     }, {});
 
     let globalIdx = 0;
-    return Object.entries(groups).map(([groupName, groupOpts]) => (
-      <div className="bd-option-group" key={groupName}>
-        <div className="bd-option-group-header">{groupName}</div>
-        <div className="bd-option-group-items">
-          {groupOpts.map(opt => {
-            const idx = globalIdx++;
-            return renderOptionItem(opt, idx);
-          })}
+    return Object.entries(groups).map(([groupName, groupOpts]) => {
+      const groupValues = groupOpts.map(o => o.value);
+      const allGroupSelected =
+        groupValues.length > 0 && groupValues.every(v => selectedValues.includes(v));
+
+      const handleGroupToggle = (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        if (allGroupSelected) {
+          onChange(selectedValues.filter(v => !groupValues.includes(v)));
+        } else {
+          const next = [...selectedValues];
+          for (const val of groupValues) {
+            if (!next.includes(val)) {
+              if (maxSelect !== null && next.length >= maxSelect) break;
+              next.push(val);
+            }
+          }
+          onChange(next);
+        }
+      };
+
+      return (
+        <div className="bd-option-group" key={groupName}>
+          <div className="bd-option-group-header">
+            <span className="bd-option-group-title">
+              {groupName}
+              <span className="bd-option-group-count">{groupOpts.length}</span>
+            </span>
+            {mode === 'multi' && selectAll && (
+              <button
+                type="button"
+                className="bd-group-select-btn"
+                onClick={handleGroupToggle}
+              >
+                {allGroupSelected ? 'Clear' : 'Select All'}
+              </button>
+            )}
+          </div>
+          <div className="bd-option-group-items">
+            {groupOpts.map(opt => {
+              const idx = globalIdx++;
+              return renderOptionItem(opt, idx);
+            })}
+          </div>
         </div>
-      </div>
-    ));
+      );
+    });
   };
 
   const renderOptionItem = (opt, idx) => {

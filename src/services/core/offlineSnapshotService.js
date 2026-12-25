@@ -19,6 +19,10 @@ import {
   clearBillingOfflineCaches,
   saveBillingOfflineSnapshot,
 } from '../billing/billingOfflineStore';
+import {
+  clearUserManagementOfflineCaches,
+  saveUserManagementOfflineSnapshot,
+} from '../auth/userManagementOfflineStore';
 
 const USER_PROFILE_CACHE_KEY = 'power_project_user';
 const TASK_CACHE_VERSION = '5';
@@ -63,6 +67,7 @@ export function clearOfflineBypassCaches() {
   localStorage.removeItem(RULES_SUB_CATEGORIES_KEY);
   localStorage.removeItem(RULES_KEY);
   clearBillingOfflineCaches();
+  clearUserManagementOfflineCaches();
   try {
     sessionStorage.removeItem(OFFLINE_SYNCED_SESSION_KEY);
   } catch {
@@ -145,6 +150,11 @@ export async function syncLiveSnapshotToOfflineCache({ email = '', otp = '' } = 
       billingMetersRes,
       billingHistoryRes,
       billingReadingsRes,
+      userProfilesRes,
+      employeesRes,
+      employeeRolesRes,
+      verticalAccessRes,
+      featureAccessRes,
     ] = await Promise.all([
       profileService.fetchUserProfile(activeSession.user.id).catch((err) => {
         console.warn('[offlineSnapshotService] Profile snapshot skipped:', err);
@@ -160,6 +170,11 @@ export async function syncLiveSnapshotToOfflineCache({ email = '', otp = '' } = 
       supabase.from('billing_hub_meters').select('*').order('meter_code', { ascending: true }),
       supabase.from('billing_meter_assignment_history').select('*').order('moved_at', { ascending: false }).limit(200),
       supabase.from('billing_meter_readings').select('*').order('reading_date', { ascending: false }).limit(500),
+      supabase.from('user_profiles').select('*').order('name', { ascending: true }),
+      supabase.from('employees').select('id, full_name, emp_code, email, status, role_id, manager_id').order('full_name', { ascending: true }),
+      supabase.from('employee_roles').select('*').order('name', { ascending: true }),
+      supabase.from('vertical_access').select('*'),
+      supabase.from('feature_access').select('*'),
     ]);
 
     if (tasksRes.error) throw tasksRes.error;
@@ -221,6 +236,19 @@ export async function syncLiveSnapshotToOfflineCache({ email = '', otp = '' } = 
       readings: !billingReadingsRes.error && Array.isArray(billingReadingsRes.data) ? billingReadingsRes.data : undefined,
     });
 
+    // 5c. Persist User Management snapshots (non-fatal if role lacks admin read access)
+    const userCount =
+      !userProfilesRes.error && Array.isArray(userProfilesRes.data)
+        ? userProfilesRes.data.length
+        : 0;
+    saveUserManagementOfflineSnapshot({
+      profiles: !userProfilesRes.error && Array.isArray(userProfilesRes.data) ? userProfilesRes.data : undefined,
+      employees: !employeesRes.error && Array.isArray(employeesRes.data) ? employeesRes.data : undefined,
+      roles: !employeeRolesRes.error && Array.isArray(employeeRolesRes.data) ? employeeRolesRes.data : undefined,
+      verticalAccess: !verticalAccessRes.error && Array.isArray(verticalAccessRes.data) ? verticalAccessRes.data : undefined,
+      featureAccess: !featureAccessRes.error && Array.isArray(featureAccessRes.data) ? featureAccessRes.data : undefined,
+    });
+
     // 6. Mark this tab as synced so OnlineSyncBanner won't re-prompt immediately
     try {
       sessionStorage.setItem(OFFLINE_SYNCED_SESSION_KEY, String(Date.now()));
@@ -232,6 +260,7 @@ export async function syncLiveSnapshotToOfflineCache({ email = '', otp = '' } = 
       taskCount: sortedTasks.length,
       verticalCount: verticalsPayload.list.length,
       ruleCount,
+      userCount,
     };
   } finally {
     // 7. Always clear the local Supabase token without revoking live-site sessions

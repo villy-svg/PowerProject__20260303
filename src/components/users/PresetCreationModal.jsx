@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { IconX } from '../ui/Icons';
-import '../../styles/ManagementForms.css';
 
 /**
  * PresetCreationModal Component
@@ -16,14 +15,14 @@ const PresetCreationModal = ({ onClose, onSave, loading }) => {
   };
 
   return (
-    <div className="sys-modal-overlay modal-overlay">
-      <div className="sys-modal-card edit-modal user-role-modal modal-content">
+    <div className="sys-modal-overlay" onClick={() => !loading && onClose()}>
+      <div className="sys-modal-card user-role-modal preset-modal" onClick={(e) => e.stopPropagation()}>
         <header className="modal-header">
           <div className="modal-title-group">
-            <h2>Create Preset Profile</h2>
-            <span className="modal-subtitle">Define a new dummy preset profile</span>
+            <h3>Create Preset Profile</h3>
+            <span className="modal-subtitle">Define a reusable permission template</span>
           </div>
-          <button className="close-modal" onClick={onClose} disabled={loading}>
+          <button type="button" className="close-modal" onClick={onClose} disabled={loading}>
             <IconX size={20} />
           </button>
         </header>

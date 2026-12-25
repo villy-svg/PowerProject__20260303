@@ -1,17 +1,13 @@
 /* HubFunctionManagement.css
-   Pulls in the global ManagementForms + HubManagement foundations so
-   cards, lists, and modals all inherit the design-system tokens correctly. */
-/* ManagementForms.css is canonically imported once in globalTheme.css */
-@import './HubManagement.css';
+   HubManagement.css is imported by LookupCrudBoard; ManagementForms.css is canonically
+   imported once in globalTheme.css. */
 
-/* ==========================================================================
-   RESPONSIVE DESIGN
-   ========================================================================== */
 @media screen and (max-width: 1024px) {
   .management-table {
     min-width: 800px;
   }
 }
+
 @media screen and (max-width: 768px) {
   .management-table th,
   .management-table td {

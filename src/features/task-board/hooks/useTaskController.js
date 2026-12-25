@@ -110,16 +110,28 @@ export const useTaskController = (props) => {
   const handleBulkAction = async (action) => {
     if (selectedTaskIds.length === 0) return;
 
+    // Exclude virtual context nodes and assigned remarks locked for non-admin assignees
+    const actionableTasks = selectedTasks.filter(
+      t => !t.isContextOnly && !taskUtils.isAssignedRemarkLocked(t, permissions, user)
+    );
+    const actionableIds = actionableTasks.map(t => t.id);
+
+    if (actionableIds.length === 0) {
+      alert('Only an Admin can modify or delete remarks assigned to you.');
+      clearSelection();
+      return;
+    }
+
     if (action === 'delete') {
       setConfirmDialog({
         isOpen: true,
         title: 'Confirm Bulk Delete',
-        message: `Are you sure you want to permanently delete these ${selectedTaskIds.length} tasks?`,
+        message: `Are you sure you want to permanently delete these ${actionableIds.length} tasks?`,
         onConfirm: async () => {
           setSaving(true);
           try {
-            for (const id of selectedTaskIds) await deleteTask(id);
-            actualSetTasks(prev => prev.filter(t => !selectedTaskIds.includes(t.id)));
+            for (const id of actionableIds) await deleteTask(id);
+            actualSetTasks(prev => prev.filter(t => !actionableIds.includes(t.id)));
             clearSelection();
           } catch (err) {
             alert("Some tasks could not be deleted.");
@@ -130,18 +142,15 @@ export const useTaskController = (props) => {
         }
       });
     } else if (['deprio', 'restore', 'forward', 'backward'].includes(action)) {
-      const targetIds = selectedTasks.filter(t => !t.isContextOnly).map(t => t.id);
-      if (targetIds.length === 0) { clearSelection(); return; }
-
-      if (action === 'deprio') await bulkUpdateTasks(targetIds, { stage_id: 'DEPRIORITIZED' });
-      else if (action === 'restore') await bulkUpdateTasks(targetIds, { stage_id: 'BACKLOG' });
+      if (action === 'deprio') await bulkUpdateTasks(actionableIds, { stage_id: 'DEPRIORITIZED' });
+      else if (action === 'restore') await bulkUpdateTasks(actionableIds, { stage_id: 'BACKLOG' });
       else if (action === 'forward' || action === 'backward') {
         if (!sameStage) return;
         const currentIndex = STAGE_LIST.findIndex(s => s.id === commonStageId);
         let newIndex = currentIndex;
         if (action === 'forward' && currentIndex < STAGE_LIST.length - 1) newIndex++;
         if (action === 'backward' && currentIndex > 0) newIndex--;
-        if (newIndex !== currentIndex) await bulkUpdateTasks(targetIds, { stage_id: STAGE_LIST[newIndex].id });
+        if (newIndex !== currentIndex) await bulkUpdateTasks(actionableIds, { stage_id: STAGE_LIST[newIndex].id });
       }
       clearSelection();
     }
@@ -150,6 +159,10 @@ export const useTaskController = (props) => {
   const handleUIMoveTask = (taskId, newStageId) => {
     const task = tasks.find(t => t.id === taskId);
     if (!task || task.isContextOnly) return;
+    if (taskUtils.isAssignedRemarkLocked(task, permissions, user)) {
+      alert('Only an Admin can change a remark assigned to you.');
+      return;
+    }
     if (!taskUtils.canUserMoveTask(task, newStageId, permissions, user)) {
       alert("Manual movement restricted. Please use 'Upload Proof' to submit your work for review.");
       return;
@@ -159,7 +172,7 @@ export const useTaskController = (props) => {
 
   const handleInternalDelete = (taskId) => {
     const task = tasks.find(t => t.id === taskId);
-    if (task?.isContextOnly) return;
+    if (!task || task.isContextOnly || taskUtils.isAssignedRemarkLocked(task, permissions, user)) return;
     setConfirmDialog({
       isOpen: true,
       title: 'Confirm Delete',
@@ -181,7 +194,7 @@ export const useTaskController = (props) => {
     // Guard: cannot promote a task to itself
     if (childId === parentId) return;
     const task = tasks.find(t => t.id === childId);
-    if (!task || task.isContextOnly) return;
+    if (!task || task.isContextOnly || taskUtils.isAssignedRemarkLocked(task, permissions, user)) return;
 
     // Guard: no-op if already at the requested level
     if (task.parentTask === (parentId ?? null)) return;
@@ -224,7 +237,7 @@ export const useTaskController = (props) => {
       console.warn('[TaskController] Blocked invalid handleSaveTask call:', { isEditing, formData });
       return false;
     }
-    if (isEditing && (editingTask.isContextOnly || !canUserUpdate)) return false;
+    if (isEditing && (editingTask.isContextOnly || !canUserUpdate || taskUtils.isAssignedRemarkLocked(editingTask, permissions, user))) return false;
     if (!isEditing && !canUserCreate) return false;
 
     setSaving(true);

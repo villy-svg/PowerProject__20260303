@@ -161,7 +161,12 @@ const TaskCard = ({
     isEmpApproval &&
     canReviewEmployeeRequests(currentUser) &&
     (currentUser?.roleId === 'master_admin' || !isSelfEmpRequest);
-  const canReviewSub = ['editor', 'admin'].includes(permissions.level) && task.latestSubmission && task.latestSubmission.status === 'pending';
+  const isRemarkLocked = taskUtils.isAssignedRemarkLocked(task, permissions, currentUser);
+  const canReviewSub =
+    !isRemarkLocked &&
+    ['editor', 'admin'].includes(permissions.level) &&
+    task.latestSubmission &&
+    task.latestSubmission.status === 'pending';
 
   return (
     <div
@@ -395,7 +400,7 @@ const TaskCard = ({
           </button>
         )}
 
-        {!isAttendanceTask && permissions?.level === 'admin' && task.stageId !== 'COMPLETED' && !task.isContextOnly && (
+        {!isAttendanceTask && !isRemarkLocked && permissions?.level === 'admin' && task.stageId !== 'COMPLETED' && !task.isContextOnly && (
           <button
             className="action-icon-btn btn-mark-completed"
             onClick={(e) => { e.stopPropagation(); updateTaskStage(task.id, 'COMPLETED'); }}
