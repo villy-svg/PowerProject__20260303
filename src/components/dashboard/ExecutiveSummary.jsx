@@ -91,8 +91,18 @@ const ExecutiveSummary = ({ tasks = [], user, permissions = {}, verticals = {}, 
     updateTask, 
     deleteTask: rawDeleteTask, 
     fetchTasks,
+    ensureTasksLoaded,
     bulkUpdateTasks
   } = useTaskBoard();
+
+  // Lazy-load global tasks only when a task-backed Home view is active.
+  // Field employees landing on attendance_self_service (and Master Admin mobile
+  // landing on live_attendance) skip the heavy 6-join tasks query on boot.
+  React.useEffect(() => {
+    if (['centralised_task_view', 'escalations', 'executive_summary'].includes(activeView)) {
+      ensureTasksLoaded?.();
+    }
+  }, [activeView, ensureTasksLoaded]);
 
   // Modal and interaction states
   const [editingTask, setEditingTask] = useState(null);

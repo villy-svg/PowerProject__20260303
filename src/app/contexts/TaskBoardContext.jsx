@@ -11,12 +11,32 @@
  * 3. The 'active' variants (activeTasks, activeAddTask, etc.) resolve which
  *    set is used based on the current activeVertical from AppNavigationContext.
  */
-import React, { createContext, useContext, useMemo, useEffect } from 'react';
+import React, { createContext, useContext, useMemo, useEffect, useCallback } from 'react';
 import { useTasks } from '../../hooks/useTasks';
 import { useDailyTasks } from '../../hooks/useDailyTasks';
 import { useAppNavigation } from './AppNavigationContext';
 
 const TaskBoardContext = createContext(null);
+
+// Views that never render the global `tasks` store — skip eager task fetches on these
+// routes so attendance check-ins, billing, and config views don't trigger heavy 6-join scans.
+const NON_TASK_VERTICALS = new Set([
+  'attendance_self_service',
+  'employee_attendance',
+  'live_attendance',
+  'tutorial',
+  'user_management',
+  'role_management',
+  'rule_management',
+  'configuration',
+  'hub_management',
+  'billing_partner_management',
+  'billing_meter_readings',
+  'billing_meter_setup',
+  'billing_accounts_overview',
+  'zoho_invoicing',
+  'leave_dashboard',
+]);
 
 export function TaskBoardProvider({ user, verticals = {}, children }) {
   const { activeVertical } = useAppNavigation();
@@ -34,14 +54,23 @@ export function TaskBoardProvider({ user, verticals = {}, children }) {
     deleteTask,
   } = useTasks(user);
 
-  // ── Initial Data Load ─────────────────────────────────────────────────────
-  // Use force: false on boot so warm OTA restarts hydrate from the 5-min
-  // user-scoped localStorage cache instead of hammering the DB with a 6-join scan.
-  useEffect(() => {
-    if (user?.id) {
-      fetchTasks(true, { force: false });
-    }
+  // ── On-Demand Task Loader ─────────────────────────────────────────────────
+  // Uses force: false so warm caches (< 5 min, same user) skip DB round-trips.
+  const ensureTasksLoaded = useCallback(() => {
+    if (!user?.id) return;
+    fetchTasks(true, { force: false });
   }, [user?.id, fetchTasks]);
+
+  // ── Lazy Route-Driven Load ────────────────────────────────────────────────
+  // On Home (activeVertical === null), ExecutiveSummary calls ensureTasksLoaded()
+  // only when a task view is active — field employees landing on Attendance
+  // Self-Service never trigger the 6-join tasks/task_context_links query on boot.
+  useEffect(() => {
+    if (!user?.id) return;
+    if (activeVertical && !NON_TASK_VERTICALS.has(activeVertical)) {
+      ensureTasksLoaded();
+    }
+  }, [user?.id, activeVertical, ensureTasksLoaded]);
 
   // ── Daily Task Overlay ────────────────────────────────────────────────────
   // useDailyTasks uses the SAME tasks/setTasks — it does NOT create a third store.
@@ -93,6 +122,7 @@ export function TaskBoardProvider({ user, verticals = {}, children }) {
     setTasks,
     tasksLoading,
     fetchTasks,
+    ensureTasksLoaded,
     dailyTasks,
     escalationTasks,
     // Active-view-resolved accessors (preferred for TaskController)
@@ -109,7 +139,7 @@ export function TaskBoardProvider({ user, verticals = {}, children }) {
     bulkUpdateTasks,
     deleteTask,
   }), [
-    tasks, setTasks, tasksLoading, fetchTasks, dailyTasks, escalationTasks,
+    tasks, setTasks, tasksLoading, fetchTasks, ensureTasksLoaded, dailyTasks, escalationTasks,
     activeTasks, activeAddTask, activeUpdateTask, activeUpdateTaskStage,
     activeBulkUpdateTasks, activeDeleteTask, addTask, updateTask,
     updateTaskStage, bulkUpdateTasks, deleteTask

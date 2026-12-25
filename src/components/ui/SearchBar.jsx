@@ -53,11 +53,18 @@ const SearchBar = ({
   const containerRef = useRef(null);
   const onQueryChangeRef = useRef(onQueryChange);
 
-  const { tasks } = useTaskBoard();
+  const { tasks, ensureTasksLoaded } = useTaskBoard();
   const { user } = useAuth();
   const { activeVertical, setActiveVertical } = useAppNavigation();
 
   const isAutoFilterMode = typeof onQueryChange === 'function';
+
+  // Lazy-load tasks when the user focuses global task search on a non-task screen
+  useEffect(() => {
+    if (isFocused && !Array.isArray(records) && !isAutoFilterMode) {
+      ensureTasksLoaded?.();
+    }
+  }, [isFocused, records, isAutoFilterMode, ensureTasksLoaded]);
 
   useEffect(() => {
     onQueryChangeRef.current = onQueryChange;
