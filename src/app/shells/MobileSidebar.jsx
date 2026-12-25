@@ -42,9 +42,17 @@ const MobileSidebar = ({
     if (isHydrating) return vertical.locked;
     
     // Show locked verticals (coming soon) or verticals that are not in the persistent bottom navigation bar (e.g. DATA_MANAGER)
-    const isBottomNavVertical = ['CHARGING_HUBS', 'CLIENTS', 'EMPLOYEES'].includes(vertical.id);
+    const isBottomNavVertical = ['CHARGING_HUBS', 'EMPLOYEES', 'BILLING', 'CLIENTS'].includes(vertical.id);
     return isLocked || !isBottomNavVertical;
   });
+
+  const hasUnlockedVertical = (verticalId) =>
+    verticalList.some(
+      (v) =>
+        v.id === verticalId &&
+        !v.locked &&
+        (user?.assignedVerticals?.includes(v.id) || permissions?.scope === 'global')
+    );
 
   const canSeeConfig = permissions?.canAccessConfig;
   const showUserMgmt = permissions?.scope === 'global' && permissions?.canManageRoles;
@@ -109,7 +117,7 @@ const MobileSidebar = ({
               <h5 className="tray-section-title">Management</h5>
               <div className="tray-grid">
                 {/* Charging Hubs Managers */}
-                {filteredVerticals.find(v => v.id === 'CHARGING_HUBS' && (!v.locked && (user?.assignedVerticals?.includes(v.id) || permissions?.scope === 'global'))) && (
+                {hasUnlockedVertical('CHARGING_HUBS') && (
                   <>
                     <button 
                       className={`tray-card ${activeVertical === 'hub_management' ? 'active' : ''}`} 
@@ -144,7 +152,7 @@ const MobileSidebar = ({
                 )}
 
                 {/* Employees Managers (ordered above Clients to match main sidebar vertical order) */}
-                {filteredVerticals.find(v => v.id === 'EMPLOYEES' && (!v.locked && (user?.assignedVerticals?.includes(v.id) || permissions?.scope === 'global'))) && (
+                {hasUnlockedVertical('EMPLOYEES') && (
                   <>
                     <button 
                       className={`tray-card ${activeVertical === 'department_management' ? 'active' : ''}`} 
@@ -179,7 +187,7 @@ const MobileSidebar = ({
                 )}
 
                 {/* Billing / Partners Managers */}
-                {filteredVerticals.find(v => v.id === 'BILLING' && (!v.locked && (user?.assignedVerticals?.includes(v.id) || permissions?.scope === 'global'))) && (
+                {hasUnlockedVertical('BILLING') && (
                   <>
                     <button
                       className={`tray-card ${activeVertical === 'billing_partner_management' ? 'active' : ''}`}
@@ -205,7 +213,7 @@ const MobileSidebar = ({
                 )}
 
                 {/* Clients Managers */}
-                {filteredVerticals.find(v => v.id === 'CLIENTS' && (!v.locked && (user?.assignedVerticals?.includes(v.id) || permissions?.scope === 'global'))) && (
+                {hasUnlockedVertical('CLIENTS') && (
                   <>
                     <button 
                       className={`tray-card ${activeVertical === 'client_category_management' ? 'active' : ''}`} 

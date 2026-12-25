@@ -21,6 +21,7 @@ import {
   IconHubs,
   IconPeople,
   IconDatabase,
+  IconReceipt,
   IconSettings,
 } from '../ui/Icons';
 import './BottomNav.css'; // Shared BottomNav styles — same visual system as MobileBottomNav
@@ -35,7 +36,7 @@ const CONFIG_TABS = [
   { id: 'switch',   label: 'Switch',    Icon: IconHome,     section: null },
   { id: 'hubs',     label: 'Hubs',      Icon: IconHubs,     section: 'config-section-hubs' },
   { id: 'team',     label: 'Team',      Icon: IconPeople,   section: 'config-section-team' },
-  { id: 'partners', label: 'Partners',  Icon: IconDatabase, section: 'config-section-partners' },
+  { id: 'partners', label: 'Billing',   Icon: IconReceipt,  section: 'config-section-partners' },
   { id: 'clients',  label: 'Clients',   Icon: IconDatabase, section: 'config-section-clients' },
   { id: 'general',  label: 'General',   Icon: IconSettings, section: 'config-section-general' },
 ];

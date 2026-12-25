@@ -3,6 +3,8 @@ import { render, screen, cleanup, fireEvent, act } from '@testing-library/react'
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import MobileHeader from './MobileHeader';
 import MobileBottomNav from './MobileBottomNav';
+import MobileSidebar from './MobileSidebar';
+import ConfigBottomNav from '../../components/layout/ConfigBottomNav';
 
 const mockNavState = {
   isMobileMenuOpen: false,
@@ -132,31 +134,166 @@ describe('MobileHeader inline SearchBar', () => {
   });
 });
 
-describe('MobileBottomNav Search trigger', () => {
-  it('shows Search trigger on Dashboard and hides it in vertical overlay mode', () => {
+describe('MobileBottomNav Billing & tray routing', () => {
+  it('replaces Search with Billing on Dashboard and keeps Billing in vertical overlay mode', () => {
     const { rerender } = render(
       <MobileBottomNav
         activeVertical={null}
         setActiveVertical={vi.fn()}
         onMenuClick={vi.fn()}
         showOverlay={false}
-        permissions={{ scope: 'global' }}
+        user={{ roleId: 'master_admin' }}
+        permissions={{ scope: 'global', canUpdate: true, canDelete: true }}
       />
     );
 
-    expect(screen.getByText('Search')).toBeInTheDocument();
+    expect(screen.getByText('Billing')).toBeInTheDocument();
+    expect(screen.queryByText('Search')).not.toBeInTheDocument();
 
     rerender(
       <MobileBottomNav
-        activeVertical="EMPLOYEES"
+        activeVertical="meter_readings"
         setActiveVertical={vi.fn()}
         onMenuClick={vi.fn()}
         showOverlay={true}
         onCloseOverlay={vi.fn()}
+        user={{ roleId: 'master_admin' }}
+        permissions={{ scope: 'global', canUpdate: true, canDelete: true }}
+      />
+    );
+
+    const billingBtn = screen.getByRole('button', { name: /billing/i });
+    expect(billingBtn).toBeInTheDocument();
+    expect(billingBtn).toHaveClass('active');
+    expect(screen.queryByText('Search')).not.toBeInTheDocument();
+  });
+
+  it('opens Meter Readings directly when a non-admin, non-editor clicks Billing on phone', () => {
+    const setActiveVertical = vi.fn();
+    const onCloseOverlay = vi.fn();
+
+    render(
+      <MobileBottomNav
+        activeVertical={null}
+        setActiveVertical={setActiveVertical}
+        onMenuClick={vi.fn()}
+        onCloseOverlay={onCloseOverlay}
+        user={{
+          roleId: 'vertical_contributor',
+          assignedVerticals: ['BILLING'],
+          verticalPermissions: { BILLING: { level: 'contributor', features: {} } },
+        }}
+        permissions={{ scope: 'assigned', canRead: true, canCreate: true, canUpdate: false, canDelete: false }}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /billing/i }));
+    expect(setActiveVertical).toHaveBeenCalledWith('meter_readings');
+    expect(onCloseOverlay).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens Billing overview for admins and editors on phone (including vertical_editor on Dashboard)', () => {
+    const setActiveVertical = vi.fn();
+
+    const { rerender } = render(
+      <MobileBottomNav
+        activeVertical={null}
+        setActiveVertical={setActiveVertical}
+        onMenuClick={vi.fn()}
+        user={{
+          roleId: 'vertical_editor',
+          assignedVerticals: ['BILLING'],
+          verticalPermissions: { BILLING: { level: 'editor', features: {} } },
+        }}
+        permissions={{ scope: 'assigned', canRead: false, canUpdate: false, canDelete: false }}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /billing/i }));
+    expect(setActiveVertical).toHaveBeenLastCalledWith('BILLING');
+
+    rerender(
+      <MobileBottomNav
+        activeVertical={null}
+        setActiveVertical={setActiveVertical}
+        onMenuClick={vi.fn()}
+        user={{ roleId: 'master_admin' }}
+        permissions={{ scope: 'global', canRead: true, canUpdate: true, canDelete: true }}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /billing/i }));
+    expect(setActiveVertical).toHaveBeenLastCalledWith('BILLING');
+  });
+
+  it('hides Billing when locked or unassigned', () => {
+    const { rerender } = render(
+      <MobileBottomNav
+        activeVertical={null}
+        setActiveVertical={vi.fn()}
+        onMenuClick={vi.fn()}
+        verticals={{ BILLING: { id: 'BILLING', locked: true } }}
         permissions={{ scope: 'global' }}
       />
     );
 
-    expect(screen.queryByText('Search')).not.toBeInTheDocument();
+    expect(screen.queryByText('Billing')).not.toBeInTheDocument();
+
+    rerender(
+      <MobileBottomNav
+        activeVertical={null}
+        setActiveVertical={vi.fn()}
+        onMenuClick={vi.fn()}
+        verticals={{ BILLING: { id: 'BILLING', locked: false } }}
+        user={{ roleId: 'vertical_contributor', assignedVerticals: ['CHARGING_HUBS'] }}
+        permissions={{ scope: 'assigned' }}
+      />
+    );
+
+    expect(screen.queryByText('Billing')).not.toBeInTheDocument();
+  });
+});
+
+describe('Associated mobile trays (MobileSidebar & ConfigBottomNav)', () => {
+  it('excludes unlocked Billing from MobileSidebar Apps while keeping Partners in Management', () => {
+    render(
+      <MobileSidebar
+        isOpen={true}
+        onClose={vi.fn()}
+        activeVertical={null}
+        setActiveVertical={vi.fn()}
+        user={{ roleId: 'master_admin', assignedVerticals: ['CHARGING_HUBS', 'EMPLOYEES', 'BILLING'] }}
+        permissions={{ scope: 'global', canAccessConfig: true, canManageRoles: true }}
+        verticalList={[
+          { id: 'CHARGING_HUBS', label: 'Hubs' },
+          { id: 'EMPLOYEES', label: 'Employees' },
+          { id: 'BILLING', label: 'Billing' },
+          { id: 'DATA_MANAGER', label: 'Data', locked: true },
+        ]}
+      />
+    );
+
+    expect(screen.queryByRole('button', { name: 'Billing' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Partners' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hub Admin' })).toBeInTheDocument();
+  });
+
+  it('labels the Billing config tab as Billing in ConfigBottomNav', () => {
+    const setActiveSection = vi.fn();
+    render(
+      <ConfigBottomNav
+        activeSection="partners"
+        setActiveSection={setActiveSection}
+        user={{ assignedVerticals: ['BILLING'] }}
+        permissions={{ scope: 'assigned' }}
+        verticals={{ BILLING: { id: 'BILLING', locked: false } }}
+      />
+    );
+
+    const billingTab = screen.getByRole('button', { name: 'Billing' });
+    expect(billingTab).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Partners' })).not.toBeInTheDocument();
+    fireEvent.click(billingTab);
+    expect(setActiveSection).toHaveBeenCalledWith('partners');
   });
 });

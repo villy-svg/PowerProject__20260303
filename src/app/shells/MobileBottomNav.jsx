@@ -2,9 +2,10 @@
  * MobileBottomNav.jsx
  *
  * Mobile-only bottom persistent tab bar. Features:
- * - Direct primary switching between Dashboard, Hubs, Teams, and Clients.
+ * - Direct primary switching between Dashboard, Hubs, Team, Billing, and Clients.
  * - Backdrop blurring and tap-to-dismiss overlay wrapper.
  * - Scroll-aware sticky hiding/showing (hides on scroll down, reveals on scroll up).
+ * - Non-admin, non-editor members tapping Billing open Meter Readings (Capture) directly.
  *
  * DOES NOT INCLUDE:
  * - Desktop inline navigation components.
@@ -22,13 +23,44 @@ import {
   IconHubs,
   IconPeople,
   IconDatabase,
-  IconSearch,
+  IconReceipt,
 } from '../../components/ui/Icons';
 import '../../components/layout/BottomNav.css';
 
-import SearchBar from '../../components/ui/SearchBar';
-import { useAppNavigation } from '../contexts/AppNavigationContext';
 import { resolveVerticalRootId } from '../../registry/verticalRegistry';
+import { getMinLevel } from '../../constants/roles';
+
+const resolveBillingNavTarget = ({ billingId, user, permissions }) => {
+  const roleId = user?.roleId || '';
+  if (roleId === 'master_admin' || roleId === 'master_editor') {
+    return billingId;
+  }
+
+  const billingPerm = user?.verticalPermissions?.[billingId];
+  if (billingPerm) {
+    const verticalLevel = billingPerm.level || 'none';
+    const rawReadingsLevel = billingPerm.features?.canAccessMeterReadings ?? verticalLevel;
+    const effectiveReadingsLevel = getMinLevel(verticalLevel, rawReadingsLevel);
+    const isAdminOrEditor =
+      verticalLevel === 'admin' ||
+      verticalLevel === 'editor' ||
+      effectiveReadingsLevel === 'admin' ||
+      effectiveReadingsLevel === 'editor';
+    if (!isAdminOrEditor && effectiveReadingsLevel !== 'none') {
+      return 'meter_readings';
+    }
+    return billingId;
+  }
+
+  const isAdminOrEditor = Boolean(
+    (permissions?.canUpdateMeterReadings ?? permissions?.canUpdate) ||
+    (permissions?.canDeleteMeterReadings ?? permissions?.canDelete)
+  );
+  const canOpenMeterReadings =
+    permissions?.canAccessMeterReadings !== false &&
+    (permissions?.canReadMeterReadings ?? permissions?.canRead) !== false;
+  return !isAdminOrEditor && canOpenMeterReadings ? 'meter_readings' : billingId;
+};
 
 const MobileBottomNav = ({
   activeVertical,
@@ -41,13 +73,10 @@ const MobileBottomNav = ({
   permissions,
 }) => {
   const isScrollVisible = useScrollDirection(10, 100);
-  const { searchProps, isSearchOpen, setIsSearchOpen } = useAppNavigation();
 
   const isDashboard = !activeVertical;
   const forceShow = showOverlay;
   const isEffectivelyVisible = forceShow || isDashboard || isScrollVisible;
-  const hasSearch = !searchProps?.hideSearchBar;
-  const isBottomNavExpanded = hasSearch && isSearchOpen;
 
   // Exclude locked verticals and unassigned verticals from the persistent bottom nav
   const isAvailable = (vId) => {
@@ -56,10 +85,14 @@ const MobileBottomNav = ({
     return user?.assignedVerticals?.includes(vId) || permissions?.scope === 'global';
   };
 
+  const billingId = verticals.BILLING?.id || 'BILLING';
+  const billingNavTarget = resolveBillingNavTarget({ billingId, user, permissions });
+
   const navItems = [
-    { id: null, label: 'Dashboard', Icon: IconHome },
+    { id: null, targetId: null, label: 'Dashboard', Icon: IconHome },
     { id: verticals.CHARGING_HUBS?.id || 'CHARGING_HUBS', label: 'Hubs', Icon: IconHubs },
     { id: verticals.EMPLOYEES?.id || 'EMPLOYEES', label: 'Team', Icon: IconPeople },
+    { id: billingId, targetId: billingNavTarget, label: 'Billing', Icon: IconReceipt },
     { id: verticals.CLIENTS?.id || 'CLIENTS', label: 'Clients', Icon: IconDatabase },
   ].filter(item => isAvailable(item.id));
 
@@ -75,36 +108,17 @@ const MobileBottomNav = ({
   return (
     <>
       {showOverlay && <div className="bottom-nav-backdrop" onClick={onCloseOverlay} />}
-      {!showOverlay && isBottomNavExpanded && <div className="bottom-nav-backdrop" onClick={() => setIsSearchOpen(false)} />}
-      <nav className={`bottom-nav ${(!isEffectivelyVisible && !showOverlay) ? 'bottom-nav-hidden' : ''} ${showOverlay ? 'overlay-mode' : ''} ${isBottomNavExpanded ? 'has-search' : ''}`}>
-        {!showOverlay && hasSearch && isSearchOpen && (
-          <div className="bottom-nav-search-wrapper">
-            <SearchBar
-              context={activeVertical ? 'board' : 'dashboard'}
-              records={searchProps?.records}
-              recordType={searchProps?.recordType || 'Record'}
-              placeholder={searchProps?.placeholder}
-              scopeLabel={searchProps?.scopeLabel}
-              onSelect={(record) => {
-                if (searchProps?.onSelect) {
-                  searchProps.onSelect(record);
-                }
-                setIsSearchOpen(false);
-              }}
-              onEdit={searchProps?.onEdit}
-              onGoTo={searchProps?.onGoTo}
-            />
-          </div>
-        )}
+      <nav className={`bottom-nav ${(!isEffectivelyVisible && !showOverlay) ? 'bottom-nav-hidden' : ''} ${showOverlay ? 'overlay-mode' : ''}`}>
         <div className="bottom-nav-container">
           {navItems.map((item) => {
             const isActive = rootVerticalId === item.id || activeVertical === item.id;
+            const navTarget = item.targetId !== undefined ? item.targetId : item.id;
             return (
               <button
                 key={item.label}
                 className={`nav-item ${isActive ? 'active' : ''}`}
                 onClick={() => {
-                  setActiveVertical(item.id);
+                  setActiveVertical(navTarget);
                   if (onCloseOverlay) onCloseOverlay();
                 }}
               >
@@ -115,22 +129,6 @@ const MobileBottomNav = ({
               </button>
             );
           })}
-
-          {/* Hide Search trigger in overlay mode: vertical boards render SearchBar inline in MobileHeader */}
-          {!showOverlay && hasSearch && (
-            <button
-              className={`nav-item search-trigger ${isSearchOpen ? 'active' : ''}`}
-              onClick={() => {
-                setIsSearchOpen(prev => !prev);
-                if (onCloseOverlay) onCloseOverlay();
-              }}
-            >
-              <div className="icon-wrapper">
-                <IconSearch size={16} />
-              </div>
-              <span className="nav-label">Search</span>
-            </button>
-          )}
 
           <button
             className="nav-item menu-trigger"
