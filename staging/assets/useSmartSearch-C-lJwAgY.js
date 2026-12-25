@@ -1,0 +1,1 @@
+import{r as o}from"./vendor-react-BKlGzLU6.js";import{ci as a}from"./index-D6bN_V3f.js";function m(e=[],t=null){const[r,s]=o.useState(""),u=o.useMemo(()=>r.trim()?a(e,r,t):e,[e,r,t]);return{searchQuery:r,setSearchQuery:s,filteredRecords:u}}export{m as u};

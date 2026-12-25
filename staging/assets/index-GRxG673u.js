@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/web-Di-bsQUI.js","assets/index-D6bN_V3f.js","assets/vendor-react-BKlGzLU6.js","assets/vendor-supabase-BexM5LD-.js","assets/index-B_LqxYJS.css"])))=>i.map(i=>d[i]);
+import{r,_ as e}from"./index-D6bN_V3f.js";import"./vendor-react-BKlGzLU6.js";import"./vendor-supabase-BexM5LD-.js";const _=r("App",{web:()=>e(()=>import("./web-Di-bsQUI.js"),__vite__mapDeps([0,1,2,3,4])).then(p=>new p.AppWeb)});export{_ as App};
