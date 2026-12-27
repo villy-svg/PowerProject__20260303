@@ -25,9 +25,11 @@ import {
   IconPlus,
   IconBoards,
   IconFilter,
+  IconSearch,
   IconLock,
 } from '../../components/ui/Icons';
 import MasterHeaderMenu from '../../components/layout/MasterHeaderMenu';
+import MobileFilterSheet from '../../components/ui/MobileFilterSheet';
 import SearchBar from '../../components/ui/SearchBar';
 import '../../components/layout/BottomNav.css';
 import { useAppNavigation } from '../contexts/AppNavigationContext';
@@ -69,17 +71,37 @@ const MobileHeader = ({
   onSearchGoTo,
   onSearchQueryChange,
   hideSearchBar,
+  // Global mobile bottom-sheet Filters / Search props
+  mobileSearch = null,
+  mobileFilterContent = null,
+  mobileFilterCount = 0,
+  hasExternalMobileFilters = false,
+  mobileBottomAction = 'auto',
 }) => {
-  const hasExpandedContent = !!(expandedLeft || expandedRight || SidebarComponent);
-  // isBoardSubTrayOpen and isMenuOpen lifted to AppNavigationContext so the
-  // hardware back button can dismiss them. They remain functionally identical.
+  const hasInlineExpandedMenu = !!(expandedLeft || expandedRight || SidebarComponent);
+  const hasInternalFilters = hasInlineExpandedMenu || Boolean(mobileFilterContent);
+  const hasFilterAction = hasInternalFilters || Boolean(hasExternalMobileFilters);
+  const hasMobileSearch = Boolean(mobileSearch);
+  const useSearchBottomAction =
+    mobileBottomAction === 'search' ||
+    (mobileBottomAction === 'auto' && !hasFilterAction && hasMobileSearch);
+  const hasThirdAction = useSearchBottomAction ? hasMobileSearch : hasFilterAction;
+
+  // Overlay states lifted to AppNavigationContext so Android hardware back dismisses them.
   const {
     isMobileMenuOpen: isMenuOpen,
     setIsMobileMenuOpen: setIsMenuOpen,
     isMobileBoardSubTrayOpen: isBoardSubTrayOpen,
     setIsMobileBoardSubTrayOpen: setIsBoardSubTrayOpen,
+    isSearchOpen,
+    setIsSearchOpen,
     showBottomNavOverlay,
   } = useAppNavigation();
+
+  const hasActiveSearchQuery = Boolean(mobileSearch?.value && String(mobileSearch.value).trim());
+  const isFilterBtnActive =
+    isMenuOpen || mobileFilterCount > 0 || (hasFilterAction && hasActiveSearchQuery);
+  const isSearchBtnActive = isSearchOpen || hasActiveSearchQuery;
 
   // No-op body scroll lock: Mobile menu is now inline and scrolls naturally with the page.
 
@@ -137,11 +159,11 @@ const MobileHeader = ({
   const boards = getBoardsForActiveVertical();
 
   // ─── Compute header visibility ────────────────────────────────────
-  const isHeaderHidden = !isScrollVisible && !isMenuOpen && !isSubSidebarOpen && !isSidebarOpen && !isBoardSubTrayOpen;
+  const isHeaderHidden = !isScrollVisible && !isMenuOpen && !isSearchOpen && !isSubSidebarOpen && !isSidebarOpen && !isBoardSubTrayOpen;
 
   return (
     <>
-      <header className={`master-page-header mobile-header-shell ${isMenuOpen ? 'is-sticky' : ''} ${isHeaderHidden ? 'header-hidden' : ''}`}>
+      <header className={`master-page-header mobile-header-shell ${isHeaderHidden ? 'header-hidden' : ''}`}>
         {/* Row 1: Title (compact on mobile) */}
         <div className="header-row-1">
           <h1>{title}</h1>
@@ -165,25 +187,45 @@ const MobileHeader = ({
         )}
       </header>
 
-      {/* Expanded Menu Overlay (slides down from top on mobile) */}
-      {/* RENDERED OUTSIDE header to prevent sticky container/compositing and transform bugs on mobile */}
-      {hasExpandedContent && isMenuOpen && (
-        <MasterHeaderMenu
-          expandedLeft={expandedLeft}
-          expandedRight={expandedRight}
+      {/* Global Filters Bottom Sheet (opens from bottom like MobileProfileSheet across all boards) */}
+      {hasInternalFilters && (
+        <MobileFilterSheet
+          isOpen={isMenuOpen}
           onClose={() => setIsMenuOpen(false)}
-          hideCloseButton={hideMenuClose}
-          isVisible={isMenuOpen}
-          SidebarComponent={SidebarComponent}
-          onFilterChange={onFilterChange}
-          onReset={onReset}
-          onBatchFilter={onBatchFilter}
-          filters={filters}
-          tasks={tasks}
-          permissions={permissions}
-          user={user}
-          activeVertical={activeVertical}
-          setActiveVertical={setActiveVertical}
+          title={hasMobileSearch ? 'Search & Filters' : 'Filters'}
+          search={mobileSearch}
+        >
+          {mobileFilterContent}
+          {hasInlineExpandedMenu && (
+            <MasterHeaderMenu
+              expandedLeft={expandedLeft}
+              expandedRight={expandedRight}
+              onClose={() => setIsMenuOpen(false)}
+              hideCloseButton={true}
+              isVisible={isMenuOpen}
+              SidebarComponent={SidebarComponent}
+              onFilterChange={onFilterChange}
+              onReset={onReset}
+              onBatchFilter={onBatchFilter}
+              filters={filters}
+              tasks={tasks}
+              permissions={permissions}
+              user={user}
+              activeVertical={activeVertical}
+              setActiveVertical={setActiveVertical}
+            />
+          )}
+        </MobileFilterSheet>
+      )}
+
+      {/* Global Bottom Search Sheet (for boards whose 3rd bottom-bar action is Search) */}
+      {useSearchBottomAction && hasMobileSearch && (
+        <MobileFilterSheet
+          isOpen={isSearchOpen}
+          onClose={() => setIsSearchOpen(false)}
+          title="Search"
+          search={mobileSearch}
+          autoFocusSearch={true}
         />
       )}
 
@@ -253,6 +295,7 @@ const MobileHeader = ({
               if (onShowBottomNav) onShowBottomNav(); 
               setIsBoardSubTrayOpen(false);
               setIsMenuOpen(false);
+              setIsSearchOpen?.(false);
             }}
           >
             <div className="icon-wrapper">
@@ -268,7 +311,10 @@ const MobileHeader = ({
               if (boards.length === 0) return;
               const nextState = !isBoardSubTrayOpen;
               setIsBoardSubTrayOpen(nextState);
-              if (nextState) setIsMenuOpen(false);
+              if (nextState) {
+                setIsMenuOpen(false);
+                setIsSearchOpen?.(false);
+              }
             }}
             title="Select Board"
           >
@@ -278,23 +324,43 @@ const MobileHeader = ({
             <span className="nav-label">Boards</span>
           </button>
 
-          {/* Filters Overlay Toggle (Icon 2 - Funnel replacing legacy Menu Toggle) */}
-          <button
-            className={`nav-item mobile-tray-btn ${isMenuOpen ? 'active' : ''} ${!hasExpandedContent ? 'disabled' : ''}`}
-            onClick={() => {
-              if (!hasExpandedContent) return;
-              const nextMenuState = !isMenuOpen;
-              setIsMenuOpen(nextMenuState);
-              setIsBoardSubTrayOpen(false);
-              if (nextMenuState && onSidebarToggle) onSidebarToggle(false);
-            }}
-            title="Toggle Filters"
-          >
-            <div className="icon-wrapper">
-              <IconFilter size={16} strokeWidth={isMenuOpen ? 2.2 : 1.8} />
-            </div>
-            <span className="nav-label">Filters</span>
-          </button>
+          {/* Contextual 3rd Action: Filters Bottom Sheet OR Search Bottom Sheet */}
+          {useSearchBottomAction ? (
+            <button
+              className={`nav-item mobile-tray-btn ${isSearchBtnActive ? 'active' : ''} ${!hasThirdAction ? 'disabled' : ''}`}
+              onClick={() => {
+                if (!hasThirdAction) return;
+                const nextSearchState = !isSearchOpen;
+                setIsSearchOpen?.(nextSearchState);
+                setIsBoardSubTrayOpen(false);
+                setIsMenuOpen(false);
+              }}
+              title="Search"
+            >
+              <div className="icon-wrapper">
+                <IconSearch size={16} strokeWidth={isSearchBtnActive ? 2.2 : 1.8} />
+              </div>
+              <span className="nav-label">Search</span>
+            </button>
+          ) : (
+            <button
+              className={`nav-item mobile-tray-btn ${isFilterBtnActive ? 'active' : ''} ${!hasThirdAction ? 'disabled' : ''}`}
+              onClick={() => {
+                if (!hasThirdAction) return;
+                const nextMenuState = !isMenuOpen;
+                setIsMenuOpen(nextMenuState);
+                setIsBoardSubTrayOpen(false);
+                setIsSearchOpen?.(false);
+                if (nextMenuState && onSidebarToggle) onSidebarToggle(false);
+              }}
+              title="Toggle Filters"
+            >
+              <div className="icon-wrapper">
+                <IconFilter size={16} strokeWidth={isFilterBtnActive ? 2.2 : 1.8} />
+              </div>
+              <span className="nav-label">Filters</span>
+            </button>
+          )}
 
           {/* Add Button — directly opens the Add Task / Add Record modal */}
           <button
@@ -303,6 +369,7 @@ const MobileHeader = ({
               if (!canAdd) return;
               setIsBoardSubTrayOpen(false);
               setIsMenuOpen(false);
+              setIsSearchOpen?.(false);
               if (onAddClick) onAddClick();
             }}
             title={addLabel || 'Add'}

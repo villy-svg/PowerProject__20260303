@@ -64,7 +64,7 @@ export const LEVEL_CARD_ACCESS = {
   viewer: {
     can: [
       'Caps all assigned verticals & features at Viewer (Read-Only)',
-      'Allows self-service attendance check-in/out & self-only bank update requests (if Employees assigned)',
+      'Allows self-service attendance check-in/out, self-only future Leave requests (7–60 days ahead, Maker-Checker), & self-only bank/PAN update requests (if Employees assigned)',
       'Allows raising Escalations (if Hubs assigned)',
     ],
     cannot: [
@@ -81,7 +81,7 @@ export const LEVEL_CARD_ACCESS = {
     ],
     cannot: [
       'Cannot be granted Editor or Admin on any vertical or feature',
-      'Cannot edit existing records (except field-restricted edits on own/assigned tasks) or approve requests',
+      'Cannot edit existing records via modal or approve requests (stage/parent updates & Proof of Work on own/assigned tasks only)',
     ],
     summary: 'Ceiling for team leads and field staff who log new records without editing/approving.',
   },
@@ -100,7 +100,7 @@ export const LEVEL_CARD_ACCESS = {
   admin: {
     can: [
       'Allows verticals & features to be set up to Admin (Full CRUD)',
-      'Unlocks System Configuration tiles for assigned Admin verticals (Hubs, Functions, QR, Depts, Roles, Rules)',
+      'Unlocks System Configuration tiles for assigned Admin verticals (Hubs, Functions, QR, Depts, Roles, Rules, Billing Partners)',
     ],
     cannot: [
       'Cannot manage Users/Roles, Presets, or Board RBAC (Master Admin only)',
@@ -117,17 +117,17 @@ export const MASTER_ROLE_ACCESS = {
   viewer: {
     headline: 'Master Viewer (Global Read-Only)',
     can: [
-      'Read-only access across all unlocked verticals & boards (Hubs, Employees, Billing)',
+      'Read-only access across unlocked Hubs & Billing boards; self-only on Employees List & Attendance Board',
       'Bypasses Sphere of Influence (sees all tasks & remarks regardless of seniority)',
-      'Submit self-service attendance check-in/out & self-only bank/PAN update requests',
-      'Raise Escalation tasks & make field-restricted edits on own/assigned tasks (assigned Remarks remain read-only except Proof of Work)',
+      'Submit self-service attendance check-in/out, self-only future Leave requests (7–60 days ahead, Maker-Checker), & self-only bank/PAN update requests',
+      'Raise Escalation tasks & update stage/Proof of Work on own/assigned tasks',
     ],
     cannot: [
-      'Create, edit, or delete general records',
+      'Create, edit existing records via modal, or delete general records',
       'Approve employee bank/status-change requests or attendance edits',
       'Access System Configuration or User/Role Management',
     ],
-    summary: 'Global read-only visibility across all verticals without modification or configuration rights.',
+    summary: 'Global read-only visibility across Hubs & Billing (self-only on Employees) without modification or configuration rights.',
   },
   contributor: {
     headline: 'Master Contributor (Global Read + Create)',
@@ -135,10 +135,10 @@ export const MASTER_ROLE_ACCESS = {
       'Read + Create access across all unlocked verticals & boards',
       'Bypasses Sphere of Influence (sees all tasks, remarks, and org-wide Attendance Board)',
       'Monitor Live Attendance tab & submit attendance edit requests (Maker)',
-      'Onboard new employees & add initial bank details; create tasks & remarks',
+      'Onboard new employees, upload employee documents, & add initial bank details; create tasks & remarks',
     ],
     cannot: [
-      'Edit or delete existing records (except field-restricted edits on own/assigned non-remark tasks; assigned Remarks remain read-only except Proof of Work)',
+      'Edit existing records via modal or delete records (stage/parent updates & Proof of Work on own/assigned tasks only)',
       'Approve employee requests or attendance edits (Checker)',
       'Access System Configuration or User/Role Management',
     ],
@@ -170,7 +170,8 @@ export const MASTER_ROLE_ACCESS = {
       'Direct bank/PAN updates, Date of Exit edits, & immediate employee status changes (or submit for Maker-Checker)',
       'Toggle Unmarked Attendance task exemptions (attendance_exempt) per employee',
       'Permanently delete employee documents & Force Checkout on Live Attendance',
-      'View & resolve Orphan Attendance tasks; bulk-import historical Meter Readings, re-open approved readings, & audited self-approval / anomaly-accept override; access Sandbox Mode & Dev Tools',
+      'View & resolve Orphan Attendance tasks; bulk-import historical Meter Readings, submit/edit baseline & historical backfill readings, recalculate Meter History chains, re-open approved readings, & audited self-approval / anomaly-accept override',
+      'Global Startup Tutorials toggle, Hub Board Clear/Fix/Archive tools, Factory Reset Tasks, Sandbox Mode & Dev Tools',
     ],
     cannot: [
       'Cannot deactivate, demote, delete, or ban their own account or the last active Master Admin',
@@ -196,10 +197,10 @@ export const RAW_CONTEXT = {
       can: [
         'View hub task boards & escalations (Tasks limited by Sphere of Influence if Seniority ≤ 6)',
         'Raise and submit new Escalation tasks (granted to anyone with Hubs access)',
-        'Make field-restricted edits on tasks you created or are assigned to',
+        'Move stage on tasks you created or are assigned to',
       ],
       cannot: [
-        'Create Hub tasks, edit others\' tasks, or delete records',
+        'Create Hub tasks, edit task details via modal, edit others\' tasks, or delete records',
         'Access Hub Configuration (Hubs, Functions, Cleaning QR)',
       ],
       summary: 'For oversight roles and general staff who view assigned work and raise escalations.',
@@ -207,13 +208,13 @@ export const RAW_CONTEXT = {
     contributor: {
       can: [
         'View Hubs boards (Tasks limited by Sphere of Influence if Seniority ≤ 6)',
-        'Create new Hub tasks, Escalation tasks, and subtasks/clones on own or assigned tasks',
-        'Make field-restricted edits on tasks you created or are assigned to',
+        'Create new Hub tasks, Escalation tasks, CSV import tasks, and subtasks/clones on own or assigned tasks',
+        'Move stage / hierarchy on tasks you created or are assigned to',
       ],
       cannot: [
-        'Edit others\' tasks, delete records, or access Hub Configuration',
+        'Edit task details via modal, edit others\' tasks, delete records, or access Hub Configuration',
       ],
-      summary: 'For field staff who log new hub tasks and escalations without modifying others\' records.',
+      summary: 'For field staff who log new hub tasks and escalations without modifying existing records.',
     },
     editor: {
       can: [
@@ -245,11 +246,11 @@ export const RAW_CONTEXT = {
     viewer: {
       can: [
         'View YOUR OWN profile only on Employees List & YOUR OWN history on Attendance Board',
-        'Submit self-service attendance check-in/out (Current Attendance) & self-only bank/PAN update requests',
+        'Submit self-service attendance check-in/out (Current Attendance), self-only future Leave requests (7–60 days ahead, Maker-Checker on Attendance Board), & self-only bank/PAN update requests',
         'Read published Rules & Regulations; view Remarks (limited by Sphere if Seniority ≤ 6)',
       ],
       cannot: [
-        'Browse other employees, view Live Attendance tab, or edit/delete records',
+        'Browse other employees, view Live Attendance tab, edit past/today attendance, or edit/delete records',
       ],
       summary: 'Standard self-service access for general employees.',
     },
@@ -269,23 +270,23 @@ export const RAW_CONTEXT = {
       can: [
         'Create & update employee profiles; submit any-to-any status change, bank/PAN, and profile picture update requests',
         'Approve/reject pending Employee Bank/PAN, Status Change, and Profile Picture requests (no self-approval or approving own/master records)',
-        'Org-wide Attendance Board: approve/reject edits & closure tasks (Checker; no self-approval), directly correct attendance, copy unmarked attendances on 2+ day old dates (Desktop), and act as upward-manager Maker on Unmarked Attendance / Week-Off closure tasks',
+        'Org-wide Attendance Board: submit edit requests (Maker), approve/reject edits & closure tasks (Checker; no self-approval), copy unmarked attendances on 2+ day old dates (Desktop), and act as upward-manager Maker on Unmarked Attendance / Week-Off closure tasks',
         'Create & edit Remarks for other employees (Sphere applies if Seniority ≤ 6; remarks assigned to yourself are Admin-only); read Rules & Regulations',
       ],
       cannot: [
         'Delete employee/attendance/remark records or access Employee Configuration',
-        'Bypass approval for bank updates, profile picture updates, or employee status changes (Master Admin only)',
+        'Bypass approval for bank updates, profile picture updates, attendance edits, or employee status changes (Master Admin only)',
       ],
       summary: 'For HR managers who maintain employee data and approve attendance & HR requests.',
     },
     admin: {
       can: [
-        'Full CRUD over Employees List, Attendance Board, and Remarks Manager (including copying unmarked attendances on 2+ day old dates on Desktop)',
+        'Full CRUD over Employees List and Remarks Manager; org-wide Attendance Board Maker/Checker & copying unmarked attendances on 2+ day old dates (Desktop)',
         'Approve/reject bank/PAN, profile picture, & any-to-any status change requests (no self-approval); act as Maker/Checker on attendance closure tasks',
         'Access Employee Configuration (Departments, Employee Roles, Rule Management)',
       ],
       cannot: [
-        'Direct bank/profile-picture edits without approval, direct employee status changes, document deletion, Force Checkout, and Orphan attendance tasks remain Master Admin only',
+        'Direct bank/profile-picture edits without approval, Date of Exit edits, direct employee status changes, document deletion, Force Checkout, and Orphan attendance tasks remain Master Admin only',
       ],
       summary: 'Complete vertical authority over Employees and Employee Configuration.',
     },
@@ -312,7 +313,7 @@ export const RAW_CONTEXT = {
       can: [
         'Browse all employee profiles, roles, and department assignments',
         'Onboard and register new employee records',
-        'Add initial bank/PAN details & profile picture during onboarding',
+        'Upload employee documents & declaration forms; add initial bank/PAN details & profile picture during onboarding',
       ],
       cannot: [
         'Edit existing profiles, request status changes, approve requests, or delete records',
@@ -338,7 +339,7 @@ export const RAW_CONTEXT = {
         'Approve/reject pending Bank/PAN, Profile Picture, & any-to-any Status Change requests (no self-approval)',
       ],
       cannot: [
-        'Direct bank/profile-picture updates without approval, direct employee status changes, and deleting employee documents remain Master Admin only',
+        'Direct bank/profile-picture updates without approval, Date of Exit edits, direct employee status changes, and deleting employee documents remain Master Admin only',
       ],
       summary: 'Full directory authority (Master Admin still holds direct bank/photo/status-change/document-delete overrides).',
     },
@@ -363,11 +364,11 @@ export const RAW_CONTEXT = {
     contributor: {
       can: [
         'View remarks (Limited by Sphere of Influence if Seniority ≤ 6)',
-        'Submit new remarks and make field-restricted edits on remarks you created (unless assigned to you)',
+        'Submit new remarks and move stage on remarks you created (unless assigned to you)',
         'Submit Proof of Work on remarks assigned to you',
       ],
       cannot: [
-        'Edit, re-grade, or delete remarks assigned to yourself (Admin only), or edit others\' remarks',
+        'Edit remark details via modal, re-grade/delete remarks assigned to yourself (Admin only), or edit others\' remarks',
       ],
       summary: 'For team leads logging remarks. Remarks assigned to yourself are locked to Admin only (Proof of Work remains enabled).',
     },
@@ -402,19 +403,21 @@ export const RAW_CONTEXT = {
     },
     viewer: {
       can: [
-        'View YOUR OWN historical attendance records only',
-        'See personal attendance status breakdown & download your own attendance (.xlsx) on Desktop',
+        'View YOUR OWN historical attendance records only & download your own attendance (.xlsx) on Desktop',
+        'Apply for YOUR OWN future Leave (7 to 60 days ahead, single or multi-day via +) — strictly Maker-Checker (requires Editor/Admin approval)',
+        'Re-submit over an existing pending future leave request (supersedes the previous pending request upon confirmation)',
       ],
       cannot: [
-        'View other employees\' attendance, suggest edits for others, act as Maker on Unmarked Attendance closure tasks, or approve edits',
+        'View other employees\' attendance, mark past/today/under-7-day dates, or request non-leave statuses (Present/Week-Off/Absent)',
+        'Act as Maker on Unmarked Attendance closure tasks or approve any edit requests',
       ],
-      summary: 'Self-only historical attendance view for standard employees.',
+      summary: 'Self-only attendance history & future Leave requests (7–60 days ahead, Maker-Checker approval required).',
     },
     contributor: {
       can: [
         'View attendance records for YOURSELF + YOUR DOWNWARD REPORTING TREE (reportees) only',
         'Download scoped attendance reports (.xlsx) for your visible team on Desktop',
-        'Suggest edits to attendance records for your team (Maker — requires Checker approval)',
+        'Suggest single-day or Multi-Day (+ Multi) attendance edits for your team (Maker — requires Checker approval)',
         'Act as Maker on assigned Unmarked Attendance / Week-Off closure tasks for direct reportees',
       ],
       cannot: [
@@ -425,24 +428,24 @@ export const RAW_CONTEXT = {
     editor: {
       can: [
         'View & download attendance records (.xlsx on Desktop) ORG-WIDE (all active employees)',
-        'Review & approve/reject pending attendance edits & closure tasks (Checker — no self-approval)',
-        'Directly correct attendance records',
+        'Suggest single-day or Multi-Day attendance edits (Maker — requires Checker approval)',
+        'Review & approve/reject pending attendance edits, leave requests, & closure tasks (Checker — no self-approval)',
         'Copy unmarked attendances for 2+ day old dates on Desktop (requires Editor+ on both Employees vertical & Attendance Board)',
         'Act as upward reporting manager Maker on Unmarked Attendance / Week-Off closure tasks',
       ],
       cannot: [
-        'Delete attendance records, self-approve own requests, or view Orphan attendance tasks (Master Admin only)',
+        'Bypass Maker-Checker for direct edits, delete attendance records, self-approve own requests, or view Orphan attendance tasks (Master Admin only)',
       ],
-      summary: 'For HR managers & senior upward managers who approve, correct, and close attendance records.',
+      summary: 'For HR managers & senior upward managers who review, approve, and close attendance records.',
     },
     admin: {
       can: [
-        'Full CRUD org-wide — view, download (.xlsx on Desktop), directly correct, approve/reject, and delete attendance entries',
+        'Org-wide Attendance Board access — view, download (.xlsx on Desktop), suggest edits (Maker), and approve/reject edits & leave requests (Checker; no self-approval)',
         'Copy unmarked attendances for 2+ day old dates on Desktop (when Employees vertical is Editor+)',
         'Act as Maker or Checker on Unmarked Attendance / Week-Off closure tasks',
       ],
       cannot: [
-        'Orphan attendance tasks & self-approval bypass remain Master Admin only',
+        'No UI delete for attendance entries; Orphan attendance tasks & self-approval bypass remain Master Admin only',
       ],
       summary: 'Complete vertical authority over the Attendance Board.',
     },
@@ -536,21 +539,21 @@ export const RAW_CONTEXT = {
     viewer: {
       can: [
         'View hub tasks, priorities, and statuses (Limited by Sphere of Influence if Seniority ≤ 6)',
-        'Make field-restricted edits on tasks you created or are assigned to',
+        'Move stage on tasks you created or are assigned to',
       ],
       cannot: [
-        'Create new tasks, add subtasks/clones, edit others\' tasks, or delete tasks',
+        'Create new tasks, CSV import tasks, add subtasks/clones, edit task details via modal, edit others\' tasks, or delete tasks',
       ],
       summary: 'Read-only oversight. Junior staff (Seniority ≤ 6) only see tasks tied to them or their reportees.',
     },
     contributor: {
       can: [
         'View hub tasks (Limited by Sphere of Influence if Seniority ≤ 6)',
-        'Create new hub tasks; add subtasks & clone own or assigned tasks',
-        'Make field-restricted edits on tasks you created or are assigned to',
+        'Create new hub tasks, CSV import tasks; add subtasks & clone own or assigned tasks',
+        'Move stage / hierarchy on tasks you created or are assigned to',
       ],
       cannot: [
-        'Edit others\' tasks, drag-and-drop hierarchy for others\' tasks (unless Seniority > 6), or delete tasks',
+        'Edit task details via modal, edit others\' tasks, drag-and-drop hierarchy for others\' tasks (unless Seniority > 6), or delete tasks',
       ],
       summary: 'For field staff raising tasks. Visibility restricted by Sphere of Influence for Seniority ≤ 6.',
     },
@@ -585,20 +588,20 @@ export const RAW_CONTEXT = {
       can: [
         'View escalations (Limited by Sphere of Influence if Seniority ≤ 6)',
         'Raise and submit new escalation entries (enabled for all users with Escalation/Hubs access)',
-        'Make field-restricted edits on escalations you created or are assigned to',
+        'Move stage on escalations you created or are assigned to',
       ],
       cannot: [
-        'Update/resolve others\' escalations or delete escalation records',
+        'Edit escalation details via modal, update/resolve others\' escalations, or delete escalation records',
       ],
       summary: 'Allows general staff to request support and track their own/team escalations.',
     },
     contributor: {
       can: [
         'View escalations (Limited by Sphere of Influence if Seniority ≤ 6)',
-        'Raise and submit new escalation entries; make field-restricted edits on own/assigned escalations',
+        'Raise and submit new escalation entries; move stage on own/assigned escalations',
       ],
       cannot: [
-        'Update/resolve others\' escalations or delete escalation records',
+        'Edit escalation details via modal, update/resolve others\' escalations, or delete escalation records',
       ],
       summary: 'For field staff flagging issues. Visibility restricted by Sphere of Influence for Seniority ≤ 6.',
     },
@@ -649,7 +652,7 @@ export const RAW_CONTEXT = {
       ],
       cannot: [
         'Approve, correct, or reject any meter reading',
-        'Submit baseline or historical backfill readings (Admin only)',
+        'Submit baseline or historical backfill readings (Master Admin only)',
         'Edit, reorder, move, or retire existing hub meters, or manage tentative partners',
       ],
       summary: 'For field operators (Makers) who capture readings and can register new hub meters.',
@@ -662,22 +665,21 @@ export const RAW_CONTEXT = {
       ],
       cannot: [
         'Self-approve or accept anomalies on own submitted readings',
-        'Submit or edit baseline / historical backfill readings (Admin only)',
+        'Submit or edit baseline / historical backfill readings (Master Admin only)',
         'Manage Tentative Partners or re-open already approved readings',
       ],
       summary: 'For hub/ops reviewers (Checkers) who verify readings and manage hub meters.',
     },
     admin: {
       can: [
-        'Full access to Billing → Meter Readings across all hubs (including accepting anomalies with reason)',
-        'Manage Tentative Partners and Hub Meters (including moves and permanent spoilt retirement)',
-        'Submit and edit baseline & historical backfill entries (photo optional) and delete meter reading records when required',
+        'Full operational access to Billing → Meter Readings across all hubs (including accepting anomalies with reason)',
+        'Manage Partner & Account Directory, Tentative Partners, and Hub Meters (including moves and permanent spoilt retirement)',
       ],
       cannot: [
-        'Self-approve or accept anomalies on own submissions, or re-open approved readings (Master Admin only)',
-        'Reactivate or relocate a meter once permanently marked spoilt_retired',
+        'Self-approve or accept anomalies on own submissions, submit/edit baseline or historical backfill readings, bulk-import historical readings, recalculate history chains, or re-open approved readings (Master Admin only)',
+        'No UI delete for meter readings or hub meters; cannot reactivate or relocate a meter once permanently marked spoilt_retired',
       ],
-      summary: 'Complete authority over the Billing vertical and Meter Readings.',
+      summary: 'Complete vertical authority over Billing, Partner Directory, and Meter operations.',
     },
   },
 
@@ -700,25 +702,27 @@ export const RAW_CONTEXT = {
     },
     contributor: {
       can: [
-        'Capture meter photos (primary + optional 2nd photo), submit readings, and share to WhatsApp',
-        'Flag unlisted meters on site or mark faulty/unreadable meters with photo + remarks',
-        'Resubmit readings flagged as Revision Requested',
+        'Capture meter photos, submit readings, and share to WhatsApp (mobile opens directly in Capture-only mode without Navigator)',
+        'Flag unlisted meters on site and resubmit readings flagged as Revision Requested',
       ],
       cannot: [
+        'Access Navigator on phone (desktop Navigator remains view-only)',
+        'Mark readings as Meter Replaced / Reset or Unable to Read / Faulty (Editor+)',
         'Approve, correct, or reject any meter reading',
-        'Submit baseline or historical backfill readings (Admin only)',
+        'Submit baseline or historical backfill readings (Master Admin only)',
         'Add, move, or retire hub meters or tentative partners',
       ],
       summary: 'Field operator (Maker) access to capture and submit meter readings.',
     },
     editor: {
       can: [
-        'Everything Contributor can do',
+        'Everything Contributor can do, plus Navigator access on phone & desktop',
+        'Flag Meter Replaced / Reset or Unable to Read / Faulty readings during capture',
         'Review, approve, inline-correct (with reason), accept anomalies (with reason), request revision, or reject other users’ submissions (Checker)',
       ],
       cannot: [
         'Self-approve or accept anomalies on own submitted readings (Maker-Checker enforced server-side)',
-        'Submit or edit baseline / historical backfill readings (Admin only)',
+        'Submit or edit baseline / historical backfill readings (Master Admin only)',
         'Create/edit Tentative Partners or re-open approved readings',
         'Manage Hub Meters registry (requires separate Meter Setup access)',
       ],
@@ -726,14 +730,14 @@ export const RAW_CONTEXT = {
     },
     admin: {
       can: [
-        'Full access to Meter Readings across all hubs (Navigator, Capture, and CSV Export)',
+        'Full operational access to Meter Readings across all hubs (Navigator, Capture, and CSV Export)',
         'Review, approve, inline-correct (with reason), accept anomalies (with reason), request revision, or reject other users’ submissions',
-        'Submit and edit baseline & historical backfill entries (photo optional) and delete meter reading records when required',
+        'Manage Partner & Account Directory and Tentative Partners',
       ],
       cannot: [
-        'Self-approve or accept anomalies on own submissions, or re-open approved readings (Master Admin only)',
+        'Self-approve or accept anomalies on own submissions, submit/edit baseline or historical backfill readings, recalculate history chains, or re-open approved readings (Master Admin only)',
         'Bulk-import historical meter readings (Master Admin only)',
-        'Add, edit, move, or retire Hub Meters if Meter Setup is explicitly restricted',
+        'No UI delete for meter readings; add, edit, move, or retire Hub Meters if Meter Setup is explicitly restricted',
       ],
       summary: 'Complete administrative authority over Meter Readings.',
     },
@@ -782,11 +786,11 @@ export const RAW_CONTEXT = {
     },
     admin: {
       can: [
-        'Full CRUD over Hub Meters across all hubs (add, bulk import, edit, reorder, move, spare, retire, delete)',
-        'Manage Tentative Partners',
+        'Manage Hub Meters across all hubs (add, bulk import, edit, reorder, move, spare, permanently retire spoilt meters)',
+        'Manage Partner & Account Directory and Tentative Partners',
       ],
       cannot: [
-        'Reactivate or relocate a meter once permanently marked spoilt_retired',
+        'No UI delete for meter records (retire via spoilt_retired); cannot reactivate or relocate a meter once permanently marked spoilt_retired',
       ],
       summary: 'Complete administrative authority over Meter Setup.',
     },

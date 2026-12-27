@@ -9,8 +9,8 @@
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  gap: 0.55rem;
-  padding: 0.25rem 0.75rem calc(88px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+  gap: 0.5rem;
+  padding: 0.15rem 14px calc(88px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
 }
 
 body[data-keyboard="open"] .attendance-mobile-list {
@@ -29,13 +29,13 @@ body[data-keyboard="open"] .attendance-mobile-list {
 }
 
 .attendance-mobile-mode-toggle__btn {
-  min-height: 38px;
+  min-height: 36px;
   border: none;
   border-radius: 8px;
   background: transparent;
   color: var(--text-secondary);
   font-family: inherit;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
   outline: none;
@@ -56,7 +56,7 @@ body[data-keyboard="open"] .attendance-mobile-list {
 
 /* Horizontal Day Strip (scroll-strip & hidden scrollbar inherited from systemCards.css) */
 .attendance-day-strip {
-  padding: 1px 0;
+  padding: 0;
   gap: 4px;
 }
 
@@ -87,18 +87,18 @@ body[data-keyboard="open"] .attendance-mobile-list {
 }
 
 .attendance-day-pill__weekday {
-  font-size: 0.58rem;
+  font-size: 0.68rem;
   font-weight: 600;
   text-transform: uppercase;
-  opacity: 0.55;
+  opacity: 0.65;
 }
 
 .attendance-day-pill--active .attendance-day-pill__weekday {
-  opacity: 0.9;
+  opacity: 0.95;
 }
 
 .attendance-day-pill__day {
-  font-size: 0.92rem;
+  font-size: 0.95rem;
   font-weight: 700;
   line-height: 1.15;
 }
@@ -129,23 +129,25 @@ body[data-keyboard="open"] .attendance-mobile-list {
 .attendance-mobile-list__selector .custom-select-container .custom-select-trigger {
   min-height: 44px;
   color: var(--text-color);
-  font-size: 0.84rem;
+  font-size: 0.94rem;
   font-weight: 600;
 }
 
-/* Compact By-Employee summary bar (fits 1 line cleanly; zero counts stay muted) */
+/* Readable By-Employee summary bar (tonal pill, crisp 13.5px numerals) */
 .attendance-emp-stats {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  padding: 2px 4px;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-button, 10px);
+  background: color-mix(in srgb, var(--text-color), transparent 96.5%);
   flex-shrink: 0;
 }
 
 .attendance-emp-stat {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 0.74rem;
+  font-size: 0.84rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--stat-tone, var(--text-secondary));
@@ -168,7 +170,7 @@ body[data-keyboard="open"] .attendance-mobile-list {
   align-items: center;
   gap: 0.35rem;
   margin: 0;
-  padding: 2px 0;
+  padding: 0;
 }
 
 .attendance-summary-pill {
@@ -176,14 +178,14 @@ body[data-keyboard="open"] .attendance-mobile-list {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  padding: 0.4rem 0.75rem;
-  min-height: 34px;
+  padding: 0.45rem 0.85rem;
+  min-height: 36px;
   border-radius: 18px;
   background: transparent;
   border: none;
   color: var(--text-secondary);
   font-family: inherit;
-  font-size: 0.8rem;
+  font-size: 0.84rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1;

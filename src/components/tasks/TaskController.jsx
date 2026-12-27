@@ -12,8 +12,8 @@ import { useTaskController } from '../../features/task-board/hooks/useTaskContro
 import { updateSubmissionStatus } from '../../services/tasks/submissionService';
 import BulkActionBar from '../ui/BulkActionBar';
 import './TaskController.css';
-import FixTasksButton from '../ui/FixTasksButton';
-import ArchiveTasksButton from '../ui/ArchiveTasksButton';
+import AdminActionButton from '../ui/AdminActionButton';
+import { taskService } from '../../services/tasks/taskService';
 import { HUB_VIEWS, resolveAddButtonLabel } from '../../registry/verticalRegistry';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import RBACManageButton from '../ui/RBACManageButton';
@@ -341,32 +341,48 @@ const TaskController = (props) => {
                   isTemplate 
                   label="Download Template" 
                 />
-                <TaskCSVImport 
-                  className="master-action-btn" 
-                  verticalId={activeVertical} 
-                  onImportComplete={() => {
+                {canUserCreate && (
+                  <TaskCSVImport 
+                    className="master-action-btn" 
+                    verticalId={activeVertical} 
+                    onImportComplete={() => {
+                      refreshTasks(false);
+                      setIsActionsDropdownOpen(false);
+                    }} 
+                    label="Import Tasks"
+                  />
+                )}
+                <AdminActionButton
+                  isVisible={permissions?.roleId === 'master_admin'}
+                  className="master-action-btn halo-button"
+                  label="Fix Tasks"
+                  loadingLabel="Fixing..."
+                  title="Fix missing or incorrect fields for all rows in the tasks table"
+                  onAction={async () => {
+                    const count = await taskService.fixAllTasks();
+                    return { message: `Successfully analyzed and repaired ${count} tasks.` };
+                  }}
+                  onSuccess={() => {
                     refreshTasks(false);
                     setIsActionsDropdownOpen(false);
-                  }} 
-                  label="Import Tasks"
+                  }}
                 />
-                <FixTasksButton 
-                  className="master-action-btn" 
-                  permissions={permissions} 
-                  refreshTasks={(b) => {
-                    refreshTasks(b);
-                    setIsActionsDropdownOpen(false);
-                  }} 
-                  label="Fix Tasks"
-                />
-                <ArchiveTasksButton 
-                  className="master-action-btn" 
-                  permissions={permissions} 
-                  refreshTasks={(b) => {
-                    refreshTasks(b);
-                    setIsActionsDropdownOpen(false);
-                  }} 
+                <AdminActionButton
+                  isVisible={permissions?.roleId === 'master_admin'}
+                  className="master-action-btn halo-button"
                   label="Archive Old Tasks"
+                  loadingLabel="Archiving..."
+                  title="Manually archive old completed and deprioritized tasks"
+                  onAction={async () => {
+                    const result = await taskService.archiveOldTasks();
+                    return {
+                      message: `Successfully archived ${result.tasks_moved} tasks, ${result.submissions_moved} submissions, and ${result.links_moved} links.`,
+                    };
+                  }}
+                  onSuccess={() => {
+                    refreshTasks(false);
+                    setIsActionsDropdownOpen(false);
+                  }}
                 />
               </DataOperationsDropdown>
             )}

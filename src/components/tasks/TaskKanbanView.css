@@ -21,9 +21,16 @@
   padding: 12px;
   display: flex;
   flex-direction: column;
-  /* Background/Border visuals are managed in App.css using stage.color */
-  border: 1px solid transparent; 
+  /* Visuals driven by --stage-color CSS custom property set on the column */
+  border: 1px solid color-mix(in srgb, var(--stage-color, var(--border-color)), transparent 73%);
+  border-top: 4px solid var(--stage-color, var(--border-color));
+  background-color: color-mix(in srgb, var(--stage-color, transparent), transparent 97%);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.kanban-stage-halo .task-count-badge {
+  background-color: color-mix(in srgb, var(--stage-color, var(--text-color)), transparent 87%);
+  color: var(--stage-color, var(--text-color));
 }
 
 .task-drop-zone {

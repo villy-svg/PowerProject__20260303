@@ -16,10 +16,7 @@
 }
 
 .meter-readings-tab-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
+  margin-bottom: 0.15rem;
 }
 
 .meter-readings-empty-card {
@@ -45,6 +42,16 @@
 
 @media screen and (max-width: 768px) {
   .meter-readings-board {
-    gap: 0.65rem;
+    gap: 0.5rem;
+  }
+
+  .meter-readings-board .mobile-header-shell {
+    padding-top: 4px;
+    margin-bottom: 0;
+  }
+
+  .meter-readings-tab-bar {
+    margin-top: -0.25rem;
+    margin-bottom: 0;
   }
 }

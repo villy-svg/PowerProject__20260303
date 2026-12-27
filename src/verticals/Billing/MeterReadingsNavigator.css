@@ -632,44 +632,26 @@
     min-height: 44px;
   }
 
-  .meter-nav-lens-group,
-  .meter-nav-lens-scroll {
-    width: 100%;
+  .meter-nav-mobile-head {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    margin-bottom: 0.25rem;
   }
 
-  .meter-nav-lens-scroll .board-view-toggle {
-    width: 100%;
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  .meter-nav-mobile-standalone-bar {
+    display: flex;
+    justify-content: flex-end;
   }
 
-  .meter-nav-lens-scroll .board-view-toggle-btn {
-    padding: 0.45rem 0.25rem;
-    font-size: 0.72rem;
-    justify-content: center;
-  }
-
-  .meter-nav-search-actions {
-    width: 100%;
-    flex-wrap: nowrap;
-    gap: 0.5rem;
-  }
-
-  .meter-nav-search-pill {
-    flex: 1 1 0%;
-    width: auto;
-    min-width: 0;
-    min-height: 44px;
-  }
-
-  .meter-nav-filter-toggle {
-    flex: 0 0 auto;
-    min-height: 44px;
-    padding: 0 0.9rem;
+  .meter-nav-active-search {
+    margin-bottom: 0.5rem;
   }
 
   .meter-nav-filter-panel {
-    background: var(--surface-card);
+    padding: 0;
+    margin-bottom: 0;
+    background: transparent;
   }
 
   .meter-nav-filter-panel .billing-dir-compact-select {

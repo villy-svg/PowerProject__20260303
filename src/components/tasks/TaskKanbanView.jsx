@@ -71,11 +71,7 @@ const KanbanColumn = ({
   return (
     <div
       className={`kanban-stage-halo ${isActive ? 'active' : ''} ${isDragOver ? 'drag-over' : ''}`}
-      style={{
-        borderTop: `4px solid ${stage.color}`,
-        borderColor: `color-mix(in srgb, ${stage.color}, transparent 73%)`,
-        backgroundColor: `color-mix(in srgb, ${stage.color}, transparent 97%)`
-      }}
+      style={{ '--stage-color': stage.color }}
       {...dropProps}
     >
       <div className="stage-header">
@@ -90,10 +86,7 @@ const KanbanColumn = ({
             </button>
           )}
         </div>
-        <span
-          className="task-count-badge"
-          style={{ backgroundColor: `color-mix(in srgb, ${stage.color}, transparent 87%)`, color: stage.color }}
-        >
+        <span className="task-count-badge">
           {stageTasks.length}
         </span>
       </div>

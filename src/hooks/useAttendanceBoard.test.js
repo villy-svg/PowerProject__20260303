@@ -60,4 +60,33 @@ describe('resolveAttendanceEmployeeFilters', () => {
       filters: {},
     });
   });
+
+  it('respects explicit feature-level downgrades on canAccessEmployeeAttendanceBoard', () => {
+    expect(
+      resolveAttendanceEmployeeFilters({
+        roleId: 'vertical_editor',
+        employeeId: 'e5',
+        verticalPermissions: {
+          EMPLOYEES: {
+            level: 'editor',
+            features: { canAccessEmployeeAttendanceBoard: 'viewer' },
+          },
+        },
+      })
+    ).toEqual({ skip: false, filters: { employeeId: 'e5' } });
+
+    expect(
+      resolveAttendanceEmployeeFilters({
+        roleId: 'vertical_admin',
+        employeeId: 'e6',
+        reporteeEmployeeIds: ['e6', 'e7'],
+        verticalPermissions: {
+          EMPLOYEES: {
+            level: 'admin',
+            features: { canAccessEmployeeAttendanceBoard: 'contributor' },
+          },
+        },
+      })
+    ).toEqual({ skip: false, filters: { employeeIds: ['e6', 'e7'] } });
+  });
 });

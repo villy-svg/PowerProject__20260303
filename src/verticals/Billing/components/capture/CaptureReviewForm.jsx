@@ -1,6 +1,6 @@
 import React from 'react';
 import StatusMsg from '../../../../components/ui/StatusMsg';
-import { IconWarning, IconArrowLeft } from '../../../../components/ui/Icons';
+import { IconWarning, IconArrowLeft, IconCheck } from '../../../../components/ui/Icons';
 import { formatMeterNumber } from '../../../../services/billing/billingMeterReadingsService';
 
 /**
@@ -17,6 +17,7 @@ const CaptureReviewForm = ({
   readingInput = '',
   partnerId = '',
   partners = [],
+  canReview = false,
   isMeterReset = false,
   unableToRead = false,
   notes = '',
@@ -35,12 +36,12 @@ const CaptureReviewForm = ({
     <div className="meter-capture-step-head">
       <button
         type="button"
-        className="billing-ghost-btn billing-ghost-btn--sm"
+        className="meter-capture-back-btn"
         onClick={onRetakePhoto}
       >
-        <IconArrowLeft size={15} /> Retake Photo
+        <IconArrowLeft size={16} /> Retake Photo
       </button>
-      <span className="meter-capture-step-pill">Step 2 of 2 · Confirm & Submit</span>
+      <span className="meter-capture-step-pill">Step 2 of 2 · Confirm</span>
     </div>
 
     {photoPreviewUrl && (
@@ -52,7 +53,7 @@ const CaptureReviewForm = ({
     <div className="meter-capture-summary-strip">
       <div>
         <span className="meter-capture-field-label">Hub</span>
-        <strong className="meter-capture-summary-val">{confirmedHub?.hub_code}</strong>
+        <strong className="meter-capture-summary-val">{confirmedHub?.name || confirmedHub?.hub_code}</strong>
       </div>
       {!isUnlistedMode && selectedMeter && (
         <>
@@ -60,16 +61,20 @@ const CaptureReviewForm = ({
             <span className="meter-capture-field-label">Meter #</span>
             <strong className="meter-capture-summary-val">{meterDisplayNumber}</strong>
           </div>
-          <div>
-            <span className="meter-capture-field-label">Prev Reading</span>
-            <strong className="meter-capture-summary-val">
-              {prevInfo ? `${formatMeterNumber(prevInfo.value)}` : 'First'}
-            </strong>
-          </div>
-          <div>
-            <span className="meter-capture-field-label">CT Factor</span>
-            <strong className="meter-capture-summary-val">×{selectedMeter.multiplier || 1}</strong>
-          </div>
+          {canReview && prevInfo && (
+            <div>
+              <span className="meter-capture-field-label">Prev Reading</span>
+              <strong className="meter-capture-summary-val">
+                {formatMeterNumber(prevInfo.value)}
+              </strong>
+            </div>
+          )}
+          {Number(selectedMeter.multiplier) !== 1 && (
+            <div>
+              <span className="meter-capture-field-label">CT Factor</span>
+              <strong className="meter-capture-summary-val">×{selectedMeter.multiplier}</strong>
+            </div>
+          )}
         </>
       )}
     </div>
@@ -112,7 +117,7 @@ const CaptureReviewForm = ({
           className="meter-capture-input meter-capture-input--reading"
           value={readingInput}
           onChange={(e) => onPatchSession({ readingInput: e.target.value })}
-          placeholder={prevInfo ? `Previous: ${prevInfo.value}` : 'Enter reading'}
+          placeholder={canReview && prevInfo ? `Previous: ${prevInfo.value}` : 'Enter reading'}
           required={!isUnlistedMode}
           autoFocus
         />
@@ -130,9 +135,7 @@ const CaptureReviewForm = ({
     ))}
 
     <div className="form-group">
-      <label htmlFor="capture-partner-select">
-        Partner {selectedMeter?.default_tentative_partner_id ? '(Pre-filled — change only if needed)' : ''}
-      </label>
+      <label htmlFor="capture-partner-select">Partner</label>
       <select
         id="capture-partner-select"
         className="master-dropdown"
@@ -143,39 +146,41 @@ const CaptureReviewForm = ({
         <option value="">Select partner…</option>
         {partners.map((p) => (
           <option key={p.id} value={p.id}>
-            {p.partner_code} — {p.partner_name}
+            {p.partner_name || p.partner_code}
           </option>
         ))}
       </select>
     </div>
 
-    {!isUnlistedMode && (
-      <div className="meter-capture-toggles">
-        <label className="meter-capture-checkbox">
-          <input
-            type="checkbox"
-            checked={isMeterReset}
-            disabled={unableToRead}
-            onChange={(e) => onPatchSession({ isMeterReset: e.target.checked })}
-          />
+    {!isUnlistedMode && canReview && (
+      <div className="meter-capture-toggles" role="group" aria-label="Reading exceptions">
+        <button
+          type="button"
+          className={`meter-capture-toggle-chip ${isMeterReset ? 'is-active' : ''}`}
+          aria-pressed={isMeterReset}
+          disabled={unableToRead}
+          onClick={() => onPatchSession({ isMeterReset: !isMeterReset })}
+        >
+          {isMeterReset && <IconCheck size={15} aria-hidden="true" />}
           <span>Meter Replaced / Reset</span>
-        </label>
+        </button>
 
-        <label className="meter-capture-checkbox">
-          <input
-            type="checkbox"
-            checked={unableToRead}
-            onChange={(e) => {
-              const checked = e.target.checked;
-              onPatchSession(
-                checked
-                  ? { unableToRead: true, isMeterReset: false, readingInput: '' }
-                  : { unableToRead: false }
-              );
-            }}
-          />
+        <button
+          type="button"
+          className={`meter-capture-toggle-chip ${unableToRead ? 'is-active is-warning' : ''}`}
+          aria-pressed={unableToRead}
+          onClick={() => {
+            const next = !unableToRead;
+            onPatchSession(
+              next
+                ? { unableToRead: true, isMeterReset: false, readingInput: '' }
+                : { unableToRead: false }
+            );
+          }}
+        >
+          {unableToRead && <IconCheck size={15} aria-hidden="true" />}
           <span>Unable to Read / Faulty</span>
-        </label>
+        </button>
       </div>
     )}
 

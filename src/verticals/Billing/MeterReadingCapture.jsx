@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import StatusMsg from '../../components/ui/StatusMsg';
-import { IconWarning, IconChevronDown } from '../../components/ui/Icons';
+import { IconWarning, IconChevronDown, IconMapPin } from '../../components/ui/Icons';
 import { billingMeterService, getMappedMachines } from '../../services/billing/billingMeterService';
 import { billingPartnerService } from '../../services/billing/billingPartnerService';
 import {
@@ -28,6 +28,21 @@ const formatShortDate = (iso) => {
   const [y, m, d] = String(iso || '').split('-');
   const monthName = MONTHS_SHORT[Number(m) - 1];
   return y && monthName && d ? `${Number(d)} ${monthName} ${y}` : iso || '—';
+};
+
+const getPartnerSortKey = (meter) =>
+  (meter?.default_partner?.partner_name || meter?.default_partner?.partner_code || '').trim();
+
+const compareMetersByPartner = (a, b) => {
+  const pa = getPartnerSortKey(a);
+  const pb = getPartnerSortKey(b);
+  if (pa && !pb) return -1;
+  if (!pa && pb) return 1;
+  const partnerCmp = pa.localeCompare(pb, undefined, { numeric: true, sensitivity: 'base' });
+  if (partnerCmp !== 0) return partnerCmp;
+  const ma = String(a?.serial_number || a?.meter_code || '');
+  const mb = String(b?.serial_number || b?.meter_code || '');
+  return ma.localeCompare(mb, undefined, { numeric: true, sensitivity: 'base' });
 };
 
 const createEmptySession = (overrides = {}) => ({
@@ -63,7 +78,13 @@ const createEmptySession = (overrides = {}) => ({
  * Saves strictly to Supabase (billing_meter_readings + billing-meter-photos).
  * Zero Google Sheets writes and zero Zoho API calls.
  */
-const MeterReadingCapture = ({ user = null }) => {
+const MeterReadingCapture = ({
+  user = null,
+  canReview = false,
+  search: controlledSearch,
+  onSearchChange: controlledOnSearchChange,
+  hideInlineSearch = false,
+}) => {
   const [hubs, setHubs] = useState([]);
   const [partners, setPartners] = useState([]);
   const [loadingBoot, setLoadingBoot] = useState(true);
@@ -86,9 +107,11 @@ const MeterReadingCapture = ({ user = null }) => {
   const [loadingHub, setLoadingHub] = useState(false);
   const [hubError, setHubError] = useState('');
 
-  // Meter list filter & search
+  // Meter list filter & search (supports controlled bottom-bar search on mobile)
   const [listFilter, setListFilter] = useState('remaining');
-  const [search, setSearch] = useState('');
+  const [internalSearch, setInternalSearch] = useState('');
+  const search = controlledSearch !== undefined ? controlledSearch : internalSearch;
+  const setSearch = controlledOnSearchChange || setInternalSearch;
 
   // Active capture session state (single object eliminates 16-setter reset boilerplate)
   const [session, setSession] = useState(() => createEmptySession());
@@ -299,9 +322,11 @@ const MeterReadingCapture = ({ user = null }) => {
     patchSession({ formError: '' });
     setSubmitting(true);
     try {
+      const effectiveUnable = canReview && unableToRead;
+      const effectiveReset = canReview && isMeterReset;
       const entryType = isUnlistedMode
         ? 'unlisted_meter_flag'
-        : unableToRead
+        : effectiveUnable
           ? 'unable_to_read'
           : 'standard';
 
@@ -313,10 +338,10 @@ const MeterReadingCapture = ({ user = null }) => {
         unlistedMeterNumber,
         readingDate,
         entryType,
-        readingValue: unableToRead ? null : readingInput,
+        readingValue: effectiveUnable ? null : readingInput,
         previousReading: prevInfo?.value ?? null,
         recentUnits: prevInfo?.unitsConsumed ?? null,
-        isMeterReset,
+        isMeterReset: effectiveReset,
         notes,
         photoFile,
         captureSource,
@@ -410,7 +435,7 @@ const MeterReadingCapture = ({ user = null }) => {
         .join(' ')
         .toLowerCase();
       return haystack.includes(q);
-    });
+    }).sort(compareMetersByPartner);
 
     return { remainingCount: rem, capturedCount: cap, filteredMeters: list };
   }, [meters, capturedByMeterId, listFilter, search]);
@@ -451,65 +476,46 @@ const MeterReadingCapture = ({ user = null }) => {
 
   return (
     <div className="meter-capture-shell">
-      {/* Compact context bar: Row 1 = Hub + Change Hub (primary), Row 2 = Date + progress (secondary) */}
+      {/* Single-row slim context bar: equal-scale Hub Code switcher + Reading Date */}
       <div className="meter-capture-topbar">
-        <div className="meter-capture-topbar__hub">
-          <div className="meter-capture-topbar__identity">
-            <span className="meter-capture-code-badge">{confirmedHub.hub_code || 'HUB'}</span>
-            <span className="meter-capture-topbar__name">{confirmedHub.name}</span>
-          </div>
-          <button
-            type="button"
-            className="meter-capture-switch-btn"
-            onClick={handleOpenHubSwitcher}
-          >
-            Change Hub
-          </button>
-        </div>
-
-        <div className="meter-capture-topbar__meta">
-          <label className="meter-capture-date-chip" htmlFor="capture-reading-date">
-            <span className="meter-capture-date-chip__value">
-              {formatShortDate(readingDate)} · IST
-            </span>
-            <IconChevronDown size={13} aria-hidden="true" />
-            <input
-              id="capture-reading-date"
-              type="date"
-              className="meter-capture-date-input"
-              aria-label="Reading date (IST)"
-              value={readingDate}
-              max={midnightCtx.todayIST}
-              onClick={(e) => {
-                try {
-                  e.currentTarget.showPicker?.();
-                } catch {
-                  // Fallback to native input click behavior on browsers without showPicker
-                }
-              }}
-              onChange={(e) => {
-                if (e.target.value) setReadingDate(e.target.value);
-              }}
-            />
-          </label>
-
-          <span
-            className="meter-capture-progress"
-            aria-label={`${capturedCount} of ${meters.length} meters captured`}
-          >
-            <strong className="meter-capture-progress__count">
-              {capturedCount} / {meters.length}
-            </strong>{' '}
-            captured
+        <button
+          type="button"
+          className="meter-capture-topbar__chip meter-capture-topbar__chip--hub"
+          onClick={handleOpenHubSwitcher}
+          title={`${confirmedHub.name} — Change Hub`}
+          aria-label={`Change Hub (${confirmedHub.hub_code || confirmedHub.name})`}
+        >
+          <IconMapPin size={15} aria-hidden="true" />
+          <span className="meter-capture-topbar__value">
+            {confirmedHub.hub_code || confirmedHub.name}
           </span>
-        </div>
+          <IconChevronDown size={14} aria-hidden="true" />
+        </button>
 
-        <progress
-          className="meter-capture-progress-bar"
-          value={capturedCount}
-          max={Math.max(meters.length, 1)}
-          aria-hidden="true"
-        />
+        <label className="meter-capture-topbar__chip" htmlFor="capture-reading-date">
+          <span className="meter-capture-topbar__value">
+            {formatShortDate(readingDate)}
+          </span>
+          <IconChevronDown size={14} aria-hidden="true" />
+          <input
+            id="capture-reading-date"
+            type="date"
+            className="meter-capture-date-input"
+            aria-label="Reading date (IST)"
+            value={readingDate}
+            max={midnightCtx.todayIST}
+            onClick={(e) => {
+              try {
+                e.currentTarget.showPicker?.();
+              } catch {
+                // Fallback to native input click behavior on browsers without showPicker
+              }
+            }}
+            onChange={(e) => {
+              if (e.target.value) setReadingDate(e.target.value);
+            }}
+          />
+        </label>
       </div>
 
       {midnightCtx.isLateMonthEnd && readingDate === midnightCtx.todayIST && (
@@ -531,13 +537,13 @@ const MeterReadingCapture = ({ user = null }) => {
           meters={meters}
           filteredMeters={filteredMeters}
           capturedByMeterId={capturedByMeterId}
-          previousByMeterId={previousByMeterId}
           remainingCount={remainingCount}
           capturedCount={capturedCount}
           listFilter={listFilter}
           onListFilterChange={setListFilter}
           search={search}
           onSearchChange={setSearch}
+          hideInlineSearch={hideInlineSearch}
           loadingHub={loadingHub}
           onRefresh={loadHubWorkspace}
           onSelectMeter={startMeterCapture}
@@ -551,7 +557,6 @@ const MeterReadingCapture = ({ user = null }) => {
           meterDisplayNumber={meterDisplayNumber}
           isUnlistedMode={isUnlistedMode}
           selectedMeter={selectedMeter}
-          prevInfo={prevInfo}
           replacePendingId={replacePendingId}
           readingDate={readingDate}
           onBack={resetCaptureSession}
@@ -571,6 +576,7 @@ const MeterReadingCapture = ({ user = null }) => {
           readingInput={readingInput}
           partnerId={partnerId}
           partners={partners}
+          canReview={canReview}
           isMeterReset={isMeterReset}
           unableToRead={unableToRead}
           notes={notes}

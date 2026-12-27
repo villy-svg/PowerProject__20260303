@@ -341,8 +341,8 @@ function AppShell({ verticals, verticalList }) {
     const isMasterAdmin = user.roleId === 'master_admin';
     const isGlobalScope = currentUserPermissions.scope === 'global';
     
-    // Special admin-only views
-    const isSpecialAdminView = ['user_management', 'role_management', 'rule_management'].includes(activeVertical);
+    // Special Master Admin-only views (rule_management is allowed for EMPLOYEES Vertical Admin via canAccessConfig)
+    const isSpecialAdminView = ['user_management', 'role_management'].includes(activeVertical);
     if (isSpecialAdminView && !isMasterAdmin) {
       // 'rbac_guard' source: security rejection — not a real user navigation
       setActiveVertical(null, 'rbac_guard');
@@ -354,7 +354,16 @@ function AppShell({ verticals, verticalList }) {
       return;
     }
 
-    if ((activeVertical === 'hub_management' || activeVertical === 'billing_partner_management') && !isMasterAdmin && !currentUserPermissions.canAccessConfig) {
+    const verticalConfigViews = [
+      'hub_management',
+      'hub_function_management',
+      'cleaning_qr_generator',
+      'department_management',
+      'employee_role_management',
+      'rule_management',
+      'billing_partner_management',
+    ];
+    if (verticalConfigViews.includes(activeVertical) && !isMasterAdmin && !currentUserPermissions.canAccessConfig) {
       setActiveVertical(null, 'rbac_guard');
       return;
     }

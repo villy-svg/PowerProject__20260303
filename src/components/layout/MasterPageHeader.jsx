@@ -59,6 +59,12 @@ const MasterPageHeader = ({
   onSearchGoTo,
   onSearchQueryChange,
   hideSearchBar,
+  // Global mobile bottom-sheet Filters / Search props
+  mobileSearch,
+  mobileFilterContent,
+  mobileFilterCount,
+  hasExternalMobileFilters,
+  mobileBottomAction,
 }) => {
   const { shellType } = useLayoutShell();
   const { setSearchProps, isMobileMenuOpen, setIsMobileMenuOpen } = useAppNavigation();
@@ -204,6 +210,11 @@ const MasterPageHeader = ({
       onSearchGoTo={onSearchGoTo}
       onSearchQueryChange={onSearchQueryChange}
       hideSearchBar={hideSearchBar}
+      mobileSearch={mobileSearch}
+      mobileFilterContent={mobileFilterContent}
+      mobileFilterCount={mobileFilterCount}
+      hasExternalMobileFilters={hasExternalMobileFilters}
+      mobileBottomAction={mobileBottomAction}
     />
   );
 };

@@ -1,6 +1,7 @@
 // @prod-critical
 import React from 'react';
 import powerLogo from '../../assets/powerpod-logo.png';
+import { IconLock } from '../ui/Icons';
 import './PendingActivation.css';
 
 const PendingActivation = ({ onLogout, onStopImpersonating }) => {
@@ -26,20 +27,7 @@ const PendingActivation = ({ onLogout, onStopImpersonating }) => {
             For security, a Master Admin must verify and activate your account before you can access the workspace.
           </p>
           <div className="support-notice">
-            <svg 
-              width="16" 
-              height="16" 
-              viewBox="0 0 24 24" 
-              fill="none" 
-              stroke="currentColor" 
-              strokeWidth="2" 
-              strokeLinecap="round" 
-              strokeLinejoin="round"
-              className="u-opacity-60"
-            >
-              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-            </svg>
+            <IconLock size={16} className="u-opacity-60" />
             <span>If you believe this is in error, please contact your operations manager.</span>
           </div>
         </div>

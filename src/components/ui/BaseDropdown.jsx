@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import ReactDOM from 'react-dom';
 import { useLayoutShell } from '../../app/shells/useLayoutShell';
 import { useBackButtonClose } from '../../app/contexts/AppNavigationContext';
+import { IconChevronDown } from './Icons';
 import '../../styles/DropdownSystem.css';
 
 // Threshold above which the mobile bottom-sheet picker displays an optional
@@ -684,9 +685,7 @@ const BaseDropdown = ({
               </span>
             )}
             <span className="dropdown-arrow">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="6 9 12 15 18 9"></polyline>
-              </svg>
+              <IconChevronDown size={12} strokeWidth={3} />
             </span>
           </div>
         </button>

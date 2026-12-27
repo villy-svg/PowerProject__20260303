@@ -1,5 +1,8 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import MasterPageHeader from '../../components/layout/MasterPageHeader';
+import SearchInput from '../../components/ui/SearchInput';
+import FilterPillBar from '../../components/ui/FilterPillBar';
+import StateCard from '../../components/ui/StateCard';
 import { fetchCategories, fetchSubCategories, fetchRules } from '../../services/employees/rulesService';
 import './EmployeeRulesBoard.css';
 import RBACManageButton from '../../components/ui/RBACManageButton';
@@ -245,43 +248,33 @@ const EmployeeRulesBoard = ({
       />
 
       <div className="rules-board-container">
-        {/* ── Search ── */}
-        <div className="rules-search-bar">
-          <span className="rules-search-icon">🔍</span>
-          <input
-            type="text"
-            className="rules-search-input"
-            placeholder="Search rules, policies, guidelines..."
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-          />
-        </div>
+        <SearchInput
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="Search rules, policies, guidelines..."
+          ariaLabel="Search rules, policies, guidelines"
+          className="rules-search-bar"
+        />
 
-        {/* ── Category Pills (canonical .sys-filter-pills) ── */}
         {!loading && categories.length > 0 && (
-          <div className="sys-filter-pills rules-category-pills">
-            <button
-              className={`sys-filter-pill ${activeCategoryId === 'all' ? 'sys-filter-pill--active' : ''}`}
-              onClick={() => handlePillClick('all')}
-            >
-              All Rules
-            </button>
-            {categories.map(cat => (
-              <button
-                key={cat.id}
-                className={`sys-filter-pill ${activeCategoryId === cat.id ? 'sys-filter-pill--active' : ''}`}
-                onClick={() => handlePillClick(cat.id)}
-              >
-                {cat.icon && <span className="rules-cat-pill-icon">{cat.icon}</span>}
-                {cat.name}
-              </button>
-            ))}
-          </div>
+          <FilterPillBar
+            ariaLabel="Filter rules by category"
+            className="rules-category-pills"
+            value={activeCategoryId}
+            onChange={handlePillClick}
+            options={[
+              { value: 'all', label: 'All Rules' },
+              ...categories.map((cat) => ({
+                value: cat.id,
+                label: cat.name,
+                icon: cat.icon ? <span className="rules-cat-pill-icon">{cat.icon}</span> : null,
+              })),
+            ]}
+          />
         )}
 
-        {/* ── Loading ── */}
         {loading && (
-          <div className="sys-center-state">Loading Rules & Regulations...</div>
+          <StateCard variant="loading" message="Loading Rules & Regulations..." compact />
         )}
 
         {/* ── Load Error ── */}

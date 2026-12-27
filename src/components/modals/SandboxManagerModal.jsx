@@ -266,7 +266,7 @@ const SandboxManagerModal = ({ isOpen, onClose }) => {
     <div className="sandbox-modal-overlay">
       <div className="sandbox-modal-card">
         <header className="sandbox-modal-header u-flex-center-gap">
-          <IconWarning size={20} style={{ color: 'var(--brand-yellow)' }} />
+          <IconWarning size={20} className="u-text-brand-amber" />
           <h2 className="u-m-0">DEVELOPMENT SANDBOX MANAGER</h2>
           <button className="sandbox-close-btn" onClick={onClose}>&times;</button>
         </header>

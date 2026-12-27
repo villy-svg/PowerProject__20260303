@@ -21,6 +21,7 @@ const mockNavState = {
 
 vi.mock('../contexts/AppNavigationContext', () => ({
   useAppNavigation: () => mockNavState,
+  useBackButtonClose: vi.fn(),
 }));
 
 vi.mock('../contexts/TaskBoardContext', () => ({
@@ -131,6 +132,80 @@ describe('MobileHeader inline SearchBar', () => {
     expect(onAddClick).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('Quick Actions')).not.toBeInTheDocument();
     expect(screen.queryByText('Data Operations')).not.toBeInTheDocument();
+  });
+
+  it('opens Filters in a global BottomSheet for boards with filter controls', () => {
+    mockNavState.isMobileMenuOpen = true;
+    try {
+      render(
+        <MobileHeader
+          title="Hub Task Board"
+          isScrollVisible={true}
+          hideSearchBar={true}
+          activeVertical="hub_tasks"
+          verticals={{ CHARGING_HUBS: { id: 'CHARGING_HUBS' } }}
+          expandedLeft={<button type="button">Active Filter Pill</button>}
+        />
+      );
+
+      expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument();
+      const sheet = screen.getByRole('dialog', { name: 'Filters' });
+      expect(sheet).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Active Filter Pill' })).toBeInTheDocument();
+    } finally {
+      mockNavState.isMobileMenuOpen = false;
+    }
+  });
+
+  it('replaces Filters with Search in the bottom bar when a board provides mobileSearch without filters', () => {
+    const onChange = vi.fn();
+    mockNavState.isSearchOpen = false;
+
+    const { rerender } = render(
+      <MobileHeader
+        title="Meter Readings"
+        isScrollVisible={true}
+        hideSearchBar={true}
+        activeVertical="meter_readings"
+        verticals={{ BILLING: { id: 'BILLING' } }}
+        mobileSearch={{
+          value: '',
+          onChange,
+          placeholder: 'Search meter or partner…',
+          ariaLabel: 'Search hub meters',
+        }}
+      />
+    );
+
+    expect(screen.queryByRole('button', { name: /filters/i })).not.toBeInTheDocument();
+    const searchBtn = screen.getByRole('button', { name: /search/i });
+    fireEvent.click(searchBtn);
+    expect(mockNavState.setIsSearchOpen).toHaveBeenCalledWith(true);
+
+    mockNavState.isSearchOpen = true;
+    try {
+      rerender(
+        <MobileHeader
+          title="Meter Readings"
+          isScrollVisible={true}
+          hideSearchBar={true}
+          activeVertical="meter_readings"
+          verticals={{ BILLING: { id: 'BILLING' } }}
+          mobileSearch={{
+            value: '',
+            onChange,
+            placeholder: 'Search meter or partner…',
+            ariaLabel: 'Search hub meters',
+          }}
+        />
+      );
+
+      const input = screen.getByLabelText('Search hub meters');
+      fireEvent.change(input, { target: { value: 'YuMa' } });
+      expect(onChange).toHaveBeenCalledWith('YuMa');
+    } finally {
+      mockNavState.isSearchOpen = false;
+    }
   });
 });
 

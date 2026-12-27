@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
-import TaskModal from '../../../components/modals/TaskModal';
+import FormModalShell from '../../../components/ui/FormModalShell';
 import BaseDropdown from '../../../components/ui/BaseDropdown';
-import StatusMsg from '../../../components/ui/StatusMsg';
 import {
   METER_UNITS,
   normalizeMeterCode,
@@ -29,14 +28,17 @@ const AddMeterModal = ({
   );
 
   return (
-    <TaskModal isOpen={isOpen} onClose={onClose} title="Add Meter">
-      <form className="vertical-task-form hub-meter-clean-form billing-form-reset" onSubmit={onSubmit}>
-        <div className="modal-content-area billing-modal-body">
-          {modalError && (
-            <div role="alert">
-              <StatusMsg msg={{ type: 'error', text: modalError }} />
-            </div>
-          )}
+    <FormModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Add Meter"
+      onSubmit={onSubmit}
+      saving={saving}
+      submitLabel="+ Add Meter"
+      savingLabel="Adding..."
+      status={modalError ? { type: 'error', text: modalError } : undefined}
+      modalClassName="hub-meter-clean-form billing-form-reset"
+    >
 
           <div className="form-row-grid">
             <div className="form-group">
@@ -182,23 +184,7 @@ const AddMeterModal = ({
             </div>
             <MappedMachinesBadges machines={addPreviewMachines} />
           </div>
-        </div>
-
-        <div className="modal-footer">
-          <button
-            type="button"
-            className="billing-ghost-btn"
-            onClick={onClose}
-            disabled={saving}
-          >
-            Cancel
-          </button>
-          <button type="submit" className="halo-button" disabled={saving}>
-            {saving ? 'Adding...' : '+ Add Meter'}
-          </button>
-        </div>
-      </form>
-    </TaskModal>
+    </FormModalShell>
   );
 };
 

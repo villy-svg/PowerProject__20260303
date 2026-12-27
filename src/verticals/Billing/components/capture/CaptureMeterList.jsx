@@ -1,7 +1,6 @@
 import React from 'react';
 import { BoardViewToggle } from '../../../../components/ui/board-menu';
-import { IconSearch, IconRefresh, IconChevronRight } from '../../../../components/ui/Icons';
-import { getMappedMachines } from '../../../../services/billing/billingMeterService';
+import { IconSearch, IconRefresh, IconChevronRight, IconX } from '../../../../components/ui/Icons';
 import { formatMeterNumber } from '../../../../services/billing/billingMeterReadingsService';
 
 const FILTER_TABS = [
@@ -19,13 +18,13 @@ const CaptureMeterList = ({
   meters = [],
   filteredMeters = [],
   capturedByMeterId = new Map(),
-  previousByMeterId = new Map(),
   remainingCount = 0,
   capturedCount = 0,
   listFilter = 'remaining',
   onListFilterChange,
   search = '',
   onSearchChange,
+  hideInlineSearch = false,
   loadingHub = false,
   onRefresh,
   onSelectMeter,
@@ -51,27 +50,43 @@ const CaptureMeterList = ({
         />
       </div>
 
-      <div className="meter-capture-search-row">
-        <div className="meter-capture-search">
-          <IconSearch size={16} />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search meter, asset key, partner…"
-            aria-label="Search hub meters"
-          />
+      {!hideInlineSearch ? (
+        <div className="meter-capture-search-row">
+          <div className="meter-capture-search">
+            <IconSearch size={16} />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder="Search meter or partner…"
+              aria-label="Search hub meters"
+            />
+          </div>
+          <button
+            type="button"
+            className="billing-ghost-btn billing-ghost-btn--icon meter-capture-refresh-btn"
+            onClick={onRefresh}
+            title="Refresh hub meters"
+            aria-label="Refresh hub meters"
+          >
+            <IconRefresh size={16} />
+          </button>
         </div>
-        <button
-          type="button"
-          className="billing-ghost-btn billing-ghost-btn--icon meter-capture-refresh-btn"
-          onClick={onRefresh}
-          title="Refresh hub meters"
-          aria-label="Refresh hub meters"
-        >
-          <IconRefresh size={16} />
-        </button>
-      </div>
+      ) : (
+        search.trim() !== '' && (
+          <div className="sys-active-search-bar" role="status">
+            <span className="sys-active-search-bar__text">Search: “{search.trim()}”</span>
+            <button
+              type="button"
+              className="sys-active-search-bar__clear"
+              onClick={() => onSearchChange('')}
+              aria-label="Clear search"
+            >
+              <IconX size={15} />
+            </button>
+          </div>
+        )
+      )}
     </div>
 
     {loadingHub ? (
@@ -90,10 +105,9 @@ const CaptureMeterList = ({
       <div className="meter-capture-list">
         {filteredMeters.map((meter) => {
           const captured = capturedByMeterId.get(meter.id);
-          const prev = previousByMeterId.get(meter.id);
           const primaryNumber = meter.serial_number || meter.meter_code;
-          const machines = getMappedMachines(meter);
-          const partnerCode = meter.default_partner?.partner_code || '';
+          const partnerName =
+            meter.default_partner?.partner_name || meter.default_partner?.partner_code || '';
 
           return (
             <div
@@ -107,9 +121,6 @@ const CaptureMeterList = ({
               >
                 <div className="meter-capture-row__top">
                   <span className="meter-capture-meter-num">{primaryNumber}</span>
-                  {partnerCode && (
-                    <span className="meter-capture-code-badge">{partnerCode}</span>
-                  )}
                   {captured && (
                     <span
                       className={`meter-capture-status-badge ${
@@ -129,18 +140,12 @@ const CaptureMeterList = ({
                   )}
                 </div>
 
-                <div className="meter-capture-row__sub">
-                  <span>
-                    {meter.meter_code !== primaryNumber ? `Key ${meter.meter_code} · ` : ''}
-                    {meter.meter_label}
-                  </span>
-                  {machines.length > 0 && (
-                    <span className="meter-capture-machines">{machines.join(' | ')}</span>
-                  )}
-                </div>
+                {partnerName && (
+                  <span className="meter-capture-row__partner">{partnerName}</span>
+                )}
 
-                <div className="meter-capture-row__stats">
-                  {captured ? (
+                {captured && (
+                  <div className="meter-capture-row__stats">
                     <span className="meter-capture-stat-item">
                       <span className="meter-capture-stat-label">
                         {captured.status === 'revision_requested' ? 'Revision:' : 'Captured:'}
@@ -153,24 +158,14 @@ const CaptureMeterList = ({
                             : `${formatMeterNumber(captured.approved_reading ?? captured.submitted_reading)} ${meter.unit || 'kWh'}`}
                       </span>
                     </span>
-                  ) : (
-                    <span className="meter-capture-stat-item">
-                      <span className="meter-capture-stat-label">Prev:</span>
-                      <span className="meter-capture-stat-val">
-                        {prev ? `${formatMeterNumber(prev.value)} ${meter.unit || 'kWh'}` : 'First reading'}
-                      </span>
-                    </span>
-                  )}
-                  {Number(meter.multiplier) !== 1 && (
-                    <span className="meter-capture-ct-tag">CT ×{meter.multiplier}</span>
-                  )}
-                </div>
+                  </div>
+                )}
               </button>
 
               {captured?.whatsapp_caption_snapshot ? (
                 <button
                   type="button"
-                  className="billing-ghost-btn billing-ghost-btn--sm"
+                  className="billing-ghost-btn meter-capture-action-btn"
                   onClick={() => onReShare(captured.whatsapp_caption_snapshot, null, captured.id)}
                 >
                   Re-Share
@@ -178,7 +173,7 @@ const CaptureMeterList = ({
               ) : (
                 captured?.status !== 'approved' && (
                   <span className="meter-capture-row__chevron" aria-hidden="true">
-                    <IconChevronRight size={16} />
+                    <IconChevronRight size={18} />
                   </span>
                 )
               )}

@@ -5,7 +5,6 @@ import {
   IconArrowLeft,
   IconUpload,
 } from '../../../../components/ui/Icons';
-import { formatMeterNumber } from '../../../../services/billing/billingMeterReadingsService';
 
 /**
  * Step 2: Capture Meter Photo (rear camera primary + gallery fallback).
@@ -14,7 +13,6 @@ const CapturePhotoStep = ({
   meterDisplayNumber = '—',
   isUnlistedMode = false,
   selectedMeter = null,
-  prevInfo = null,
   replacePendingId = null,
   readingDate = '',
   onBack,
@@ -22,16 +20,20 @@ const CapturePhotoStep = ({
 }) => {
   const cameraInputRef = useRef(null);
   const galleryInputRef = useRef(null);
+  const partnerName =
+    selectedMeter?.default_partner?.partner_name ||
+    selectedMeter?.default_partner?.partner_code ||
+    'Select on next step';
 
   return (
     <section className="meter-capture-card" aria-label="Capture meter photo">
       <div className="meter-capture-step-head">
         <button
           type="button"
-          className="billing-ghost-btn billing-ghost-btn--sm"
+          className="meter-capture-back-btn"
           onClick={onBack}
         >
-          <IconArrowLeft size={15} /> Back to Meters
+          <IconArrowLeft size={16} /> Back to Meters
         </button>
         <span className="meter-capture-step-pill">Step 1 of 2 · Photo</span>
       </div>
@@ -42,26 +44,10 @@ const CapturePhotoStep = ({
           <strong className="meter-capture-summary-val">{meterDisplayNumber}</strong>
         </div>
         {!isUnlistedMode && selectedMeter && (
-          <>
-            <div>
-              <span className="meter-capture-field-label">Partner</span>
-              <strong className="meter-capture-summary-val">
-                {selectedMeter.default_partner?.partner_code || 'Select on next step'}
-              </strong>
-            </div>
-            <div>
-              <span className="meter-capture-field-label">Expected Unit</span>
-              <strong className="meter-capture-summary-val">{selectedMeter.unit || 'kWh'}</strong>
-            </div>
-            <div>
-              <span className="meter-capture-field-label">Previous Reading</span>
-              <strong className="meter-capture-summary-val">
-                {prevInfo
-                  ? `${formatMeterNumber(prevInfo.value)} ${selectedMeter.unit || 'kWh'}`
-                  : 'First reading'}
-              </strong>
-            </div>
-          </>
+          <div>
+            <span className="meter-capture-field-label">Partner</span>
+            <strong className="meter-capture-summary-val">{partnerName}</strong>
+          </div>
         )}
       </div>
 
@@ -101,17 +87,17 @@ const CapturePhotoStep = ({
       <div className="meter-capture-photo-cta">
         <button
           type="button"
-          className="halo-button meter-capture-primary-btn meter-capture-camera-btn"
+          className="halo-button meter-capture-photo-btn"
           onClick={() => cameraInputRef.current?.click()}
         >
-          <IconCamera size={20} /> Take Meter Photo
+          <IconCamera size={17} /> Take Photo
         </button>
         <button
           type="button"
-          className="billing-ghost-btn"
+          className="billing-ghost-btn meter-capture-photo-btn"
           onClick={() => galleryInputRef.current?.click()}
         >
-          <IconUpload size={16} /> Choose from Gallery
+          <IconUpload size={17} /> Gallery
         </button>
       </div>
     </section>

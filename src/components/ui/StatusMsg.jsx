@@ -1,19 +1,51 @@
 /**
  * StatusMsg.jsx
  *
- * Shared inline status/feedback message component used across all
- * management form modals (Rule, Category, SubCategory, etc.).
- *
- * Requires: .status-message, .status-message.success, .status-message.error
- * from ManagementForms.css (globally imported).
+ * Shared inline status/feedback message component used across management forms,
+ * modals, and boards. Backward-compatible with msg={{ type, text }} while also
+ * supporting direct type/text/children, accessible ARIA roles, dismiss, and action slot.
  */
 import React from 'react';
+import { IconX } from './Icons';
 
-const StatusMsg = ({ msg }) => {
-  if (!msg?.text) return null;
+const StatusMsg = ({
+  msg,
+  type: directType,
+  text: directText,
+  role,
+  onDismiss,
+  action = null,
+  className = '',
+  children,
+}) => {
+  const resolvedText = directText ?? msg?.text;
+  const resolvedType = directType ?? msg?.type ?? '';
+  if (!resolvedText && !children) return null;
+
+  // Preserve zero-duplicate-role compatibility for legacy callers that wrap <StatusMsg msg={...} /> in <div role="alert">
+  const resolvedRole = role !== undefined
+    ? role
+    : directType !== undefined
+      ? (resolvedType === 'error' ? 'alert' : 'status')
+      : undefined;
+
   return (
-    <div className={`status-message ${msg.type} u-mt-12`}>
-      {msg.text}
+    <div
+      className={`status-message ${resolvedType} u-mt-12 ${className}`.trim()}
+      role={resolvedRole}
+    >
+      <span className="u-flex-1">{children || resolvedText}</span>
+      {action}
+      {typeof onDismiss === 'function' && (
+        <button
+          type="button"
+          className="sys-banner__dismiss"
+          onClick={onDismiss}
+          aria-label="Dismiss message"
+        >
+          <IconX size={14} />
+        </button>
+      )}
     </div>
   );
 };

@@ -6,7 +6,8 @@ import AttendanceLegend from '../AttendanceLegend';
 import CustomSelect from '../../../../components/ui/CustomSelect';
 import RBACManageButton from '../../../../components/ui/RBACManageButton';
 import BoardFilterPill from '../../../../components/ui/board-menu/BoardFilterPill';
-import { IconRefresh, IconDownload, IconChevronLeft, IconChevronRightSingle } from '../../../../components/ui/Icons';
+import ActionHintPopup from '../../../../components/ui/ActionHintPopup';
+import { IconRefresh, IconDownload, IconChevronLeft, IconChevronRightSingle, IconPlus } from '../../../../components/ui/Icons';
 import { ATTENDANCE_DATE_PRESETS } from '../utils/attendanceDateUtils';
 
 // TODO(future-rebuild): Bulk Schedule Planner controls parked per A.2/A.4/A.5; replaced by "+ Multi" button.
@@ -46,6 +47,8 @@ const AttendanceBoardHeader = ({
   shellType = 'desktop',
   // Permissions
   canApprove, canSuggestEdit,
+  canRequestSelfLeave = false, showLeaveHint = false, onDismissLeaveHint,
+  searchQuery = '',
   // Attendance Board Search (records-mode SearchBar)
   searchRecords, recordType, searchPlaceholder, searchScopeLabel, onSearchSelect, onSearchQueryChange
 }) => {
@@ -121,6 +124,27 @@ const AttendanceBoardHeader = ({
             >
               + Multi
             </button>
+          )}
+
+          {/* Viewer self-service future leave: '+' icon only + coachmark popup */}
+          {!canSuggestEdit && canRequestSelfLeave && (
+            <div className="action-hint-anchor">
+              <button
+                type="button"
+                className={`halo-button attendance-board__leave-plus-btn${showLeaveHint ? ' action-hint-glow' : ''}`}
+                onClick={onOpenBulkUpdate}
+                title="Apply for future leave"
+                aria-label="Apply for leave"
+              >
+                <IconPlus size={16} strokeWidth={2.2} />
+              </button>
+              <ActionHintPopup
+                text="Apply leave here"
+                isOpen={showLeaveHint}
+                onDismiss={onDismissLeaveHint}
+                align="right"
+              />
+            </div>
           )}
 
           {/* Individual edit request approval queue — editors only (with live pending badge) */}
@@ -278,7 +302,17 @@ const AttendanceBoardHeader = ({
       searchScopeLabel={searchScopeLabel}
       onSearchSelect={onSearchSelect}
       onSearchQueryChange={onSearchQueryChange}
-      hideSearchBar={viewMode === 'pending-requests'}
+      hideSearchBar={viewMode === 'pending-requests' || shellType === 'mobile'}
+      mobileBottomAction="search"
+      mobileSearch={
+        viewMode === 'attendance'
+          ? {
+              value: searchQuery,
+              onChange: onSearchQueryChange,
+              placeholder: searchPlaceholder,
+            }
+          : null
+      }
     />
   );
 };

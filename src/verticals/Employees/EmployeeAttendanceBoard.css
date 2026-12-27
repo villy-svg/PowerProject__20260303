@@ -46,9 +46,10 @@
   letter-spacing: var(--menu-control-letter-spacing, 0.5px);
 }
 
-/* Icon-only Refresh & Download buttons (match 36px neutral icon preset of RBAC & MENU) */
+/* Icon-only Refresh, Download & Viewer '+' Leave buttons (36px square header controls) */
 .attendance-board__wrapper .master-header-actions-row .attendance-board__refresh-btn.halo-button,
-.attendance-board__wrapper .master-header-actions-row .attendance-board__download-btn.halo-button {
+.attendance-board__wrapper .master-header-actions-row .attendance-board__download-btn.halo-button,
+.attendance-board__wrapper .master-header-actions-row .attendance-board__leave-plus-btn.halo-button {
   width: var(--menu-control-height, 36px);
   min-width: var(--menu-control-height, 36px);
   height: var(--menu-control-height, 36px);
@@ -61,6 +62,11 @@
   background: transparent;
   border: 1px solid color-mix(in srgb, var(--text-color), transparent 84%);
   box-shadow: none;
+}
+
+.attendance-board__wrapper .master-header-actions-row .attendance-board__leave-plus-btn.halo-button {
+  color: var(--brand-green);
+  border-color: color-mix(in srgb, var(--brand-green), transparent 55%);
 }
 
 .attendance-board__wrapper .master-header-actions-row .attendance-board__refresh-btn.halo-button:hover:not(:disabled),
@@ -430,29 +436,35 @@
 }
 
 @media screen and (max-width: 768px) {
-  /* Option B: Single lightweight tonal strip (zero borders, zero glow, zero blur — ui-design-system §15) */
+  /* Compact uniform rhythm matching Meter Readings (8px vertical cadence) */
+  .attendance-board__wrapper .mobile-header-shell {
+    padding-top: 4px;
+    margin-bottom: 0;
+  }
+
   .attendance-mobile-bar {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding: 0 12px 6px;
+    padding: 4px 14px 6px;
     flex-shrink: 0;
   }
 
   .attendance-mobile-bar__row {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     width: 100%;
   }
 
-  /* Unified tonal date-range stepper (replaces 3 separate bordered halo boxes) */
+  /* Compact icon-only date stepper: < [Calendar] > */
   .attendance-mobile-bar__range {
-    flex: 1 1 auto;
-    min-width: 0;
-    display: flex;
+    flex: 0 0 auto;
+    display: inline-flex;
     align-items: center;
-    height: 44px;
+    gap: 2px;
+    height: 40px;
+    padding: 0 4px;
     border-radius: var(--radius-button, 10px);
     background: color-mix(in srgb, var(--text-color), transparent 96%);
     transition: background-color 0.15s ease;
@@ -468,8 +480,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    height: 44px;
-    min-height: 44px;
+    height: 40px;
+    min-height: 40px;
     border: none;
     background: transparent;
     color: var(--text-color);
@@ -492,15 +504,15 @@
   }
 
   .attendance-mobile-bar__range-trigger {
-    flex: 1 1 auto;
-    min-width: 0;
-    padding: 0 2px;
-    gap: 3px;
-    font-family: inherit;
-    font-size: 0.74rem;
-    font-weight: 600;
-    letter-spacing: 0.1px;
-    white-space: nowrap;
+    flex: 0 0 38px;
+    width: 38px;
+    padding: 0;
+    opacity: 0.85;
+  }
+
+  .attendance-mobile-bar__range-trigger .standard-icon {
+    opacity: 1;
+    flex-shrink: 0;
   }
 
   .attendance-mobile-bar__range--open .attendance-mobile-bar__range-trigger,
@@ -509,28 +521,12 @@
     opacity: 1;
   }
 
-  .attendance-mobile-bar__range-text {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .attendance-mobile-bar__range-caret {
-    flex-shrink: 0;
-    opacity: 0.6;
-    transition: transform 0.2s ease, opacity 0.2s ease;
-  }
-
-  .attendance-mobile-bar__range-caret--open {
-    transform: rotate(180deg);
-    opacity: 1;
-  }
-
-  /* Compact borderless right-aligned icon actions (matches LiveAttendanceTab mobile pattern) */
+  /* Right-aligned icon actions */
   .attendance-mobile-bar__actions {
+    margin-left: auto;
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: 4px;
     flex-shrink: 0;
   }
 
@@ -540,7 +536,7 @@
     min-width: 38px;
     padding: 0;
     border-radius: var(--radius-button, 10px);
-    opacity: 0.72;
+    opacity: 0.78;
   }
 
   .attendance-mobile-bar__icon-btn .standard-icon,

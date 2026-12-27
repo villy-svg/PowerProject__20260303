@@ -97,6 +97,26 @@ export function isFutureDateIST(dateStr, now = new Date()) {
   return normalized ? normalized > getTodayISTString(now) : false;
 }
 
+/** Viewer self-service future leave window bounds (inclusive, in IST days ahead). */
+export const VIEWER_LEAVE_MIN_DAYS_AHEAD = 7;
+export const VIEWER_LEAVE_MAX_DAYS_AHEAD = 60;
+
+/** Returns { minDate, maxDate } ('YYYY-MM-DD') for Viewer self-service future leave. */
+export function getViewerLeaveWindow(todayStr = toISTDateString(new Date())) {
+  return {
+    minDate: shiftDateString(todayStr, VIEWER_LEAVE_MIN_DAYS_AHEAD),
+    maxDate: shiftDateString(todayStr, VIEWER_LEAVE_MAX_DAYS_AHEAD),
+  };
+}
+
+/** True when `dateStr` falls within the Viewer self-service leave window [today+7, today+60]. */
+export function isDateInViewerLeaveWindow(dateStr, todayStr = toISTDateString(new Date())) {
+  const normalized = normalizeISODate(dateStr);
+  if (!normalized) return false;
+  const { minDate, maxDate } = getViewerLeaveWindow(todayStr);
+  return normalized >= minDate && normalized <= maxDate;
+}
+
 /** Prefers `hire_date` over legacy `doj` to match Postgres COALESCE(hire_date, doj). */
 export function getEmployeeJoiningDate(employee) {
   return normalizeISODate(employee?.hire_date || employee?.doj || null);

@@ -4,7 +4,7 @@
  * Extracted from taskService.js to keep the CRUD service focused.
  *
  * Canonical location: src/services/tasks/taskFixService.js
- * Called by: src/components/FixTasksButton.jsx
+ * Called by: src/components/tasks/TaskController.jsx (via AdminActionButton)
  */
 import { supabase } from '../core/supabaseClient';
 

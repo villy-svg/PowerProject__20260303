@@ -1,13 +1,6 @@
-/* Scoped styles for AttendanceDownloadModal (reuses .modal-overlay, .modal-content, .modal-header, .close-modal) */
+/* Scoped styles for AttendanceDownloadModal (shell & footer owned by ModalShell + systemModals.css) */
 
 .attendance-download-modal { max-width: 560px; }
-
-.attendance-download-modal__subtitle {
-  margin: 4px 0 0;
-  font-size: 0.8rem;
-  color: var(--text-color);
-  opacity: 0.7;
-}
 
 .attendance-download-modal__body {
   display: flex;
@@ -59,25 +52,3 @@
 .attendance-download-modal__sheet-name { font-size: 0.82rem; font-weight: 700; color: var(--brand-green); }
 .attendance-download-modal__sheet-desc,
 .attendance-download-modal__note { margin: 0; font-size: 0.78rem; line-height: 1.4; color: var(--text-color); opacity: 0.75; }
-
-.attendance-download-modal__footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  padding: 14px 24px;
-  border-top: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
-}
-
-.attendance-download-modal__cancel {
-  padding: 0 16px;
-  height: 38px;
-  border-radius: var(--radius-button, 12px);
-  border: 1px solid color-mix(in srgb, var(--text-color), transparent 84%);
-  background: transparent;
-  color: var(--text-color);
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.attendance-download-modal__cancel:hover { background: color-mix(in srgb, var(--text-color), transparent 90%); }

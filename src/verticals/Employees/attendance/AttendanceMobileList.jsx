@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { IconSun, IconMoon, IconCoffee, IconFile, IconChevronRightSingle } from '../../../components/ui/Icons';
 import BaseDropdown from '../../../components/ui/BaseDropdown';
 import { ATTENDANCE_STATUS_META } from './utils/attendanceStatusMeta';
@@ -65,12 +65,20 @@ const AttendanceMobileList = ({
   onCellClick,
   selectedEmployeeId: controlledSelectedEmployeeId,
   onSelectEmployee,
+  mobileMode: controlledMobileMode,
+  onMobileModeChange,
+  hideModeHeader = false,
 }) => {
   const todayStr = useMemo(() => toISTDateString(new Date()), []);
   const isSingleEmployeeScope = (employees?.length || 0) <= 1;
 
-  // Dual-mode mobile view: Managers default to 'by-day' roll-call; restricted viewers open 'by-employee'
-  const [mobileMode, setMobileMode] = useState(isSingleEmployeeScope ? 'by-employee' : 'by-day');
+  // Dual-mode mobile view: supports controlled mode from parent bar or internal fallback
+  const [internalMobileMode, setInternalMobileMode] = useState(isSingleEmployeeScope ? 'by-employee' : 'by-day');
+  const mobileMode = controlledMobileMode || internalMobileMode;
+  const setMobileMode = useCallback((nextMode) => {
+    setInternalMobileMode(nextMode);
+    if (onMobileModeChange) onMobileModeChange(nextMode);
+  }, [onMobileModeChange]);
   // Track whether we have already defaulted to 'by-day' once multi-employee data finishes loading
   const hasAutoSelectedByDayRef = useRef(!isSingleEmployeeScope);
   const [selectedDay, setSelectedDay] = useState(() =>
@@ -322,8 +330,8 @@ const AttendanceMobileList = ({
 
   return (
     <div className="attendance-mobile-list">
-      {/* Mode Toggle (Managers only — hidden for single-employee viewers) */}
-      {!isSingleEmployeeScope && (
+      {/* Mode Toggle (only rendered inline when parent bar doesn't host it) */}
+      {!hideModeHeader && !isSingleEmployeeScope && (
         <div className="attendance-mobile-mode-toggle" role="tablist" aria-label="Attendance mobile view">
           <button
             type="button"
@@ -454,7 +462,7 @@ const AttendanceMobileList = ({
       ) : (
         <>
           {/* By-Employee Timeline View */}
-          {employees.length > 1 && (
+          {!hideModeHeader && employees.length > 1 && (
             <div className="attendance-mobile-list__selector">
               <BaseDropdown
                 id="mobile-employee-select"

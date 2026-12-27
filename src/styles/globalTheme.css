@@ -2,6 +2,7 @@
 @import "./systems/systemLists.css";
 @import "./systems/systemCards.css";
 @import "./systems/systemBadges.css";
+@import "./systems/systemButtons.css";
 @import "./systems/systemModals.css";
 @import "./DropdownSystem.css";
 @import "./ManagementForms.css";
@@ -798,6 +799,30 @@ body[data-keyboard="open"] .modal-actions {
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
+/* Canonical scale-in entrance (modals, dialogs, lightboxes) */
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* Canonical full-height bottom-sheet slide-up (mobile sheets) */
+@keyframes sheetSlideUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+/* Canonical expanding ring pulse (parameterized via --pulse-tone) */
+@keyframes pulseRing {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--pulse-tone, var(--brand-green)), transparent 45%); }
+  50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--pulse-tone, var(--brand-green)), transparent 100%); }
+}
+
+/* Canonical opacity blink (live/active status dots) */
+@keyframes pulseOpacity {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
 /* ==========================================================================
    8. GLOBAL UTILITY CLASSES (For eliminating inline styles)
    Naming: .u-{property}-{value}
@@ -930,6 +955,7 @@ body[data-keyboard="open"] .modal-actions {
 .u-text-tertiary      { color: rgba(113, 113, 122, 0.7); }
 .u-text-brand-blue    { color: var(--brand-blue); }
 .u-text-brand-green   { color: var(--brand-green); }
+.u-text-brand-amber   { color: var(--brand-amber); }
 .u-text-brand-red     { color: var(--priority-urgent); }
 .u-border-brand-purple { border-color: #a855f7; }
 .u-text-brand-purple  { color: #a855f7; }

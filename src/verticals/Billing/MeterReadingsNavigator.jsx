@@ -1,6 +1,17 @@
-import React, { useImperativeHandle } from 'react';
+import React, { useImperativeHandle, useEffect, useMemo } from 'react';
 import StatusMsg from '../../components/ui/StatusMsg';
-import { IconBell, IconWarning, IconFilter } from '../../components/ui/Icons';
+import InlineNavTray from '../../components/ui/InlineNavTray';
+import MobileFilterSheet from '../../components/ui/MobileFilterSheet';
+import {
+  IconBell,
+  IconWarning,
+  IconFilter,
+  IconHubs,
+  IconPeople,
+  IconClock,
+  IconList,
+  IconX,
+} from '../../components/ui/Icons';
 import { BoardViewToggle, DataOperationsDropdown } from '../../components/ui/board-menu';
 import { useLayoutShell } from '../../app/shells/useLayoutShell';
 import { formatMeterNumber } from '../../services/billing/billingMeterReadingsService';
@@ -29,15 +40,58 @@ import './MeterReadingsNavigator.css';
  * (By Hub / By Partner / By Month / All Readings Ledger), Missing Meters drill-down,
  * Meter History modal, and CSV export. Zero Zoho or Google Sheets calls.
  */
+const MOBILE_LENS_ICONS = {
+  by_hub: <IconHubs size={14} />,
+  by_partner: <IconPeople size={14} />,
+  by_month: <IconClock size={14} />,
+  ledger: <IconList size={14} />,
+};
+
 const MeterReadingsNavigator = ({
   user = null,
   canReview = false,
   defaultLens = 'by_hub',
   actionsRef = null,
   hideDesktopExport = false,
+  externalFiltersOpen,
+  onExternalFiltersOpenChange,
+  onActiveFilterCountChange,
 }) => {
   const { isMobile } = useLayoutShell();
   const nav = useMeterReadingsNavigator({ user, canReview, defaultLens });
+
+  const usesExternalMobileFilters = isMobile && externalFiltersOpen !== undefined;
+  const isFiltersOpen = usesExternalMobileFilters ? externalFiltersOpen : nav.filtersOpen;
+  const setFiltersOpen = usesExternalMobileFilters
+    ? (next) => {
+        const val = typeof next === 'function' ? next(externalFiltersOpen) : next;
+        onExternalFiltersOpenChange?.(val);
+      }
+    : nav.setFiltersOpen;
+
+  const totalActiveFilters = nav.activeFilterCount + (nav.search.trim() ? 1 : 0);
+  useEffect(() => {
+    onActiveFilterCountChange?.(totalActiveFilters);
+  }, [totalActiveFilters, onActiveFilterCountChange]);
+
+  const mobileLensItems = useMemo(
+    () =>
+      MOBILE_LENS_OPTIONS.map((opt) => ({
+        ...opt,
+        icon: MOBILE_LENS_ICONS[opt.value],
+      })),
+    []
+  );
+
+  const mobileSearchConfig = useMemo(
+    () => ({
+      value: nav.search,
+      onChange: nav.setSearch,
+      placeholder: 'Search meter, hub, partner…',
+      ariaLabel: 'Search meter readings',
+    }),
+    [nav.search, nav.setSearch]
+  );
 
   useImperativeHandle(
     actionsRef,
@@ -65,6 +119,43 @@ const MeterReadingsNavigator = ({
     onToggleBulkAllowSelfOverride: nav.setBulkAllowSelfOverride,
     onSelectMeter: nav.setSelectedMeter,
     onReviewReading: nav.setReviewingReading,
+  };
+
+  const filterPanelProps = {
+    isMobile,
+    isMasterAdmin: nav.isMasterAdmin,
+    lens: nav.lens,
+    showMissingOnly: nav.showMissingOnly,
+    periodMode: nav.periodMode,
+    billingMonth: nav.billingMonth,
+    cycleMode: nav.cycleMode,
+    hubFilter: nav.hubFilter,
+    partnerFilter: nav.partnerFilter,
+    activeDateBoundsLabel: nav.activeDateBounds.label,
+    hubFilterOptions: nav.hubFilterOptions,
+    partnerFilterOptions: nav.partnerFilterOptions,
+    statusFilter: nav.statusFilter,
+    anomaliesOnly: nav.anomaliesOnly,
+    editedOnly: nav.editedOnly,
+    notSharedOnly: nav.notSharedOnly,
+    includeSuperseded: nav.includeSuperseded,
+    activeFilterCount: nav.activeFilterCount,
+    filteredCount: nav.filteredReadings.length,
+    onUpdateFilter: nav.updateFilter,
+    onStatusFilterChange: nav.setStatusFilter,
+    onToggleAnomaliesOnly: () => nav.setAnomaliesOnly((p) => !p),
+    onToggleEditedOnly: () => nav.setEditedOnly((p) => !p),
+    onToggleNotSharedOnly: () => nav.setNotSharedOnly((p) => !p),
+    onToggleIncludeSuperseded: () => nav.setIncludeSuperseded((p) => !p),
+    onResetFilters: nav.handleResetFilters,
+    onExportCsv: () => {
+      nav.handleExportCsv();
+      if (isMobile) setFiltersOpen(false);
+    },
+    onOpenBulkImport: (tab) => {
+      if (isMobile) setFiltersOpen(false);
+      nav.handleOpenBulkImport(tab);
+    },
   };
 
   return (
@@ -121,111 +212,123 @@ const MeterReadingsNavigator = ({
         </div>
       )}
 
-      {/* Unified Navigation Card — single primary toolbar + quiet inline status strip + collapsible filters */}
+      {/* Unified Navigation Card — blended mobile lens tray + bottom-sheet filters/search; desktop inline toolbar */}
       <section className="billing-dir-card">
-        <div className="billing-dir-toolbar meter-nav-row-compact">
-          <div className="billing-dir-toolbar-group meter-nav-lens-group">
-            <div className="meter-nav-lens-scroll">
-              <BoardViewToggle
-                options={isMobile ? MOBILE_LENS_OPTIONS : LENS_OPTIONS}
-                value={nav.lens}
-                onChange={nav.handleLensChange}
-                ariaLabel="Group readings by"
-              />
-            </div>
-          </div>
-
-          <div className="billing-dir-toolbar-group meter-nav-search-actions">
-            <BillingSearchInput
-              value={nav.search}
-              onChange={nav.setSearch}
-              placeholder="Search..."
-              ariaLabel="Search meter readings"
-              className="meter-nav-search-pill"
+        {isMobile ? (
+          <div className="meter-nav-mobile-head">
+            <InlineNavTray
+              items={mobileLensItems}
+              value={nav.lens}
+              onChange={nav.handleLensChange}
+              ariaLabel="Group readings by"
+              compact={true}
             />
-
-            <button
-              type="button"
-              className={`meter-nav-filter-toggle ${
-                nav.filtersOpen ? 'is-open' : ''
-              } ${nav.activeFilterCount > 0 ? 'has-active' : ''}`.trim()}
-              aria-expanded={nav.filtersOpen}
-              onClick={() => nav.setFiltersOpen((prev) => !prev)}
-            >
-              <IconFilter size={14} strokeWidth={1.8} />
-              <span>Filters</span>
-              {nav.activeFilterCount > 0 && (
-                <span className="meter-nav-filter-count" aria-hidden="true">
-                  {nav.activeFilterCount}
-                </span>
-              )}
-            </button>
-
-            {!hideDesktopExport && !isMobile && (
-              <DataOperationsDropdown
-                label="Actions"
-                isOpen={nav.actionsMenuOpen}
-                onToggle={nav.setActionsMenuOpen}
-              >
+            {!usesExternalMobileFilters && (
+              <div className="meter-nav-mobile-standalone-bar">
                 <button
                   type="button"
-                  className="master-action-btn"
-                  onClick={() => {
-                    nav.handleExportCsv();
-                    nav.setActionsMenuOpen(false);
-                  }}
-                  disabled={nav.filteredReadings.length === 0}
+                  className={`meter-nav-filter-toggle ${
+                    isFiltersOpen ? 'is-open' : ''
+                  } ${totalActiveFilters > 0 ? 'has-active' : ''}`.trim()}
+                  aria-expanded={isFiltersOpen}
+                  onClick={() => setFiltersOpen((prev) => !prev)}
                 >
-                  Export CSV
+                  <IconFilter size={14} strokeWidth={1.8} />
+                  <span>Filters</span>
+                  {totalActiveFilters > 0 && (
+                    <span className="meter-nav-filter-count" aria-hidden="true">
+                      {totalActiveFilters}
+                    </span>
+                  )}
                 </button>
-                {nav.isMasterAdmin && (
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="billing-dir-toolbar meter-nav-row-compact">
+            <div className="billing-dir-toolbar-group meter-nav-lens-group">
+              <div className="meter-nav-lens-scroll">
+                <BoardViewToggle
+                  options={LENS_OPTIONS}
+                  value={nav.lens}
+                  onChange={nav.handleLensChange}
+                  ariaLabel="Group readings by"
+                />
+              </div>
+            </div>
+
+            <div className="billing-dir-toolbar-group meter-nav-search-actions">
+              <BillingSearchInput
+                value={nav.search}
+                onChange={nav.setSearch}
+                placeholder="Search..."
+                ariaLabel="Search meter readings"
+                className="meter-nav-search-pill"
+              />
+
+              <button
+                type="button"
+                className={`meter-nav-filter-toggle ${
+                  isFiltersOpen ? 'is-open' : ''
+                } ${nav.activeFilterCount > 0 ? 'has-active' : ''}`.trim()}
+                aria-expanded={isFiltersOpen}
+                onClick={() => setFiltersOpen((prev) => !prev)}
+              >
+                <IconFilter size={14} strokeWidth={1.8} />
+                <span>Filters</span>
+                {nav.activeFilterCount > 0 && (
+                  <span className="meter-nav-filter-count" aria-hidden="true">
+                    {nav.activeFilterCount}
+                  </span>
+                )}
+              </button>
+
+              {!hideDesktopExport && (
+                <DataOperationsDropdown
+                  label="Actions"
+                  isOpen={nav.actionsMenuOpen}
+                  onToggle={nav.setActionsMenuOpen}
+                >
                   <button
                     type="button"
                     className="master-action-btn"
                     onClick={() => {
-                      nav.handleOpenBulkImport('import');
+                      nav.handleExportCsv();
                       nav.setActionsMenuOpen(false);
                     }}
+                    disabled={nav.filteredReadings.length === 0}
                   >
-                    Bulk Import
+                    Export CSV
                   </button>
-                )}
-              </DataOperationsDropdown>
-            )}
+                  {nav.isMasterAdmin && (
+                    <button
+                      type="button"
+                      className="master-action-btn"
+                      onClick={() => {
+                        nav.handleOpenBulkImport('import');
+                        nav.setActionsMenuOpen(false);
+                      }}
+                    >
+                      Bulk Import
+                    </button>
+                  )}
+                </DataOperationsDropdown>
+              )}
+            </div>
           </div>
-        </div>
+        )}
 
-        {nav.filtersOpen && (
-          <NavigatorFilterPanel
-            isMobile={isMobile}
-            isMasterAdmin={nav.isMasterAdmin}
-            lens={nav.lens}
-            showMissingOnly={nav.showMissingOnly}
-            periodMode={nav.periodMode}
-            billingMonth={nav.billingMonth}
-            cycleMode={nav.cycleMode}
-            hubFilter={nav.hubFilter}
-            partnerFilter={nav.partnerFilter}
-            activeDateBoundsLabel={nav.activeDateBounds.label}
-            hubFilterOptions={nav.hubFilterOptions}
-            partnerFilterOptions={nav.partnerFilterOptions}
-            statusFilter={nav.statusFilter}
-            anomaliesOnly={nav.anomaliesOnly}
-            editedOnly={nav.editedOnly}
-            notSharedOnly={nav.notSharedOnly}
-            includeSuperseded={nav.includeSuperseded}
-            activeFilterCount={nav.activeFilterCount}
-            filteredCount={nav.filteredReadings.length}
-            onUpdateFilter={nav.updateFilter}
-            onStatusFilterChange={nav.setStatusFilter}
-            onToggleAnomaliesOnly={() => nav.setAnomaliesOnly((p) => !p)}
-            onToggleEditedOnly={() => nav.setEditedOnly((p) => !p)}
-            onToggleNotSharedOnly={() => nav.setNotSharedOnly((p) => !p)}
-            onToggleIncludeSuperseded={() => nav.setIncludeSuperseded((p) => !p)}
-            onResetFilters={nav.handleResetFilters}
-            onExportCsv={nav.handleExportCsv}
-            onOpenBulkImport={nav.handleOpenBulkImport}
-          />
+        {isMobile ? (
+          <MobileFilterSheet
+            isOpen={isFiltersOpen}
+            onClose={() => setFiltersOpen(false)}
+            title="Search & Filters"
+            search={mobileSearchConfig}
+          >
+            <NavigatorFilterPanel {...filterPanelProps} />
+          </MobileFilterSheet>
+        ) : (
+          isFiltersOpen && <NavigatorFilterPanel {...filterPanelProps} />
         )}
 
         {/* Quiet Inline Status Strip */}
@@ -234,7 +337,7 @@ const MeterReadingsNavigator = ({
             <button
               type="button"
               className="meter-nav-status-btn meter-nav-status-period"
-              onClick={() => nav.setFiltersOpen((prev) => !prev)}
+              onClick={() => setFiltersOpen((prev) => !prev)}
               title={`Billing period: ${nav.activeDateBounds.label}. Click to change period or filters.`}
             >
               {nav.compactPeriodLabel}
@@ -303,6 +406,20 @@ const MeterReadingsNavigator = ({
             </button>
           </div>
         </div>
+
+        {isMobile && nav.search.trim() !== '' && (
+          <div className="sys-active-search-bar meter-nav-active-search" role="status">
+            <span className="sys-active-search-bar__text">Search: “{nav.search.trim()}”</span>
+            <button
+              type="button"
+              className="sys-active-search-bar__clear"
+              onClick={() => nav.setSearch('')}
+              aria-label="Clear search"
+            >
+              <IconX size={15} />
+            </button>
+          </div>
+        )}
 
         {/* Lens Content */}
         {nav.loading ? (

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createSubCategory, updateSubCategory } from '../../services/employees/rulesService';
 import CustomSelect from '../../components/ui/CustomSelect';
-import RuleModalShell from './RuleModalShell';
+import FormModalShell from '../../components/ui/FormModalShell';
 
 const SubCategoryFormModal = ({ isOpen, onClose, editingItem, categories = [], onSave }) => {
   const [form, setForm] = useState({ category_id: '', name: '', sort_order: 0 });
@@ -64,7 +64,7 @@ const SubCategoryFormModal = ({ isOpen, onClose, editingItem, categories = [], o
   }));
 
   return (
-    <RuleModalShell
+    <FormModalShell
       isOpen={isOpen}
       onClose={onClose}
       title={editingItem ? 'Edit Sub-Category' : 'New Sub-Category'}
@@ -111,7 +111,7 @@ const SubCategoryFormModal = ({ isOpen, onClose, editingItem, categories = [], o
           </div>
         </div>
       </div>
-    </RuleModalShell>
+    </FormModalShell>
   );
 };
 

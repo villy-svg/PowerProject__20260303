@@ -1,6 +1,7 @@
 // Confirmation modal summarizing Attendance `.xlsx` export scope and 3 included tabs.
 
-import React, { useEffect } from 'react';
+import React from 'react';
+import ModalShell from '../../../../components/ui/ModalShell';
 import {
   buildAttendanceExportFilename,
   LARGE_DISTANCE_SHEET_NAME,
@@ -28,12 +29,6 @@ const AttendanceDownloadModal = ({
   startDate, endDate, dayCount = 0, employeeCount = 0,
   hubLabel = '', employeeName = '', isExportRunning = false, onConfirm, onClose,
 }) => {
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose?.(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
   const filename = buildAttendanceExportFilename({ startDate, endDate, hubLabel, employeeName });
   const empNoun = employeeCount === 1 ? 'employee' : 'employees';
   const scopeLabel = employeeName
@@ -46,52 +41,47 @@ const AttendanceDownloadModal = ({
     : '—';
 
   return (
-    <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="attendance-download-modal-title">
-      <div className="modal-content attendance-download-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <div>
-            <h2 id="attendance-download-modal-title">Download Attendance Report</h2>
-            <p className="attendance-download-modal__subtitle">Review what will be included in your Excel (.xlsx) workbook.</p>
-          </div>
-          <button type="button" className="close-modal" onClick={onClose} aria-label="Close download confirmation modal">
-            ×
-          </button>
-        </div>
-
-        <div className="attendance-download-modal__body">
-          <div className="attendance-download-modal__meta">
-            <div><span className="attendance-download-modal__label">DATE RANGE</span><span className="attendance-download-modal__value">{dateRangeLabel}</span></div>
-            <div><span className="attendance-download-modal__label">EMPLOYEES INCLUDED</span><span className="attendance-download-modal__value">{scopeLabel}</span></div>
-            <div><span className="attendance-download-modal__label">FILE NAME</span><span className="attendance-download-modal__value attendance-download-modal__value--mono">{filename}</span></div>
-          </div>
-
-          <div className="attendance-download-modal__sheets">
-            <span className="attendance-download-modal__label">INCLUDED WORKSHEET TABS (3)</span>
-            <ul>
-              {SHEET_ITEMS.map((item) => (
-                <li key={item.name}>
-                  <span className="attendance-download-modal__sheet-name">{item.name}</span>
-                  <span className="attendance-download-modal__sheet-desc">{item.desc}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <p className="attendance-download-modal__note">
-            Preparation runs in the background — you can continue using the rest of the app while your file downloads.
-          </p>
-        </div>
-
-        <div className="attendance-download-modal__footer">
-          <button type="button" className="attendance-download-modal__cancel" onClick={onClose}>
+    <ModalShell
+      isOpen
+      onClose={onClose}
+      title="Download Attendance Report"
+      subtitle="Review what will be included in your Excel (.xlsx) workbook."
+      closeAriaLabel="Close download confirmation modal"
+      cardClassName="attendance-download-modal"
+      bodyClassName="attendance-download-modal__body"
+      footer={
+        <>
+          <button type="button" className="sys-btn-ghost" onClick={onClose}>
             Cancel
           </button>
           <button type="button" className="halo-button" onClick={onConfirm} disabled={isExportRunning}>
             {isExportRunning ? 'Export Already Running…' : 'Start Download'}
           </button>
-        </div>
+        </>
+      }
+    >
+      <div className="attendance-download-modal__meta">
+        <div><span className="attendance-download-modal__label">DATE RANGE</span><span className="attendance-download-modal__value">{dateRangeLabel}</span></div>
+        <div><span className="attendance-download-modal__label">EMPLOYEES INCLUDED</span><span className="attendance-download-modal__value">{scopeLabel}</span></div>
+        <div><span className="attendance-download-modal__label">FILE NAME</span><span className="attendance-download-modal__value attendance-download-modal__value--mono">{filename}</span></div>
       </div>
-    </div>
+
+      <div className="attendance-download-modal__sheets">
+        <span className="attendance-download-modal__label">INCLUDED WORKSHEET TABS (3)</span>
+        <ul>
+          {SHEET_ITEMS.map((item) => (
+            <li key={item.name}>
+              <span className="attendance-download-modal__sheet-name">{item.name}</span>
+              <span className="attendance-download-modal__sheet-desc">{item.desc}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <p className="attendance-download-modal__note">
+        Preparation runs in the background — you can continue using the rest of the app while your file downloads.
+      </p>
+    </ModalShell>
   );
 };
 

@@ -1,5 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import MasterPageHeader from '../../components/layout/MasterPageHeader';
+import TabBar from '../../components/ui/TabBar';
+import FilterPillBar from '../../components/ui/FilterPillBar';
+import StateCard from '../../components/ui/StateCard';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import {
   fetchCategories,
@@ -168,54 +171,37 @@ const RuleManagement = ({ user, permissions = {}, setActiveVertical, onShowBotto
       />
 
       <div className="rule-mgmt-content">
-        {/* ── Tabs (canonical .sys-tabs) ── */}
-        <div className="sys-tabs rule-mgmt-tabs" role="tablist">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === tab.id}
-              className={`sys-tab ${activeTab === tab.id ? 'sys-tab--active' : ''}`}
-              onClick={() => setActiveTab(tab.id)}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        <TabBar
+          tabs={tabs}
+          value={activeTab}
+          onChange={setActiveTab}
+          ariaLabel="Rule management sections"
+          className="rule-mgmt-tabs"
+        />
 
-        {loading && <div className="loading-spinner">Loading...</div>}
+        {loading && <StateCard variant="loading" message="Loading..." compact />}
 
         {!loading && loadError && (
-          <div className="sys-center-state sys-center-state--error">
-            <p>⚠️ {loadError}</p>
-          </div>
+          <StateCard variant="error" message={loadError} compact />
         )}
 
         {/* ──────────────────── RULES TAB ──────────────────────── */}
         {!loading && !loadError && activeTab === 'rules' && (
           <>
             <div className="rule-filter-toolbar">
-              <div className="sys-filter-pills sys-filter-pills--scroll">
-                <button
-                  type="button"
-                  className={`sys-filter-pill ${filterCatId === 'all' ? 'sys-filter-pill--active' : ''}`}
-                  onClick={() => setFilterCatId('all')}
-                >
-                  All
-                </button>
-                {categories.map((cat) => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    className={`sys-filter-pill ${filterCatId === cat.id ? 'sys-filter-pill--active' : ''}`}
-                    onClick={() => setFilterCatId(cat.id)}
-                  >
-                    {cat.icon ? `${cat.icon} ` : ''}
-                    {cat.name}
-                  </button>
-                ))}
-              </div>
+              <FilterPillBar
+                scrollable
+                ariaLabel="Filter rules by category"
+                value={filterCatId}
+                onChange={setFilterCatId}
+                options={[
+                  { value: 'all', label: 'All' },
+                  ...categories.map((cat) => ({
+                    value: cat.id,
+                    label: `${cat.icon ? `${cat.icon} ` : ''}${cat.name}`,
+                  })),
+                ]}
+              />
               <button
                 type="button"
                 className="halo-button secondary rule-inactive-toggle-btn"

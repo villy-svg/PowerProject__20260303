@@ -15,19 +15,23 @@ import { suggestPartnerCode, suggestWhatsappTag } from '../../services/billing/b
 
 const mockSetActiveVertical = vi.fn();
 const mockMasterPageHeaderProps = vi.fn();
+const mockCaptureProps = vi.fn();
+const mockSetIsMobileMenuOpen = vi.fn();
+const mockSetIsSearchOpen = vi.fn();
+const mockLayoutShell = { isDesktop: true, isMobile: false };
 
 vi.mock('../../app/contexts/AppNavigationContext', () => ({
   useAppNavigation: () => ({
     setActiveVertical: mockSetActiveVertical,
     activeVertical: 'meter_readings',
+    isMobileMenuOpen: false,
+    setIsMobileMenuOpen: mockSetIsMobileMenuOpen,
+    setIsSearchOpen: mockSetIsSearchOpen,
   }),
 }));
 
 vi.mock('../../app/shells/useLayoutShell', () => ({
-  useLayoutShell: () => ({
-    isDesktop: true,
-    isMobile: false,
-  }),
+  useLayoutShell: () => mockLayoutShell,
 }));
 
 vi.mock('../../app/contexts/WorkspaceFilterContext', () => ({
@@ -62,7 +66,10 @@ vi.mock('./MeterReadingsNavigator', () => ({
 }));
 
 vi.mock('./MeterReadingCapture', () => ({
-  default: () => <div data-testid="meter-capture-view">Operator Capture</div>,
+  default: (props) => {
+    mockCaptureProps(props);
+    return <div data-testid="meter-capture-view">Operator Capture</div>;
+  },
 }));
 
 vi.mock('./HubMetersSetup', () => ({
@@ -442,5 +449,68 @@ describe('Billing Accounts, Meter Readings & Sub-Sidebar Alignment', () => {
     expect(screen.queryByRole('button', { name: 'Capture' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Hub Meters Setup' })).not.toBeInTheDocument();
     expect(screen.getByTestId('meter-navigator-by_hub')).toBeInTheDocument();
+  });
+
+  it('hides Navigator and top toggle on phone for Contributors, while keeping blended InlineNavTray for Editors', () => {
+    mockLayoutShell.isDesktop = false;
+    mockLayoutShell.isMobile = true;
+    mockCaptureProps.mockClear();
+    mockMasterPageHeaderProps.mockClear();
+
+    try {
+      const { rerender } = render(
+        <MeterReadingsBoard
+          user={{ roleId: 'vertical_contributor' }}
+          verticals={{ BILLING: { id: 'BILLING' } }}
+          permissions={{
+            canAccessMeterReadings: true,
+            canRead: true,
+            canCreateMeterReadings: true,
+            canUpdateMeterReadings: false,
+            canDeleteMeterReadings: false,
+          }}
+        />
+      );
+      expect(screen.getByTestId('meter-capture-view')).toBeInTheDocument();
+      expect(screen.queryByRole('tab', { name: 'Navigator' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('tab', { name: 'Capture' })).not.toBeInTheDocument();
+      expect(mockCaptureProps).toHaveBeenLastCalledWith(
+        expect.objectContaining({ canReview: false, hideInlineSearch: true })
+      );
+      expect(mockMasterPageHeaderProps).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          hasExternalMobileFilters: false,
+          mobileSearch: expect.objectContaining({ ariaLabel: 'Search hub meters' }),
+        })
+      );
+
+      rerender(
+        <MeterReadingsBoard
+          user={{ roleId: 'vertical_editor' }}
+          verticals={{ BILLING: { id: 'BILLING' } }}
+          permissions={{
+            canAccessMeterReadings: true,
+            canRead: true,
+            canCreateMeterReadings: true,
+            canUpdateMeterReadings: true,
+            canDeleteMeterReadings: false,
+          }}
+        />
+      );
+      const navTab = screen.getByRole('tab', { name: 'Navigator' });
+      expect(navTab).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'Capture' })).toBeInTheDocument();
+
+      fireEvent.click(navTab);
+      expect(mockMasterPageHeaderProps).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          hasExternalMobileFilters: true,
+          mobileSearch: null,
+        })
+      );
+    } finally {
+      mockLayoutShell.isDesktop = true;
+      mockLayoutShell.isMobile = false;
+    }
   });
 });

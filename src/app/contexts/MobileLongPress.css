@@ -9,7 +9,7 @@
   backdrop-filter: blur(1px);
   -webkit-backdrop-filter: blur(1px);
   z-index: 9998;
-  animation: tooltipFadeIn 0.2s ease-out forwards;
+  animation: opacityFadeIn 0.2s ease-out forwards;
 }
 
 .mobile-longpress-bubble {
@@ -69,14 +69,7 @@
 
 
 /* Animations */
-@keyframes tooltipFadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
+/* Reuses canonical @keyframes opacityFadeIn from globalTheme.css */
 
 @keyframes tooltipScaleIn {
   from {

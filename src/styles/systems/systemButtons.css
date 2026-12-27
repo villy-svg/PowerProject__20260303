@@ -1,0 +1,149 @@
+/* systemButtons.css - Shared Secondary/Ghost, Danger & Square Icon Action Buttons */
+
+/* ── Quiet Ghost / Secondary Button (non-primary actions per UI Design System §2) ── */
+.sys-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: var(--radius-button, 12px);
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-color);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease;
+}
+
+.sys-btn-ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text-color), transparent 94%);
+  border-color: color-mix(in srgb, var(--text-color), transparent 72%);
+}
+
+.sys-btn-ghost:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.sys-btn-ghost--sm {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 0.72rem;
+}
+
+.sys-btn-ghost--danger {
+  color: var(--status-danger);
+  border-color: color-mix(in srgb, var(--status-danger), transparent 65%);
+}
+
+.sys-btn-ghost--danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--status-danger), transparent 90%);
+  border-color: var(--status-danger);
+}
+
+.sys-btn-ghost--warn {
+  color: var(--status-warning);
+  border-color: color-mix(in srgb, var(--status-warning), transparent 65%);
+}
+
+.sys-btn-ghost--warn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--status-warning), transparent 90%);
+  border-color: var(--status-warning);
+}
+
+/* ── Destructive / Danger Action Button ── */
+.sys-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: var(--radius-button, 12px);
+  border: 1px solid color-mix(in srgb, var(--status-danger), transparent 45%);
+  background: color-mix(in srgb, var(--status-danger), transparent 88%);
+  color: var(--status-danger);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.45px;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+.sys-btn-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--status-danger), transparent 80%);
+  border-color: var(--status-danger);
+  transform: translateY(-1px);
+}
+
+.sys-btn-danger:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ── Square Icon-Only Action Button (table rows, cards, drawers) ── */
+.sys-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-color);
+  opacity: 0.78;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease;
+}
+
+.sys-icon-btn:hover:not(:disabled) {
+  opacity: 1;
+  background: color-mix(in srgb, var(--text-color), transparent 94%);
+  border-color: color-mix(in srgb, var(--text-color), transparent 72%);
+}
+
+.sys-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.sys-icon-btn--approve:hover:not(:disabled) {
+  color: var(--status-success);
+  border-color: color-mix(in srgb, var(--status-success), transparent 55%);
+  background: color-mix(in srgb, var(--status-success), transparent 90%);
+}
+
+.sys-icon-btn--danger:hover:not(:disabled),
+.sys-icon-btn--reject:hover:not(:disabled) {
+  color: var(--status-danger);
+  border-color: color-mix(in srgb, var(--status-danger), transparent 55%);
+  background: color-mix(in srgb, var(--status-danger), transparent 90%);
+}
+
+.sys-icon-btn--warn:hover:not(:disabled) {
+  color: var(--status-warning);
+  border-color: color-mix(in srgb, var(--status-warning), transparent 55%);
+  background: color-mix(in srgb, var(--status-warning), transparent 90%);
+}
+
+@media screen and (max-width: 768px) {
+  .sys-btn-ghost,
+  .sys-btn-danger {
+    min-height: 44px;
+  }
+
+  .sys-icon-btn {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}

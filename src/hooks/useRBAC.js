@@ -13,9 +13,9 @@ const MASTER_FEATURES = [
 ];
 
 const SUB_VIEW_VERTICAL_GROUPS = [
-  ['CHARGING_HUBS', ['hub_tasks', 'daily_hub_tasks', 'daily_task_templates', 'escalation_tasks']],
+  ['CHARGING_HUBS', ['hub_tasks', 'daily_hub_tasks', 'daily_task_templates', 'escalation_tasks', 'hub_management', 'hub_function_management', 'cleaning_qr_generator']],
   ['CLIENTS', ['client_tasks', 'leads_funnel']],
-  ['EMPLOYEES', ['employee_tasks', 'employee_rules_board', 'employee_attendance_board', 'attendance_self_service', 'leave_wallet']],
+  ['EMPLOYEES', ['employee_tasks', 'employee_rules_board', 'employee_attendance_board', 'attendance_self_service', 'leave_wallet', 'department_management', 'employee_role_management', 'rule_management']],
   ['BILLING', ['meter_readings', 'meter_setup', 'zoho_invoicing', 'billing_partner_management']],
   ['DATA_MANAGER', ['model_verification_board']],
 ];
@@ -144,11 +144,15 @@ export const useRBAC = (user, activeVertical, verticals = {}) => {
     const effectiveCaps = getPermissionsForLevel(activeFeatureLevel);
 
     // Build final permissions map, starting with effectiveCaps
+    // When on the 'configuration' landing screen, allow access if the user is Admin on ANY assigned vertical
+    const hasAnyVerticalAdmin = Object.values(user.verticalPermissions || {}).some(
+      (vp) => vp?.level === 'admin'
+    );
     const finalPerms = {
       ...effectiveCaps,
       roleId,
       scope: 'assigned',
-      canAccessConfig: verticalLevel === 'admin',
+      canAccessConfig: current === 'configuration' ? hasAnyVerticalAdmin : verticalLevel === 'admin',
       canViewKanbanHierarchy,
       canAccessEscalationTasks: effectiveHubTasksLevel !== 'none',
       canSkipTutorial: !!effectiveCaps.canCreate,

@@ -25,10 +25,6 @@ export { default as EmployeeBulkUpdateModal } from './EmployeeBulkUpdateModal';
 // CSV tools
 export { default as EmployeeCSVDownload } from './EmployeeCSVDownload';
 export { default as EmployeeCSVImport } from './EmployeeCSVImport';
-export { default as DepartmentCSVDownload } from './DepartmentCSVDownload';
-export { default as DepartmentCSVImport } from './DepartmentCSVImport';
-export { default as EmployeeRoleCSVDownload } from './EmployeeRoleCSVDownload';
-export { default as EmployeeRoleCSVImport } from './EmployeeRoleCSVImport';
 
 // Centralized Remarks mappings
 export * from './remarksMapping';

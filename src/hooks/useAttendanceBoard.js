@@ -15,26 +15,33 @@ import {
   buildDateRange,
   getDefaultWeekRange,
 } from '../verticals/Employees/attendance/utils/attendanceDateUtils';
+import { getMinLevel } from '../constants/roles';
 
 const PAGE_SIZE = 50;
 
 /**
  * Resolves RBAC-only employee query filters for the Attendance Board (seniority threshold removed):
- * - Global non-viewer roles & EMPLOYEES admin/editor see all active employees.
- * - EMPLOYEES viewer/none & master_viewer are restricted to self-only (matches daily_attendances RLS).
- * - EMPLOYEES contributor managers see their downward reporting tree (fallback: self-only).
+ * - Global non-viewer roles & effective Attendance Board admin/editor see all active employees.
+ * - Effective Attendance Board viewer/none & master_viewer are restricted to self-only (matches RLS).
+ * - Effective Attendance Board contributor managers see their downward reporting tree (fallback: self-only).
  */
 export function resolveAttendanceEmployeeFilters(user) {
   if (!user) return { skip: true, filters: {} };
 
   const roleId = user?.roleId || '';
-  const empVerticalLevel = user?.verticalPermissions?.['EMPLOYEES']?.level || 'none';
+  const empPerm = user?.verticalPermissions?.['EMPLOYEES'];
+  const empVerticalLevel = empPerm?.level || 'none';
+  const rawFeatLevel = empPerm?.features?.['canAccessEmployeeAttendanceBoard'];
+  const effectiveLevel = rawFeatLevel !== undefined && rawFeatLevel !== null
+    ? getMinLevel(empVerticalLevel, rawFeatLevel)
+    : empVerticalLevel;
+
   const isMasterNonViewer = roleId.startsWith('master_') && roleId !== 'master_viewer';
   const isViewer =
     roleId === 'master_viewer' ||
-    (!isMasterNonViewer && (empVerticalLevel === 'viewer' || empVerticalLevel === 'none'));
+    (!isMasterNonViewer && (effectiveLevel === 'viewer' || effectiveLevel === 'none'));
   const hasOrgWideScope =
-    isMasterNonViewer || empVerticalLevel === 'admin' || empVerticalLevel === 'editor';
+    isMasterNonViewer || effectiveLevel === 'admin' || effectiveLevel === 'editor';
 
   if (isViewer) {
     return user?.employeeId
@@ -166,9 +173,22 @@ export function useAttendanceBoard(user, defaultStatus = null) {
     return map;
   }, [scheduledRecords]);
 
+  const pendingMap = useMemo(() => {
+    const map = {};
+    (pendingRequests || []).forEach((req) => {
+      const empId = req?.employee_id || req?.employees?.id;
+      if (empId && req?.shift_date) {
+        map[`${empId}_${req.shift_date}`] = req;
+      }
+    });
+    return map;
+  }, [pendingRequests]);
+
   // Priority: 1. valid live record (incl. manually marked/approved absent) → 2. approved schedule → 3. default shell
+  // Merges pendingRequests so future dates without a daily_attendances row still display has_pending_edit.
   const getCellData = useCallback((employeeId, date) => {
     const key = `${employeeId}_${date}`;
+    const hasPendingFromQueue = Boolean(pendingMap[key]);
     const live = liveMap[key];
     if (
       live &&
@@ -178,7 +198,9 @@ export function useAttendanceBoard(user, defaultStatus = null) {
         live.marked_by ||
         live.approved_by)
     ) {
-      return live;
+      return hasPendingFromQueue && !live.has_pending_edit
+        ? { ...live, has_pending_edit: true }
+        : live;
     }
 
     const scheduled = scheduleMap[key];
@@ -189,7 +211,7 @@ export function useAttendanceBoard(user, defaultStatus = null) {
         attendance_status: scheduled.attendance_status,
         hub_id: scheduled.hub_id,
         is_scheduled_only: true,
-        has_pending_edit: false,
+        has_pending_edit: hasPendingFromQueue,
       };
     }
 
@@ -197,9 +219,9 @@ export function useAttendanceBoard(user, defaultStatus = null) {
       employee_id: employeeId,
       shift_date: date,
       attendance_status: defaultStatus || 'null',
-      has_pending_edit: false,
+      has_pending_edit: hasPendingFromQueue,
     };
-  }, [liveMap, scheduleMap, defaultStatus]);
+  }, [liveMap, scheduleMap, pendingMap, defaultStatus]);
 
   return {
     employees,
@@ -207,6 +229,7 @@ export function useAttendanceBoard(user, defaultStatus = null) {
     hubMap,
     dateRange,
     pendingRequests,
+    pendingMap,
     page,
     setPage,
     hasMore,

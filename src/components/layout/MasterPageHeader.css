@@ -187,7 +187,7 @@
   padding: 16px;
   z-index: 4000;
   box-shadow: 0 20px 50px color-mix(in srgb, var(--bg-color), transparent 50%);
-  animation: slideUpSubTray 0.3s cubic-bezier(0.19, 1, 0.22, 1);
+  animation: slideUp 0.3s cubic-bezier(0.19, 1, 0.22, 1);
   transition: transform 0.4s cubic-bezier(0.19, 1, 0.22, 1), opacity 0.4s ease, bottom 0.4s cubic-bezier(0.19, 1, 0.22, 1);
 }
 
@@ -203,16 +203,7 @@
   pointer-events: none;
 }
 
-@keyframes slideUpSubTray {
-  from {
-    transform: translateY(20px);
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
+/* Reuses canonical @keyframes slideUp from globalTheme.css */
 
 .mobile-board-sub-tray-header {
   display: flex;
@@ -313,13 +304,10 @@
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
   cursor: pointer;
-  animation: fadeInSubTrayBackdrop 0.2s ease-out;
+  animation: opacityFadeIn 0.2s ease-out;
 }
 
-@keyframes fadeInSubTrayBackdrop {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
+/* Reuses canonical @keyframes opacityFadeIn from globalTheme.css */
 
 .mobile-menu-sidebar-filters {
   width: 100%;

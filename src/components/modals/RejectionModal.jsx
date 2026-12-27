@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import TaskModal from './TaskModal';
+import FormModalShell from '../ui/FormModalShell';
 import './RejectionModal.css';
 
 const RejectionModal = ({ isOpen, onClose, onSubmit, task }) => {
@@ -15,48 +15,30 @@ const RejectionModal = ({ isOpen, onClose, onSubmit, task }) => {
   };
 
   return (
-    <TaskModal
+    <FormModalShell
       isOpen={isOpen}
       onClose={onClose}
       title={`Reject Submission: ${task.text}`}
-      className="medium-modal"
+      onSubmit={handleSubmit}
+      submitLabel="Reject & Require Rework"
+      submitDisabled={!reason.trim()}
+      modalClassName="rejection-form"
     >
-      <form onSubmit={handleSubmit} className="rejection-form">
-        <div className="modal-content-area">
-          <div className="form-group">
-            <label>Rejection Reason *</label>
-            <p className="rejection-feedback-hint">
-              Please provide specific feedback for the field worker on what needs to be fixed or redone.
-            </p>
-            <textarea
-              className="rejection-textarea"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder="e.g., The photo of the equipment is blurry. Please retake it."
-              required
-              rows={4}
-            />
-          </div>
-        </div>
-
-        <div className="rejection-actions">
-          <button 
-            type="button" 
-            className="halo-button cancel-btn" 
-            onClick={onClose}
-          >
-            Cancel
-          </button>
-          <button 
-            type="submit" 
-            className="halo-button confirm-reject-btn" 
-            disabled={!reason.trim()}
-          >
-            Reject & Require Rework
-          </button>
-        </div>
-      </form>
-    </TaskModal>
+      <div className="form-group">
+        <label>Rejection Reason *</label>
+        <p className="rejection-feedback-hint">
+          Please provide specific feedback for the field worker on what needs to be fixed or redone.
+        </p>
+        <textarea
+          className="rejection-textarea"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          placeholder="e.g., The photo of the equipment is blurry. Please retake it."
+          required
+          rows={4}
+        />
+      </div>
+    </FormModalShell>
   );
 };
 

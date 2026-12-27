@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { STAGE_LIST } from '../../constants/stages';
 import { VERTICAL_LIST } from '../../constants/verticals';
-import { IconInfo } from '../ui/Icons';
+import { IconInfo, IconChevronDown } from '../ui/Icons';
 import './ExecutiveMetricsSection.css';
 
 /**
@@ -71,9 +71,7 @@ const ExecutiveMetricsSection = ({
                   </div>
                   {isMobile && activeVerticalsInStage.length > 0 && (
                     <div className={`expand-indicator ${isExpanded ? 'active' : ''}`}>
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                        <polyline points="6 9 12 15 18 9"></polyline>
-                      </svg>
+                      <IconChevronDown size={14} strokeWidth={3} />
                     </div>
                   )}
               </div>

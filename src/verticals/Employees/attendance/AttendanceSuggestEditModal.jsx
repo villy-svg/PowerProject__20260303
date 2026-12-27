@@ -19,8 +19,8 @@
  *   safe-code-modification §2B (BEM naming, no inline styles)
  */
 
-import React, { useState } from 'react';
-import { submitEditRequest } from '../../../services/employees/editRequestService';
+import React, { useState, useMemo } from 'react';
+import { submitEditRequestsBatch } from '../../../services/employees/editRequestService';
 import CustomSelect from '../../../components/ui/CustomSelect';
 import { useLayoutShell } from '../../../app/shells/useLayoutShell';
 import {
@@ -28,12 +28,15 @@ import {
   SHIFT_TYPE_OPTIONS,
 } from './utils/attendanceStatusMeta';
 import {
-  buildDefaultShiftTimes,
   getEmployeeJoiningDate,
   getEmployeeExitDate,
   isBeforeJoiningDate,
   isAfterExitDate,
   formatJoiningDateLabel,
+  toISTDateString,
+  getViewerLeaveWindow,
+  isDateInViewerLeaveWindow,
+  formatReadableDate,
 } from './utils/attendanceDateUtils';
 
 const MOBILE_STATUS_CHIPS = [
@@ -48,7 +51,7 @@ const MOBILE_STATUS_CHIPS = [
 
 const AttendanceSuggestEditModal = ({
   selectedCell,
-  currentUser,
+  selfLeaveOnly = false,
   onClose,
   onSubmitComplete,
 }) => {
@@ -59,21 +62,30 @@ const AttendanceSuggestEditModal = ({
   const exitDate = cellExitDate || getEmployeeExitDate(selectedCell?.employee);
   const isPreJoinDate = isBeforeJoiningDate(date, joiningDate);
   const isPostExitDate = isAfterExitDate(date, exitDate);
+  const todayStr = useMemo(() => toISTDateString(new Date()), []);
+  const { minDate: minLeaveDate, maxDate: maxLeaveDate } = useMemo(
+    () => getViewerLeaveWindow(todayStr),
+    [todayStr]
+  );
+  const isOutsideViewerWindow = selfLeaveOnly && !isDateInViewerLeaveWindow(date, todayStr);
 
-  // Form state — default to the existing record's values if available
-  const initialStatus = (record?.attendance_status && record.attendance_status !== 'null') 
-    ? record.attendance_status 
-    : 'present';
+  // Form state — locked to 'leave' when selfLeaveOnly
+  const initialStatus = selfLeaveOnly
+    ? 'leave'
+    : ((record?.attendance_status && record.attendance_status !== 'null')
+      ? record.attendance_status
+      : 'present');
     
   const [suggestedStatus, setSuggestedStatus] = useState(initialStatus);
   const [suggestedShiftType, setSuggestedShiftType] = useState(
-    record?.shift_type || (initialStatus === 'present' ? 'day' : '')
+    selfLeaveOnly ? '' : (record?.shift_type || (initialStatus === 'present' ? 'day' : ''))
   );
   const [suggestedLeaveReason, setSuggestedLeaveReason] = useState('');
 
   // UI state
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
+  const [showResubmitConfirm, setShowResubmitConfirm] = useState(false);
 
   // Formatted date for display
   const displayDate = date
@@ -82,8 +94,34 @@ const AttendanceSuggestEditModal = ({
       })
     : '';
 
+  const executeSubmit = async (supersedeExisting) => {
+    setIsSubmitting(true);
+    setSubmitError(null);
+    const effectiveStatus = selfLeaveOnly ? 'leave' : suggestedStatus;
+
+    try {
+      const { error } = await submitEditRequestsBatch({
+        employeeId,
+        dates: [date],
+        suggestedStatus: effectiveStatus,
+        suggestedShiftType: effectiveStatus === 'present' ? suggestedShiftType : null,
+        makerNote: effectiveStatus === 'leave' ? suggestedLeaveReason.trim() : null,
+        supersedeExisting,
+      });
+
+      if (error) throw error;
+      onSubmitComplete();
+    } catch (err) {
+      console.error('[AttendanceSuggestEditModal] handleSubmit error:', err);
+      setSubmitError(err?.message || 'Failed to submit request. Please try again.');
+      setShowResubmitConfirm(false);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   // ---------------------------------------------------------------------------
-  // Submit handler — creates a pending edit request
+  // Submit handler — validates & prompts before superseding an existing pending request
   // ---------------------------------------------------------------------------
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -103,42 +141,31 @@ const AttendanceSuggestEditModal = ({
       return;
     }
 
-    if (suggestedStatus === 'present' && !suggestedShiftType) {
+    if (isOutsideViewerWindow) {
+      setSubmitError(
+        `Leave must be applied between ${formatReadableDate(minLeaveDate, { day: 'numeric' })} and ${formatReadableDate(maxLeaveDate, { day: 'numeric' })} (7 to 60 days ahead).`
+      );
+      return;
+    }
+
+    const effectiveStatus = selfLeaveOnly ? 'leave' : suggestedStatus;
+
+    if (effectiveStatus === 'present' && !suggestedShiftType) {
       setSubmitError('Please select a Shift Type (Day or Night) for Present.');
       return;
     }
 
-    setIsSubmitting(true);
-
-    const { loginTime: finalLoginTime, logoutTime: finalLogoutTime } = buildDefaultShiftTimes(
-      date,
-      suggestedStatus,
-      suggestedShiftType
-    );
-
-    try {
-      const { error } = await submitEditRequest({
-        employeeId,
-        shiftDate:               date,
-        suggestedStatus,
-        suggestedShiftType:      suggestedShiftType || null,
-        suggestedFirstLoginTime: finalLoginTime,
-        suggestedLogoutTime:     finalLogoutTime,
-        // Link to existing record if it exists (null for future dates)
-        dailyAttendanceId:       record?.id || null,
-        requestedBy:             currentUser?.id,
-        makerNote:               suggestedStatus === 'leave' ? suggestedLeaveReason : null,
-      });
-
-      if (error) throw error;
-
-      onSubmitComplete();
-    } catch (err) {
-      console.error('[AttendanceSuggestEditModal] handleSubmit error:', err);
-      setSubmitError(err?.message || 'Failed to submit suggestion. Please try again.');
-    } finally {
-      setIsSubmitting(false);
+    if (effectiveStatus === 'leave' && !suggestedLeaveReason.trim()) {
+      setSubmitError('Please enter a reason for leave.');
+      return;
     }
+
+    if (record?.has_pending_edit && !showResubmitConfirm) {
+      setShowResubmitConfirm(true);
+      return;
+    }
+
+    await executeSubmit(Boolean(record?.has_pending_edit));
   };
 
   return (
@@ -153,12 +180,12 @@ const AttendanceSuggestEditModal = ({
       <div
         className={`modal-content modal-body suggest-edit-modal ${isMobileSheet ? 'suggest-edit-modal--sheet' : ''}`}
         onClick={(e) => e.stopPropagation()}
-        aria-label="Suggest attendance edit"
+        aria-label={selfLeaveOnly ? 'Apply for leave' : 'Suggest attendance edit'}
       >
         {/* Modal Header */}
         <div className="modal-header">
           <div>
-            <h2 className="modal-title">Edit Attendance</h2>
+            <h2 className="modal-title">{selfLeaveOnly ? 'Apply for Leave' : 'Edit Attendance'}</h2>
             <p className="modal-subtitle">{employeeName} • {displayDate}</p>
           </div>
           <button
@@ -166,17 +193,52 @@ const AttendanceSuggestEditModal = ({
             className="halo-button modal-close-btn"
             onClick={onClose}
             id="suggest-edit-modal-close"
-            aria-label="Close suggest edit modal"
+            aria-label="Close modal"
           >
             ✕
           </button>
         </div>
 
-        {/* Form */}
+        {showResubmitConfirm ? (
+          <div className="vertical-task-form suggest-edit-modal__form">
+            <div className="modal-content-area">
+              <div className="bulk-update-modal__confirm-box" role="alertdialog" aria-label="Confirm resubmission">
+                <p className="bulk-update-modal__confirm-title">Already Submitted</p>
+                <p className="bulk-update-modal__confirm-text">
+                  You already have a pending request for <strong>{displayDate}</strong>. Do you want to re-submit? Your old request will become unusable.
+                </p>
+              </div>
+              {submitError && (
+                <div className="suggest-edit-modal__error">
+                  <p>⚠ {submitError}</p>
+                </div>
+              )}
+            </div>
+            <div className="modal-footer">
+              <button
+                type="button"
+                className="halo-button suggest-edit-modal__cancel-btn"
+                onClick={() => setShowResubmitConfirm(false)}
+                disabled={isSubmitting}
+              >
+                Back
+              </button>
+              <button
+                type="button"
+                className="halo-button suggest-edit-modal__submit-btn"
+                onClick={() => executeSubmit(true)}
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? 'Re-submitting…' : 'Yes, Re-submit'}
+              </button>
+            </div>
+          </div>
+        ) : (
+        /* Form */
         <form onSubmit={handleSubmit} className="vertical-task-form suggest-edit-modal__form">
           <div className="modal-content-area">
             {/* Current Status (read-only context) */}
-            {record?.attendance_status && (
+            {!selfLeaveOnly && record?.attendance_status && (
               <div className="form-group">
                 <label className="form-label">CURRENT STATUS</label>
                 <div className="form-input-container suggest-edit-modal__current-status">
@@ -187,12 +249,19 @@ const AttendanceSuggestEditModal = ({
 
             {record?.has_pending_edit && (
               <div className="attendance-board__error u-mb-12">
-                <p>⚠ A pending edit request already exists for this date. Submitting again will create another pending request.</p>
+                <p>⚠ A pending request already exists for this date. Re-submitting will replace the old request.</p>
               </div>
             )}
 
-            {/* Suggested Status — 1-tap chips on Mobile, Master Dropdown on Desktop */}
-            {isMobileSheet ? (
+            {/* Status Selection — locked to Leave in selfLeaveOnly mode */}
+            {selfLeaveOnly ? (
+              <div className="form-group">
+                <label className="form-label">REQUEST TYPE</label>
+                <div className="form-input-container suggest-edit-modal__current-status">
+                  <span>LEAVE (REQUIRES MANAGER APPROVAL)</span>
+                </div>
+              </div>
+            ) : isMobileSheet ? (
               <div className="form-group">
                 <label className="form-label">SELECT STATUS</label>
                 <div className="suggest-edit-chips" role="radiogroup" aria-label="Attendance status">
@@ -257,7 +326,7 @@ const AttendanceSuggestEditModal = ({
             )}
 
             {/* Leave Reason (only relevant if suggesting 'leave') */}
-            {suggestedStatus === 'leave' && (
+            {(selfLeaveOnly || suggestedStatus === 'leave') && (
               <div className="form-group">
                 <label className="form-label" htmlFor="suggest-leave-reason">
                   REASON FOR LEAVE
@@ -266,7 +335,7 @@ const AttendanceSuggestEditModal = ({
                   <textarea
                     id="suggest-leave-reason"
                     className="u-w-full u-min-h-80 u-p-12 u-rounded-12 u-border-light u-outline-none"
-                    placeholder="Enter reason for applying leave on behalf of the employee..."
+                    placeholder={selfLeaveOnly ? 'Enter reason for your leave request...' : 'Enter reason for applying leave on behalf of the employee...'}
                     value={suggestedLeaveReason}
                     onChange={(e) => setSuggestedLeaveReason(e.target.value)}
                     required
@@ -296,13 +365,14 @@ const AttendanceSuggestEditModal = ({
             <button
               type="submit"
               className="halo-button suggest-edit-modal__submit-btn"
-              disabled={isSubmitting || isPreJoinDate}
+              disabled={isSubmitting || isPreJoinDate || isPostExitDate || isOutsideViewerWindow}
               id="suggest-edit-submit"
             >
               {isSubmitting ? 'Submitting…' : 'Submit for Approval'}
             </button>
           </div>
         </form>
+        )}
       </div>
     </div>
   );

@@ -22,7 +22,5 @@ export { default as HubSelector } from './HubSelector';
 // CSV tools
 export { default as HubCSVDownload } from './HubCSVDownload';
 export { default as HubCSVImport } from './HubCSVImport';
-export { default as FunctionCSVDownload } from './FunctionCSVDownload';
-export { default as FunctionCSVImport } from './FunctionCSVImport';
 export { default as TaskCSVDownload } from './TaskCSVDownload';
 export { default as TaskCSVImport } from './TaskCSVImport';

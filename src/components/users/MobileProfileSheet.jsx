@@ -1,6 +1,6 @@
-import React, { useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
+import React from 'react';
 import { APP_VERSION } from '../../constants/appVersion';
+import BottomSheet from '../ui/BottomSheet';
 import {
   IconX,
   IconArrowLeft,
@@ -14,11 +14,9 @@ import {
 } from '../ui/Icons';
 import './MobileProfileSheet.css';
 
-const SWIPE_DISMISS_PX = 72;
-
 /**
  * MobileProfileSheet — Portaled thumb-zone bottom sheet for the phone profile menu.
- * Owns only presentation and swipe/Esc dismissal; all state & side effects live in UserProfile.
+ * Owns only presentation; portal, Esc, back-button, and swipe-to-dismiss live in BottomSheet.
  */
 const MobileProfileSheet = ({
   user,
@@ -49,47 +47,6 @@ const MobileProfileSheet = ({
   onLogout,
   onImpersonate,
 }) => {
-  const sheetRef = useRef(null);
-  const dragStartY = useRef(null);
-  const dragDeltaY = useRef(0);
-
-  // Esc key dismissal for accessibility / external keyboards
-  useEffect(() => {
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
-
-  const handleTouchStart = (e) => {
-    if (!e.touches?.[0]) return;
-    dragStartY.current = e.touches[0].clientY;
-    dragDeltaY.current = 0;
-    sheetRef.current?.classList.add('mps-sheet--dragging');
-  };
-
-  const handleTouchMove = (e) => {
-    if (dragStartY.current === null || !e.touches?.[0]) return;
-    const delta = Math.max(0, e.touches[0].clientY - dragStartY.current);
-    dragDeltaY.current = delta;
-    if (sheetRef.current) {
-      sheetRef.current.style.transform = `translate3d(0, ${delta}px, 0)`;
-    }
-  };
-
-  const handleTouchEnd = () => {
-    if (dragStartY.current === null) return;
-    const shouldDismiss = dragDeltaY.current >= SWIPE_DISMISS_PX;
-    dragStartY.current = null;
-    dragDeltaY.current = 0;
-    if (sheetRef.current) {
-      sheetRef.current.classList.remove('mps-sheet--dragging');
-      sheetRef.current.style.transform = '';
-    }
-    if (shouldDismiss) onClose();
-  };
-
   const updateToneClass = updateAvailable
     ? 'mps-row--warning'
     : isChecking
@@ -100,26 +57,15 @@ const MobileProfileSheet = ({
           ? 'mps-row--danger'
           : '';
 
-  const sheet = (
-    <div
-      className="mps-overlay"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Account menu"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+  return (
+    <BottomSheet
+      isOpen
+      onClose={onClose}
+      ariaLabel="Account menu"
+      overlayClassName="mps-overlay"
+      className="mps-sheet"
+      handleZoneClassName="mps-handle-zone"
     >
-      <div className="mps-sheet" ref={sheetRef}>
-        <div
-          className="mps-handle-zone"
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-          onTouchCancel={handleTouchEnd}
-        >
-          <span className="mps-handle" aria-hidden="true" />
-        </div>
 
         {menuView === 'main' ? (
           <div className="mps-scroll">
@@ -346,11 +292,8 @@ const MobileProfileSheet = ({
             </div>
           </div>
         )}
-      </div>
-    </div>
+    </BottomSheet>
   );
-
-  return typeof document !== 'undefined' ? createPortal(sheet, document.body) : null;
 };
 
 export default MobileProfileSheet;

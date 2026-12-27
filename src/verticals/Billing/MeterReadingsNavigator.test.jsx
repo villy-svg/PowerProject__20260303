@@ -212,25 +212,27 @@ describe('MeterReadingsNavigator (Sub-Runbook 1E)', () => {
     });
   });
 
-  it('collapses filter wall & bulk actions behind Filters toggle on mobile and switches lenses in 1 tap', async () => {
+  it('renders blended 4-lens InlineNavTray and bottom Search & Filters sheet on mobile', async () => {
     mockUseLayoutShell.mockReturnValue({ isMobile: true });
     render(<MeterReadingsNavigator user={{ roleId: 'master_admin' }} defaultLens="by_hub" />);
 
     await waitFor(() => expect(screen.getByText('Whitefield Hub')).toBeInTheDocument());
 
-    // Filter controls & bulk actions are tucked away by default on phone
+    // Filter controls & bulk actions are tucked away in the bottom sheet by default on phone
     expect(screen.queryByRole('button', { name: 'Apply' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Bulk Import' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Export CSV' })).not.toBeInTheDocument();
 
-    // Compact 1-tap lens switching without opening Filters
-    fireEvent.click(screen.getByRole('button', { name: 'Partner' }));
+    // Compact 1-tap blended tray lens switching without opening Filters
+    fireEvent.click(screen.getByRole('tab', { name: 'Partner' }));
     expect(await screen.findByText('BluSmart')).toBeInTheDocument();
 
-    // Tapping Filters reveals Export CSV and Bulk Import (no Apply button needed)
+    // Tapping Filters opens the bottom Search & Filters sheet with Search, Export CSV, and Bulk Import
     fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
-    expect(screen.getByRole('button', { name: 'Export CSV' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Bulk Import' })).toBeInTheDocument();
+    const sheet = screen.getByRole('dialog', { name: 'Search & Filters' });
+    expect(within(sheet).getByLabelText('Search meter readings')).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: 'Export CSV' })).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: 'Bulk Import' })).toBeInTheDocument();
 
     // Pending Approvals & Anomalies render as Attendance-style icon buttons
     const pendingBtn = screen.getByRole('button', { name: /Pending Approvals/i });

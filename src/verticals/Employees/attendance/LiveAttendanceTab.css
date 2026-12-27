@@ -89,20 +89,12 @@
   height: 8px;
   border-radius: 50%;
   background: var(--status-success);
-  animation: live-pulse 1.5s ease-in-out infinite;
+  --pulse-tone: var(--status-success);
+  animation: pulseRing 1.5s ease-in-out infinite;
   flex-shrink: 0;
 }
 
-@keyframes live-pulse {
-  0%, 100% {
-    opacity: 1;
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--status-success), transparent 50%);
-  }
-  50% {
-    opacity: 0.7;
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--status-success), transparent 100%);
-  }
-}
+/* Reuses canonical @keyframes pulseRing from globalTheme.css */
 
 .live-attendance__last-refresh {
   font-size: 0.72rem;
@@ -209,13 +201,10 @@
   --badge-tone: var(--status-warning);
   --badge-bg-mix: 85%;
   --badge-border-mix: 60%;
-  animation: overtime-flash 3s ease-in-out infinite;
+  animation: pulseOpacity 3s ease-in-out infinite;
 }
 
-@keyframes overtime-flash {
-  0%, 80%, 100% { opacity: 1; }
-  90%           { opacity: 0.5; }
-}
+/* Reuses canonical @keyframes pulseOpacity from globalTheme.css */
 
 /* User list & rows */
 .live-attendance__user-list {

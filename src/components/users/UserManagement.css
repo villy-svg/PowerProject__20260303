@@ -639,15 +639,12 @@
 .user-status-dot--active {
   background: var(--badge-green-text);
   box-shadow: 0 0 6px var(--badge-green-text);
-  animation: pulse-dot 2s infinite;
+  animation: pulseOpacity 2s infinite;
 }
 .user-status-dot--inactive {
   background: var(--badge-red-text);
 }
-@keyframes pulse-dot {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.4; }
-}
+/* Reuses canonical @keyframes pulseOpacity from globalTheme.css */
 
 /* Faded row for inactive users in list view */
 .user-row--inactive td {

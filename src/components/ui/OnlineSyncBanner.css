@@ -86,7 +86,8 @@
   background-color: var(--status-success);
   border-radius: 50%;
   box-shadow: 0 0 0 0 color-mix(in srgb, var(--status-success), transparent 30%);
-  animation: pulseGreen 2s infinite;
+  --pulse-tone: var(--status-success);
+  animation: pulseRing 2s infinite;
 }
 
 .sync-banner-text {
@@ -144,22 +145,7 @@
   }
 }
 
-@keyframes pulseGreen {
-  0% {
-    transform: scale(0.95);
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--status-success), transparent 30%);
-  }
-
-  70% {
-    transform: scale(1);
-    box-shadow: 0 0 0 6px transparent;
-  }
-
-  100% {
-    transform: scale(0.95);
-    box-shadow: 0 0 0 0 transparent;
-  }
-}
+/* Reuses canonical @keyframes pulseRing from globalTheme.css */
 
 /* Mobile responsive scaling */
 @media screen and (max-width: 640px) {

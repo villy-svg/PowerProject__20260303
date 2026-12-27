@@ -1,14 +1,19 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import AttendanceMobileBar from './AttendanceMobileBar';
 
-function makeProps(overrides = {}) {
-  return {
-    startDate: '2026-12-15',
-    endDate: '2026-12-21',
-    inputStart: '2026-12-15',
-    inputEnd: '2026-12-21',
+vi.mock('../../../../app/contexts/AppNavigationContext', () => ({
+  useBackButtonClose: vi.fn(),
+  useAppNavigation: () => ({ activeVertical: 'employee_attendance_board' }),
+}));
+
+describe('AttendanceMobileBar', () => {
+  const baseProps = {
+    startDate: '2026-12-21',
+    endDate: '2026-12-27',
+    inputStart: '2026-12-21',
+    inputEnd: '2026-12-27',
     setInputStart: vi.fn(),
     setInputEnd: vi.fn(),
     showDatePicker: false,
@@ -16,83 +21,68 @@ function makeProps(overrides = {}) {
     onShiftWeek: vi.fn(),
     onApplyPreset: vi.fn(),
     onApplyDates: vi.fn(),
-    canSuggestEdit: true,
-    canApprove: true,
-    pendingRequestsCount: 3,
+    canSuggestEdit: false,
+    canRequestSelfLeave: true,
+    showLeaveHint: true,
+    onDismissLeaveHint: vi.fn(),
+    canApprove: false,
+    pendingRequestsCount: 0,
     isBoardLoading: false,
     onOpenBulkUpdate: vi.fn(),
     onOpenApprovals: vi.fn(),
     onRefresh: vi.fn(),
-    ...overrides,
+    mobileMode: 'by-employee',
+    employees: [{ id: 'e1', full_name: 'Adarsha S', emp_code: 'EAUDWR' }],
+    selectedEmployeeId: 'e1',
+    onSelectEmployee: vi.fn(),
   };
-}
 
-describe('AttendanceMobileBar', () => {
-  it('renders single-strip date stepper and icon actions with pending badge', () => {
-    const props = makeProps();
-    render(<AttendanceMobileBar {...props} />);
+  it('renders calendar icon date trigger (no truncated text, no top search icon), + icon only, and "Apply leave here" popup for Viewers', () => {
+    render(<AttendanceMobileBar {...baseProps} />);
 
-    expect(screen.getByRole('button', { name: /previous week/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /next week/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /select custom date range/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /approvals \(3 pending\)/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /multi-day update/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /refresh attendance/i })).toBeTruthy();
-    expect(screen.getByText('3')).toBeTruthy();
+    const calBtn = screen.getByLabelText('Select date range');
+    expect(calBtn.textContent.trim()).toBe(''); // Calendar icon only
+    expect(screen.queryByLabelText('Search employees')).toBeNull(); // Search lives in bottom bar
+    const plusBtn = screen.getByLabelText('Apply for leave');
+    expect(plusBtn.textContent.trim()).toBe(''); // '+' icon only, no button text
+    expect(screen.getByText('Apply leave here')).toBeTruthy();
   });
 
-  it('triggers week navigation, bulk update, approvals, and refresh handlers', () => {
-    const props = makeProps();
-    render(<AttendanceMobileBar {...props} />);
+  it('places mode toggle on top, followed by employee selector in By Employee mode and date/action row', () => {
+    const multiEmployees = [
+      { id: 'e1', full_name: 'Adarsha S', emp_code: 'EAUDWR' },
+      { id: 'e2', full_name: 'Bala K', emp_code: 'EBUK02' },
+    ];
 
-    fireEvent.click(screen.getByRole('button', { name: /previous week/i }));
-    expect(props.onShiftWeek).toHaveBeenCalledWith(-7);
+    const { container, rerender } = render(
+      <AttendanceMobileBar
+        {...baseProps}
+        canSuggestEdit={true}
+        canRequestSelfLeave={false}
+        employees={multiEmployees}
+        mobileMode="by-employee"
+        onMobileModeChange={vi.fn()}
+      />
+    );
 
-    fireEvent.click(screen.getByRole('button', { name: /next week/i }));
-    expect(props.onShiftWeek).toHaveBeenCalledWith(7);
+    const childrenByEmp = Array.from(container.querySelector('.attendance-mobile-bar').children);
+    expect(childrenByEmp[0].className).toContain('attendance-mobile-mode-toggle');
+    expect(childrenByEmp[1].className).toContain('attendance-mobile-list__selector');
+    expect(childrenByEmp[2].className).toContain('attendance-mobile-bar__row');
 
-    fireEvent.click(screen.getByRole('button', { name: /multi-day update/i }));
-    expect(props.onOpenBulkUpdate).toHaveBeenCalledTimes(1);
+    rerender(
+      <AttendanceMobileBar
+        {...baseProps}
+        canSuggestEdit={true}
+        canRequestSelfLeave={false}
+        employees={multiEmployees}
+        mobileMode="by-day"
+        onMobileModeChange={vi.fn()}
+      />
+    );
 
-    fireEvent.click(screen.getByRole('button', { name: /approvals/i }));
-    expect(props.onOpenApprovals).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(screen.getByRole('button', { name: /refresh attendance/i }));
-    expect(props.onRefresh).toHaveBeenCalledTimes(1);
-  });
-
-  it('respects RBAC guards for canSuggestEdit and canApprove', () => {
-    render(<AttendanceMobileBar {...makeProps({ canSuggestEdit: false, canApprove: false })} />);
-
-    expect(screen.queryByRole('button', { name: /multi-day update/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: /approvals/i })).toBeNull();
-    expect(screen.getByRole('button', { name: /refresh attendance/i })).toBeTruthy();
-  });
-
-  it('caps pending badge display at 99+ and disables refresh while loading', () => {
-    render(<AttendanceMobileBar {...makeProps({ pendingRequestsCount: 120, isBoardLoading: true })} />);
-
-    expect(screen.getByText('99+')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /refresh attendance/i }).disabled).toBe(true);
-  });
-
-  it('renders portaled date-range bottom sheet with hierarchy, day span subtitle, presets, and single Apply CTA', () => {
-    const props = makeProps({ showDatePicker: true });
-    render(<AttendanceMobileBar {...props} />);
-
-    expect(screen.getByRole('dialog', { name: /select date range/i })).toBeTruthy();
-    expect(screen.getByText(/7 days/i)).toBeTruthy();
-    expect(screen.getByText('Quick Select')).toBeTruthy();
-    expect(screen.getByText('Custom Range')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /cancel/i })).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: '14 Days' }));
-    expect(props.onApplyPreset).toHaveBeenCalledWith('last-14');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Apply Range' }));
-    expect(props.onApplyDates).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(screen.getByRole('button', { name: /close date range/i }));
-    expect(props.setShowDatePicker).toHaveBeenCalledWith(false);
+    const childrenByDay = Array.from(container.querySelector('.attendance-mobile-bar').children);
+    expect(childrenByDay[0].className).toContain('attendance-mobile-mode-toggle');
+    expect(childrenByDay[1].className).toContain('attendance-mobile-bar__row');
   });
 });

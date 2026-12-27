@@ -1,7 +1,6 @@
 import React from 'react';
 import LookupCrudBoard from '../../components/workspaces/LookupCrudBoard';
-import DepartmentCSVDownload from './DepartmentCSVDownload';
-import DepartmentCSVImport from './DepartmentCSVImport';
+import LookupCSVActions from '../../components/ui/LookupCSVActions';
 
 const DEPARTMENT_FIELDS = [
   {
@@ -24,6 +23,41 @@ const DEPARTMENT_FIELDS = [
   },
 ];
 
+const DEPT_CSV_DOWNLOAD = {
+  table: 'departments',
+  select: 'name, dept_code, description',
+  headers: ['Department Name', 'Code', 'Description'],
+  worksheetName: 'Departments',
+  templateRows: [{ 'Department Name': 'Engineering', Code: 'ENG', Description: 'Software development and infrastructure' }],
+  mapRow: (d) => ({ 'Department Name': d.name, Code: d.dept_code || '', Description: d.description || '' }),
+  defaultExportLabel: 'Export Departments',
+  templateFilename: 'department_template.xlsx',
+  exportPrefix: 'departments',
+};
+
+const DEPT_CSV_IMPORT = {
+  table: 'departments',
+  select: 'id, name, dept_code',
+  entityName: 'Departments',
+  entityPluralLower: 'departments',
+  nameColumn: 'Department Name',
+  codeColumn: 'Code',
+  codeField: 'dept_code',
+  requiredFields: ['Department Name'],
+  compareFields: [
+    { key: 'name', label: 'Department Name' },
+    { key: 'dept_code', label: 'Code' },
+    { key: 'description', label: 'Description' },
+  ],
+  mapRowToRecord: (row, { existingMatch, timestamp }) => ({
+    id: existingMatch?.id || (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)),
+    name: (row['Department Name'] || row.name || '').trim(),
+    dept_code: (row.Code || row.dept_code || '').toUpperCase().trim() || null,
+    description: row.Description || row.description || null,
+    updated_at: timestamp,
+  }),
+};
+
 const DepartmentManagement = ({ permissions = {}, setActiveVertical, onShowBottomNav }) => (
   <LookupCrudBoard
     table="departments"
@@ -36,13 +70,15 @@ const DepartmentManagement = ({ permissions = {}, setActiveVertical, onShowBotto
     codeField="dept_code"
     fields={DEPARTMENT_FIELDS}
     renderDataOperations={({ records, refresh, permissions: perms }) => (
-      <>
-        <DepartmentCSVDownload className="master-action-btn" data={records} label="Export Departments" />
-        <DepartmentCSVDownload className="master-action-btn" isTemplate label="Download Template" />
-        {perms.canCreate && (
-          <DepartmentCSVImport className="master-action-btn" label="Import Departments" onImportComplete={refresh} />
-        )}
-      </>
+      <LookupCSVActions
+        downloadProps={DEPT_CSV_DOWNLOAD}
+        importProps={DEPT_CSV_IMPORT}
+        records={records}
+        onImportComplete={refresh}
+        canCreate={perms.canCreate}
+        exportLabel="Export Departments"
+        importLabel="Import Departments"
+      />
     )}
     permissions={permissions}
     setActiveVertical={setActiveVertical}

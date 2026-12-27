@@ -18,6 +18,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { supabase } from '../../services/core/supabaseClient';
+import { IconLink, IconDownload, IconCopy, IconQrCode } from '../../components/ui/Icons';
 import './CleaningQRGenerator.css';
 
 // ---------------------------------------------------------------------------
@@ -287,11 +288,7 @@ const CleaningQRGenerator = ({ permissions = {}, onBack }) => {
 
             {/* URL preview */}
             <div className="cqr-url-preview">
-              {/* Link icon */}
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="cqr-link-icon">
-                <path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71" />
-                <path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71" />
-              </svg>
+              <IconLink size={12} className="cqr-link-icon" />
               <span className="cqr-url-text">{reportUrl}</span>
             </div>
 
@@ -303,12 +300,7 @@ const CleaningQRGenerator = ({ permissions = {}, onBack }) => {
                 id="cqr-download-btn"
                 onClick={handleDownload}
               >
-                {/* Download icon */}
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                  <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
-                  <polyline points="7 10 12 15 17 10" />
-                  <line x1="12" y1="15" x2="12" y2="3" />
-                </svg>
+                <IconDownload size={14} />
                 Download QR
               </button>
 
@@ -318,27 +310,14 @@ const CleaningQRGenerator = ({ permissions = {}, onBack }) => {
                 id="cqr-copy-url-btn"
                 onClick={handleCopyUrl}
               >
-                {/* Copy icon */}
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                  <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
-                </svg>
+                <IconCopy size={14} />
                 Copy URL
               </button>
             </div>
           </>
         ) : (
           <div className="cqr-placeholder">
-            {/* QR icon */}
-            <svg className="cqr-placeholder-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
-              <rect x="3" y="3" width="7" height="7" rx="1" />
-              <rect x="14" y="3" width="7" height="7" rx="1" />
-              <rect x="3" y="14" width="7" height="7" rx="1" />
-              <rect x="14" y="14" width="3" height="3" />
-              <rect x="19" y="14" width="2" height="2" />
-              <rect x="14" y="19" width="2" height="2" />
-              <rect x="18" y="18" width="3" height="3" />
-            </svg>
+            <IconQrCode size={40} strokeWidth={1.5} className="cqr-placeholder-icon" />
             <p className="cqr-placeholder-text">
               Select a hub and manager to generate the QR code
             </p>

@@ -1,32 +1,44 @@
 /**
  * AttendanceMobileBar.jsx
  *
- * Mobile-only single-strip control bar rendered below MobileHeader's title
- * (since MobileHeader intentionally omits desktop leftActions/rightActions).
- * Consolidates week navigation, compact date-range sheet trigger, and
- * borderless icon actions (Approvals, Multi-Day Update, Refresh) into one
- * lightweight row following ui-design-system §9/§15 & adaptive-ui-strategy §9B.
+ * Mobile-only control header rendered below MobileHeader's title.
+ * Order adapts cleanly to the active view mode:
+ *   - By Day mode:      Date-range & actions bar on TOP, then mode switcher.
+ *   - By Employee mode: Employee selector on TOP (multi-employee), then Date-range & actions bar.
+ *   - Single-employee Viewer: Date-range & '+' (with "Apply leave here" popup) + Refresh.
+ *
+ * Search bar is hidden by default on mobile and toggled via the Filter/Search icon button.
  */
 
 import React, { useCallback, useMemo } from 'react';
 import ReactDOM from 'react-dom';
 import { useBackButtonClose } from '../../../../app/contexts/AppNavigationContext';
+import BaseDropdown from '../../../../components/ui/BaseDropdown';
+import ActionHintPopup from '../../../../components/ui/ActionHintPopup';
 import { ATTENDANCE_DATE_PRESETS, getPresetDateRange, buildDateRange } from '../utils/attendanceDateUtils';
 import {
   IconArrowLeft,
   IconArrowRight,
-  IconChevronDown,
+  IconCalendar,
   IconPlus,
   IconBell,
   IconRefresh,
   IconX,
 } from '../../../../components/ui/Icons';
 
+/** Concise range string that never truncates on 360px phones (e.g. "21–27 Dec" or "28 Dec–3 Jan"). */
 function formatCompactRange(startStr, endStr) {
   if (!startStr || !endStr) return 'Select Range';
-  const fmt = (s) =>
-    new Date(`${s}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-  return `${fmt(startStr)} – ${fmt(endStr)}`;
+  const s = new Date(`${startStr}T00:00:00`);
+  const e = new Date(`${endStr}T00:00:00`);
+  if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return 'Select Range';
+  const sameMonth = s.getMonth() === e.getMonth() && s.getFullYear() === e.getFullYear();
+  if (sameMonth) {
+    const mon = e.toLocaleDateString('en-IN', { month: 'short' });
+    return `${s.getDate()}–${e.getDate()} ${mon}`;
+  }
+  const fmt = (d) => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  return `${fmt(s)}–${fmt(e)}`;
 }
 
 const AttendanceMobileBar = ({
@@ -42,12 +54,20 @@ const AttendanceMobileBar = ({
   onApplyPreset,
   onApplyDates,
   canSuggestEdit,
+  canRequestSelfLeave = false,
+  showLeaveHint = false,
+  onDismissLeaveHint,
   canApprove,
   pendingRequestsCount,
   isBoardLoading,
   onOpenBulkUpdate,
   onOpenApprovals,
   onRefresh,
+  mobileMode = 'by-day',
+  onMobileModeChange,
+  employees = [],
+  selectedEmployeeId = '',
+  onSelectEmployee,
 }) => {
   const handleCloseSheet = useCallback(() => {
     setShowDatePicker(false);
@@ -57,14 +77,12 @@ const AttendanceMobileBar = ({
   useBackButtonClose(showDatePicker, handleCloseSheet);
 
   const handleToggleDateSheet = () => {
-    // Aggressively dismiss any open soft keyboard before opening mobile sheet (§9B)
     if (!showDatePicker && document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
     setShowDatePicker((prev) => !prev);
   };
 
-  // Detect which preset matches the currently active range so the user sees where they are
   const activePresetId = useMemo(() => {
     if (!showDatePicker || !inputStart || !inputEnd) return null;
     for (const preset of ATTENDANCE_DATE_PRESETS) {
@@ -83,86 +101,150 @@ const AttendanceMobileBar = ({
 
   const isRangeDirty = inputStart !== startDate || inputEnd !== endDate;
   const isRangeValid = Boolean(inputStart && inputEnd && inputEnd >= inputStart);
+  const isMultiEmployee = (employees?.length || 0) > 1;
+  const showPlusAction = canSuggestEdit || canRequestSelfLeave;
+
+  const employeeOptions = useMemo(
+    () =>
+      (employees || []).map((emp) => ({
+        value: emp.id,
+        label: `${emp.full_name}${emp.emp_code ? ` · ${emp.emp_code}` : ''}`,
+      })),
+    [employees]
+  );
+
+  const dateAndActionsRow = (
+    <div className="attendance-mobile-bar__row">
+      <div className={`attendance-mobile-bar__range${showDatePicker ? ' attendance-mobile-bar__range--open' : ''}`}>
+        <button
+          type="button"
+          className="attendance-mobile-bar__nav-btn"
+          onClick={() => onShiftWeek(-7)}
+          aria-label="Previous week"
+        >
+          <IconArrowLeft size={16} strokeWidth={1.9} />
+        </button>
+        <button
+          type="button"
+          className="attendance-mobile-bar__range-trigger"
+          onClick={handleToggleDateSheet}
+          aria-expanded={showDatePicker}
+          aria-label="Select date range"
+          title={formatCompactRange(startDate, endDate)}
+        >
+          <IconCalendar size={17} strokeWidth={1.9} />
+        </button>
+        <button
+          type="button"
+          className="attendance-mobile-bar__nav-btn"
+          onClick={() => onShiftWeek(7)}
+          aria-label="Next week"
+        >
+          <IconArrowRight size={16} strokeWidth={1.9} />
+        </button>
+      </div>
+
+      <div className="attendance-mobile-bar__actions">
+        {canApprove && (
+          <button
+            type="button"
+            className={`attendance-mobile-bar__icon-btn${pendingRequestsCount > 0 ? ' attendance-mobile-bar__icon-btn--approval' : ''}`}
+            onClick={onOpenApprovals}
+            aria-label={pendingRequestsCount > 0 ? `Approvals (${pendingRequestsCount} pending)` : 'Approvals'}
+            title="Approvals"
+          >
+            <IconBell size={18} strokeWidth={1.9} />
+            {pendingRequestsCount > 0 && (
+              <span className="attendance-mobile-bar__badge" aria-hidden="true">
+                {pendingRequestsCount > 99 ? '99+' : pendingRequestsCount}
+              </span>
+            )}
+          </button>
+        )}
+        {showPlusAction && (
+          <div className="action-hint-anchor">
+            <button
+              type="button"
+              className={`attendance-mobile-bar__icon-btn attendance-mobile-bar__icon-btn--primary${canRequestSelfLeave && !canSuggestEdit && showLeaveHint ? ' action-hint-glow' : ''}`}
+              onClick={onOpenBulkUpdate}
+              aria-label={canSuggestEdit ? 'Multi-day update' : 'Apply for leave'}
+              title={canSuggestEdit ? 'Multi-Day Update' : 'Apply for leave'}
+            >
+              <IconPlus size={19} strokeWidth={2.2} />
+            </button>
+            {canRequestSelfLeave && !canSuggestEdit && (
+              <ActionHintPopup
+                text="Apply leave here"
+                isOpen={showLeaveHint}
+                onDismiss={onDismissLeaveHint}
+                align="right"
+              />
+            )}
+          </div>
+        )}
+        <button
+          type="button"
+          className={`attendance-mobile-bar__icon-btn${isBoardLoading ? ' attendance-mobile-bar__icon-btn--loading' : ''}`}
+          onClick={onRefresh}
+          disabled={isBoardLoading}
+          aria-label="Refresh attendance"
+          title="Refresh attendance"
+        >
+          <IconRefresh size={17} strokeWidth={1.9} />
+        </button>
+      </div>
+    </div>
+  );
+
+  const employeeSelectorRow = isMultiEmployee && mobileMode === 'by-employee' ? (
+    <div className="attendance-mobile-list__selector">
+      <BaseDropdown
+        id="mobile-employee-select"
+        sheetTitle="Select Employee"
+        options={employeeOptions}
+        value={selectedEmployeeId}
+        onChange={onSelectEmployee}
+        mode="single"
+        searchable={true}
+        searchPlaceholder="Search employee..."
+        placeholder="Select Employee"
+      />
+    </div>
+  ) : null;
+
+  const modeToggleRow = isMultiEmployee && onMobileModeChange ? (
+    <div className="attendance-mobile-mode-toggle" role="tablist" aria-label="Attendance mobile view">
+      <button
+        type="button"
+        role="tab"
+        aria-selected={mobileMode === 'by-day'}
+        className={`attendance-mobile-mode-toggle__btn ${
+          mobileMode === 'by-day' ? 'attendance-mobile-mode-toggle__btn--active' : ''
+        }`}
+        onClick={() => onMobileModeChange('by-day')}
+      >
+        By Day ({employees.length})
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={mobileMode === 'by-employee'}
+        className={`attendance-mobile-mode-toggle__btn ${
+          mobileMode === 'by-employee' ? 'attendance-mobile-mode-toggle__btn--active' : ''
+        }`}
+        onClick={() => onMobileModeChange('by-employee')}
+      >
+        By Employee
+      </button>
+    </div>
+  ) : null;
 
   return (
     <div className="attendance-mobile-bar">
-      {/* Single consolidated top row: tonal date-range stepper + lightweight icon actions */}
-      <div className="attendance-mobile-bar__row">
-        <div className={`attendance-mobile-bar__range${showDatePicker ? ' attendance-mobile-bar__range--open' : ''}`}>
-          <button
-            type="button"
-            className="attendance-mobile-bar__nav-btn"
-            onClick={() => onShiftWeek(-7)}
-            aria-label="Previous week"
-          >
-            <IconArrowLeft size={15} strokeWidth={1.8} />
-          </button>
-          <button
-            type="button"
-            className="attendance-mobile-bar__range-trigger"
-            onClick={handleToggleDateSheet}
-            aria-expanded={showDatePicker}
-            aria-label="Select custom date range"
-          >
-            <span className="attendance-mobile-bar__range-text">
-              {formatCompactRange(startDate, endDate)}
-            </span>
-            <IconChevronDown
-              size={13}
-              strokeWidth={1.8}
-              className={`attendance-mobile-bar__range-caret${showDatePicker ? ' attendance-mobile-bar__range-caret--open' : ''}`}
-            />
-          </button>
-          <button
-            type="button"
-            className="attendance-mobile-bar__nav-btn"
-            onClick={() => onShiftWeek(7)}
-            aria-label="Next week"
-          >
-            <IconArrowRight size={15} strokeWidth={1.8} />
-          </button>
-        </div>
-
-        <div className="attendance-mobile-bar__actions">
-          {canApprove && (
-            <button
-              type="button"
-              className={`attendance-mobile-bar__icon-btn${pendingRequestsCount > 0 ? ' attendance-mobile-bar__icon-btn--approval' : ''}`}
-              onClick={onOpenApprovals}
-              aria-label={pendingRequestsCount > 0 ? `Approvals (${pendingRequestsCount} pending)` : 'Approvals'}
-              title="Approvals"
-            >
-              <IconBell size={17} strokeWidth={1.8} />
-              {pendingRequestsCount > 0 && (
-                <span className="attendance-mobile-bar__badge" aria-hidden="true">
-                  {pendingRequestsCount > 99 ? '99+' : pendingRequestsCount}
-                </span>
-              )}
-            </button>
-          )}
-          {canSuggestEdit && (
-            <button
-              type="button"
-              className="attendance-mobile-bar__icon-btn attendance-mobile-bar__icon-btn--primary"
-              onClick={onOpenBulkUpdate}
-              aria-label="Multi-day update"
-              title="Multi-Day Update"
-            >
-              <IconPlus size={18} strokeWidth={2} />
-            </button>
-          )}
-          <button
-            type="button"
-            className={`attendance-mobile-bar__icon-btn${isBoardLoading ? ' attendance-mobile-bar__icon-btn--loading' : ''}`}
-            onClick={onRefresh}
-            disabled={isBoardLoading}
-            aria-label="Refresh attendance"
-            title="Refresh attendance"
-          >
-            <IconRefresh size={16} strokeWidth={1.8} />
-          </button>
-        </div>
-      </div>
+      {/* Mode switcher sits on top (mirrors Meter Readings tab bar), followed by contextual controls */}
+      {modeToggleRow}
+      {mobileMode === 'by-employee' && employeeSelectorRow}
+      {dateAndActionsRow}
 
       {/* Portaled Bottom Sheet for Date Range (adaptive-ui-strategy §9B + ui-design-system §9/§15.D) */}
       {showDatePicker && ReactDOM.createPortal(
@@ -198,7 +280,6 @@ const AttendanceMobileBar = ({
               </button>
             </div>
 
-            {/* Section 1: Instant 1-tap presets */}
             <div className="attendance-date-sheet__section">
               <span className="attendance-date-sheet__section-label">Quick Select</span>
               <div className="attendance-date-sheet__presets">
@@ -219,12 +300,10 @@ const AttendanceMobileBar = ({
               </div>
             </div>
 
-            {/* Clear directional divider separating presets from custom range */}
             <div className="attendance-date-sheet__divider" aria-hidden="true">
               <span>Custom Range</span>
             </div>
 
-            {/* Section 2: Directional From → To custom date inputs */}
             <div className="attendance-date-sheet__inputs">
               <label className="attendance-date-sheet__field">
                 <span>From</span>
@@ -250,7 +329,6 @@ const AttendanceMobileBar = ({
               </label>
             </div>
 
-            {/* Single primary CTA — no redundant Cancel since header × & backdrop dismiss (§15.D) */}
             <div className="attendance-date-sheet__footer">
               <button
                 type="button"

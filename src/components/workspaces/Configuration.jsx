@@ -6,6 +6,7 @@ import {
   updateStartupTutorialsConfig,
 } from '../../services/core/systemSettingsService';
 import ConfigBottomNav from '../layout/ConfigBottomNav';
+import { BoardViewToggle } from '../ui/board-menu';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import './Configuration.css';
 
@@ -286,22 +287,14 @@ const Configuration = ({ tasks, setTasks, user = {}, permissions = {}, setActive
             <p>Manage groupings and global application settings.</p>
           </div>
           {!isMobile && (
-            <div className="view-mode-toggle">
-              <button 
-                className={`view-toggle-btn ${viewMode === 'grid' ? 'active' : ''}`} 
-                onClick={() => toggleViewMode('grid')}
-                title="Grid View"
-              >
-                Grid
-              </button>
-              <button 
-                className={`view-toggle-btn ${viewMode === 'horizontal' ? 'active' : ''}`} 
-                onClick={() => toggleViewMode('horizontal')}
-                title="List View"
-              >
-                List
-              </button>
-            </div>
+            <BoardViewToggle
+              value={viewMode}
+              onChange={toggleViewMode}
+              options={[
+                { value: 'grid', label: 'Grid' },
+                { value: 'horizontal', label: 'List' },
+              ]}
+            />
           )}
         </header>
 

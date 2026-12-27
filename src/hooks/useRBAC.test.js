@@ -230,4 +230,31 @@ describe('useRBAC', () => {
     expect(result.current.canUpdateMeterSetup).toBe(true);
     expect(result.current.canDeleteMeterSetup).toBe(false);
   });
+
+  it('grants canAccessConfig to non-master Vertical Admins on configuration & their vertical admin routes', () => {
+    const empAdmin = {
+      roleId: 'vertical_admin',
+      verticalPermissions: {
+        EMPLOYEES: { level: 'admin', features: {} },
+      },
+    };
+
+    const { result: onConfig } = renderHook(() => useRBAC(empAdmin, 'configuration', VERTICALS));
+    expect(onConfig.current.canAccessConfig).toBe(true);
+
+    const { result: onRules } = renderHook(() => useRBAC(empAdmin, 'rule_management', VERTICALS));
+    expect(onRules.current.canAccessConfig).toBe(true);
+
+    const { result: onHubMgmt } = renderHook(() => useRBAC(empAdmin, 'hub_management', VERTICALS));
+    expect(onHubMgmt.current.canAccessConfig).toBe(false);
+
+    const empEditor = {
+      roleId: 'vertical_editor',
+      verticalPermissions: {
+        EMPLOYEES: { level: 'editor', features: {} },
+      },
+    };
+    const { result: editorOnConfig } = renderHook(() => useRBAC(empEditor, 'configuration', VERTICALS));
+    expect(editorOnConfig.current.canAccessConfig).toBe(false);
+  });
 });

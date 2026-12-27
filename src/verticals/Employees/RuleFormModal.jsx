@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createRule, updateRule } from '../../services/employees/rulesService';
 import CustomSelect from '../../components/ui/CustomSelect';
-import RuleModalShell from './RuleModalShell';
+import FormModalShell from '../../components/ui/FormModalShell';
 
 const RULE_DRAFT_KEY = 'rule_form_draft';
 
@@ -147,7 +147,7 @@ const RuleFormModal = ({
   }));
 
   return (
-    <RuleModalShell
+    <FormModalShell
       isOpen={isOpen}
       onClose={onClose}
       title={editingItem ? 'Edit Rule' : 'New Rule'}
@@ -281,7 +281,7 @@ const RuleFormModal = ({
           />
         </div>
       </div>
-    </RuleModalShell>
+    </FormModalShell>
   );
 };
 

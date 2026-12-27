@@ -74,6 +74,36 @@ export async function submitEditRequest({
   return { data, error: null };
 }
 
+/**
+ * Atomic batch submit for 1..60 attendance edit / self-leave requests in a single RPC call.
+ * When `supersedeExisting` is true, prior pending requests for the same employee + dates
+ * are atomically marked rejected ('Superseded by resubmission') before inserting the new rows.
+ */
+export async function submitEditRequestsBatch({
+  employeeId,
+  dates,
+  suggestedStatus,
+  suggestedShiftType = null,
+  makerNote = null,
+  supersedeExisting = false,
+}) {
+  const { data, error } = await supabase.rpc('submit_attendance_edit_requests_batch', {
+    p_employee_id:          employeeId,
+    p_dates:                dates,
+    p_suggested_status:     suggestedStatus,
+    p_suggested_shift_type: suggestedStatus === 'present' ? suggestedShiftType : null,
+    p_maker_note:           makerNote || null,
+    p_supersede_existing:   Boolean(supersedeExisting),
+  });
+
+  if (error) {
+    console.error('[editRequestService] submitEditRequestsBatch error:', error);
+    return { data: null, error };
+  }
+
+  return { data, error: null };
+}
+
 // ---------------------------------------------------------------------------
 // EDITOR (CHECKER): Fetch all pending edit requests
 //
@@ -87,6 +117,7 @@ export async function fetchPendingRequests() {
     .from('attendance_edit_requests')
     .select(`
       id,
+      employee_id,
       shift_date,
       suggested_status,
       suggested_shift_type,

@@ -44,4 +44,38 @@
   border: 1px solid color-mix(in srgb, var(--status-danger), transparent 70%);
 }
 
+/* ─── Semantic Inline Banners (error, warning, info, success) ─── */
+.sys-banner {
+  --banner-tone: var(--status-neutral);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-button, 12px);
+  border: 1px solid color-mix(in srgb, var(--banner-tone), transparent 65%);
+  background: color-mix(in srgb, var(--banner-tone), transparent 90%);
+  color: var(--banner-tone);
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.sys-banner--error   { --banner-tone: var(--status-danger); }
+.sys-banner--warning { --banner-tone: var(--status-warning); }
+.sys-banner--info    { --banner-tone: var(--status-neutral); }
+.sys-banner--success { --banner-tone: var(--status-success); }
+
+.sys-banner__dismiss {
+  background: transparent;
+  border: none;
+  color: inherit;
+  opacity: 0.7;
+  cursor: pointer;
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.sys-banner__dismiss:hover { opacity: 1; }
+
 

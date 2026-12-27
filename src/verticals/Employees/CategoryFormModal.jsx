@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createCategory, updateCategory } from '../../services/employees/rulesService';
-import RuleModalShell from './RuleModalShell';
+import FormModalShell from '../../components/ui/FormModalShell';
 
 const EMPTY_CATEGORY_FORM = { name: '', icon: '', description: '', sort_order: 0 };
 
@@ -57,7 +57,7 @@ const CategoryFormModal = ({ isOpen, onClose, editingItem, onSave }) => {
   };
 
   return (
-    <RuleModalShell
+    <FormModalShell
       isOpen={isOpen}
       onClose={onClose}
       title={editingItem ? 'Edit Category' : 'New Category'}
@@ -120,7 +120,7 @@ const CategoryFormModal = ({ isOpen, onClose, editingItem, onSave }) => {
           />
         </div>
       </div>
-    </RuleModalShell>
+    </FormModalShell>
   );
 };
 

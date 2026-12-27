@@ -81,13 +81,10 @@
   object-fit: contain;
   border-radius: 12px;
   box-shadow: 0 20px 60px color-mix(in srgb, var(--bg-color), transparent 50%);
-  animation: lightbox-slide-in 0.2s ease;
+  animation: scaleIn 0.2s ease;
 }
 
-@keyframes lightbox-slide-in {
-  from { opacity: 0; transform: scale(0.97); }
-  to { opacity: 1; transform: scale(1); }
-}
+/* Reuses canonical @keyframes scaleIn from globalTheme.css */
 
 /* ── Counter ───────────────────────────────────────────────────────────────── */
 .attachment-lightbox-counter {

@@ -43,17 +43,24 @@ describe('MeterReadingCapture (Sub-Runbook 1C)', () => {
     expect(screen.getByText(/Electronic City Phase II/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Confirm Hub' }));
 
-    // Should persist confirmed hub and show ONLY ECT active meters (not HDI or HPF meters)
+    // Should persist confirmed hub and show ONLY ECT active meters ordered by Partner name
     expect(localStorage.getItem(CAPTURE_HUB_STORAGE_KEY)).toBe('offline-hub-ect');
     expect(await screen.findByText('24086908')).toBeInTheDocument();
     expect(screen.getByText('SN-882014')).toBeInTheDocument();
     expect(screen.queryByText('SN-990112')).not.toBeInTheDocument();
     expect(screen.queryByText('SN-774510')).not.toBeInTheDocument();
 
-    // Context topbar shows hub switcher, accessible date picker, and capture progress readout
-    expect(screen.getByRole('button', { name: 'Change Hub' })).toBeInTheDocument();
+    // Verify partner-first ordering: BluSmart Mobility (SN-882014) precedes Indofast Energy (24086908)
+    const renderedNumbers = Array.from(document.querySelectorAll('.meter-capture-meter-num')).map(
+      (el) => el.textContent
+    );
+    expect(renderedNumbers.indexOf('SN-882014')).toBeLessThan(renderedNumbers.indexOf('24086908'));
+
+    // Slim single-row context bar shows equal-scale Hub Code switcher and date picker (no redundant 0/N captured readout)
+    const hubBtn = screen.getByRole('button', { name: /Change Hub \(ECT\)/i });
+    expect(hubBtn).toHaveTextContent('ECT');
     expect(screen.getByLabelText('Reading date (IST)')).toBeInTheDocument();
-    expect(screen.getByLabelText(/of \d+ meters captured/i)).toBeInTheDocument();
+    expect(screen.queryByText(/meters captured/i)).not.toBeInTheDocument();
   });
 
   it('completes happy path: pick meter -> capture photo -> pre-filled review -> submit -> WhatsApp share', async () => {
@@ -64,19 +71,27 @@ describe('MeterReadingCapture (Sub-Runbook 1C)', () => {
 
     render(<MeterReadingCapture user={{ id: 'op-1', name: 'Rahul' }} />);
 
-    // Step 1: Select meter number SN-882014 (Bay 02 Fast Charger, pre-mapped to BLUSMART)
+    // Step 1: Meter list omits Prev reading and meter label clutter, showing Partner Name cleanly
     const meterBtn = await screen.findByText('SN-882014');
+    expect(screen.queryByText(/Prev:/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Bay 02 Fast Charger')).not.toBeInTheDocument();
+    expect(screen.getByText('BluSmart Mobility')).toBeInTheDocument();
     fireEvent.click(meterBtn);
 
-    // Step 2: Capture photo
-    expect(screen.getByRole('button', { name: /Take Meter Photo/i })).toBeInTheDocument();
+    // Step 2: Capture photo shows Partner Name (not code), omits Expected Unit, and renders side-by-side Take Photo + Gallery buttons
+    expect(screen.getByText('BluSmart Mobility')).toBeInTheDocument();
+    expect(screen.queryByText('Expected Unit')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Take Photo/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Gallery/i })).toBeInTheDocument();
     const cameraInput = screen.getByLabelText('Take meter photo with camera');
     const file = new File(['meter-photo-bytes'], 'meter.jpg', { type: 'image/jpeg' });
     fireEvent.change(cameraInput, { target: { files: [file] } });
 
-    // Step 3: Pre-filled review screen shows Partner pre-selected (BLUSMART) and Hub (ECT)
+    // Step 3: Pre-filled review hides Editor+ exception toggles for Contributors
     const partnerSelect = await screen.findByLabelText(/Partner/i);
     expect(partnerSelect).toHaveValue('offline-partner-blu');
+    expect(screen.queryByRole('button', { name: /Meter Replaced \/ Reset/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Unable to Read \/ Faulty/i })).not.toBeInTheDocument();
 
     const readingInput = screen.getByLabelText(/Current Reading/i);
     fireEvent.change(readingInput, { target: { value: '15500' } });
@@ -91,6 +106,26 @@ describe('MeterReadingCapture (Sub-Runbook 1C)', () => {
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Reading: 15500 kWh'));
     });
+  });
+
+  it('shows seamless exception toggle buttons for Editor+ roles (canReview=true)', async () => {
+    localStorage.setItem(CAPTURE_HUB_STORAGE_KEY, 'offline-hub-ect');
+    render(<MeterReadingCapture user={{ id: 'ed-1', name: 'Editor' }} canReview={true} />);
+
+    fireEvent.click(await screen.findByText('SN-882014'));
+    fireEvent.change(screen.getByLabelText('Take meter photo with camera'), {
+      target: { files: [new File(['img'], 'meter.jpg', { type: 'image/jpeg' })] },
+    });
+
+    const resetBtn = await screen.findByRole('button', { name: /Meter Replaced \/ Reset/i });
+    const faultyBtn = screen.getByRole('button', { name: /Unable to Read \/ Faulty/i });
+    expect(resetBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(faultyBtn).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(faultyBtn);
+    expect(faultyBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(resetBtn).toBeDisabled();
+    expect(screen.queryByLabelText(/Current Reading/i)).not.toBeInTheDocument();
   });
 
   it('supports flagging an unlisted meter when meter number is missing from hub list', async () => {
@@ -114,5 +149,26 @@ describe('MeterReadingCapture (Sub-Runbook 1C)', () => {
     expect(await screen.findByText('Reading Saved')).toBeInTheDocument();
     expect(screen.getByText(/METER READING \(UNLISTED\)/i)).toBeInTheDocument();
     expect(screen.getByText(/#99887766/i)).toBeInTheDocument();
+  });
+
+  it('hides inline search bar when delegated to bottom bar (hideInlineSearch=true) and shows clearable active search chip', async () => {
+    localStorage.setItem(CAPTURE_HUB_STORAGE_KEY, 'offline-hub-ect');
+    const onSearchChange = vi.fn();
+
+    render(
+      <MeterReadingCapture
+        user={{ id: 'op-1', name: 'Rahul' }}
+        search="BluSmart"
+        onSearchChange={onSearchChange}
+        hideInlineSearch={true}
+      />
+    );
+
+    expect(await screen.findByText('SN-882014')).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText(/Search meter or partner/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Search: “BluSmart”/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(onSearchChange).toHaveBeenCalledWith('');
   });
 });

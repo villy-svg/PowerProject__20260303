@@ -7,17 +7,12 @@
 .meter-capture-section,
 .meter-capture-toolbar,
 .meter-capture-list,
-.meter-capture-row__main,
-.meter-capture-photo-cta {
+.meter-capture-row__main {
   display: flex;
   flex-direction: column;
 }
 
-.meter-capture-topbar__hub,
-.meter-capture-topbar__identity,
-.meter-capture-topbar__meta,
 .meter-capture-row__top,
-.meter-capture-row__sub,
 .meter-capture-row__stats,
 .meter-capture-toggles {
   display: flex;
@@ -25,7 +20,6 @@
   align-items: center;
 }
 
-.meter-capture-topbar,
 .meter-capture-card {
   background: var(--surface-card, var(--bg-color));
   border: 1px solid color-mix(in srgb, var(--text-color), transparent 90%);
@@ -39,11 +33,10 @@
   border: 1px solid color-mix(in srgb, var(--text-color), transparent 90%);
 }
 
-.meter-capture-code-badge,
 .meter-capture-status-badge {
   display: inline-flex;
   align-items: center;
-  min-height: 20px;
+  min-height: 22px;
   border-radius: 4px;
   font-family: 'JetBrains Mono', monospace;
   font-weight: 800;
@@ -51,20 +44,58 @@
   letter-spacing: 0.5px;
 }
 
+/* Primary & secondary button typography normalization inside Capture */
 .meter-capture-primary-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  min-height: 44px;
-  padding: 0.6rem 1.25rem;
+  min-height: 48px;
+  padding: 0.65rem 1.3rem;
   border-radius: var(--radius-button);
+  font-size: 0.94rem;
+  letter-spacing: 0.4px;
   cursor: pointer;
 }
 
-/* Shell & Compact Context Bar */
+.meter-capture-shell .billing-ghost-btn {
+  min-height: 42px;
+  padding: 0.5rem 1rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.meter-capture-action-btn {
+  flex-shrink: 0;
+}
+
+/* Clean lightweight back button for capture steps (replaces bulky bordered box) */
+.meter-capture-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 40px;
+  padding: 0.35rem 0.65rem;
+  margin-left: -0.65rem;
+  border: none;
+  border-radius: var(--radius-button);
+  background: transparent;
+  color: var(--text-color);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.meter-capture-back-btn:hover {
+  background: color-mix(in srgb, var(--text-color), transparent 93%);
+  color: var(--brand-green);
+}
+
+/* Shell & Single-Row Slim Context Bar */
 .meter-capture-shell {
-  gap: 0.8rem;
+  gap: 0.75rem;
   width: 100%;
   max-width: 720px;
   margin: 0 auto;
@@ -72,100 +103,52 @@
 }
 
 .meter-capture-topbar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+/* Equal-width, equal-scale Hub Code & Date controls — identical font, size, weight, and height */
+.meter-capture-topbar__chip {
   position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 0.9rem;
-  padding: 0.65rem 0.9rem 0.75rem;
-  border-radius: var(--radius-button);
-  overflow: hidden;
-}
-
-.meter-capture-topbar__hub {
-  flex-wrap: nowrap;
-  gap: 0.6rem;
-  min-width: 0;
-}
-
-.meter-capture-topbar__identity {
-  flex-wrap: nowrap;
-  gap: 0.45rem;
-  min-width: 0;
-}
-
-.meter-capture-topbar__name {
-  font-weight: 800;
-  font-size: 1.02rem;
-  color: var(--text-color);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.meter-capture-code-badge {
-  padding: 2px 7px;
-  font-size: 0.64rem;
-  background: color-mix(in srgb, var(--text-color), transparent 94%);
-  border: 1px solid color-mix(in srgb, var(--text-color), transparent 88%);
-  color: var(--text-secondary);
-  flex-shrink: 0;
-}
-
-/* Quiet high-priority switcher: compact visual footprint with full 44px mobile touch target */
-.meter-capture-switch-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.3rem 0.6rem;
-  border: 1px solid color-mix(in srgb, var(--brand-green), transparent 65%);
+  gap: 0.45rem;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
   border-radius: var(--radius-button);
-  background: color-mix(in srgb, var(--brand-green), transparent 92%);
-  color: var(--brand-green);
-  font-family: inherit;
-  font-size: 0.72rem;
-  font-weight: 700;
-  white-space: nowrap;
-  flex-shrink: 0;
-  cursor: pointer;
-  transition: background-color 0.16s ease, border-color 0.16s ease;
-}
-
-.meter-capture-switch-btn:hover {
-  background: color-mix(in srgb, var(--brand-green), transparent 85%);
-  border-color: var(--brand-green);
-}
-
-.meter-capture-topbar__meta {
-  flex-wrap: nowrap;
-  gap: 0.75rem;
-}
-
-/* Subordinate date chip: quiet text trigger with transparent full-area native date picker */
-.meter-capture-date-chip {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.2rem 0.35rem;
-  margin-left: -0.35rem;
-  border-radius: 6px;
-  color: var(--text-secondary);
-  font-size: 0.76rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.16s ease, color 0.16s ease;
-}
-
-.meter-capture-date-chip:hover,
-.meter-capture-date-chip:focus-within {
-  background: color-mix(in srgb, var(--text-color), transparent 94%);
+  border: 1px solid color-mix(in srgb, var(--text-color), transparent 90%);
+  background: color-mix(in srgb, var(--text-color), transparent 97%);
   color: var(--text-color);
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-sizing: border-box;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
 }
 
-.meter-capture-date-chip__value {
-  white-space: nowrap;
+.meter-capture-topbar__chip:hover,
+.meter-capture-topbar__chip:focus-within {
+  background: color-mix(in srgb, var(--text-color), transparent 93%);
+  border-color: color-mix(in srgb, var(--brand-green), transparent 55%);
+}
+
+.meter-capture-topbar__chip--hub svg:first-child {
+  color: var(--brand-green);
+  flex-shrink: 0;
+}
+
+.meter-capture-topbar__value {
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 700;
+  letter-spacing: 0.01em;
 }
 
 .meter-capture-date-input {
@@ -182,49 +165,9 @@
   color-scheme: dark;
 }
 
-.meter-capture-progress {
-  font-size: 0.74rem;
-  color: var(--text-secondary);
-  white-space: nowrap;
-}
-
-.meter-capture-progress__count {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.76rem;
-  font-weight: 800;
-  color: var(--brand-green);
-}
-
-/* Slim bottom progress indicator (zero inline styles) */
-.meter-capture-progress-bar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  width: 100%;
-  height: 2px;
-  border: none;
-  appearance: none;
-  -webkit-appearance: none;
-  background: color-mix(in srgb, var(--text-color), transparent 94%);
-}
-
-.meter-capture-progress-bar::-webkit-progress-bar {
-  background: color-mix(in srgb, var(--text-color), transparent 94%);
-}
-
-.meter-capture-progress-bar::-webkit-progress-value {
-  background: var(--brand-green);
-  transition: width 0.25s ease;
-}
-
-.meter-capture-progress-bar::-moz-progress-bar {
-  background: var(--brand-green);
-}
-
 /* Cards & Typography */
 .meter-capture-card {
-  gap: 0.9rem;
+  gap: 0.95rem;
   padding: clamp(1rem, 2.5vw, 1.4rem);
   border-radius: var(--radius-squircle);
 }
@@ -235,14 +178,14 @@
 
 .meter-capture-title {
   margin: 0;
-  font-size: clamp(1.05rem, 2vw, 1.25rem);
+  font-size: clamp(1.1rem, 2vw, 1.3rem);
   font-weight: 800;
   color: var(--text-color);
 }
 
 .meter-capture-subtitle {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   line-height: 1.45;
   color: var(--text-secondary);
 }
@@ -261,11 +204,11 @@
 
 /* Meter List & Toolbar */
 .meter-capture-section {
-  gap: 0.7rem;
+  gap: 0.75rem;
 }
 
 .meter-capture-toolbar {
-  gap: 0.55rem;
+  gap: 0.6rem;
 }
 
 .meter-capture-search-row {
@@ -278,9 +221,9 @@
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  min-height: 44px;
-  padding: 0 0.75rem;
+  gap: 0.55rem;
+  min-height: 46px;
+  padding: 0 0.85rem;
   border-radius: var(--radius-button);
   color: var(--text-secondary);
   box-sizing: border-box;
@@ -298,7 +241,7 @@
   border: none;
   background: transparent;
   color: var(--text-color);
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   outline: none;
 }
 
@@ -312,14 +255,14 @@
 }
 
 .meter-capture-list {
-  gap: 0.5rem;
+  gap: 0.55rem;
 }
 
 .meter-capture-row {
   display: flex;
   align-items: center;
-  gap: 0.7rem;
-  padding: 0.75rem 0.9rem;
+  gap: 0.75rem;
+  padding: 0.85rem 0.95rem;
   border-radius: var(--radius-button);
   transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
 }
@@ -336,13 +279,13 @@
 }
 
 .meter-capture-row.is-captured {
-  opacity: 0.85;
+  opacity: 0.88;
 }
 
 .meter-capture-row__main {
   flex: 1;
   min-width: 0;
-  gap: 0.25rem;
+  gap: 0.3rem;
   border: none;
   background: transparent;
   color: var(--text-color);
@@ -352,20 +295,26 @@
 }
 
 .meter-capture-row__top {
-  gap: 0.45rem;
+  gap: 0.5rem;
 }
 
 .meter-capture-meter-num {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 0.96rem;
+  font-size: 1.06rem;
   font-weight: 800;
   letter-spacing: -0.01em;
   color: var(--text-color);
 }
 
+.meter-capture-row__partner {
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
 .meter-capture-status-badge {
-  padding: 2px 7px;
-  font-size: 0.64rem;
+  padding: 2px 8px;
+  font-size: 0.7rem;
   color: var(--badge-tone);
   background: color-mix(in srgb, var(--badge-tone), transparent 85%);
 }
@@ -374,28 +323,16 @@
 .meter-capture-status-badge.is-pending { --badge-tone: var(--status-warning); }
 .meter-capture-status-badge.is-revision { --badge-tone: var(--status-danger); }
 
-.meter-capture-row__sub {
-  gap: 0.4rem;
-  font-size: 0.78rem;
-  color: var(--text-secondary);
-}
-
-.meter-capture-machines,
-.meter-capture-ct-tag {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.71rem;
-}
-
 .meter-capture-row__stats {
   gap: 0.6rem;
-  font-size: 0.76rem;
+  font-size: 0.84rem;
   color: var(--text-secondary);
 }
 
 .meter-capture-stat-item {
   display: inline-flex;
   align-items: baseline;
-  gap: 0.3rem;
+  gap: 0.35rem;
 }
 
 .meter-capture-stat-label {
@@ -404,16 +341,15 @@
 
 .meter-capture-stat-val {
   font-family: 'JetBrains Mono', monospace;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-color);
-  opacity: 0.88;
 }
 
 .meter-capture-row__chevron {
   display: inline-flex;
   align-items: center;
   color: var(--text-secondary);
-  opacity: 0.5;
+  opacity: 0.6;
   flex-shrink: 0;
   pointer-events: none;
 }
@@ -426,7 +362,7 @@
 
 .meter-capture-unlisted-btn {
   border-style: dashed;
-  border-color: color-mix(in srgb, var(--text-color), transparent 86%);
+  border-color: color-mix(in srgb, var(--text-color), transparent 84%);
   color: var(--text-secondary);
 }
 
@@ -436,52 +372,66 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.6rem;
 }
 
 .meter-capture-step-pill {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 0.7rem;
-  font-weight: 800;
+  font-size: 0.78rem;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.4px;
   color: var(--text-secondary);
+  white-space: nowrap;
 }
 
 .meter-capture-summary-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 0.6rem;
-  padding: 0.7rem 0.85rem;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 0.75rem;
+  padding: 0.8rem 0.95rem;
   border-radius: var(--radius-button);
   background: var(--halo-bg);
 }
 
 .meter-capture-field-label {
   display: block;
-  font-size: 0.66rem;
-  font-weight: 800;
+  font-size: 0.75rem;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.4px;
   color: var(--text-secondary);
-  margin-bottom: 0.12rem;
+  margin-bottom: 0.2rem;
 }
 
 .meter-capture-summary-val {
-  font-size: 0.88rem;
+  font-size: 0.98rem;
   font-weight: 700;
   color: var(--text-color);
   word-break: break-word;
 }
 
 .meter-capture-photo-cta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.6rem;
-  padding: 0.5rem 0;
+  padding: 0.35rem 0;
 }
 
-.meter-capture-camera-btn {
-  min-height: 52px;
-  font-size: 0.94rem;
+.meter-capture-photo-cta .meter-capture-photo-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
 }
 
 .meter-capture-photo-preview {
@@ -503,19 +453,19 @@
 
 .meter-capture-units-preview {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 0.8rem;
+  font-size: 0.86rem;
   font-weight: 800;
   color: var(--brand-green);
 }
 
 .meter-capture-input {
-  min-height: 44px;
+  min-height: 46px;
   width: 100%;
   box-sizing: border-box;
-  padding: 0.55rem 0.8rem;
+  padding: 0.6rem 0.85rem;
   border-radius: var(--radius-button);
   color: var(--text-color);
-  font-size: 0.95rem;
+  font-size: 0.98rem;
   transition: border-color 0.16s ease;
 }
 
@@ -526,19 +476,19 @@
 
 .meter-capture-input--reading {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 1.25rem;
+  font-size: 1.3rem;
   font-weight: 800;
-  min-height: 50px;
+  min-height: 52px;
 }
 
 .meter-capture-banner {
   display: flex;
   align-items: flex-start;
   gap: 0.55rem;
-  padding: 0.65rem 0.8rem;
+  padding: 0.7rem 0.85rem;
   border-radius: var(--radius-button);
-  font-size: 0.82rem;
-  line-height: 1.4;
+  font-size: 0.86rem;
+  line-height: 1.45;
   color: var(--banner-tone);
   background: color-mix(in srgb, var(--banner-tone), transparent 88%);
 }
@@ -546,18 +496,49 @@
 .meter-capture-banner--warning { --banner-tone: var(--status-warning); }
 .meter-capture-banner--danger { --banner-tone: var(--status-danger); }
 
+/* Seamless Halo Toggle Chips (Editor+ exception controls) */
 .meter-capture-toggles {
-  gap: 1rem;
+  gap: 0.55rem;
 }
 
-.meter-capture-checkbox {
+.meter-capture-toggle-chip {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.45rem;
-  min-height: 36px;
+  min-height: 44px;
+  padding: 0.5rem 0.9rem;
+  border-radius: var(--radius-button);
+  border: 1px solid color-mix(in srgb, var(--text-color), transparent 84%);
+  background: color-mix(in srgb, var(--text-color), transparent 97%);
+  color: var(--text-secondary);
+  font-family: inherit;
   font-size: 0.86rem;
   font-weight: 600;
   cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.meter-capture-toggle-chip:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--text-color), transparent 65%);
+  color: var(--text-color);
+}
+
+.meter-capture-toggle-chip.is-active {
+  border: 2px solid var(--brand-green);
+  background: color-mix(in srgb, var(--brand-green), transparent 88%);
+  color: var(--brand-green);
+}
+
+.meter-capture-toggle-chip.is-active.is-warning {
+  border-color: var(--status-warning);
+  background: color-mix(in srgb, var(--status-warning), transparent 88%);
+  color: var(--status-warning);
+}
+
+.meter-capture-toggle-chip:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 /* Actions & Done Step */
@@ -565,7 +546,7 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.6rem;
+  gap: 0.65rem;
 }
 
 .meter-capture-actions--stack {
@@ -575,7 +556,7 @@
 
 .meter-capture-actions__row {
   display: flex;
-  gap: 0.6rem;
+  gap: 0.65rem;
 }
 
 .meter-capture-actions__row > button {
@@ -592,8 +573,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   color: var(--status-success);
   background: color-mix(in srgb, var(--status-success), transparent 85%);
@@ -602,11 +583,11 @@
 
 .meter-capture-caption-box {
   margin: 0;
-  padding: 0.8rem;
+  padding: 0.85rem;
   border-radius: var(--radius-button);
   background: var(--halo-bg);
   font-family: 'JetBrains Mono', monospace;
-  font-size: 0.78rem;
+  font-size: 0.84rem;
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-word;
@@ -617,47 +598,15 @@
 @media screen and (max-width: 768px) {
   .meter-capture-shell,
   .meter-capture-section {
-    gap: 0.55rem;
+    gap: 0.65rem;
   }
 
   .meter-capture-toolbar {
-    gap: 0.5rem;
+    gap: 0.55rem;
   }
 
-  /* Slim 2-line context card: Hero hub row + subtle single-line meta row (~78px total) */
-  .meter-capture-topbar {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.35rem;
-    padding: 0.55rem 0.8rem 0.55rem;
-  }
-
-  .meter-capture-topbar__hub {
-    justify-content: space-between;
-    width: 100%;
-    gap: 0.5rem;
-  }
-
-  .meter-capture-switch-btn {
+  .meter-capture-back-btn {
     min-height: 44px;
-    padding: 0 0.7rem;
-    margin: -0.25rem -0.2rem;
-    border-color: transparent;
-    background: transparent;
-  }
-
-  .meter-capture-topbar__meta {
-    justify-content: space-between;
-    width: 100%;
-    gap: 0.5rem;
-    padding-top: 0.3rem;
-    border-top: 1px solid color-mix(in srgb, var(--text-color), transparent 94%);
-  }
-
-  .meter-capture-date-chip {
-    min-height: 44px;
-    padding: 0 0.35rem;
-    margin: -0.4rem 0 -0.45rem -0.35rem;
   }
 
   .meter-capture-filter-bar .board-view-toggle {
@@ -666,9 +615,9 @@
   }
 
   .meter-capture-filter-bar .board-view-toggle__btn {
-    padding: 0 4px;
-    font-size: 0.7rem;
-    letter-spacing: 0.3px;
+    padding: 0 6px;
+    font-size: 0.78rem;
+    letter-spacing: 0.2px;
   }
 
   .meter-capture-input,
@@ -676,12 +625,17 @@
     font-size: max(1rem, 1em);
   }
 
-  .meter-capture-checkbox {
-    min-height: 44px;
-  }
-
   .meter-capture-summary-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .meter-capture-toggles {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .meter-capture-toggle-chip {
+    width: 100%;
   }
 
   .meter-capture-actions:not(.meter-capture-actions--stack) {
@@ -697,7 +651,7 @@
   .meter-capture-unlisted-btn {
     white-space: normal;
     text-align: center;
-    line-height: 1.35;
-    padding: 0.6rem 0.85rem;
+    line-height: 1.4;
+    padding: 0.65rem 0.9rem;
   }
 }

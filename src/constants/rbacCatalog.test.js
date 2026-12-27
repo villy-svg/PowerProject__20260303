@@ -11,7 +11,7 @@ describe('rbacCatalog — Billing & Meter Readings backfill guards', () => {
     expect(normalizeContextName('hub meters setup')).toBe('Meter Setup');
   });
 
-  it('documents baseline & historical backfill as Admin-only on Billing and Meter Readings', () => {
+  it('documents baseline & historical backfill as Master Admin-only on Billing and Meter Readings', () => {
     for (const contextName of ['Billing', 'Meter Readings']) {
       const contributor = resolveTooltipContent({ level: 'contributor', contextName });
       const editor = resolveTooltipContent({ level: 'editor', contextName });
@@ -19,8 +19,17 @@ describe('rbacCatalog — Billing & Meter Readings backfill guards', () => {
 
       expect(contributor.cannot.some((line) => /backfill/i.test(line))).toBe(true);
       expect(editor.cannot.some((line) => /backfill/i.test(line))).toBe(true);
-      expect(admin.can.some((line) => /baseline.*backfill/i.test(line))).toBe(true);
+      expect(admin.cannot.some((line) => /baseline.*backfill.*Master Admin only/i.test(line))).toBe(true);
     }
+
+    const masterAdmin = resolveTooltipContent({ tooltipType: 'master', level: 'admin' });
+    expect(masterAdmin.can.some((line) => /baseline.*backfill/i.test(line))).toBe(true);
+  });
+
+  it('documents Attendance Board Viewer self-service future leave (7–60 days, Maker-Checker)', () => {
+    const attViewer = resolveTooltipContent({ level: 'viewer', contextName: 'Attendance Board' });
+    expect(attViewer.can.some((line) => /future Leave.*7 to 60 days.*Maker-Checker/i.test(line))).toBe(true);
+    expect(attViewer.cannot.some((line) => /non-leave statuses/i.test(line))).toBe(true);
   });
 
   it('keeps Master Viewer, Billing Contributor, and Meter Readings Admin tooltips aligned with actual guards', () => {

@@ -39,6 +39,7 @@ import {
   getEmployeeExitDate,
   isBeforeJoiningDate,
   isAfterExitDate,
+  isDateInViewerLeaveWindow,
 } from './attendance/utils/attendanceDateUtils';
 import {
   isDateEligibleForUnmarkedCopy,
@@ -67,7 +68,7 @@ const EmployeeAttendanceBoard = ({
 }) => {
   const {
     employees, allEmployees, hubMap, dateRange, startDate, setStartDate,
-    endDate, setEndDate, pendingRequests, isLoading: isBoardLoading,
+    endDate, setEndDate, pendingRequests, pendingMap, isLoading: isBoardLoading,
     error, refreshBoard, getCellData,
     page, setPage, hasMore
   } = useAttendanceBoard(user);
@@ -76,6 +77,9 @@ const EmployeeAttendanceBoard = ({
 
   const canApprove = permissions?.canUpdate || permissions?.canUpdateEmployeeAttendanceBoard;
   const canSuggestEdit = permissions?.canCreate || permissions?.canCreateEmployeeAttendanceBoard;
+  const canRequestSelfLeave = Boolean(
+    permissions?.canAccessEmployeeAttendanceBoard && !canSuggestEdit && user?.employeeId
+  );
   // Strict Editor+ on BOTH Employees vertical & Attendance Board feature (intersection)
   const canCopyUnmarked = useMemo(() => hasAttendanceBoardEditorAccess(user), [user]);
   const todayStr = useMemo(() => toISTDateString(new Date()), []);
@@ -87,6 +91,43 @@ const EmployeeAttendanceBoard = ({
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [showBulkUpdateModal, setShowBulkUpdateModal] = useState(false);
   const [showMobileDatePicker, setShowMobileDatePicker] = useState(false);
+  const [mobileMode, setMobileMode] = useState('by-day');
+  const hasAutoSelectedMobileModeRef = useRef(false);
+
+  // Dismissible "Apply leave here" coachmark for Attendance Board Viewers
+  const leaveHintKey = user?.id ? `pp_apply_leave_hint_dismissed_${user.id}` : null;
+  const [showLeaveHint, setShowLeaveHint] = useState(() => {
+    if (!canRequestSelfLeave) return false;
+    try {
+      return !leaveHintKey || localStorage.getItem(leaveHintKey) !== '1';
+    } catch {
+      return true;
+    }
+  });
+
+  useEffect(() => {
+    if (!canRequestSelfLeave) {
+      setShowLeaveHint(false);
+      return;
+    }
+    try {
+      setShowLeaveHint(!leaveHintKey || localStorage.getItem(leaveHintKey) !== '1');
+    } catch {
+      setShowLeaveHint(true);
+    }
+  }, [canRequestSelfLeave, leaveHintKey]);
+
+  const handleDismissLeaveHint = useCallback(() => {
+    setShowLeaveHint(false);
+    if (leaveHintKey) {
+      try { localStorage.setItem(leaveHintKey, '1'); } catch { /* ignore */ }
+    }
+  }, [leaveHintKey]);
+
+  const handleOpenBulkOrLeaveModal = useCallback(() => {
+    if (showLeaveHint) handleDismissLeaveHint();
+    setShowBulkUpdateModal(true);
+  }, [showLeaveHint, handleDismissLeaveHint]);
 
   // --- Employee Search, Desktop Hub Filter & By-Hub Grouping State ---
   const [searchedEmployee, setSearchedEmployee] = useState(null);
@@ -155,6 +196,23 @@ const EmployeeAttendanceBoard = ({
   }, [baseEmployees, searchedEmployee, searchQuery]);
 
   const displayedEmployees = shellType === 'mobile' ? mobileEmployees : desktopFilteredEmployees;
+  const isSingleMobileEmployee = mobileEmployees.length <= 1;
+
+  // Keep mobileMode aligned with employee count & search selection
+  useEffect(() => {
+    if (isSingleMobileEmployee) {
+      setMobileMode('by-employee');
+    } else if (!hasAutoSelectedMobileModeRef.current) {
+      hasAutoSelectedMobileModeRef.current = true;
+      if (!searchedEmployee) setMobileMode('by-day');
+    }
+  }, [isSingleMobileEmployee, searchedEmployee]);
+
+  useEffect(() => {
+    if (searchedEmployee && !isSingleMobileEmployee) {
+      setMobileMode('by-employee');
+    }
+  }, [searchedEmployee, isSingleMobileEmployee]);
 
   const findEmployeeById = useCallback(
     (empId) => baseEmployees.find((e) => e.id === empId) || null,
@@ -293,11 +351,22 @@ const EmployeeAttendanceBoard = ({
       return;
     }
 
+    // Viewers can only open self-service Leave modal for own row on dates 7–60 days ahead
+    if (!canSuggestEdit && !canApprove) {
+      if (
+        !canRequestSelfLeave ||
+        empId !== user?.employeeId ||
+        !isDateInViewerLeaveWindow(date, todayStr)
+      ) {
+        return;
+      }
+    }
+
     setSelectedCell({ employeeId: empId, date, record, employeeName, joiningDate, exitDate });
     if (canApprove && record?.has_pending_edit) {
       setViewMode('pending-requests');
     }
-  }, [getCellData, canApprove, displayedEmployees, findEmployeeById]);
+  }, [getCellData, canApprove, canSuggestEdit, canRequestSelfLeave, user?.employeeId, todayStr, displayedEmployees, findEmployeeById]);
 
   const handleCloseModal = useCallback(() => {
     setSelectedCell(null);
@@ -374,7 +443,7 @@ const EmployeeAttendanceBoard = ({
         setViewMode={setViewMode}
         isMenuOpen={isMenuOpen}
         setIsMenuOpen={setIsMenuOpen}
-        onOpenBulkUpdate={() => setShowBulkUpdateModal(true)}
+        onOpenBulkUpdate={handleOpenBulkOrLeaveModal}
         parsedStart={parsedStart}
         parsedEnd={parsedEnd}
         handleRangeChange={handleRangeChange}
@@ -398,6 +467,10 @@ const EmployeeAttendanceBoard = ({
         pendingRequestsCount={pendingRequests.length}
         canApprove={canApprove}
         canSuggestEdit={canSuggestEdit}
+        canRequestSelfLeave={canRequestSelfLeave}
+        showLeaveHint={showLeaveHint}
+        onDismissLeaveHint={handleDismissLeaveHint}
+        searchQuery={searchQuery}
         searchRecords={searchRecords}
         recordType="Attendance"
         searchPlaceholder="Filter attendance… (name, code, hub)"
@@ -421,12 +494,20 @@ const EmployeeAttendanceBoard = ({
           onApplyPreset={handleApplyPreset}
           onApplyDates={handleApplyDates}
           canSuggestEdit={canSuggestEdit}
+          canRequestSelfLeave={canRequestSelfLeave}
+          showLeaveHint={showLeaveHint}
+          onDismissLeaveHint={handleDismissLeaveHint}
           canApprove={canApprove}
           pendingRequestsCount={pendingRequests.length}
           isBoardLoading={isBoardLoading}
-          onOpenBulkUpdate={() => setShowBulkUpdateModal(true)}
+          onOpenBulkUpdate={handleOpenBulkOrLeaveModal}
           onOpenApprovals={() => setViewMode('pending-requests')}
           onRefresh={refreshBoard}
+          mobileMode={mobileMode}
+          onMobileModeChange={setMobileMode}
+          employees={mobileEmployees}
+          selectedEmployeeId={searchedEmployee?.id || mobileEmployees?.[0]?.id || ''}
+          onSelectEmployee={handleMobileSelectEmployee}
         />
       )}
 
@@ -479,6 +560,9 @@ const EmployeeAttendanceBoard = ({
           onCellClick={handleCellClick}
           selectedEmployeeId={searchedEmployee?.id || ''}
           onSelectEmployee={handleMobileSelectEmployee}
+          mobileMode={mobileMode}
+          onMobileModeChange={setMobileMode}
+          hideModeHeader={true}
         />
       ) : (
         <AttendanceGrid
@@ -496,24 +580,25 @@ const EmployeeAttendanceBoard = ({
         />
       )}
 
-      {/* Single-cell Suggest Edit Modal */}
-      {selectedCell && viewMode === 'attendance' && canSuggestEdit && (
+      {/* Single-cell Suggest Edit / Self-Leave Modal */}
+      {selectedCell && viewMode === 'attendance' && (canSuggestEdit || canRequestSelfLeave) && (
         <AttendanceSuggestEditModal
           selectedCell={selectedCell}
-          currentUser={user}
+          selfLeaveOnly={!canSuggestEdit && canRequestSelfLeave}
           onClose={handleCloseModal}
           onSubmitComplete={handleActionComplete}
         />
       )}
 
-      {/* Simplified A.2: Single-employee, multi-day updater */}
-      {showBulkUpdateModal && canSuggestEdit && (
+      {/* Simplified A.2: Multi-day updater / Viewer self-leave date grid */}
+      {showBulkUpdateModal && (canSuggestEdit || canRequestSelfLeave) && (
         <SingleEmployeeBulkUpdateModal
           employees={baseEmployees}
           dateRange={dateRange}
           getCellData={getCellData}
-          initialEmployeeId={searchedEmployee?.id || ''}
-          currentUser={user}
+          pendingMap={pendingMap}
+          initialEmployeeId={canRequestSelfLeave && !canSuggestEdit ? (user?.employeeId || '') : (searchedEmployee?.id || '')}
+          selfLeaveOnly={!canSuggestEdit && canRequestSelfLeave}
           onClose={() => setShowBulkUpdateModal(false)}
           onSubmitComplete={() => {
             setShowBulkUpdateModal(false);

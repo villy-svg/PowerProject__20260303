@@ -29,14 +29,11 @@
   height: 8px;
   border-radius: 50%;
   background-color: var(--brand-blue);
-  animation: setupPulse 2s infinite;
+  --pulse-tone: var(--brand-blue);
+  animation: pulseRing 2s infinite;
 }
 
-@keyframes setupPulse {
-  0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand-blue), transparent 50%); }
-  70%  { box-shadow: 0 0 0 6px color-mix(in srgb, var(--brand-blue), transparent 100%); }
-  100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand-blue), transparent 100%); }
-}
+/* Reuses canonical @keyframes pulseRing from globalTheme.css */
 
 .setup-badge-text {
   font-size: 11px;

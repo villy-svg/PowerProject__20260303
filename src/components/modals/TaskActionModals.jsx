@@ -1,6 +1,7 @@
 import React from 'react';
 import TaskModal from './TaskModal';
 import ConflictModal from './ConflictModal';
+import ConfirmDialog from '../ui/ConfirmDialog';
 import { STAGE_LIST } from '../../constants/stages';
 import { hierarchyUtils } from '../../utils/hierarchyUtils';
 import { resolvePriorityLabel, resolvePriorityTitle, resolveModalTitle } from '../../registry/verticalRegistry';
@@ -138,32 +139,15 @@ const TaskActionModals = ({
         }}
       />
 
-      <TaskModal
+      <ConfirmDialog
         isOpen={confirmDialog.isOpen}
         onClose={() => setConfirmDialog({ ...confirmDialog, isOpen: false })}
+        onConfirm={confirmDialog.onConfirm}
         title={confirmDialog.title}
-      >
-        <div className="confirm-modal-body">
-          <p className="confirm-message">{confirmDialog.message}</p>
-          <div className="confirm-actions">
-            <button
-              type="button"
-              className="halo-button confirm-btn u-fw-700"
-              onClick={confirmDialog.onConfirm}
-              disabled={saving}
-            >
-              {saving ? 'Working...' : 'Confirm'}
-            </button>
-            <button
-              type="button"
-              className="halo-button cancel-btn u-fw-600 u-opacity-60"
-              onClick={() => setConfirmDialog({ ...confirmDialog, isOpen: false })}
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      </TaskModal>
+        message={confirmDialog.message}
+        confirmLabel={saving ? 'Working...' : 'Confirm'}
+        loading={saving}
+      />
     </>
   );
 };
