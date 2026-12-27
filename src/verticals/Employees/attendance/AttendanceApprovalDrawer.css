@@ -64,19 +64,11 @@
   margin: 0;
 }
 
-/* ── Request List ── */
+/* ── Request List (empty state unified via shared <StateCard />) ── */
 .approval-list {
   display: flex;
   flex-direction: column;
   gap: 6px;
-}
-
-.approval-empty {
-  padding: 48px 16px;
-  text-align: center;
-  font-size: 0.875rem;
-  color: var(--text-secondary);
-  opacity: 0.75;
 }
 
 /* ── Single-Row Request Card (Borderless Tonal Surface — ui-design-system §15.A & §15.C) ── */
@@ -140,14 +132,12 @@
   min-width: 0;
 }
 
+/* Truncation for .approval-card__name lives canonically in systemCards.css (.sys-truncate) */
 .approval-card__name {
   font-size: 0.88rem;
   font-weight: 600;
   color: var(--text-color);
   line-height: 1.3;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .approval-card__code {

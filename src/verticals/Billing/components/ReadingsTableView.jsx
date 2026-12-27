@@ -323,7 +323,7 @@ const ReadingsTableView = ({
                   {!isHubMode && canReview && reading?.status === 'pending_approval' ? (
                     <button
                       type="button"
-                      className="billing-icon-btn billing-icon-btn--accent"
+                      className="sys-icon-btn sys-icon-btn--borderless sys-icon-btn--accent"
                       onClick={() => onReviewReading?.(reading)}
                       aria-label="Review"
                       title="Review reading"
@@ -333,7 +333,7 @@ const ReadingsTableView = ({
                   ) : meterTarget ? (
                     <button
                       type="button"
-                      className="billing-icon-btn"
+                      className="sys-icon-btn sys-icon-btn--borderless"
                       onClick={() => onSelectMeter?.(meterTarget)}
                       aria-label="History"
                       title="View meter history"

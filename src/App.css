@@ -93,3 +93,22 @@
 .error-logout-btn {
   margin-top: 1rem;
 }
+
+/* Shared Error Boundary Surface (relocated from HubManagement.css) */
+.error-boundary-container {
+  padding: 20px;
+  text-align: center;
+}
+.error-boundary-details {
+  margin-top: 20px;
+}
+.error-boundary-pre {
+  text-align: left;
+  background: color-mix(in srgb, var(--text-color), transparent 95%);
+  padding: 10px;
+  border-radius: 8px;
+  overflow-x: auto;
+}
+.reload-page-btn {
+  margin-top: 20px;
+}

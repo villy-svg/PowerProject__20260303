@@ -1,3 +1,4 @@
+// @prod-critical
 /**
  * LayoutShell.jsx
  * 

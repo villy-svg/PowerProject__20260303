@@ -1,3 +1,4 @@
+// @prod-critical
 /**
  * Task Service
  * Stateless service for all Supabase CRUD operations on the `tasks` table.
@@ -591,6 +592,25 @@ export const taskService = {
       .from('tasks')
       .delete()
       .eq('id', taskId);
+
+    if (error) throw error;
+  },
+
+  /**
+   * Promote or re-parent a task via the rpc_promote_task RPC.
+   * @param {string} taskId
+   * @param {string|null} [parentId=null]
+   */
+  async promoteTask(taskId, parentId = null) {
+    if (import.meta.env.DEV && import.meta.env.VITE_OFFLINE_BYPASS === 'true') {
+      console.warn('PowerProject: Offline modification (promoteTask).');
+      return;
+    }
+
+    const { error } = await supabase.rpc('rpc_promote_task', {
+      p_task_id: taskId,
+      p_parent_id: parentId ?? null,
+    });
 
     if (error) throw error;
   },

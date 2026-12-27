@@ -1,3 +1,4 @@
+// @prod-critical
 /**
  * submissionService.js
  * Service layer for Proof of Work submissions.

@@ -46,14 +46,14 @@ const CaptureDoneStep = ({
         <div className="meter-capture-actions__row">
           <button
             type="button"
-            className="billing-ghost-btn"
+            className="sys-btn-ghost"
             onClick={() => onCopyCaption(savedResult.caption)}
           >
             <IconCopy size={15} /> Copy Caption
           </button>
           <button
             type="button"
-            className="billing-ghost-btn"
+            className="sys-btn-ghost"
             onClick={onNextMeter}
           >
             Next Meter →

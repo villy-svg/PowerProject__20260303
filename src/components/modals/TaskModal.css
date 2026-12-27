@@ -125,7 +125,8 @@
     border-bottom: none;
     border-left: none;
     border-right: none;
-    animation: taskSheetSlideUp 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    /* Reuses canonical @keyframes slideUp from globalTheme.css */
+    animation: slideUp 0.2s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .task-modal-header {
@@ -160,15 +161,4 @@
   padding: 0;
 }
 
-/* Overlay reuses canonical opacityFadeIn from globalTheme.css */
-@keyframes taskSheetSlideUp {
-  from {
-    transform: translate3d(0, 20px, 0);
-    opacity: 0.85;
-  }
-
-  to {
-    transform: translate3d(0, 0, 0);
-    opacity: 1;
-  }
-}
+/* Overlay & mobile sheet reuse canonical opacityFadeIn & slideUp from globalTheme.css */

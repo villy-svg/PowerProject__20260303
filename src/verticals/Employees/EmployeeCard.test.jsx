@@ -114,4 +114,56 @@ describe('EmployeeCard', () => {
     expect(screen.queryByTitle('Delete')).not.toBeInTheDocument();
     expect(screen.getByTitle('Toggle Remarks summary')).toBeInTheDocument();
   });
+
+  it('keeps manager outside the collapsible contact details drawer while grouping ID, joined date, phone, and email inside it', () => {
+    const { container } = render(
+      <EmployeeCard
+        emp={{
+          ...baseEmployee,
+          hire_date: '2023-03-01',
+          manager_name: 'Villy Gohil',
+        }}
+        permissions={{ canUpdate: true }}
+      />
+    );
+
+    const detailsDrawer = container.querySelector('.employee-card-details');
+    const managerEl = container.querySelector('.manager-info');
+
+    expect(detailsDrawer).toBeInTheDocument();
+    expect(managerEl).toBeInTheDocument();
+    expect(managerEl).toHaveTextContent('Mgr: Villy Gohil');
+    expect(detailsDrawer).not.toContainElement(managerEl);
+
+    expect(detailsDrawer).toHaveTextContent('ID: PP-001');
+    expect(detailsDrawer).toHaveTextContent('Joined:');
+    expect(detailsDrawer).toHaveTextContent('9876543210');
+    expect(detailsDrawer).toHaveTextContent('asha@powerpod.in');
+  });
+
+  it('omits manager row when manager_name is missing or None and toggles remarks without collapsing', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <EmployeeCard
+        emp={{ ...baseEmployee, manager_name: 'None', email: null }}
+        remarks={[{ id: 'r-1', text: 'Pending KYC follow-up', priority: 'High', stageId: 'BACKLOG' }]}
+        permissions={{ canUpdate: true }}
+      />
+    );
+
+    expect(container.querySelector('.manager-info')).not.toBeInTheDocument();
+    expect(container.querySelector('.employee-card-email')).not.toBeInTheDocument();
+
+    const card = container.querySelector('#emp-card-emp-1');
+    await user.click(screen.getByText('Asha Verma'));
+    expect(card).toHaveClass('is-expanded');
+
+    await user.click(screen.getByRole('button', { name: 'Remarks (1)' }));
+    expect(screen.getByText('Pending KYC follow-up')).toBeInTheDocument();
+    expect(card).toHaveClass('is-expanded');
+
+    await user.click(screen.getByRole('button', { name: 'Hide Remarks' }));
+    expect(screen.queryByText('Pending KYC follow-up')).not.toBeInTheDocument();
+    expect(card).toHaveClass('is-expanded');
+  });
 });

@@ -360,4 +360,155 @@ describe('MeterReviewDrawer', () => {
 
     expect(await screen.findByRole('button', { name: /Accept anomaly/i })).toBeDisabled();
   });
+
+  it('keeps footer buttons on the unified ghost/halo contract with max 1 primary CTA', async () => {
+    render(
+      <MeterReviewDrawer
+        reading={SAMPLE_PENDING}
+        queue={[SAMPLE_PENDING]}
+        partners={PARTNERS}
+        user={{ id: 'editor-1', roleId: 'editor' }}
+        onClose={vi.fn()}
+      />
+    );
+
+    const approveBtn = await screen.findByRole('button', { name: /^Approve Reading$/i });
+    const rejectBtn = screen.getByRole('button', { name: /^Reject$/i });
+    const revisionBtn = screen.getByRole('button', { name: /^Request Revision$/i });
+
+    expect(approveBtn).toHaveClass('halo-button', 'meter-review-primary-btn');
+    expect(rejectBtn).toHaveClass('sys-btn-ghost', 'sys-btn-ghost--danger');
+    expect(revisionBtn).toHaveClass('sys-btn-ghost');
+
+    const footer = approveBtn.closest('.meter-review-footer');
+    expect(footer).toBeInTheDocument();
+    expect(footer.querySelectorAll('.halo-button')).toHaveLength(1);
+  });
+
+  it('hides Accept anomaly for unlisted_meter_flag, suggests matching active hub meter, and approves with meterId', async () => {
+    mockGetPrior.mockResolvedValue(null);
+    mockReviewReading.mockResolvedValue({
+      id: 'r-unlisted',
+      meter_id: 'm-bsm04',
+      status: 'approved',
+    });
+
+    const unlistedReading = {
+      ...SAMPLE_PENDING,
+      id: 'r-unlisted',
+      hub_id: 'h-ypr',
+      meter_id: null,
+      meter: null,
+      entry_type: 'unlisted_meter_flag',
+      submitted_reading: 0,
+      previous_reading: null,
+      units_consumed: null,
+      anomaly_flags: ['unlisted_meter_flag'],
+      accepted_anomaly_flags: [],
+      extra_data: { unlisted_meter_number: '26179520' },
+      hub: { id: 'h-ypr', name: 'Yeshwanthpur Hub', hub_code: 'YPR' },
+    };
+
+    const activeMeters = [
+      {
+        id: 'm-bsm04',
+        hub_id: 'h-ypr',
+        meter_code: '26179520',
+        serial_number: '26179520',
+        meter_label: 'BSM_04',
+        unit: 'kWh',
+        multiplier: 1,
+        status: 'active',
+        default_tentative_partner_id: 'p1',
+        default_partner: { id: 'p1', partner_name: 'Battery Smart', partner_code: 'BSM' },
+      },
+      {
+        id: 'm-other-hub',
+        hub_id: 'h-other',
+        meter_code: '26179520',
+        meter_label: 'OTHER',
+        status: 'active',
+      },
+    ];
+
+    render(
+      <MeterReviewDrawer
+        reading={unlistedReading}
+        queue={[unlistedReading]}
+        partners={PARTNERS}
+        activeMeters={activeMeters}
+        user={{ id: 'editor-1', roleId: 'editor' }}
+        onClose={vi.fn()}
+        onReviewed={vi.fn()}
+      />
+    );
+
+    // Structural blocker must NOT offer "Accept anomaly"
+    expect(screen.queryByRole('button', { name: /Accept anomaly/i })).not.toBeInTheDocument();
+
+    const readingInput = await screen.findByLabelText(/Verified reading/i);
+    const approveBtn = screen.getByRole('button', { name: /Approve Reading/i });
+    expect(readingInput).toBeDisabled();
+    expect(approveBtn).toBeDisabled();
+
+    // 1-click match button appears for the exact active meter in YPR
+    const matchBtn = screen.getByRole('button', {
+      name: /Match found: Link to 26179520 · BSM_04 \(Battery Smart\)/i,
+    });
+    fireEvent.click(matchBtn);
+
+    expect(readingInput).not.toBeDisabled();
+    const linkApproveBtn = screen.getByRole('button', { name: /Link & Approve/i });
+    expect(linkApproveBtn).not.toBeDisabled();
+
+    fireEvent.click(linkApproveBtn);
+    await waitFor(() => {
+      expect(mockReviewReading).toHaveBeenCalledWith(
+        expect.objectContaining({
+          readingId: 'r-unlisted',
+          decision: 'approved',
+          approvedReading: 0,
+          meterId: 'm-bsm04',
+        })
+      );
+    });
+  });
+
+  it('hides Accept anomaly for unable_to_read and lets checker approve once verified reading + reason are entered', async () => {
+    mockReviewReading.mockResolvedValue({ ...SAMPLE_PENDING, status: 'approved', approved_reading: 14700 });
+    const unableReading = {
+      ...SAMPLE_PENDING,
+      entry_type: 'unable_to_read',
+      submitted_reading: null,
+      anomaly_flags: ['unable_to_read'],
+    };
+
+    render(
+      <MeterReviewDrawer
+        reading={unableReading}
+        queue={[unableReading]}
+        partners={PARTNERS}
+        user={{ id: 'editor-1', roleId: 'editor' }}
+        onClose={vi.fn()}
+      />
+    );
+
+    expect(screen.queryByRole('button', { name: /Accept anomaly/i })).not.toBeInTheDocument();
+    expect(await screen.findByText(/Marked Unable to Read by operator/i)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Verified reading/i), { target: { value: '14700' } });
+    fireEvent.change(screen.getByLabelText(/Correction reason/i), { target: { value: 'Digits readable on zoom' } });
+    fireEvent.click(screen.getByRole('button', { name: /Approve Reading/i }));
+
+    await waitFor(() => {
+      expect(mockReviewReading).toHaveBeenCalledWith(
+        expect.objectContaining({
+          readingId: 'r1',
+          decision: 'approved',
+          approvedReading: 14700,
+          reason: 'Digits readable on zoom',
+        })
+      );
+    });
+  });
 });

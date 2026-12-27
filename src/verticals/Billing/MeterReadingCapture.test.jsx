@@ -151,6 +151,37 @@ describe('MeterReadingCapture (Sub-Runbook 1C)', () => {
     expect(screen.getByText(/#99887766/i)).toBeInTheDocument();
   });
 
+  it('detects an already-listed hub meter during Flag Unlisted Meter, blocks duplicate unlisted submit, and switches cleanly', async () => {
+    localStorage.setItem(CAPTURE_HUB_STORAGE_KEY, 'offline-hub-ect');
+    render(<MeterReadingCapture user={{ id: 'op-1', name: 'Rahul' }} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Flag Unlisted Meter/i }));
+    fireEvent.change(screen.getByLabelText('Take meter photo with camera'), {
+      target: { files: [new File(['img'], 'meter.jpg', { type: 'image/jpeg' })] },
+    });
+
+    // Type an active meter that already exists in ECT (SN-882014 / MTR_ECT_02)
+    const meterNumInput = await screen.findByLabelText(/Meter Number/i);
+    fireEvent.change(meterNumInput, { target: { value: 'SN-882014' } });
+
+    expect(await screen.findByText(/is already listed in ECT/i)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Current Reading/i), { target: { value: '15500' } });
+
+    // Direct unlisted submit is blocked while the exact meter already exists in ECT
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Reading' }));
+    expect(await screen.findByText(/Tap "Switch to SN-882014" above/i)).toBeInTheDocument();
+
+    // Switching keeps the photo & reading input and submits as a normal linked reading
+    fireEvent.click(screen.getByRole('button', { name: /Switch to SN-882014/i }));
+    expect(screen.queryByLabelText(/Meter Number/i)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Current Reading/i)).toHaveValue('15500');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Reading' }));
+    expect(await screen.findByText('Reading Saved')).toBeInTheDocument();
+    expect(screen.queryByText(/METER READING \(UNLISTED\)/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/#ECT #SN882014 #BLUSMART/i)).toBeInTheDocument();
+  });
+
   it('hides inline search bar when delegated to bottom bar (hideInlineSearch=true) and shows clearable active search chip', async () => {
     localStorage.setItem(CAPTURE_HUB_STORAGE_KEY, 'offline-hub-ect');
     const onSearchChange = vi.fn();

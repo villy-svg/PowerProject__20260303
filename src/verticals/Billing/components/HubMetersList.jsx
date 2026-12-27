@@ -78,7 +78,7 @@ const HubMetersList = ({
                   {canCreateSetup && (
                     <button
                       type="button"
-                      className="billing-icon-btn"
+                      className="sys-icon-btn sys-icon-btn--borderless"
                       aria-label={`Duplicate ${primaryId}`}
                       title="Duplicate meter"
                       onClick={() => onDuplicateMeter(meter)}
@@ -88,7 +88,7 @@ const HubMetersList = ({
                   )}
                   <button
                     type="button"
-                    className="billing-icon-btn"
+                    className="sys-icon-btn sys-icon-btn--borderless"
                     aria-label={isReadOnlyMeter ? `History ${primaryId}` : `Manage ${primaryId}`}
                     title={isReadOnlyMeter ? 'Assignment history' : 'Manage meter'}
                     onClick={() => onOpenLifecycle(isReadOnlyMeter ? 'history' : 'edit', meter)}
@@ -197,7 +197,7 @@ const HubMetersList = ({
                   {canCreateSetup && (
                     <button
                       type="button"
-                      className="billing-icon-btn"
+                      className="sys-icon-btn sys-icon-btn--borderless"
                       aria-label={`Duplicate ${primarySerial}`}
                       title="Duplicate meter"
                       onClick={() => onDuplicateMeter(meter)}
@@ -207,7 +207,7 @@ const HubMetersList = ({
                   )}
                   <button
                     type="button"
-                    className="billing-icon-btn"
+                    className="sys-icon-btn sys-icon-btn--borderless"
                     aria-label={isReadOnlyMeter ? `History ${primarySerial}` : `Manage ${primarySerial}`}
                     title={isReadOnlyMeter ? 'Assignment history' : 'Manage meter'}
                     onClick={() => onOpenLifecycle(isReadOnlyMeter ? 'history' : 'edit', meter)}

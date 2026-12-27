@@ -258,7 +258,7 @@ const TutorialSlideshowViewer = ({ flow, platform, onClose, user, permissions, o
   };
 
   const renderSlideEditor = (isCompact = false) => (
-    <div className={`u-flex-col u-w-full ${isCompact ? 'u-gap-8' : 'u-mt-1rem u-gap-12'}`}>
+    <div className={`u-w-full ${isCompact ? 'u-flex-col-gap-8' : 'u-flex-col-gap-12 u-mt-1rem'}`}>
       <input
         type="text"
         value={editTitle}

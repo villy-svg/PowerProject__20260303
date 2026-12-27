@@ -1,3 +1,4 @@
+// @prod-critical
 /**
  * src/constants/verticalFeatures.js
  * 

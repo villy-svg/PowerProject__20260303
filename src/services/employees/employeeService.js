@@ -1,3 +1,4 @@
+// @prod-critical
 /**
  * Employee Service
  * Stateless service for all Supabase operations related to employees and their

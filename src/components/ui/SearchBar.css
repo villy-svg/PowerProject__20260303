@@ -208,14 +208,7 @@
   background: color-mix(in srgb, var(--brand-green), transparent 92%);
 }
 
-/* ── Result title & subtitle text ────────────────────────── */
-.result-text,
-.result-sub {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
+/* ── Result title & subtitle text (truncation lives canonically in systemCards.css .sys-truncate) ── */
 .result-text {
   flex: 1;
   min-width: 0;

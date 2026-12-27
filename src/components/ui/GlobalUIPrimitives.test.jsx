@@ -9,6 +9,7 @@ import TabBar from './TabBar';
 import FilterPillBar from './FilterPillBar';
 import AccordionCard from './AccordionCard';
 import AdminActionButton from './AdminActionButton';
+import AnonToggle from './AnonToggle';
 import VerticalSubSidebar from '../layout/VerticalSubSidebar';
 
 afterEach(() => {
@@ -158,5 +159,25 @@ describe('AdminActionButton & VerticalSubSidebar', () => {
     expect(activeBtn.className).toContain('active');
     expect(screen.getByRole('button', { name: 'Daily Task Board' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Hidden' })).not.toBeInTheDocument();
+  });
+});
+
+describe('AnonToggle', () => {
+  it('renders canonical toggle classes and invokes onChange when toggled', () => {
+    const onChange = vi.fn();
+    render(
+      <AnonToggle
+        id="anon-test"
+        label="Submit anonymously"
+        description="Hides your identity"
+        checked={false}
+        onChange={onChange}
+      />
+    );
+    const checkbox = screen.getByLabelText('Submit anonymously');
+    expect(checkbox).not.toBeChecked();
+    expect(screen.getByText('Hides your identity')).toBeInTheDocument();
+    fireEvent.click(checkbox);
+    expect(onChange).toHaveBeenCalledWith(true);
   });
 });

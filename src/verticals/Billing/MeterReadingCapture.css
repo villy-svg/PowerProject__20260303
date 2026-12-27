@@ -58,7 +58,7 @@
   cursor: pointer;
 }
 
-.meter-capture-shell .billing-ghost-btn {
+.meter-capture-shell .sys-btn-ghost {
   min-height: 42px;
   padding: 0.5rem 1rem;
   font-size: 0.88rem;
@@ -495,6 +495,21 @@
 
 .meter-capture-banner--warning { --banner-tone: var(--status-warning); }
 .meter-capture-banner--danger { --banner-tone: var(--status-danger); }
+.meter-capture-banner--match { --banner-tone: var(--brand-green); }
+
+.meter-capture-match-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  color: var(--text-color);
+}
+
+.meter-capture-match-btn {
+  min-height: 44px;
+  border-color: color-mix(in srgb, var(--brand-green), transparent 45%);
+  color: var(--brand-green);
+}
 
 /* Seamless Halo Toggle Chips (Editor+ exception controls) */
 .meter-capture-toggles {

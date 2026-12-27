@@ -7,6 +7,7 @@ import { sortUsers } from '../users/useUserManagement';
 import { ROLE_LEVELS } from '../../constants/roles';
 import { IconX } from '../ui/Icons';
 import RoleTooltip from '../ui/RoleTooltip';
+import StateCard from '../ui/StateCard';
 import { useBackButtonClose } from '../../app/contexts/AppNavigationContext';
 import './BoardRBACModal.css';
 
@@ -263,7 +264,7 @@ const BoardRBACModal = ({ isOpen, onClose, verticalId, featureId, titleLabel }) 
 
         <div className="board-rbac-content">
           {loading ? (
-            <div className="board-rbac-loading">Loading users...</div>
+            <StateCard variant="loading" compact message="Loading users..." />
           ) : (
             <div className="board-rbac-list">
               <div className="board-rbac-list-header">

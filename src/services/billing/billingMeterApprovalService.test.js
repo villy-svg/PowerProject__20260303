@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   ANOMALY_FLAG_LABELS,
+  BLOCKING_EXCEPTION_FLAGS,
+  isBlockingExceptionFlag,
+  splitAnomalyFlags,
+  findHubMeterByNumber,
   isSelfSubmission,
   hasCheckerModification,
   computePreviewUnits,
@@ -67,6 +71,28 @@ describe('billingMeterApprovalService — pure helpers', () => {
     expect(parseApprovalRpcError(new Error('DUPLICATE_APPROVED_DATE: Duplicate on 2026-12-01')).code).toBe(
       'DUPLICATE_APPROVED_DATE'
     );
+    expect(parseApprovalRpcError(new Error('BLOCKING_EXCEPTION_NOT_ACCEPTABLE: blocked')).code).toBe(
+      'BLOCKING_EXCEPTION_NOT_ACCEPTABLE'
+    );
+  });
+
+  it('splits data anomalies from structural blocking exceptions and matches active hub meters by code or serial', () => {
+    expect(BLOCKING_EXCEPTION_FLAGS.has('unlisted_meter_flag')).toBe(true);
+    expect(isBlockingExceptionFlag('unable_to_read')).toBe(true);
+    expect(isBlockingExceptionFlag('high_spike')).toBe(false);
+
+    expect(splitAnomalyFlags(['unlisted_meter_flag', 'high_spike', 'unable_to_read', 'zero_consumption'])).toEqual({
+      dataAnomalies: ['high_spike', 'zero_consumption'],
+      blockingExceptions: ['unlisted_meter_flag', 'unable_to_read'],
+    });
+
+    const meters = [
+      { id: 'm-ret', meter_code: '26179520', serial_number: '26179520', status: 'spoilt_retired' },
+      { id: 'm-act', meter_code: '26179520', serial_number: 'SN-26179520', status: 'active' },
+    ];
+    expect(findHubMeterByNumber(meters, ' 26179520 ')?.id).toBe('m-act');
+    expect(findHubMeterByNumber(meters, 'sn-26179520')?.id).toBe('m-act');
+    expect(findHubMeterByNumber(meters, '99999999')).toBeNull();
   });
 });
 
@@ -97,8 +123,32 @@ describe('billingMeterApprovalService — RPC integration', () => {
       p_reason: 'Fixed typo from photo',
       p_is_meter_reset: false,
       p_allow_self_override: false,
+      p_meter_id: null,
     });
     expect(res.status).toBe('approved');
+  });
+
+  it('passes p_meter_id when linking and approving an unlisted meter reading', async () => {
+    mockRpc.mockResolvedValue({ data: { id: 'r-unlisted', meter_id: 'm-bsm04', status: 'approved' }, error: null });
+
+    await billingMeterApprovalService.reviewReading({
+      readingId: 'r-unlisted',
+      decision: 'approved',
+      approvedReading: 0,
+      approvedPartnerId: 'p-bsm',
+      meterId: 'm-bsm04',
+    });
+
+    expect(mockRpc).toHaveBeenCalledWith('review_billing_meter_reading', {
+      p_reading_id: 'r-unlisted',
+      p_decision: 'approved',
+      p_approved_reading: 0,
+      p_approved_tentative_partner_id: 'p-bsm',
+      p_reason: null,
+      p_is_meter_reset: null,
+      p_allow_self_override: false,
+      p_meter_id: 'm-bsm04',
+    });
   });
 
   it('surfaces MAKER_CHECKER_BLOCKED cleanly when RPC rejects self-approval', async () => {
@@ -260,5 +310,88 @@ describe('billingMeterApprovalService — offline reopen & chain refresh', () =>
     const resetRow = rows.find((r) => r.id === 'rdg-c');
     expect(resetRow.previous_reading).toBe(1000);
     expect(resetRow.units_consumed).toBeNull();
+  });
+
+  it('links an unlisted reading to an active hub meter offline and strips legacy blocking flags', async () => {
+    setOfflineReadingsRaw([
+      {
+        id: 'rdg-unlisted',
+        hub_id: 'offline-hub-ect',
+        meter_id: null,
+        tentative_partner_id: 'offline-partner-inf',
+        reading_date: '2026-12-26',
+        entry_type: 'unlisted_meter_flag',
+        submitted_reading: 0,
+        previous_reading: null,
+        units_consumed: null,
+        is_meter_reset: false,
+        anomaly_flags: ['unlisted_meter_flag'],
+        accepted_anomaly_flags: ['unlisted_meter_flag'],
+        extra_data: { unlisted_meter_number: '24086908' },
+        status: 'pending_approval',
+        submitted_by: 'op-1',
+        submitted_at: '2026-12-26T12:15:00Z',
+      },
+    ]);
+
+    await expect(
+      billingMeterApprovalService.acceptAnomalies({
+        readingId: 'rdg-unlisted',
+        reason: 'Start reading',
+        actorUser: { id: 'ed-1', roleId: 'editor' },
+      })
+    ).rejects.toThrow(/BLOCKING_EXCEPTION_NOT_ACCEPTABLE/);
+
+    await expect(
+      billingMeterApprovalService.reviewReading({
+        readingId: 'rdg-unlisted',
+        decision: 'approved',
+        approvedReading: 0,
+        meterId: 'offline-meter-3', // wrong hub (HDI)
+        actorUser: { id: 'ed-1', roleId: 'editor' },
+      })
+    ).rejects.toThrow(/different hub/i);
+
+    const approved = await billingMeterApprovalService.reviewReading({
+      readingId: 'rdg-unlisted',
+      decision: 'approved',
+      approvedReading: 0,
+      meterId: 'offline-meter-1',
+      actorUser: { id: 'ed-1', roleId: 'editor' },
+    });
+
+    expect(approved.status).toBe('approved');
+    expect(approved.meter_id).toBe('offline-meter-1');
+    expect(approved.entry_type).toBe('standard');
+    expect(approved.anomaly_flags).toEqual([]);
+    expect(approved.accepted_anomaly_flags).toEqual([]);
+  });
+
+  it('preserves blocking exceptions in anomaly_flags when accepting mixed data anomalies offline', async () => {
+    setOfflineReadingsRaw([
+      {
+        id: 'rdg-mixed',
+        hub_id: 'offline-hub-ect',
+        meter_id: null,
+        tentative_partner_id: 'offline-partner-inf',
+        reading_date: '2026-12-10',
+        entry_type: 'unlisted_meter_flag',
+        submitted_reading: 500,
+        anomaly_flags: ['unlisted_meter_flag', 'backdated_entry'],
+        accepted_anomaly_flags: [],
+        status: 'pending_approval',
+        submitted_by: 'op-1',
+        submitted_at: '2026-12-26T12:15:00Z',
+      },
+    ]);
+
+    const updated = await billingMeterApprovalService.acceptAnomalies({
+      readingId: 'rdg-mixed',
+      reason: 'Backdated entry verified',
+      actorUser: { id: 'ed-1', roleId: 'editor' },
+    });
+
+    expect(updated.accepted_anomaly_flags).toEqual(['backdated_entry']);
+    expect(updated.anomaly_flags).toEqual(['unlisted_meter_flag']);
   });
 });

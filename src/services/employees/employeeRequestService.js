@@ -1,3 +1,4 @@
+// @prod-critical
 /**
  * Employee Request Service
  * Shared logic for approval-based employee requests (bank-detail updates and

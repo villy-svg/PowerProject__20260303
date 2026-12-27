@@ -1,3 +1,4 @@
+// @prod-critical
 import React, { useState, useEffect } from 'react';
 import { STAGE_LIST } from '../../constants/stages';
 import { VERTICAL_LIST } from '../../constants/verticals';

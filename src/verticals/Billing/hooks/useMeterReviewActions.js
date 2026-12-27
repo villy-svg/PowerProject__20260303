@@ -6,6 +6,8 @@ import {
   hasCheckerModification,
   computePreviewUnits,
   parseApprovalRpcError,
+  splitAnomalyFlags,
+  findHubMeterByNumber,
 } from '../../../services/billing/billingMeterApprovalService';
 import { buildActivePartnerOptions, getReadingStatusMeta } from '../utils/billingFormatters';
 
@@ -17,6 +19,7 @@ export function useMeterReviewActions({
   reading = null,
   queue = [],
   partners = [],
+  activeMeters = [],
   user = null,
   onClose,
   onReviewed = null,
@@ -31,6 +34,7 @@ export function useMeterReviewActions({
   const [priorReading, setPriorReading] = useState(null);
 
   // Checker editable fields
+  const [linkedMeterId, setLinkedMeterId] = useState('');
   const [approvedReadingInput, setApprovedReadingInput] = useState('');
   const [approvedPartnerId, setApprovedPartnerId] = useState('');
   const [isMeterReset, setIsMeterReset] = useState(false);
@@ -52,6 +56,7 @@ export function useMeterReviewActions({
   // Reset form state whenever the active reading changes
   useEffect(() => {
     if (!reading) return;
+    setLinkedMeterId('');
     setApprovedReadingInput(
       reading.approved_reading !== null && reading.approved_reading !== undefined
         ? String(reading.approved_reading)
@@ -72,15 +77,71 @@ export function useMeterReviewActions({
     setSuccessMsg('');
   }, [reading]);
 
+  const isUnlinkedMeter = Boolean(reading && !reading.meter_id);
+  const isUnableToRead = reading?.entry_type === 'unable_to_read';
+  const unlistedMeterNumber = String(reading?.extra_data?.unlisted_meter_number || '').trim();
+
+  const hubActiveMeters = useMemo(() => {
+    if (!reading?.hub_id || !Array.isArray(activeMeters)) return [];
+    return activeMeters
+      .filter((m) => m && m.hub_id === reading.hub_id && (!m.status || m.status === 'active'))
+      .sort((a, b) =>
+        String(a.meter_code || '').localeCompare(String(b.meter_code || ''), undefined, {
+          numeric: true,
+          sensitivity: 'base',
+        })
+      );
+  }, [activeMeters, reading?.hub_id]);
+
+  const hubMeterOptions = useMemo(
+    () =>
+      hubActiveMeters.map((m) => {
+        const partnerName = m.default_partner?.partner_name || m.default_partner?.partner_code || '';
+        const primary = [m.meter_code, m.meter_label].filter(Boolean).join(' · ');
+        return {
+          value: m.id,
+          label: partnerName ? `${primary} (${partnerName})` : primary,
+        };
+      }),
+    [hubActiveMeters]
+  );
+
+  const matchedHubMeter = useMemo(
+    () => (isUnlinkedMeter ? findHubMeterByNumber(hubActiveMeters, unlistedMeterNumber) : null),
+    [isUnlinkedMeter, hubActiveMeters, unlistedMeterNumber]
+  );
+
+  const effectiveMeterId = reading?.meter_id || linkedMeterId || null;
+  const effectiveMeter = useMemo(
+    () => reading?.meter || hubActiveMeters.find((m) => m.id === linkedMeterId) || null,
+    [reading?.meter, hubActiveMeters, linkedMeterId]
+  );
+  const needsMeterLink = isUnlinkedMeter && !linkedMeterId;
+
+  const handleLinkMeter = useCallback(
+    (nextMeterId) => {
+      const normalized = nextMeterId || '';
+      setLinkedMeterId(normalized);
+      setErrorMsg('');
+      if (normalized) {
+        const target = hubActiveMeters.find((m) => m.id === normalized);
+        if (target?.default_tentative_partner_id) {
+          setApprovedPartnerId((prev) => prev || target.default_tentative_partner_id);
+        }
+      }
+    },
+    [hubActiveMeters]
+  );
+
   // Load latest prior approved reading for accurate previous-reading display
   useEffect(() => {
-    if (!reading?.meter_id || !reading?.reading_date) {
+    if (!effectiveMeterId || !reading?.reading_date) {
       setPriorReading(null);
       return;
     }
     let cancelled = false;
     billingMeterApprovalService
-      .getLatestPriorApprovedReading(reading.meter_id, reading.reading_date)
+      .getLatestPriorApprovedReading(effectiveMeterId, reading.reading_date)
       .then((res) => {
         if (!cancelled) setPriorReading(res);
       })
@@ -90,7 +151,7 @@ export function useMeterReviewActions({
     return () => {
       cancelled = true;
     };
-  }, [reading?.id, reading?.meter_id, reading?.reading_date]);
+  }, [reading?.id, effectiveMeterId, reading?.reading_date]);
 
   const currentQueueIndex = useMemo(() => {
     if (!reading || !queue.length) return -1;
@@ -114,8 +175,8 @@ export function useMeterReviewActions({
     return reading?.previous_reading ?? null;
   }, [priorReading, reading?.previous_reading]);
 
-  const meterMultiplier = Number(reading?.meter?.multiplier || 1);
-  const meterUnit = reading?.meter?.unit || 'kWh';
+  const meterMultiplier = Number(effectiveMeter?.multiplier || 1);
+  const meterUnit = effectiveMeter?.unit || 'kWh';
 
   const previewUnits = useMemo(
     () =>
@@ -142,7 +203,6 @@ export function useMeterReviewActions({
     [partners]
   );
 
-  const isUnlistedFlag = reading?.entry_type === 'unlisted_meter_flag' && !reading?.meter_id;
   const selfBlocked = selfSubmitted && (!isMasterAdmin || !allowSelfOverride);
 
   const handleDecision = useCallback(
@@ -156,8 +216,8 @@ export function useMeterReviewActions({
           setErrorMsg('Maker-Checker rule: Another reviewer must approve your submission.');
           return;
         }
-        if (isUnlistedFlag) {
-          setErrorMsg('Cannot approve an unlisted meter flag without a linked meter. Request revision or reject with notes.');
+        if (needsMeterLink) {
+          setErrorMsg('Link an active meter from this hub above before approving, or request revision / reject.');
           return;
         }
         if (
@@ -166,6 +226,15 @@ export function useMeterReviewActions({
           Number(approvedReadingInput) < 0
         ) {
           setErrorMsg('Enter a valid non-negative meter reading value before approving.');
+          return;
+        }
+        if (
+          isUnlinkedMeter &&
+          !approvedPartnerId &&
+          !reading.tentative_partner_id &&
+          !effectiveMeter?.default_tentative_partner_id
+        ) {
+          setErrorMsg('Select a tentative partner before approving this linked reading.');
           return;
         }
         if (wasModified && !correctionReason.trim()) {
@@ -193,6 +262,7 @@ export function useMeterReviewActions({
           reason: decision === 'approved' ? correctionReason.trim() : actionReason.trim(),
           isMeterReset: decision === 'approved' ? isMeterReset : null,
           allowSelfOverride: decision === 'approved' && selfSubmitted && isMasterAdmin && allowSelfOverride,
+          meterId: decision === 'approved' && isUnlinkedMeter ? linkedMeterId : null,
           actorUser: user,
         });
 
@@ -217,7 +287,10 @@ export function useMeterReviewActions({
       reading,
       submitting,
       selfBlocked,
-      isUnlistedFlag,
+      needsMeterLink,
+      isUnlinkedMeter,
+      linkedMeterId,
+      effectiveMeter?.default_tentative_partner_id,
       approvedReadingInput,
       wasModified,
       correctionReason,
@@ -309,7 +382,7 @@ export function useMeterReviewActions({
         e.key === 'Enter' &&
         !submitting &&
         !selfBlocked &&
-        !isUnlistedFlag &&
+        !needsMeterLink &&
         !actionMode
       ) {
         e.preventDefault();
@@ -318,7 +391,7 @@ export function useMeterReviewActions({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [reading, isPending, submitting, selfBlocked, isUnlistedFlag, actionMode, handleDecision]);
+  }, [reading, isPending, submitting, selfBlocked, needsMeterLink, actionMode, handleDecision]);
 
   // Bring the inline reason box into view and focus its textarea whenever an action mode opens
   useEffect(() => {
@@ -344,10 +417,15 @@ export function useMeterReviewActions({
   }, []);
 
   const flagSource = acceptedOverride || reading;
-  const anomalies = Array.isArray(flagSource?.anomaly_flags) ? flagSource.anomaly_flags : [];
-  const acceptedFlags = Array.isArray(flagSource?.accepted_anomaly_flags)
-    ? flagSource.accepted_anomaly_flags
-    : [];
+  // Separate reviewable data anomalies from structural blockers (unlisted_meter_flag, unable_to_read)
+  const { dataAnomalies: anomalies } = useMemo(
+    () => splitAnomalyFlags(flagSource?.anomaly_flags),
+    [flagSource?.anomaly_flags]
+  );
+  const acceptedFlags = useMemo(
+    () => splitAnomalyFlags(flagSource?.accepted_anomaly_flags).dataAnomalies,
+    [flagSource?.accepted_anomaly_flags]
+  );
   const canAcceptAnomalies = anomalies.length > 0 && (isPending || isApproved);
   const statusMeta = getReadingStatusMeta(reading?.status);
   const effectivePartner = getEffectivePartner(reading);
@@ -362,7 +440,15 @@ export function useMeterReviewActions({
     isPending,
     isApproved,
     selfSubmitted,
-    isUnlistedFlag,
+    isUnlinkedMeter,
+    isUnableToRead,
+    needsMeterLink,
+    unlistedMeterNumber,
+    linkedMeterId,
+    handleLinkMeter,
+    hubMeterOptions,
+    matchedHubMeter,
+    effectiveMeter,
     selfBlocked,
     priorReading,
     approvedReadingInput,

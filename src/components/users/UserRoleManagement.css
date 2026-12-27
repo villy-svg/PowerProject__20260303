@@ -17,43 +17,20 @@
   /* Strict height for container scroll */
   box-shadow: 0 4px 20px color-mix(in srgb, var(--bg-color), transparent 50%);
 }
-/* Custom internal scrollbar */
-.matrix-container::-webkit-scrollbar {
-  width: 6px;
-}
-.matrix-container::-webkit-scrollbar-track {
-  background: transparent;
-}
-.matrix-container::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--text-color), transparent 90%);
-  border-radius: 10px;
-}
-.matrix-container::-webkit-scrollbar-thumb:hover {
-  background: var(--brand-green);
-}
-.permissions-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-}
+/* Thin scrollbar for .matrix-container lives canonically in systemCards.css */
+/* .permissions-table base rules live canonically in systemCards.css (.sys-table) */
 .permissions-table th {
-  background: var(--bg-color);
-  /* Sticky background */
+  background: var(--bg-color); /* Sticky background */
   padding: 1rem;
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  color: var(--text-color);
   opacity: 0.9;
+  letter-spacing: 1px;
   position: sticky;
   top: 0;
   z-index: 10;
-  border-bottom: 2px solid var(--border-color);
+  border-bottom-width: 2px;
 }
 .permissions-table td {
   padding: 1rem;
-  border-bottom: 1px solid var(--border-color);
-  vertical-align: middle;
 }
 .role-cell {
   display: flex;
@@ -76,56 +53,29 @@
   font-family: monospace;
   opacity: 0.5;
 }
-/* Custom Toggle Switch Styling */
+/* Role Matrix Toggle Switch — scoped under .permissions-table to avoid overriding global Toggle.css .switch/.slider */
 .checkbox-cell {
   text-align: center;
 }
-.switch {
-  position: relative;
-  display: inline-block;
+.permissions-table .switch {
   width: 44px;
   height: 22px;
 }
-.switch input {
-  opacity: 0;
-  width: 0;
-  height: 0;
-}
-.slider {
-  position: absolute;
-  cursor: pointer;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: var(--border-color);
-  transition: .4s;
-  border-radius: 34px;
-}
-.slider:before {
-  position: absolute;
-  content: "";
+.permissions-table .slider:before {
   height: 16px;
   width: 16px;
-  left: 3px;
-  bottom: 3px;
-  background-color: white;
-  transition: .4s;
-  border-radius: 50%;
 }
-input:checked+.slider {
+.permissions-table input:checked + .slider {
   background-color: var(--status-success);
-  /* Brand Green */
 }
-input:focus+.slider {
+.permissions-table input:focus + .slider {
   box-shadow: 0 0 1px var(--status-success);
 }
-input:checked+.slider:before {
+.permissions-table input:checked + .slider:before {
   transform: translateX(22px);
 }
-input:disabled+.slider {
+.permissions-table input:disabled + .slider {
   background-color: var(--border-color);
-  cursor: not-allowed;
   opacity: 0.5;
 }
 .matrix-footer {

@@ -126,7 +126,7 @@ const TaskActionModals = ({
           const stageInfo = STAGE_LIST.find(s => s.id === task.stageId);
           return (
             <div className="merge-body">
-              <span className="merge-stage-tag badge-viewer" style={{ border: `1px solid ${stageInfo?.color}`, color: stageInfo?.color }}>
+              <span className="merge-stage-tag badge-viewer" style={{ '--stage-color': stageInfo?.color }}>
                 {stageInfo?.label || task.stageId}
               </span>
               <p className="merge-summary">{task.text}</p>

@@ -1,28 +1,43 @@
-/* Toggle.css */
-.toggle-wrapper {
+/* Toggle.css — Canonical switch & AnonToggle styles (imported once via globalTheme.css) */
+.anon-toggle-wrapper {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.toggle-header {
+.anon-toggle-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 
-.toggle-label {
+.anon-toggle-label {
   font-size: 0.85rem;
   font-weight: 500;
   color: var(--text-color);
   cursor: pointer;
 }
 
-.toggle-description {
+.anon-toggle-description {
   font-size: 0.7rem;
   color: var(--text-secondary);
   opacity: 0.7;
+}
+
+@media screen and (max-width: 480px) {
+  .anon-toggle-label { font-size: 0.75rem; }
+  .anon-toggle-description { font-size: 0.65rem; }
+}
+
+@media screen and (max-width: 380px) {
+  .anon-toggle-label { font-size: 0.65rem; }
+  .anon-toggle-description { font-size: 0.58rem; }
+}
+
+@media screen and (max-width: 320px) {
+  .anon-toggle-label { font-size: 0.58rem; }
+  .anon-toggle-description { font-size: 0.52rem; }
 }
 
 /* Custom Toggle Switch Styling */
@@ -42,10 +57,7 @@
 .slider {
   position: absolute;
   cursor: pointer;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0;
   background-color: var(--border-color);
   transition: .3s cubic-bezier(0.4, 0, 0.2, 1);
   border-radius: 34px;
@@ -58,7 +70,7 @@
   width: 12px;
   left: 3px;
   bottom: 3px;
-  background-color: white;
+  background-color: var(--color-white);
   transition: .3s cubic-bezier(0.4, 0, 0.2, 1);
   border-radius: 50%;
 }

@@ -8,27 +8,7 @@
   padding-right: 8px;
   padding-bottom: 24px;
 }
-/* Custom internal scrollbars for grid & list views */
-.hubs-grid::-webkit-scrollbar,
-.hubs-list-view::-webkit-scrollbar {
-  width: 6px;
-}
-.hubs-grid::-webkit-scrollbar-track {
-  background: color-mix(in srgb, var(--text-color), transparent 98%);
-  border-radius: 10px;
-}
-.hubs-list-view::-webkit-scrollbar-track {
-  background: transparent;
-}
-.hubs-grid::-webkit-scrollbar-thumb,
-.hubs-list-view::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--text-color), transparent 90%);
-  border-radius: 10px;
-}
-.hubs-grid::-webkit-scrollbar-thumb:hover,
-.hubs-list-view::-webkit-scrollbar-thumb:hover {
-  background: var(--brand-green);
-}
+/* Thin scrollbars for .hubs-grid & .hubs-list-view live canonically in systemCards.css */
 .hub-card {
   background: color-mix(in srgb, var(--text-color), transparent 98%); /* Soft glass background */
   border: 1px solid var(--border-color); /* Satin edge */
@@ -99,22 +79,29 @@
   opacity: 0.6;
   margin: 0;
 }
-.edit-btn, .delete-btn {
+/* Chained .halo-button selectors naturally beat base .halo-button without !important */
+.edit-btn,
+.delete-btn,
+.halo-button.edit-btn,
+.halo-button.delete-btn {
   padding: 4px;
   min-width: 28px;
   height: 28px;
   font-size: 1.2rem;
   line-height: 1;
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-  backdrop-filter: none !important;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
 }
 
-.edit-btn:hover, .delete-btn:hover {
-  background: transparent !important;
-  box-shadow: none !important;
-  backdrop-filter: none !important;
+.edit-btn:hover,
+.delete-btn:hover,
+.halo-button.edit-btn:hover,
+.halo-button.delete-btn:hover {
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
 }
 .hub-actions {
   display: flex;
@@ -141,21 +128,16 @@
   overflow-y: auto;
   animation: fadeIn 0.3s ease-out;
 }
+/* .management-table base rules live canonically in systemCards.css (.sys-table) */
 .management-table {
-  width: 100%;
-  border-collapse: collapse;
   font-size: 0.9rem;
 }
 .management-table th {
-  text-align: left;
   padding: 16px 20px;
-  background: var(--panel-bg); /* Use solid color for sticky header */
-  border-bottom: 2px solid var(--border-color);
-  color: var(--text-color);
+  background: var(--panel-bg); /* Solid color for sticky header */
+  border-bottom-width: 2px;
   opacity: 0.9;
-  font-size: 0.75rem;
   font-weight: 700;
-  text-transform: uppercase;
   letter-spacing: 1px;
   position: sticky;
   top: 0;
@@ -163,12 +145,6 @@
 }
 .management-table td {
   padding: 14px 20px;
-  border-bottom: 1px solid var(--border-color);
-  vertical-align: middle;
-}
-.management-table tr:last-child td { border-bottom: none; }
-.management-table tr:hover {
-  background: color-mix(in srgb, var(--text-color), transparent 98%);
 }
 .name-cell {
   font-weight: 700;
@@ -238,25 +214,4 @@
 
 .actions-col {
   text-align: right;
-}
-
-.error-boundary-container {
-  padding: 20px;
-  text-align: center;
-}
-
-.error-boundary-details {
-  margin-top: 20px;
-}
-
-.error-boundary-pre {
-  text-align: left;
-  background: color-mix(in srgb, var(--text-color), transparent 95%);
-  padding: 10px;
-  border-radius: 8px;
-  overflow-x: auto;
-}
-
-.reload-page-btn {
-  margin-top: 20px;
 }

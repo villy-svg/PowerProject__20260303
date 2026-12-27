@@ -253,3 +253,27 @@ Checkers reviewing valid readings that trigger expected anomaly flags (e.g., `ze
 - **RBAC Tooltip Sync:** Updated `MASTER_ROLE_ACCESS`, `RAW_CONTEXT['Billing']`, and `RAW_CONTEXT['Meter Readings']` in `src/constants/rbacCatalog.js`.
 - **Reversibility:** Additive columns and RPC only; reversible without data loss by reverting the frontend/RPC and optionally dropping the 4 nullable/defaulted columns.
 
+---
+
+## Amendment: 2026-12-27 — Structural Anomaly Split, Inline Unlisted-Meter Linking & Capture Duplicate Guard
+**Type:** Major
+**Requested Change:** Structurally separate reviewable data anomalies from blocking exceptions (`unlisted_meter_flag`, `unable_to_read`), allow Checkers (`Editor` / `Admin` / `master_admin`) to link an unlinked `unlisted_meter_flag` reading directly to an active meter in the same hub during review and approve it atomically, and prevent duplicate unlisted submissions in Capture when the meter already exists in the hub.
+**Reason:** Real-world production incident (`YPR` · Battery Smart · `#26179520`) revealed two structural flaws: (1) `unlisted_meter_flag` was treated as an acceptable anomaly, allowing reviewers to click **Accept anomaly** and hide the warning while **Approve** stayed silently disabled because `meter_id` was still `NULL`; and (2) operators could accidentally flag an already-registered active meter as unlisted with no duplicate check.
+**Phases Affected:** Phase 1c, Phase 2a, Phase 2b, Phase 3d, Phase 3e.
+**Approved:** Yes (explicit user approval on 2026-12-27 after visual UI walkthrough).
+
+### Updated Plan
+1. **Database (`supabase/migrations/20261227160000_billing_meter_unlisted_link_and_anomaly_split.sql`):**
+   - `public.accept_billing_meter_anomalies(...)`: Restrict to data anomalies only; reject `unlisted_meter_flag` and `unable_to_read` with `BLOCKING_EXCEPTION_NOT_ACCEPTABLE` (`ERRCODE = '22023'`), and preserve any blocking flags in `anomaly_flags` if mixed with data anomalies.
+   - `public.review_billing_meter_reading(..., p_meter_id uuid DEFAULT NULL)`: Backward-compatible optional 8th parameter (old 7-param overload dropped first so PostgREST named-parameter calls from older Capacitor OTA bundles keep working). When `v_row.meter_id IS NULL` and `p_meter_id` is supplied, validates that the target meter exists, is `active`, and belongs to `v_row.hub_id`, links `meter_id`, transitions `entry_type` to `'standard'` (when `submitted_reading IS NOT NULL`), clears resolved `unlisted_meter_flag` / `unable_to_read` from both `anomaly_flags` and `accepted_anomaly_flags`, computes prior/next approved deltas against the linked meter, and records `linked_meter_id` in `billing_meter_reading_events.extra_data`.
+   - **Deployment Guardrail:** Local migration only — awaits explicit user permission before Staging → Production push.
+2. **Service & Review Drawer (`billingMeterApprovalService.js`, `useMeterReviewActions.js`, `MeterReviewDrawer.jsx`):**
+   - Export `BLOCKING_EXCEPTION_FLAGS`, `splitAnomalyFlags`, and `findHubMeterByNumber`.
+   - Hide **Accept anomaly** for blocking exceptions; show a dedicated **Unlinked Meter** resolution block with 1-click auto-matched hub meter suggestion + `BaseDropdown` of active meters in that hub (plus a clear banner for `unable_to_read` entries).
+   - Linking a meter immediately unlocks the verified reading input, fetches prior approved reading for the linked meter, and unlocks **Link & Approve**.
+3. **Capture Duplicate Guard (`MeterReadingCapture.jsx`, `CaptureReviewForm.jsx`):**
+   - In **Flag Unlisted Meter**, live-match the typed meter number against the hub's active meters. If already listed, show a clear inline match banner with a 1-tap **Switch to `<meter>`** button that preserves the captured photo/inputs and blocks submitting a duplicate orphan `unlisted_meter_flag`.
+4. **RBAC Catalog Sync (`src/constants/rbacCatalog.js`):**
+   - Document inline unlisted-meter linking and data-anomaly-only acceptance across `Billing` and `Meter Readings` (`editor`, `admin`) and `MASTER_ROLE_ACCESS`.
+5. **Reversibility:** Yes, without data loss. Frontend changes revert cleanly via git/OTA; RPC changes are backward-compatible and revertible by restoring the 7-param RPCs.
+

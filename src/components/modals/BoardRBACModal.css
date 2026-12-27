@@ -25,13 +25,9 @@
   display: flex;
   flex-direction: column;
   box-shadow: 0 24px 48px color-mix(in srgb, var(--bg-color), transparent 50%), 0 0 0 1px color-mix(in srgb, var(--text-color), transparent 95%);
-  animation: rbacModalIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  /* Reuses canonical @keyframes scaleIn from globalTheme.css */
+  animation: scaleIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   overflow: hidden;
-}
-
-@keyframes rbacModalIn {
-  from { opacity: 0; transform: scale(0.95) translateY(10px); }
-  to { opacity: 1; transform: scale(1) translateY(0); }
 }
 
 .board-rbac-header {
@@ -84,12 +80,7 @@
   min-height: 0;
 }
 
-.board-rbac-loading {
-  padding: 40px;
-  text-align: center;
-  color: color-mix(in srgb, var(--text-color), transparent 50%);
-  font-size: 0.9rem;
-}
+/* Loading state unified via shared <StateCard /> */
 
 .board-rbac-list {
   display: flex;
@@ -199,35 +190,25 @@
   cursor: not-allowed;
 }
 
-/* Active Level Colors (Matches UserEditorModal) */
+/* Semantic access level tones (unified via --lvl-tone for both .active and .is-inherited) */
+.access-lvl-btn.lvl-viewer      { --lvl-tone: var(--brand-blue); }
+.access-lvl-btn.lvl-contributor { --lvl-tone: var(--brand-emerald); }
+.access-lvl-btn.lvl-editor      { --lvl-tone: var(--brand-amber); }
+.access-lvl-btn.lvl-admin       { --lvl-tone: var(--priority-urgent); }
+
 .access-lvl-btn.active.lvl-none {
   background: color-mix(in srgb, var(--text-color), transparent 90%);
   border-color: color-mix(in srgb, var(--text-color), transparent 70%);
   color: var(--text-color);
 }
 
-.access-lvl-btn.active.lvl-viewer {
-  background: color-mix(in srgb, var(--brand-blue), transparent 85%);
-  border-color: var(--brand-blue);
-  color: var(--brand-blue);
-}
-
-.access-lvl-btn.active.lvl-contributor {
-  background: color-mix(in srgb, var(--brand-emerald), transparent 85%);
-  border-color: var(--brand-emerald);
-  color: var(--brand-emerald);
-}
-
-.access-lvl-btn.active.lvl-editor {
-  background: color-mix(in srgb, var(--brand-amber), transparent 85%);
-  border-color: var(--brand-amber);
-  color: var(--brand-amber);
-}
-
+.access-lvl-btn.active.lvl-viewer,
+.access-lvl-btn.active.lvl-contributor,
+.access-lvl-btn.active.lvl-editor,
 .access-lvl-btn.active.lvl-admin {
-  background: color-mix(in srgb, var(--priority-urgent), transparent 85%);
-  border-color: var(--priority-urgent);
-  color: var(--priority-urgent);
+  background: color-mix(in srgb, var(--lvl-tone), transparent 85%);
+  border-color: var(--lvl-tone);
+  color: var(--lvl-tone);
 }
 
 .master-admin-badge {
@@ -297,29 +278,13 @@
   border-style: dashed;
 }
 
-/* Keep the color coding consistent with explicit active, just dashed */
-.access-lvl-btn.is-inherited.lvl-viewer {
-  background: color-mix(in srgb, var(--brand-blue), transparent 90%);
-  border-color: var(--brand-blue);
-  color: var(--brand-blue);
-}
-
-.access-lvl-btn.is-inherited.lvl-contributor {
-  background: color-mix(in srgb, var(--brand-emerald), transparent 90%);
-  border-color: var(--brand-emerald);
-  color: var(--brand-emerald);
-}
-
-.access-lvl-btn.is-inherited.lvl-editor {
-  background: color-mix(in srgb, var(--brand-amber), transparent 90%);
-  border-color: var(--brand-amber);
-  color: var(--brand-amber);
-}
-
+.access-lvl-btn.is-inherited.lvl-viewer,
+.access-lvl-btn.is-inherited.lvl-contributor,
+.access-lvl-btn.is-inherited.lvl-editor,
 .access-lvl-btn.is-inherited.lvl-admin {
-  background: color-mix(in srgb, var(--priority-urgent), transparent 90%);
-  border-color: var(--priority-urgent);
-  color: var(--priority-urgent);
+  background: color-mix(in srgb, var(--lvl-tone), transparent 90%);
+  border-color: var(--lvl-tone);
+  color: var(--lvl-tone);
 }
 
 /* Small "inherited" sub-label inside the button */

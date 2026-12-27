@@ -1,3 +1,4 @@
+// @prod-critical
 import React from 'react';
 import TaskActionModals from './TaskActionModals';
 import SubmissionModal from './SubmissionModal';

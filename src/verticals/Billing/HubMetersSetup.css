@@ -135,13 +135,7 @@
   transition: background 0.16s ease, color 0.16s ease, opacity 0.16s ease;
 }
 
-.hub-meter-partner-inline .bd-container .custom-select-trigger > span:first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-}
-
+/* Truncation for > span:first-child lives canonically in systemCards.css (.sys-truncate) */
 .hub-meter-partner-inline .bd-trigger-actions {
   margin-left: 0;
 }

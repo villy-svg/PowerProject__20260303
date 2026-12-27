@@ -1,3 +1,4 @@
+// @prod-critical
 /**
  * attendanceService.js
  * Repository layer for all attendance data access (no React component queries daily_attendances directly).

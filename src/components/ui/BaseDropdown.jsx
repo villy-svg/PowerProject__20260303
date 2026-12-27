@@ -1,3 +1,4 @@
+// @prod-critical
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import ReactDOM from 'react-dom';
 import { useLayoutShell } from '../../app/shells/useLayoutShell';

@@ -392,16 +392,7 @@
   margin-top: 1px;
 }
 
-/* Reuses canonical @keyframes spin from globalTheme.css */
-.psf-spinner {
-  width: 16px;
-  height: 16px;
-  border: 2px solid color-mix(in srgb, var(--brand-mint), transparent 70%);
-  border-top-color: var(--psf-mint);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-  flex-shrink: 0;
-}
+/* Spinner reuses canonical .sys-spinner--xs from systemCards.css */
 
 /* ==========================================================================
    SUCCESS STATE — replaces the form after successful submission

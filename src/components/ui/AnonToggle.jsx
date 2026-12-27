@@ -1,5 +1,5 @@
 import React from 'react';
-import './AnonToggle.css';
+// Switch and .anon-toggle-* styles live canonically in Toggle.css (globally imported via globalTheme.css)
 
 /**
  * AnonToggle Component

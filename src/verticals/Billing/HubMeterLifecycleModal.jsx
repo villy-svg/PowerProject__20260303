@@ -483,14 +483,14 @@ const HubMeterLifecycleModal = ({
           {onDuplicate && meter && (
             <button
               type="button"
-              className="billing-ghost-btn hub-meter-duplicate-btn"
+              className="sys-btn-ghost hub-meter-duplicate-btn"
               onClick={() => onDuplicate(meter)}
               disabled={submitting}
             >
               <IconCopy size={14} /> Duplicate
             </button>
           )}
-          <button type="button" className="billing-ghost-btn" onClick={onClose} disabled={submitting}>
+          <button type="button" className="sys-btn-ghost" onClick={onClose} disabled={submitting}>
             {activeMode === 'history' ? 'Close' : 'Cancel'}
           </button>
           {activeMode !== 'history' && (

@@ -1,3 +1,4 @@
+// @prod-critical
 import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { useTheme } from './theme/useTheme';
 import './App.css';

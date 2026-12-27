@@ -112,27 +112,18 @@
   letter-spacing: 0.04em;
 }
 
-.id-card-status-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-}
+/* .id-card-status-dot lives canonically in systemCards.css (.sys-status-dot) */
 
-.id-card-status--success {
-  color: var(--status-success);
-  background: color-mix(in srgb, var(--status-success), transparent 86%);
-}
-
-.id-card-status--warning {
-  color: var(--status-warning);
-  background: color-mix(in srgb, var(--status-warning), transparent 86%);
-}
-
+/* Semantic ID card status tones (unified via --id-tone) */
+.id-card-status--success,
+.id-card-status--warning,
 .id-card-status--danger {
-  color: var(--status-danger);
-  background: color-mix(in srgb, var(--status-danger), transparent 86%);
+  color: var(--id-tone);
+  background: color-mix(in srgb, var(--id-tone), transparent 86%);
 }
+.id-card-status--success { --id-tone: var(--status-success); }
+.id-card-status--warning { --id-tone: var(--status-warning); }
+.id-card-status--danger  { --id-tone: var(--status-danger); }
 
 .id-card-close-btn {
   display: inline-flex;
@@ -182,12 +173,7 @@
   letter-spacing: 0.04em;
 }
 
-.id-card-avatar-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
+/* .id-card-avatar-img lives canonically in systemCards.css (.sys-cover-img) */
 
 .id-card-photo-action-row {
   margin-top: 0.55rem;

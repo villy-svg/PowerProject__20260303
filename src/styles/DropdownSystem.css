@@ -579,12 +579,8 @@
   backdrop-filter: blur(6px);
   overflow: hidden;
   overscroll-behavior: contain;
-  animation: bdFadeIn 0.18s ease-out;
-}
-
-@keyframes bdFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  /* Reuses canonical @keyframes opacityFadeIn from globalTheme.css */
+  animation: opacityFadeIn 0.18s ease-out;
 }
 
 .bd-mobile-sheet {
@@ -598,18 +594,8 @@
   border-radius: var(--radius-squircle, 20px) var(--radius-squircle, 20px) 0 0;
   box-shadow: var(--shadow-premium);
   overflow: hidden;
-  animation: bdSheetSlideUp 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@keyframes bdSheetSlideUp {
-  from {
-    transform: translate3d(0, 28px, 0);
-    opacity: 0.8;
-  }
-  to {
-    transform: translate3d(0, 0, 0);
-    opacity: 1;
-  }
+  /* Reuses canonical @keyframes slideUp from globalTheme.css */
+  animation: slideUp 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .bd-mobile-sheet-drag-zone {

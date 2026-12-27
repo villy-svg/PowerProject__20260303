@@ -467,7 +467,7 @@ const PublicSupportForm = () => {
           >
             {isSubmitting ? (
               <>
-                <span className="psf-spinner" aria-hidden="true" />
+                <span className="sys-spinner sys-spinner--xs" aria-hidden="true" />
                 Submitting…
               </>
             ) : (

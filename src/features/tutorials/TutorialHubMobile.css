@@ -40,14 +40,11 @@ body[data-keyboard="open"] .tutorial-mobile-root {
   overflow: hidden;
 }
 
+/* Hidden horizontal scrollbar for .thm-category-track lives canonically in systemCards.css */
 .thm-category-track {
-  display: flex;
   align-items: center;
   gap: 4px;
   padding: 4px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
 }
 
 .thm-category-wrap[data-scroll-right="true"] .thm-category-track {
@@ -64,10 +61,6 @@ body[data-keyboard="open"] .tutorial-mobile-root {
 .thm-category-wrap[data-scroll-left="true"][data-scroll-right="true"] .thm-category-track {
   mask-image: linear-gradient(to right, transparent 0%, black 12%, black 80%, transparent 96%);
   -webkit-mask-image: linear-gradient(to right, transparent 0%, black 12%, black 80%, transparent 96%);
-}
-
-.thm-category-track::-webkit-scrollbar {
-  display: none;
 }
 
 .thm-pill {

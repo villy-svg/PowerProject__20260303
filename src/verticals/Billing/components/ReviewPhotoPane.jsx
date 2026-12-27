@@ -84,7 +84,7 @@ const ReviewPhotoPane = ({ reading }) => {
         <div className="meter-review-photo-toolbar" role="toolbar" aria-label="Photo controls">
           <button
             type="button"
-            className="billing-icon-btn billing-icon-btn--round"
+            className="sys-icon-btn sys-icon-btn--borderless sys-icon-btn--round"
             onClick={() => updateViewer((v) => ({ zoomIdx: Math.max(0, v.zoomIdx - 1) }))}
             disabled={zoomIdx === 0}
             aria-label="Zoom out photo"
@@ -94,7 +94,7 @@ const ReviewPhotoPane = ({ reading }) => {
           <span className="meter-review-zoom-label">{Math.round(zoomLevel * 100)}%</span>
           <button
             type="button"
-            className="billing-icon-btn billing-icon-btn--round"
+            className="sys-icon-btn sys-icon-btn--borderless sys-icon-btn--round"
             onClick={() =>
               updateViewer((v) => ({ zoomIdx: Math.min(ZOOM_LEVELS.length - 1, v.zoomIdx + 1) }))
             }
@@ -106,7 +106,7 @@ const ReviewPhotoPane = ({ reading }) => {
           <span className="meter-review-toolbar-divider" aria-hidden="true" />
           <button
             type="button"
-            className="billing-icon-btn billing-icon-btn--round"
+            className="sys-icon-btn sys-icon-btn--borderless sys-icon-btn--round"
             onClick={() => updateViewer((v) => ({ rotation: (v.rotation + 90) % 360 }))}
             aria-label="Rotate photo 90 degrees"
             title="Rotate 90°"

@@ -153,27 +153,7 @@
   background: color-mix(in srgb, var(--bg-color), transparent 40%);
 }
 
-/* Status Messages */
-.sandbox-status-message {
-  padding: 12px 16px;
-  border-radius: 8px;
-  font-size: 0.85rem;
-  line-height: 1.4;
-  font-weight: 600;
-  animation: opacityFadeIn 0.2s;
-}
-
-.sandbox-status-message.success {
-  background: color-mix(in srgb, var(--brand-emerald), transparent 90%);
-  border: 1px solid color-mix(in srgb, var(--brand-emerald), transparent 70%);
-  color: var(--badge-green-text);
-}
-
-.sandbox-status-message.error {
-  background: var(--badge-red-bg);
-  border: 1px solid color-mix(in srgb, var(--brand-red), transparent 70%);
-  color: color-mix(in srgb, var(--brand-red), white 20%);
-}
+/* Status messages unified via shared <StatusMsg /> component */
 
 /* Modal Footer */
 .sandbox-modal-footer {

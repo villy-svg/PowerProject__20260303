@@ -86,46 +86,7 @@
   box-shadow: none;
 }
 
-.stage-nav-item .stage-icon-wrapper {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4px;
-  border-radius: 50%;
-  transition: all 0.3s ease;
-  position: relative;
-}
-
-.stage-badge-count {
-  position: absolute;
-  top: -2px;
-  right: -4px;
-  background: var(--stage-accent);
-  color: var(--bg-color);
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.58rem;
-  font-weight: 800;
-  min-width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 2px;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--bg-color), transparent 50%);
-}
-
-.stage-nav-label {
-  font-size: 0.58rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.2px;
-  transition: all 0.2s ease;
-  white-space: normal;
-  text-align: center;
-  line-height: 1.05;
-  max-width: 76px;
-}
+/* .stage-icon-wrapper, .stage-badge-count & .stage-nav-label live canonically in systemCards.css */
 
 /* Active State — clean color accent matching Track Requests */
 .stage-navigation-tray .stage-nav-item.active {

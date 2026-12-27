@@ -416,99 +416,7 @@ input[type="checkbox"].halo-checkbox:disabled {
   filter: brightness(1.1);
 }
 
-/* ─── Standardized Bulk Action Bar (Halo Style) ─── */
-.bulk-action-bar {
-  position: fixed;
-  bottom: calc(var(--tray-height, 64px) + var(--safe-bottom, 0px) + 16px);
-  left: 50%;
-  transform: translateX(-50%);
-  width: calc(100% - 32px);
-  max-width: 500px;
-  background: rgba(8, 8, 10, 0.95);
-  backdrop-filter: blur(25px) saturate(180%);
-
-  -webkit-backdrop-filter: blur(25px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 16px;
-  padding: 12px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  z-index: 3010;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
-  transition: transform 0.4s cubic-bezier(0.19, 1, 0.22, 1), opacity 0.4s ease;
-}
-
-.bulk-action-bar.bulk-hidden {
-  transform: translate(-50%, 150%);
-  opacity: 0;
-  pointer-events: none;
-}
-
-@media screen and (min-width: 1025px) {
-  .bulk-action-bar {
-    flex-direction: row;
-    align-items: center;
-    width: auto;
-    min-width: 550px; /* Increased to accommodate buttons */
-    max-width: 90vw;
-    border-radius: 50px;
-    padding: 8px 24px;
-    bottom: 2rem;
-    gap: 20px;
-  }
-}
-
-.bulk-info {
-  font-weight: 700;
-  color: var(--brand-mint);
-  font-size: 0.9rem;
-  text-align: center;
-  white-space: nowrap;
-}
-
-.bulk-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex: 1;
-  justify-content: flex-end;
-}
-
-.bulk-btn {
-  background: var(--halo-bg);
-  border: 1px solid var(--border-color);
-  color: var(--brand-mint);
-  border-radius: 50px;
-  padding: 6px 16px;
-  font-size: 0.8rem;
-  min-width: 90px;
-  height: 34px;
-  transition: all 0.2s ease;
-}
-
-.bulk-btn:hover {
-  background: color-mix(in srgb, var(--brand-mint), transparent 85%);
-  border-color: var(--brand-mint);
-  box-shadow: 0 0 15px var(--halo-glow);
-  transform: translateY(-1px);
-}
-
-.bulk-btn.delete:hover {
-  color: var(--priority-urgent);
-  background: color-mix(in srgb, var(--priority-urgent), transparent 90%);
-  border-color: color-mix(in srgb, var(--priority-urgent), transparent 70%);
-}
-
-.bulk-btn.cancel {
-  color: var(--text-color);
-  opacity: 0.7;
-}
-
-.bulk-btn.cancel:hover {
-  opacity: 1;
-  background: rgba(255, 255, 255, 0.05);
-}
+/* ─── Standardized Bulk Action Bar lives canonically in src/components/ui/BulkActionBar.css ─── */
 
 
 /* ==========================================================================
@@ -841,11 +749,11 @@ body[data-keyboard="open"] .modal-actions {
 .u-flex-gap-2 { display: flex; gap: 2px; }
 .u-flex-gap-4 { display: flex; gap: 4px; }
 .u-flex-gap-8 { display: flex; gap: 8px; }
-.u-flex-gap-12 { display: flex; gap: 12px; }
 
 .u-flex-col { display: flex; flex-direction: column; }
 .u-flex-col-gap-4 { display: flex; flex-direction: column; gap: 4px; }
 .u-flex-col-gap-8 { display: flex; flex-direction: column; gap: 8px; }
+.u-flex-col-gap-12 { display: flex; flex-direction: column; gap: 12px; }
 
 .u-flex-between { display: flex; justify-content: space-between; align-items: center; }
 .u-flex-center { display: flex; align-items: center; justify-content: center; }
@@ -863,21 +771,29 @@ body[data-keyboard="open"] .modal-actions {
 .u-col-span-2 { grid-column: span 2; }
 
 /* ── Display & Sizing ── */
-.u-block { display: block; }
 .u-hidden { display: none; }
-.u-box-border { box-sizing: border-box; }
+/* Visually hidden helper for screen readers and clipboard fallback inputs */
+.u-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 .u-w-full { width: 100%; }
 .u-w-14 { width: 14px; }
 .u-w-60 { min-width: 60px; }
 .u-w-70 { min-width: 70px; }
 .u-min-w-unset { min-width: unset; }
 .u-max-w-200 { max-width: 200px; }
-.u-h-auto { height: auto; }
 .u-h-14 { height: 14px; }
 .u-h-36 { height: 36px; }
 .u-h-38 { height: 38px; }
 .u-h-100p, .u-h-full { height: 100%; }
-.u-min-h-60 { min-height: 60px; }
 .u-min-h-80 { min-height: 80px; }
 
 /* ── Spacing (Margins & Padding) ── */
@@ -911,11 +827,9 @@ body[data-keyboard="open"] .modal-actions {
 .u-mr-auto { margin-right: auto; }
 
 .u-p-0 { padding: 0; }
-.u-p-8 { padding: 8px; }
 .u-p-12 { padding: 12px; }
 .u-p-16 { padding: 16px; }
 .u-p-20 { padding: 20px; }
-.u-pt-0 { padding-top: 0; }
 .u-pt-24 { padding-top: 24px; }
 .u-pl-16 { padding-left: 16px; }
 .u-px-12 { padding-left: 12px; padding-right: 12px; }
@@ -952,13 +866,10 @@ body[data-keyboard="open"] .modal-actions {
 /* ── Colors & Opacity ── */
 .u-text-primary       { color: var(--text-color); }
 .u-text-secondary     { color: var(--text-secondary); }
-.u-text-tertiary      { color: rgba(113, 113, 122, 0.7); }
 .u-text-brand-blue    { color: var(--brand-blue); }
 .u-text-brand-green   { color: var(--brand-green); }
 .u-text-brand-amber   { color: var(--brand-amber); }
 .u-text-brand-red     { color: var(--priority-urgent); }
-.u-border-brand-purple { border-color: #a855f7; }
-.u-text-brand-purple  { color: #a855f7; }
 
 .u-opacity-30 { opacity: 0.3; }
 .u-opacity-50 { opacity: 0.5; }
@@ -966,30 +877,23 @@ body[data-keyboard="open"] .modal-actions {
 .u-opacity-70 { opacity: 0.7; }
 .u-opacity-80 { opacity: 0.8; }
 .u-opacity-90 { opacity: 0.9; }
-.u-opacity-100 { opacity: 1 !important; }
 
 /* ── Borders, Backgrounds & Interaction ── */
 .u-bg-card { background: rgba(255, 255, 255, 0.02); }
-.u-bg-transparent { background: transparent; }
 .u-border { border: 1px solid var(--border-color); }
 .u-border-t { border-top: 1px solid var(--border-color); }
 .u-border-t-light { border-top: 1px solid rgba(255, 255, 255, 0.05); }
-.u-border-t-dashed { border-top: 1px dashed var(--border-color); }
-.u-border-t-none { border-top: none; }
 .u-border-2 { border-width: 2px; }
 .u-border-none { border: none; }
 .u-outline-none { outline: none; }
 .u-rounded-10 { border-radius: 10px; }
 .u-rounded-12 { border-radius: 12px; }
 
-.u-pointer-events-auto { pointer-events: auto !important; }
 .u-cursor-grab { cursor: grab; }
 .u-cursor-pointer { cursor: pointer; }
-.u-overflow-y-auto { overflow-y: auto; }
 .u-rotate-180 { transform: rotate(180deg); }
 
 /* ── Combined Utility Presets & Shared Component Helpers ── */
-.u-state-center-muted { padding: 24px; text-align: center; opacity: 0.6; }
 .u-label-muted { font-size: 0.8rem; opacity: 0.6; }
 
 /* Compact Halo Button Modifiers */
@@ -1041,16 +945,6 @@ body[data-keyboard="open"] .modal-actions {
   color: var(--text-secondary);
   font-size: 0.6rem;
   padding: 1px 4px;
-}
-
-.expanded-details-panel {
-  margin: -1px 0 0 0;
-  padding: 12px 16px;
-  background: var(--panel-bg);
-  border: 1px solid var(--border-color);
-  border-top: none;
-  border-bottom-left-radius: 12px;
-  border-bottom-right-radius: 12px;
 }
 
 .btn-text {

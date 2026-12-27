@@ -1,3 +1,4 @@
+// @prod-critical
 /**
  * Audit Service
  * Centralizes task audit tracking (created_by, last_updated_by).

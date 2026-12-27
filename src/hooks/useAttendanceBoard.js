@@ -1,3 +1,4 @@
+// @prod-critical
 /**
  * useAttendanceBoard.js
  * State hook for the Manager's Attendance Board (date range, employee scoping, grid cell merge).

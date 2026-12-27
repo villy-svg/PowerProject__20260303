@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { devSanitizeDump } from '../../utils/devSanitizer';
 import { IconWarning } from '../ui/Icons';
+import StatusMsg from '../ui/StatusMsg';
 import { DEFAULT_ROLE_PERMISSIONS } from '../../constants/roles';
 import {
   clearOfflineBypassCaches,
@@ -426,11 +427,7 @@ const SandboxManagerModal = ({ isOpen, onClose }) => {
           )}
 
           {/* Status Message */}
-          {status.message && (
-            <div className={`sandbox-status-message ${status.type}`}>
-              {status.message}
-            </div>
-          )}
+          <StatusMsg type={status.type} text={status.message} />
         </main>
         <footer className="sandbox-modal-footer">
           <div className="footer-right-actions">

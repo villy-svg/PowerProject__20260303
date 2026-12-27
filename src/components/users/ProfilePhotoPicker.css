@@ -46,12 +46,7 @@
   border-color: var(--brand-green);
 }
 
-.profile-photo-picker__img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
+/* .profile-photo-picker__img lives canonically in systemCards.css (.sys-cover-img) */
 
 .profile-photo-picker__initials {
   font-size: 1.25rem;
@@ -162,20 +157,15 @@
   line-height: 1.35;
 }
 
-.profile-photo-picker__msg--error {
-  color: var(--status-danger);
-  background: color-mix(in srgb, var(--status-danger), transparent 88%);
-}
-
-.profile-photo-picker__msg--success {
-  color: var(--status-success);
-  background: color-mix(in srgb, var(--status-success), transparent 88%);
-}
-
+.profile-photo-picker__msg--error,
+.profile-photo-picker__msg--success,
 .profile-photo-picker__msg--warning {
-  color: var(--status-warning);
-  background: color-mix(in srgb, var(--status-warning), transparent 88%);
+  color: var(--picker-tone);
+  background: color-mix(in srgb, var(--picker-tone), transparent 88%);
 }
+.profile-photo-picker__msg--error   { --picker-tone: var(--status-danger); }
+.profile-photo-picker__msg--success { --picker-tone: var(--status-success); }
+.profile-photo-picker__msg--warning { --picker-tone: var(--status-warning); }
 
 @media screen and (max-width: 768px) {
   .profile-photo-picker__pick-btn,

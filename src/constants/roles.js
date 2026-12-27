@@ -1,3 +1,4 @@
+// @prod-critical
 /**
  * src/constants/roles.js
  * Central permission schema for PowerProject.

@@ -157,20 +157,22 @@ const EmployeeCard = ({
 
       {/* Row 2: Title (Name) */}
       <div className="card-row-2">
-        <h3 className="card-task-name employee-card-name u-text-lg u-my-4">
+        <h3 className="card-task-name employee-card-name">
           {emp.full_name || 'Unnamed Employee'}
         </h3>
       </div>
 
-      {/* Detail Row (Contact) - Clean and Neutralized */}
-      <div className="employee-card-contact u-flex-col u-flex-gap-2 u-text-sm u-opacity-60 u-mt-4">
-        <div className="u-flex-wrap-gap-8">
-          <span>ID: {emp.badge_id || emp.id.slice(0, 8)}</span>
-          {emp.hire_date && <span className="u-fw-600 u-text-brand-green">📅 Joined: {new Date(emp.hire_date).toLocaleDateString()}</span>}
-          {emp.rejoin_date && <span className="u-fw-600">🔄 Rejoined: {new Date(emp.rejoin_date).toLocaleDateString()}</span>}
-          {emp.exit_date && <span className="u-fw-600">🚪 Exit: {new Date(emp.exit_date).toLocaleDateString()}</span>}
+      {/* Detail Row (Contact & Manager) — Manager stays visible; contact details expand on hover/tap */}
+      <div className="employee-card-contact">
+        <div className="employee-card-details">
+          <div className="employee-card-details-meta">
+            <span>ID: {emp.badge_id || emp.id?.slice(0, 8)}</span>
+            {emp.hire_date && <span className="u-fw-600 u-text-brand-green">📅 Joined: {new Date(emp.hire_date).toLocaleDateString()}</span>}
+            {emp.rejoin_date && <span className="u-fw-600">🔄 Rejoined: {new Date(emp.rejoin_date).toLocaleDateString()}</span>}
+            {emp.exit_date && <span className="u-fw-600">🚪 Exit: {new Date(emp.exit_date).toLocaleDateString()}</span>}
+          </div>
           <span>📞 {emp.phone || 'N/A'}</span>
-          {emp.email && <span className="u-opacity-80">✉️ {emp.email}</span>}
+          {emp.email && <span className="employee-card-email">✉️ {emp.email}</span>}
         </div>
         {emp.manager_name && emp.manager_name !== 'None' && (
           <div className="manager-info">👤 Mgr: {emp.manager_name}</div>

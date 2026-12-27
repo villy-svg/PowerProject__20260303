@@ -54,8 +54,10 @@ describe('rbacCatalog — Billing & Meter Readings backfill guards', () => {
       const admin = resolveTooltipContent({ level: 'admin', contextName });
 
       expect(editor.can.some((line) => /accept anomalies/i.test(line))).toBe(true);
+      expect(editor.can.some((line) => /link unlisted submissions/i.test(line))).toBe(true);
       expect(editor.cannot.some((line) => /accept anomalies on own/i.test(line))).toBe(true);
       expect(admin.can.some((line) => /accept.*anomalies/i.test(line))).toBe(true);
+      expect(admin.can.some((line) => /link(ing)? unlisted submissions/i.test(line))).toBe(true);
       expect(admin.cannot.some((line) => /accept anomalies on own/i.test(line))).toBe(true);
     }
 

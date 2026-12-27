@@ -89,12 +89,6 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  .billing-partner-mgmt .board-view-toggle-btn {
-    padding: 0.45rem 0.25rem;
-    font-size: 0.72rem;
-    justify-content: center;
-  }
-
   .billing-partner-search-row {
     width: 100%;
     flex-wrap: nowrap;

@@ -1,3 +1,4 @@
+// @prod-critical
 /**
  * Unmarked Attendance & Consecutive Week-Off Task Service
  * Shared frontend helpers & SECURITY DEFINER RPC wrappers for attendance

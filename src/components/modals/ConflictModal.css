@@ -147,14 +147,7 @@
 .tile-main {
   flex: 1;
 }
-.merge-summary {
-  margin: 8px 0;
-  font-size: 0.9rem;
-}
-.merge-meta {
-  font-size: 0.8rem;
-  opacity: 0.6;
-}
+/* .merge-summary and .merge-meta live canonically in TaskController.css */
 .review-btn {
   background: color-mix(in srgb, var(--text-color), transparent 95%);
   border: 1px solid var(--border-color);
@@ -181,17 +174,7 @@
   flex-direction: column;
   gap: 16px;
 }
-/* Removed duplicate @keyframes fadeIn (shadowed globalTheme.css canonical fadeIn) */
-/* Custom Scrollbar */
-.comparison-container::-webkit-scrollbar,
-.conflict-tiles-grid::-webkit-scrollbar {
-  width: 6px;
-}
-.comparison-container::-webkit-scrollbar-thumb,
-.conflict-tiles-grid::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--text-color), transparent 90%);
-  border-radius: 10px;
-}
+/* Thin scrollbars for .comparison-container & .conflict-tiles-grid live canonically in systemCards.css */
 
 /* ─── Refactored Classes (Replacing Inline Styles) ─── */
 .conflict-tile-actions {
@@ -199,11 +182,11 @@
   gap: 8px;
   margin-top: 8px;
 }
-.btn-keep-both {
+/* Chained specificity beats .halo-button naturally without !important */
+.conflict-tile-actions .halo-button.btn-keep-both {
   flex: 1;
-  background-color: transparent !important;
-  border: 1px solid var(--brand-green) !important;
+  background-color: transparent;
+  border: 1px solid var(--brand-green);
 }
 .u-w-20 { width: 20%; }
 .u-w-40 { width: 40%; }
-.u-flex-1 { flex: 1; }

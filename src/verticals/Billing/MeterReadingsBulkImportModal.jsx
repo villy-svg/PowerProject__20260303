@@ -271,7 +271,7 @@ const MeterReadingsBulkImportModal = ({
                     </button>
                     <button
                       type="button"
-                      className="billing-ghost-btn billing-dir-row-btn"
+                      className="sys-btn-ghost billing-dir-row-btn"
                       onClick={() => setRawText(BULK_READINGS_IMPORT_SAMPLE)}
                     >
                       Load Sample
@@ -403,7 +403,7 @@ const MeterReadingsBulkImportModal = ({
                               </button>
                               <button
                                 type="button"
-                                className="billing-ghost-btn billing-dir-row-btn"
+                                className="sys-btn-ghost billing-dir-row-btn"
                                 disabled={isUndoing}
                                 onClick={() => setConfirmUndoId(null)}
                               >
@@ -413,7 +413,7 @@ const MeterReadingsBulkImportModal = ({
                           ) : (
                             <button
                               type="button"
-                              className="billing-ghost-btn billing-ghost-btn--danger billing-dir-row-btn"
+                              className="sys-btn-ghost sys-btn-ghost--danger billing-dir-row-btn"
                               disabled={Boolean(undoingBatchId)}
                               onClick={() => setConfirmUndoId(b.batchId)}
                             >
@@ -433,7 +433,7 @@ const MeterReadingsBulkImportModal = ({
         <div className="modal-footer">
           <button
             type="button"
-            className="billing-ghost-btn"
+            className="sys-btn-ghost"
             onClick={onClose}
             disabled={submitting || Boolean(undoingBatchId)}
           >

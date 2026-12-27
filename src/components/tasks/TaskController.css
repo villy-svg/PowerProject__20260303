@@ -103,6 +103,8 @@
   font-weight: 500;
   padding: 2px 8px;
   background: color-mix(in srgb, var(--text-color), transparent 95%);
+  border: 1px solid var(--stage-color, var(--border-color));
+  color: var(--stage-color, var(--text-secondary));
   border-radius: 10px;
   text-transform: uppercase;
 }
@@ -124,13 +126,6 @@
   gap: 4px;
   font-size: 0.75rem;
   opacity: 0.5;
-}
-
-.confirm-modal-body {
-  padding: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
 }
 
 .confirm-message {

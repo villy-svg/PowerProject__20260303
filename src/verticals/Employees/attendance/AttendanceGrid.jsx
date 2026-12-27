@@ -80,7 +80,7 @@ const AttendanceCell = React.memo(({ record, employeeId, date, onCellClick, isTo
 
   let icon = null;
   if (isOutOfWindow && isUnmarked) {
-    icon = <span className="u-fw-800 u-opacity-40">—</span>;
+    icon = <span className="u-fw-800 u-opacity-50">—</span>;
   } else if (status === 'present') {
     icon = shiftType === 'night' ? <IconMoon size={14} /> : <IconSun size={14} />;
   } else if (status === 'week-off') {

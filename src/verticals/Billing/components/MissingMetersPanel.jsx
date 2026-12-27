@@ -18,7 +18,7 @@ const MissingMetersPanel = ({
       </span>
       <button
         type="button"
-        className="billing-ghost-btn billing-dir-row-btn"
+        className="sys-btn-ghost billing-dir-row-btn"
         onClick={onBack}
       >
         Back to {backLensLabel}
@@ -75,7 +75,7 @@ const MissingMetersPanel = ({
                 <td>
                   <button
                     type="button"
-                    className="billing-ghost-btn billing-dir-row-btn"
+                    className="sys-btn-ghost billing-dir-row-btn"
                     onClick={() => onSelectMeter(m)}
                   >
                     History

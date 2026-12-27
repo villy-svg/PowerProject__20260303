@@ -1,3 +1,4 @@
+// @prod-critical
 import React from 'react';
 import TaskModal from '../../components/modals/TaskModal';
 import BaseDropdown from '../../components/ui/BaseDropdown';
@@ -29,6 +30,7 @@ const MeterReviewDrawer = ({
   reading = null,
   queue = [],
   partners = [],
+  activeMeters = [],
   user = null,
   onClose,
   onReviewed = null,
@@ -38,6 +40,7 @@ const MeterReviewDrawer = ({
     reading,
     queue,
     partners,
+    activeMeters,
     user,
     onClose,
     onReviewed,
@@ -64,11 +67,14 @@ const MeterReviewDrawer = ({
           <div className="meter-review-meta-text">
             <strong>{reading.hub?.hub_code || reading.hub?.name || 'Hub'}</strong>
             <span className="meter-review-dot" aria-hidden="true" />
-            <span className="billing-dir-mono">{reading.meter?.meter_code || 'UNLISTED'}</span>
-            {reading.meter?.meter_label && (
+            <span className="billing-dir-mono">
+              {review.effectiveMeter?.meter_code ||
+                (review.unlistedMeterNumber ? `UNLISTED (#${review.unlistedMeterNumber})` : 'UNLISTED')}
+            </span>
+            {review.effectiveMeter?.meter_label && (
               <>
                 <span className="meter-review-dot" aria-hidden="true" />
-                <span className="meter-review-muted">{reading.meter.meter_label}</span>
+                <span className="meter-review-muted">{review.effectiveMeter.meter_label}</span>
               </>
             )}
             <span className="meter-review-dot" aria-hidden="true" />
@@ -83,7 +89,7 @@ const MeterReviewDrawer = ({
               {onSelectReading && review.prevReadingInQueue && (
                 <button
                   type="button"
-                  className="billing-icon-btn billing-icon-btn--round"
+                  className="sys-icon-btn sys-icon-btn--borderless sys-icon-btn--round"
                   onClick={() => onSelectReading(review.prevReadingInQueue)}
                   disabled={review.submitting}
                   aria-label="Previous pending reading"
@@ -98,7 +104,7 @@ const MeterReviewDrawer = ({
               {onSelectReading && review.nextReadingInQueue && (
                 <button
                   type="button"
-                  className="billing-icon-btn billing-icon-btn--round"
+                  className="sys-icon-btn sys-icon-btn--borderless sys-icon-btn--round"
                   onClick={() => onSelectReading(review.nextReadingInQueue)}
                   disabled={review.submitting}
                   aria-label="Next pending reading"
@@ -127,6 +133,89 @@ const MeterReviewDrawer = ({
               </div>
             )}
 
+            {review.isPending && review.isUnlinkedMeter && (
+              <div
+                className={`meter-review-blocker-card${review.linkedMeterId ? ' is-linked' : ''}`}
+                role="region"
+                aria-label="Link unlisted meter"
+              >
+                <div className="meter-review-blocker-head">
+                  {review.linkedMeterId ? <IconCheck size={15} /> : <IconWarning size={15} />}
+                  <p className="meter-review-blocker-copy">
+                    {review.linkedMeterId ? (
+                      <>
+                        <strong>Linked to {review.effectiveMeter?.meter_code}</strong>
+                        {review.effectiveMeter?.meter_label ? ` (${review.effectiveMeter.meter_label})` : ''}
+                        {' — unlisted flag clears automatically on approval.'}
+                      </>
+                    ) : review.hubMeterOptions.length > 0 ? (
+                      <>
+                        <strong>
+                          Unlinked meter{review.unlistedMeterNumber ? ` #${review.unlistedMeterNumber}` : ''}.
+                        </strong>
+                        {' Link an active meter in '}
+                        {reading.hub?.hub_code || reading.hub?.name || 'this hub'}
+                        {' to enable approval.'}
+                      </>
+                    ) : (
+                      <>
+                        <strong>
+                          Unlinked meter{review.unlistedMeterNumber ? ` #${review.unlistedMeterNumber}` : ''}.
+                        </strong>
+                        {' Add it in Meter Setup first, or request revision / reject.'}
+                      </>
+                    )}
+                  </p>
+                </div>
+
+                {review.matchedHubMeter && review.linkedMeterId !== review.matchedHubMeter.id && (
+                  <button
+                    type="button"
+                    className="sys-btn-ghost meter-review-match-btn"
+                    onClick={() => review.handleLinkMeter(review.matchedHubMeter.id)}
+                    disabled={review.submitting}
+                  >
+                    Match found: Link to {review.matchedHubMeter.meter_code}
+                    {review.matchedHubMeter.meter_label ? ` · ${review.matchedHubMeter.meter_label}` : ''}
+                    {review.matchedHubMeter.default_partner?.partner_name
+                      ? ` (${review.matchedHubMeter.default_partner.partner_name})`
+                      : ''}
+                  </button>
+                )}
+
+                {review.hubMeterOptions.length > 0 && (
+                  <div className="form-group">
+                    <label htmlFor="checker-link-meter" className="meter-review-field-label">
+                      Link to hub meter
+                    </label>
+                    <div className="form-input-container">
+                      <BaseDropdown
+                        id="checker-link-meter"
+                        value={review.linkedMeterId}
+                        onChange={review.handleLinkMeter}
+                        options={review.hubMeterOptions}
+                        placeholder="Select active hub meter..."
+                        sheetTitle="Link to Hub Meter"
+                        disabled={review.submitting}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {review.isPending && review.isUnableToRead && (
+              <div className="meter-review-blocker-card" role="note">
+                <div className="meter-review-blocker-head">
+                  <IconWarning size={15} />
+                  <p className="meter-review-blocker-copy">
+                    <strong>Marked Unable to Read by operator.</strong> Enter the verified reading from
+                    the photo below to approve, or request revision / reject.
+                  </p>
+                </div>
+              </div>
+            )}
+
             {(review.anomalies.length > 0 ||
               review.acceptedFlags.length > 0 ||
               review.actionMode === 'accept_anomaly') && (
@@ -144,7 +233,7 @@ const MeterReviewDrawer = ({
                     {review.canAcceptAnomalies && review.actionMode !== 'accept_anomaly' && (
                       <button
                         type="button"
-                        className="billing-ghost-btn billing-ghost-btn--warn meter-review-accept-btn"
+                        className="sys-btn-ghost sys-btn-ghost--warn meter-review-accept-btn"
                         onClick={() => review.openActionMode('accept_anomaly', { clearReason: true })}
                         disabled={
                           review.submitting ||
@@ -172,7 +261,7 @@ const MeterReviewDrawer = ({
                     placeholder="e.g., Meter idle over the weekend, zero usage is expected"
                     value={review.actionReason}
                     onChange={review.setActionReason}
-                    confirmClass="billing-ghost-btn billing-ghost-btn--warn"
+                    confirmClass="sys-btn-ghost sys-btn-ghost--warn"
                     confirmLabel="Confirm Accept"
                     busyLabel="Saving..."
                     submitting={review.submitting}
@@ -259,7 +348,7 @@ const MeterReviewDrawer = ({
                     className="meter-review-input meter-review-input--hero billing-dir-mono"
                     value={review.approvedReadingInput}
                     onChange={(e) => review.setApprovedReadingInput(e.target.value)}
-                    disabled={review.submitting || review.isUnlistedFlag}
+                    disabled={review.submitting || review.needsMeterLink}
                   />
                 </div>
 
@@ -357,8 +446,8 @@ const MeterReviewDrawer = ({
                     onChange={review.setActionReason}
                     confirmClass={
                       review.actionMode === 'rejected'
-                        ? 'billing-ghost-btn billing-ghost-btn--danger'
-                        : 'billing-ghost-btn billing-ghost-btn--warn'
+                        ? 'sys-btn-ghost sys-btn-ghost--danger'
+                        : 'sys-btn-ghost sys-btn-ghost--warn'
                     }
                     confirmLabel={
                       review.actionMode === 'revision_requested'
@@ -393,7 +482,7 @@ const MeterReviewDrawer = ({
                     placeholder="e.g., Incorrect CT multiplier applied"
                     value={review.actionReason}
                     onChange={review.setActionReason}
-                    confirmClass="billing-ghost-btn billing-ghost-btn--warn"
+                    confirmClass="sys-btn-ghost sys-btn-ghost--warn"
                     confirmLabel="Confirm Re-open"
                     busyLabel="Re-opening..."
                     submitting={review.submitting}
@@ -414,7 +503,7 @@ const MeterReviewDrawer = ({
               <div className="meter-review-footer-secondary">
                 <button
                   type="button"
-                  className="billing-ghost-btn billing-ghost-btn--danger"
+                  className="sys-btn-ghost sys-btn-ghost--danger"
                   onClick={() => review.openActionMode('rejected')}
                   disabled={review.submitting}
                 >
@@ -422,30 +511,36 @@ const MeterReviewDrawer = ({
                 </button>
                 <button
                   type="button"
-                  className="billing-ghost-btn"
+                  className="sys-btn-ghost"
                   onClick={() => review.openActionMode('revision_requested')}
                   disabled={review.submitting}
                 >
-                  Request revision
+                  Request Revision
                 </button>
               </div>
               <button
                 type="button"
                 className="halo-button meter-review-primary-btn"
                 onClick={() => review.handleDecision('approved', { advanceToNext: true })}
-                disabled={review.submitting || review.selfBlocked || review.isUnlistedFlag}
+                disabled={review.submitting || review.selfBlocked || review.needsMeterLink}
                 title={
                   review.selfBlocked
                     ? 'Turn on “Approve anyway” to approve your own submission'
-                    : 'Approve (Ctrl+Enter)'
+                    : review.needsMeterLink
+                      ? 'Link an active hub meter above to approve'
+                      : 'Approve (Ctrl+Enter)'
                 }
               >
                 <IconCheck size={16} />
                 {review.submitting
                   ? 'Approving...'
-                  : review.hasNext
-                    ? 'Approve & next'
-                    : 'Approve Reading'}
+                  : review.isUnlinkedMeter && review.linkedMeterId
+                    ? review.hasNext
+                      ? 'Link, Approve & Next'
+                      : 'Link & Approve'
+                    : review.hasNext
+                      ? 'Approve & Next'
+                      : 'Approve Reading'}
               </button>
             </>
           ) : (
@@ -453,13 +548,13 @@ const MeterReviewDrawer = ({
               {review.isApproved && review.isMasterAdmin && review.actionMode !== 'reopen' && (
                 <button
                   type="button"
-                  className="billing-ghost-btn"
+                  className="sys-btn-ghost"
                   onClick={() => review.openActionMode('reopen')}
                 >
                   Re-open Approved Reading
                 </button>
               )}
-              <button type="button" className="billing-ghost-btn" onClick={onClose}>
+              <button type="button" className="sys-btn-ghost" onClick={onClose}>
                 Close
               </button>
             </div>

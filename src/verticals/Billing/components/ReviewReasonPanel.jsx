@@ -33,7 +33,7 @@ const ReviewReasonPanel = ({
     <div className="meter-review-reason-actions">
       <button
         type="button"
-        className="billing-ghost-btn"
+        className="sys-btn-ghost"
         onClick={onCancel}
         disabled={submitting}
       >

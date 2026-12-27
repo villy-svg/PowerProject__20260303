@@ -9,8 +9,7 @@
 .billing-modal-body,
 .billing-history-list,
 .billing-history-item,
-.billing-bulk-preview-wrap,
-.billing-empty-state {
+.billing-bulk-preview-wrap {
   display: flex;
   flex-direction: column;
 }
@@ -91,88 +90,7 @@
   gap: 6px;
 }
 
-.billing-dir-compact-select .custom-select-trigger > span:first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-}
-
-/* Quiet secondary / ghost button (1-Primary-CTA rule: no glow, subtle tonal hover) */
-.billing-ghost-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  min-height: 36px;
-  padding: 0.45rem 0.9rem;
-  border-radius: var(--radius-button);
-  border: 1px solid color-mix(in srgb, var(--text-color), transparent 84%);
-  background: transparent;
-  color: var(--text-color);
-  font-family: inherit;
-  font-size: 0.8rem;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease;
-}
-
-.billing-ghost-btn:hover:not(:disabled),
-.billing-ghost-btn.is-active {
-  border-color: color-mix(in srgb, var(--text-color), transparent 58%);
-  background: color-mix(in srgb, var(--text-color), transparent 94%);
-}
-
-.billing-ghost-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.billing-ghost-btn--sm {
-  min-height: 32px;
-  padding: 0.25rem 0.65rem;
-  font-size: 0.74rem;
-}
-
-.billing-ghost-btn--icon {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-}
-
-.billing-ghost-btn--danger,
-.billing-ghost-btn--warn {
-  color: var(--ghost-tone);
-  border-color: color-mix(in srgb, var(--ghost-tone), transparent 55%);
-}
-
-.billing-ghost-btn--danger:hover:not(:disabled),
-.billing-ghost-btn--warn:hover:not(:disabled) {
-  border-color: var(--ghost-tone);
-  background: color-mix(in srgb, var(--ghost-tone), transparent 88%);
-}
-
-.billing-ghost-btn--danger { --ghost-tone: var(--status-danger); }
-
-.billing-ghost-btn--warn {
-  --ghost-tone: var(--status-warning);
-  background: color-mix(in srgb, var(--status-warning), transparent 90%);
-}
-
-.modal-footer .billing-ghost-btn {
-  min-height: 44px;
-  padding: 0.6rem 1.15rem;
-  font-size: 0.88rem;
-}
-
-/* Align secondary header & toolbar buttons with sibling .halo-button sizing */
-.billing-ghost-btn.master-action-btn {
-  padding: 8px 16px;
-  font-size: 0.75rem;
-  letter-spacing: 0.5px;
-  line-height: 1;
-}
+/* Ghost & icon button primitives live canonically in src/styles/systems/systemButtons.css (.sys-btn-ghost / .sys-icon-btn) */
 
 .billing-dir-toolbar-btn {
   min-height: 36px;
@@ -184,78 +102,28 @@
   gap: 6px;
 }
 
-/* Shared compact icon-only action button (32x32 desktop, 44x44 mobile) */
-.billing-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-button);
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
-}
-
-.billing-icon-btn:hover:not(:disabled) {
-  background: var(--halo-bg);
-  color: var(--brand-green);
-}
-
-.billing-icon-btn:focus-visible {
-  outline: 2px solid var(--brand-green);
-  outline-offset: 2px;
-}
-
-.billing-icon-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-
-.billing-icon-btn--accent {
-  color: var(--brand-green);
-}
-
-.billing-icon-btn--round {
-  border-radius: 50%;
-  color: var(--text-color);
-  font-size: 1.125rem;
-  line-height: 1;
-}
-
-.billing-icon-btn--round:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--text-color), transparent 90%);
-  color: var(--text-color);
-}
-
 /* Desktop tables keep dropdown menus unclipped; narrower viewports scroll horizontally */
 .billing-dir-table-wrap {
   overflow: visible;
 }
 
+/* .billing-dir-table base rules live canonically in systemCards.css (.sys-table) */
 .billing-dir-table {
-  width: 100%;
-  border-collapse: collapse;
   font-size: 0.84rem;
 }
 
 .billing-dir-table th,
 .billing-dir-table td {
-  text-align: left;
   padding: 0.5rem 0.55rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
+  border-bottom-color: color-mix(in srgb, var(--text-color), transparent 92%);
   color: var(--text-color);
-  vertical-align: middle;
 }
 
 .billing-dir-table th {
   font-size: 0.69rem;
-  text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--text-secondary);
+  opacity: 1;
 }
 
 .billing-dir-table--compact th,
@@ -320,22 +188,7 @@
   display: none;
 }
 
-/* Shared centered empty-state primitive (dashed modifier for board-level empty states) */
-.billing-empty-state {
-  text-align: center;
-  padding: 2rem 1.25rem;
-  color: var(--text-secondary);
-  font-size: 0.9rem;
-  align-items: center;
-  gap: 0.6rem;
-}
-
-.billing-empty-state--dashed {
-  padding: 2.5rem 1.25rem;
-  border: 1px dashed var(--border-color);
-  border-radius: var(--radius-squircle);
-  color: var(--text-color);
-}
+/* Empty states unified via .sys-center-state / .sys-empty-dashed in systemCards.css */
 
 /* Shared Mobile Card Shell (Partner Directory, Hub Meters, Readings Navigator, Zoho Drafts) */
 .billing-mobile-list,
@@ -424,13 +277,10 @@
   min-width: 0;
 }
 
+/* .billing-dir-group-name truncation lives canonically in systemCards.css (.sys-truncate) */
 .billing-dir-group-name {
   font-size: 0.94rem;
   font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
 }
 
 .billing-dir-group-count {
@@ -563,14 +413,7 @@
   .billing-dir-compact-select,
   .billing-dir-toolbar-btn,
   .billing-dir-inline-select,
-  .billing-dir-row-btn,
-  .billing-ghost-btn,
-  .billing-ghost-btn--sm {
-    min-height: 44px;
-  }
-
-  .billing-icon-btn {
-    min-width: 44px;
+  .billing-dir-row-btn {
     min-height: 44px;
   }
 

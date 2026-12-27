@@ -138,15 +138,13 @@
   text-align: left;
 }
 
+/* Truncation lives canonically in systemCards.css (.sys-truncate) */
 .attendance-grid__employee-name {
   display: block;
   font-weight: 600;
   font-size: 0.8rem;
   line-height: 1.25;
   color: var(--text-color);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .attendance-grid__code-cell,

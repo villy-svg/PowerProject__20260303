@@ -1,3 +1,4 @@
+// @prod-critical
 /**
  * AttendanceApprovalDrawer.jsx
  *
@@ -27,6 +28,7 @@ import {
   IconX,
 } from '../../../components/ui/Icons';
 import { formatAttendanceStatusLabel } from './utils/attendanceStatusMeta';
+import StateCard from '../../../components/ui/StateCard';
 import './AttendanceApprovalDrawer.css';
 
 // Maps attendance status to the unified 4-color semantic palette (ui-design-system §7)
@@ -501,9 +503,10 @@ const AttendanceApprovalDrawer = ({
         {/* Request list */}
         <div className="approval-list">
           {filteredRequests.length === 0 ? (
-            <div className="approval-empty">
-              <p>No pending requests{selectedCell ? ' for this cell' : ''}.</p>
-            </div>
+            <StateCard
+              compact
+              message={`No pending requests${selectedCell ? ' for this cell' : ''}.`}
+            />
           ) : (
             filteredRequests.map((request) => (
               <RequestCard

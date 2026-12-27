@@ -23,7 +23,8 @@
   border-radius: var(--radius-button, 12px);
   padding: 12px 20px;
   box-shadow: var(--shadow-premium); /* Elevation via shadow only per §15.B (no border + shadow conflict) */
-  animation: slideDownIn 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  /* Reuses canonical @keyframes slideDown from globalTheme.css */
+  animation: slideDown 0.35s cubic-bezier(0.16, 1, 0.3, 1);
   gap: 10px;
 }
 
@@ -133,19 +134,7 @@
   height: 32px;
 }
 
-/* Animations */
-@keyframes slideDownIn {
-  from {
-    transform: translateY(-50px);
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
-
-/* Reuses canonical @keyframes pulseRing from globalTheme.css */
+/* Reuses canonical @keyframes slideDown & pulseRing from globalTheme.css */
 
 /* Mobile responsive scaling */
 @media screen and (max-width: 640px) {

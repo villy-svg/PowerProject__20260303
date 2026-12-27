@@ -65,7 +65,7 @@ const BillingAccountsOverview = ({
             {canOpenMeterReadings && (
               <button
                 type="button"
-                className="billing-ghost-btn master-action-btn"
+                className="sys-btn-ghost master-action-btn"
                 onClick={() => setActiveVertical('meter_readings')}
               >
                 Open Meter Readings
@@ -74,7 +74,7 @@ const BillingAccountsOverview = ({
             {canOpenMeterSetup && (
               <button
                 type="button"
-                className="billing-ghost-btn master-action-btn"
+                className="sys-btn-ghost master-action-btn"
                 onClick={() => setActiveVertical('meter_setup')}
               >
                 Meter Setup

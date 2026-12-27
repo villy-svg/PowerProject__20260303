@@ -1,10 +1,100 @@
 /**
  * BulkActionBar.css
- * Styles for the floating bulk-action toolbar that appears when tasks are selected.
- * Owned by: src/components/BulkActionBar.jsx
+ * Canonical styles for the floating bulk-action toolbar (consolidated from globalTheme.css).
+ * Owned by: src/components/ui/BulkActionBar.jsx
  */
 
-/* Mobile & Adaptive Logic (Migrated from TaskController.css) */
+.bulk-action-bar {
+  position: fixed;
+  bottom: calc(var(--tray-height, 64px) + var(--safe-bottom, 0px) + 16px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 32px);
+  max-width: 500px;
+  background: rgba(8, 8, 10, 0.95);
+  backdrop-filter: blur(25px) saturate(180%);
+  -webkit-backdrop-filter: blur(25px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 12px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  z-index: 3010;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
+  transition: transform 0.4s cubic-bezier(0.19, 1, 0.22, 1), opacity 0.4s ease;
+}
+
+.bulk-action-bar.bulk-hidden {
+  transform: translate(-50%, 150%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media screen and (min-width: 1025px) {
+  .bulk-action-bar {
+    flex-direction: row;
+    align-items: center;
+    width: auto;
+    min-width: 550px;
+    max-width: 90vw;
+    border-radius: 50px;
+    padding: 8px 24px;
+    bottom: 2rem;
+    gap: 20px;
+  }
+}
+
+.bulk-info {
+  font-weight: 700;
+  color: var(--brand-mint);
+  font-size: 0.9rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.bulk-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  justify-content: flex-end;
+}
+
+.bulk-btn {
+  background: var(--halo-bg);
+  border: 1px solid var(--border-color);
+  color: var(--brand-mint);
+  border-radius: 50px;
+  padding: 6px 16px;
+  font-size: 0.8rem;
+  min-width: 90px;
+  height: 34px;
+  transition: all 0.2s ease;
+}
+
+.bulk-btn:hover {
+  background: color-mix(in srgb, var(--brand-mint), transparent 85%);
+  border-color: var(--brand-mint);
+  box-shadow: 0 0 15px var(--halo-glow);
+  transform: translateY(-1px);
+}
+
+.bulk-btn.delete:hover {
+  color: var(--priority-urgent);
+  background: color-mix(in srgb, var(--priority-urgent), transparent 90%);
+  border-color: color-mix(in srgb, var(--priority-urgent), transparent 70%);
+}
+
+.bulk-btn.cancel {
+  color: var(--text-color);
+  opacity: 0.7;
+}
+
+.bulk-btn.cancel:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.05);
+}
 
 @media screen and (max-width: 1024px) {
   .bulk-action-bar {
@@ -12,7 +102,6 @@
     padding: 8px 16px;
     gap: 12px;
     width: 90%;
-    max-width: 500px;
     border-radius: 20px;
   }
   .bulk-info {
@@ -28,43 +117,23 @@
 @media screen and (max-width: 768px) {
   /* Float bulk bar ABOVE the action tray */
   .bulk-action-bar {
-    position: fixed;
-    /* Sit just above the tray: tray height + safe area inset */
     bottom: calc(var(--tray-height, 64px) + var(--safe-bottom, 0px));
-    left: 50%;
-    transform: translateX(-50%);
-    width: calc(100% - 32px);
-    max-width: 500px;
     background: rgba(18, 18, 18, 0.85);
     backdrop-filter: blur(20px) saturate(180%);
     -webkit-backdrop-filter: blur(20px) saturate(180%);
-    border: 1px solid color-mix(in srgb, var(--text-color), transparent 90%);
+    border-color: color-mix(in srgb, var(--text-color), transparent 90%);
     border-radius: 16px;
     padding: 12px 16px;
-    display: flex;
-    flex-direction: column;
     gap: 8px;
-    z-index: 3010;
     box-shadow: 0 10px 40px color-mix(in srgb, var(--bg-color), transparent 50%);
-    /* Only animate transform — do NOT animate "all" (interferes with layout) */
-    transition: transform 0.4s cubic-bezier(0.19, 1, 0.22, 1), opacity 0.4s ease;
-    /* Disable the entry animation on mobile (tray-hidden logic uses transition) */
     animation: none;
   }
 
   .bulk-action-bar.bulk-hidden {
-    transform: translate(-50%, 150%);
-    opacity: 0;
-    pointer-events: none;
     transition: transform 0.4s cubic-bezier(0.32, 0, 0.67, 0), opacity 0.4s ease;
   }
 
   .bulk-action-bar.tray-hidden {
-    /*
-     * The icon tray slides off-screen by translateY(110%) — roughly its own
-     * full height. We shift down by the same --tray-height so the bulk bar
-     * tracks the tray's position rather than sitting fixed in the viewport.
-     */
     transform: translate(-50%, var(--tray-height, 64px));
     transition: transform 0.4s cubic-bezier(0.32, 0, 0.67, 0);
   }
@@ -77,13 +146,10 @@
     align-items: center;
     font-weight: 600;
     color: var(--brand-green);
-    font-size: 0.9rem;
-    text-align: center;
   }
 
   .bulk-actions {
     justify-content: center;
-    display: flex;
     gap: 8px;
     flex-wrap: wrap;
     padding-bottom: 0;

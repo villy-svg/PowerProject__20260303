@@ -1,3 +1,4 @@
+// @prod-critical
 import { MANAGER_SENIORITY_THRESHOLD } from '../../constants/roles';
 import { canReviewEmployeeRequests, isEmployeeApprovalTask } from '../employees/employeeRequestService';
 import { MAX_HIERARCHY_DEPTH } from '../../utils/hierarchyUtils';

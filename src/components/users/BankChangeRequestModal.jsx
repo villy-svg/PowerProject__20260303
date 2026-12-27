@@ -99,8 +99,8 @@ const BankChangeRequestModal = ({ user, isBankUpdatePending, onClose, onSuccess 
   };
 
   return createPortal(
-    <div className="modal-overlay u-z-999999">
-      <div className="modal-content u-max-w-450">
+    <div className="modal-overlay">
+      <div className="modal-content">
         <div className="modal-header">
           <h2>Request Bank Details</h2>
           <button className="close-modal" onClick={onClose}>×</button>
@@ -108,10 +108,10 @@ const BankChangeRequestModal = ({ user, isBankUpdatePending, onClose, onSuccess 
 
         {/* ── Success confirmation view ── */}
         {submitted ? (
-          <div className="modal-content-area u-flex-col-gap-16">
+          <div className="modal-content-area u-flex-col-gap-12">
             <div className="bank-modal-success-icon" aria-hidden="true">✅</div>
             <h3 className="bank-modal-success-title">Request Submitted!</h3>
-            <p className="status-message u-bg-halo u-border-none u-text-primary u-opacity-80 u-m-0">
+            <p className="status-message u-border-none u-text-primary u-opacity-80 u-m-0">
               Your bank details update has been sent for Master Admin approval.
               You'll see "Submitted for Approval" in your profile until it's reviewed.
             </p>
@@ -124,8 +124,8 @@ const BankChangeRequestModal = ({ user, isBankUpdatePending, onClose, onSuccess 
         ) : (
           /* ── Request form ── */
           <form onSubmit={handleSubmit} className="vertical-task-form">
-            <div className="modal-content-area u-flex-col-gap-16">
-              <p className="status-message u-bg-halo u-border-none u-text-primary u-opacity-80 u-m-0">
+            <div className="modal-content-area u-flex-col-gap-12">
+              <p className="status-message u-border-none u-text-primary u-opacity-80 u-m-0">
                 Changes to your bank details require approval from a Master Admin. 
                 Once submitted, your request will be reviewed.
               </p>

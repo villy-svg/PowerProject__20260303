@@ -543,7 +543,6 @@
   opacity: 0.55;
   font-size: 0.88rem;
 }
-.sys-center-state--compact { padding: 2rem 1rem; font-size: 0.85rem; }
 .sys-center-state--error   { color: var(--status-danger); opacity: 1; }
 
 .sys-spinner {
@@ -608,7 +607,8 @@
 .sys-center-state__action {
   margin-top: 0.35rem;
 }
-.sys-empty-dashed {
+.sys-empty-dashed,
+.billing-empty-state--dashed {
   padding: 1.75rem 1.25rem;
   text-align: center;
   border: 1px dashed var(--border-color);
@@ -725,7 +725,7 @@
 .sys-segmented__btn:hover { opacity: 0.95; }
 .sys-segmented__btn--active {
   background: var(--brand-green);
-  color: #050505;
+  color: var(--bg-color);
   opacity: 1;
 }
 
@@ -768,10 +768,12 @@
   background: color-mix(in srgb, var(--brand-green), transparent 88%);
 }
 
-/* ── Horizontal Scroll Strip (hidden scrollbars) ── */
+/* ── Horizontal Scroll Strip (hidden scrollbars) & Thin Scrollbar System ── */
 .sys-scroll-strip,
 .attendance-day-strip,
-.attendance-summary-pills {
+.attendance-summary-pills,
+.thm-category-track,
+.meter-nav-lens-scroll {
   display: flex;
   flex-shrink: 0;
   overflow-x: auto;
@@ -781,11 +783,46 @@
 }
 .sys-scroll-strip::-webkit-scrollbar,
 .attendance-day-strip::-webkit-scrollbar,
-.attendance-summary-pills::-webkit-scrollbar {
+.attendance-summary-pills::-webkit-scrollbar,
+.thm-category-track::-webkit-scrollbar,
+.meter-nav-lens-scroll::-webkit-scrollbar {
   display: none;
 }
 
-/* ── Management Data Table (merged from .user-table & .rule-subcat-table) ── */
+.sys-scroll-thin::-webkit-scrollbar,
+.hubs-grid::-webkit-scrollbar,
+.hubs-list-view::-webkit-scrollbar,
+.matrix-container::-webkit-scrollbar,
+.comparison-container::-webkit-scrollbar,
+.conflict-tiles-grid::-webkit-scrollbar,
+.modal-content-area::-webkit-scrollbar {
+  width: 6px;
+}
+.sys-scroll-thin::-webkit-scrollbar-track,
+.hubs-grid::-webkit-scrollbar-track,
+.hubs-list-view::-webkit-scrollbar-track,
+.matrix-container::-webkit-scrollbar-track,
+.modal-content-area::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sys-scroll-thin::-webkit-scrollbar-thumb,
+.hubs-grid::-webkit-scrollbar-thumb,
+.hubs-list-view::-webkit-scrollbar-thumb,
+.matrix-container::-webkit-scrollbar-thumb,
+.comparison-container::-webkit-scrollbar-thumb,
+.conflict-tiles-grid::-webkit-scrollbar-thumb,
+.modal-content-area::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text-color), transparent 90%);
+  border-radius: 10px;
+}
+.sys-scroll-thin::-webkit-scrollbar-thumb:hover,
+.hubs-grid::-webkit-scrollbar-thumb:hover,
+.hubs-list-view::-webkit-scrollbar-thumb:hover,
+.matrix-container::-webkit-scrollbar-thumb:hover {
+  background: var(--brand-green);
+}
+
+/* ── Management Data Table (canonical base shared across User, Role, Hub, and Billing tables) ── */
 .sys-table-wrap {
   width: 100%;
   overflow-x: auto;
@@ -795,13 +832,19 @@
   background: var(--surface-card);
   flex-shrink: 0;
 }
-.sys-table {
+.sys-table,
+.management-table,
+.permissions-table,
+.billing-dir-table {
   width: 100%;
   border-collapse: collapse;
   text-align: left;
   font-size: 0.88rem;
 }
-.sys-table th {
+.sys-table th,
+.management-table th,
+.permissions-table th,
+.billing-dir-table th {
   padding: 0.9rem 1.15rem;
   border-bottom: 1px solid var(--border-color);
   color: var(--text-color);
@@ -811,13 +854,21 @@
   text-transform: uppercase;
   letter-spacing: 0.7px;
 }
-.sys-table td {
+.sys-table td,
+.management-table td,
+.permissions-table td,
+.billing-dir-table td {
   padding: 0.9rem 1.15rem;
   border-bottom: 1px solid var(--border-color);
   vertical-align: middle;
 }
-.sys-table tr:last-child td { border-bottom: none; }
-.sys-table tr:hover {
+.sys-table tr:last-child td,
+.management-table tr:last-child td,
+.permissions-table tr:last-child td {
+  border-bottom: none;
+}
+.sys-table tr:hover,
+.management-table tr:hover {
   background: color-mix(in srgb, var(--text-color), transparent 97%);
 }
 
@@ -1005,13 +1056,6 @@
   font-weight: 600;
 }
 
-.sys-active-search-bar__text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-}
-
 .sys-active-search-bar__clear {
   display: inline-flex;
   align-items: center;
@@ -1025,4 +1069,102 @@
   color: inherit;
   cursor: pointer;
   flex-shrink: 0;
+}
+
+/* ==========================================================================
+   SHARED MICRO-PRIMITIVES (Cover Images, Single-Line Truncation, Status Dots, Stage Trays)
+   ========================================================================== */
+
+/* Full-bleed cover image inside circular avatars / photo frames */
+.sys-cover-img,
+.employee-photo-compare-img,
+.profile-photo-picker__img,
+.id-card-avatar-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Single-line ellipsis truncation (safe top-level selectors only) */
+.sys-truncate,
+.sys-active-search-bar__text,
+.result-text,
+.result-sub,
+.sync-target-name,
+.sync-target-sublabel,
+.mps-name,
+.mps-email,
+.billing-dir-group-name,
+.billing-dir-compact-select .custom-select-trigger > span:first-child,
+.hub-meter-partner-inline .bd-container .custom-select-trigger > span:first-child,
+.mobile-composer__chip .selected-label,
+.attendance-grid__employee-name,
+.attendance-list-item__emp-name,
+.attendance-list-item__meta-line,
+.approval-card__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+/* 6px circular inline status dot */
+.sys-status-dot,
+.id-card-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+/* Shared Stage Navigation Tray Icon Wrapper, Count Badge & Label (TaskKanbanView + mobile trays) */
+.sys-tray-icon-wrap,
+.stage-nav-item .stage-icon-wrapper,
+.home-summary-view .summary-icon-wrapper,
+.centralised-stage-nav-item .centralised-stage-icon-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border-radius: 50%;
+  transition: all 0.3s ease;
+  position: relative;
+}
+
+.sys-tray-badge-count,
+.stage-badge-count,
+.home-summary-view .summary-badge-count,
+.centralised-stage-badge-count {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  background: var(--stage-accent);
+  color: var(--bg-color);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.58rem;
+  font-weight: 800;
+  min-width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 2px;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--bg-color), transparent 50%);
+}
+
+.sys-tray-nav-label,
+.stage-nav-label,
+.centralised-stage-nav-label {
+  font-size: 0.58rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.2px;
+  transition: all 0.2s ease;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.05;
+  max-width: 76px;
 }

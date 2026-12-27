@@ -1,3 +1,4 @@
+// @prod-critical
 /**
  * useAttendanceSelfService.js
  *

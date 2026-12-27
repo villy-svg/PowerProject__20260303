@@ -94,18 +94,6 @@
   justify-content: center;
 }
 
-.theme-toggle-btn {
-  padding: 8px;
-  cursor: pointer;
-  border-radius: 6px;
-  border: 0.1px solid var(--border-color);
-  background-color: transparent;
-  color: inherit;
-  transition: all 0.2s ease;
-}
-.theme-toggle-btn:hover {
-  background-color: var(--border-color);
-}
 /* Shared header utility buttons (Tutorial & Dev Sandbox) */
 .app-header .header-sandbox-btn,
 .header-tutorial-btn {

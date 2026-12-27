@@ -1,3 +1,4 @@
+// @prod-critical
 import { useState, useCallback, useMemo } from 'react';
 import { taskService } from '../services/tasks/taskService';
 import { masterErrorHandler } from '../services/core/masterErrorHandler';

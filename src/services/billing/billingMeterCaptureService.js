@@ -1,3 +1,4 @@
+// @prod-critical
 import imageCompression from 'browser-image-compression';
 import { supabase } from '../core/supabaseClient';
 import { isOfflineBypassEnv } from '../core/offlineSnapshotService';

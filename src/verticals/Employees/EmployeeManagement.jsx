@@ -622,7 +622,7 @@ const EmployeeManagement = ({ user, permissions, filters, tasks, setActiveVertic
             isOpen={isActionsDropdownOpen}
             onToggle={setIsActionsDropdownOpen}
           >
-            <div className="master-action-btn u-px-12 u-py-8 u-cursor-pointer" onClick={() => { setGroupBy(groupBy === 'role' ? 'hub' : 'role'); setIsActionsDropdownOpen(false); }}>
+            <div className="master-action-btn u-px-12 u-cursor-pointer" onClick={() => { setGroupBy(groupBy === 'role' ? 'hub' : 'role'); setIsActionsDropdownOpen(false); }}>
               Group By: <strong>{groupBy === 'role' ? 'Role' : 'Hub'}</strong>
             </div>
             <EmployeeCSVDownload className="master-action-btn" data={employees} label="Export Team" />

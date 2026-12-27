@@ -1,3 +1,4 @@
+// @prod-critical
 import React, { useState } from 'react';
 import { supabase } from '../../services/core/supabaseClient';
 import { useAuth } from '../../app/contexts/AuthContext';
@@ -36,7 +37,7 @@ const ProfileNameSetup = () => {
 
       if (updateError) throw updateError;
 
-      // 3. Refresh the profile in AuthContext — re-evaluates needsNameSetup
+      // 3. Refresh the profile in AuthContext ï¿½ re-evaluates needsNameSetup
       //    and removes this gate, allowing the user into the app.
       await fetchUserProfile(user.id);
     } catch (err) {

@@ -1,59 +1,86 @@
 /* systemButtons.css - Shared Secondary/Ghost, Danger & Square Icon Action Buttons */
 
-/* ── Quiet Ghost / Secondary Button (non-primary actions per UI Design System §2) ── */
-.sys-btn-ghost {
+/* ── Quiet Ghost / Secondary Button (non-primary actions per UI Design System §2) ──
+   .billing-ghost-btn kept as alias for locked ZohoInvoicingBoard / DraftInvoiceModal. */
+.sys-btn-ghost,
+.billing-ghost-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 0.4rem;
   min-height: 36px;
-  padding: 0 14px;
+  padding: 0.45rem 0.9rem;
   border-radius: var(--radius-button, 12px);
-  border: 1px solid var(--border-color);
+  border: 1px solid color-mix(in srgb, var(--text-color), transparent 84%);
   background: transparent;
   color: var(--text-color);
   font-family: inherit;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease;
 }
 
-.sys-btn-ghost:hover:not(:disabled) {
+.sys-btn-ghost:hover:not(:disabled),
+.sys-btn-ghost.is-active,
+.billing-ghost-btn:hover:not(:disabled),
+.billing-ghost-btn.is-active {
   background: color-mix(in srgb, var(--text-color), transparent 94%);
-  border-color: color-mix(in srgb, var(--text-color), transparent 72%);
+  border-color: color-mix(in srgb, var(--text-color), transparent 58%);
 }
 
-.sys-btn-ghost:disabled {
+.sys-btn-ghost:disabled,
+.billing-ghost-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
 
-.sys-btn-ghost--sm {
-  min-height: 30px;
-  padding: 0 10px;
-  font-size: 0.72rem;
+.sys-btn-ghost--sm,
+.billing-ghost-btn--sm {
+  min-height: 32px;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.74rem;
 }
 
-.sys-btn-ghost--danger {
-  color: var(--status-danger);
-  border-color: color-mix(in srgb, var(--status-danger), transparent 65%);
+.sys-btn-ghost--icon {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
 }
 
-.sys-btn-ghost--danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--status-danger), transparent 90%);
-  border-color: var(--status-danger);
-}
-
+/* Semantic ghost button tones (unified via --ghost-tone) */
+.sys-btn-ghost--danger,
 .sys-btn-ghost--warn {
-  color: var(--status-warning);
-  border-color: color-mix(in srgb, var(--status-warning), transparent 65%);
+  color: var(--ghost-tone);
+  border-color: color-mix(in srgb, var(--ghost-tone), transparent 55%);
 }
 
+.sys-btn-ghost--danger:hover:not(:disabled),
 .sys-btn-ghost--warn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ghost-tone), transparent 88%);
+  border-color: var(--ghost-tone);
+}
+
+.sys-btn-ghost--danger { --ghost-tone: var(--status-danger); }
+.sys-btn-ghost--warn {
+  --ghost-tone: var(--status-warning);
   background: color-mix(in srgb, var(--status-warning), transparent 90%);
-  border-color: var(--status-warning);
+}
+
+.modal-footer .sys-btn-ghost,
+.modal-footer .billing-ghost-btn {
+  min-height: 44px;
+  padding: 0.6rem 1.15rem;
+  font-size: 0.88rem;
+}
+
+.sys-btn-ghost.master-action-btn,
+.billing-ghost-btn.master-action-btn {
+  padding: 8px 16px;
+  font-size: 0.75rem;
+  letter-spacing: 0.5px;
+  line-height: 1;
 }
 
 /* ── Destructive / Danger Action Button ── */
@@ -74,7 +101,7 @@
   text-transform: uppercase;
   letter-spacing: 0.45px;
   cursor: pointer;
-  transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
 }
 
 .sys-btn-danger:hover:not(:disabled) {
@@ -96,14 +123,14 @@
   width: 32px;
   height: 32px;
   padding: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-button, 8px);
   border: 1px solid var(--border-color);
   background: transparent;
   color: var(--text-color);
   opacity: 0.78;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease;
 }
 
 .sys-icon-btn:hover:not(:disabled) {
@@ -112,38 +139,70 @@
   border-color: color-mix(in srgb, var(--text-color), transparent 72%);
 }
 
+.sys-icon-btn:focus-visible {
+  outline: 2px solid var(--brand-green);
+  outline-offset: 2px;
+}
+
 .sys-icon-btn:disabled {
   opacity: 0.35;
   cursor: not-allowed;
 }
 
-.sys-icon-btn--approve:hover:not(:disabled) {
-  color: var(--status-success);
-  border-color: color-mix(in srgb, var(--status-success), transparent 55%);
-  background: color-mix(in srgb, var(--status-success), transparent 90%);
+/* Borderless quiet icon button variant (replaces .billing-icon-btn) */
+.sys-icon-btn--borderless {
+  border-color: transparent;
+  color: var(--text-secondary);
+  opacity: 1;
 }
 
+.sys-icon-btn--borderless:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--halo-bg);
+  color: var(--brand-green);
+}
+
+.sys-icon-btn--accent {
+  color: var(--brand-green);
+}
+
+.sys-icon-btn--round {
+  border-radius: 50%;
+  color: var(--text-color);
+  font-size: 1.125rem;
+  line-height: 1;
+}
+
+.sys-icon-btn--round:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text-color), transparent 90%);
+  color: var(--text-color);
+}
+
+/* Semantic hover tones (unified via --icon-tone) */
+.sys-icon-btn--approve:hover:not(:disabled),
 .sys-icon-btn--danger:hover:not(:disabled),
-.sys-icon-btn--reject:hover:not(:disabled) {
-  color: var(--status-danger);
-  border-color: color-mix(in srgb, var(--status-danger), transparent 55%);
-  background: color-mix(in srgb, var(--status-danger), transparent 90%);
-}
-
+.sys-icon-btn--reject:hover:not(:disabled),
 .sys-icon-btn--warn:hover:not(:disabled) {
-  color: var(--status-warning);
-  border-color: color-mix(in srgb, var(--status-warning), transparent 55%);
-  background: color-mix(in srgb, var(--status-warning), transparent 90%);
+  color: var(--icon-tone);
+  border-color: color-mix(in srgb, var(--icon-tone), transparent 55%);
+  background: color-mix(in srgb, var(--icon-tone), transparent 90%);
 }
+.sys-icon-btn--approve { --icon-tone: var(--status-success); }
+.sys-icon-btn--danger,
+.sys-icon-btn--reject  { --icon-tone: var(--status-danger); }
+.sys-icon-btn--warn    { --icon-tone: var(--status-warning); }
 
 @media screen and (max-width: 768px) {
   .sys-btn-ghost,
+  .sys-btn-ghost--sm,
+  .billing-ghost-btn,
+  .billing-ghost-btn--sm,
   .sys-btn-danger {
     min-height: 44px;
   }
 
   .sys-icon-btn {
-    min-width: 40px;
-    min-height: 40px;
+    min-width: 44px;
+    min-height: 44px;
   }
 }

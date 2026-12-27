@@ -28,21 +28,16 @@
   display: inline-flex;
   align-items: center;
 }
-.submission-status-badge.pending {
-  background: var(--badge-amber-bg);
-  color: var(--badge-amber-text);
-  border: 1px solid color-mix(in srgb, var(--status-warning), transparent 70%);
-}
-.submission-status-badge.approved {
-  background: var(--badge-green-bg);
-  color: var(--badge-green-text);
-  border: 1px solid color-mix(in srgb, var(--status-success), transparent 70%);
-}
+.submission-status-badge.pending,
+.submission-status-badge.approved,
 .submission-status-badge.rejected {
-  background: var(--badge-red-bg);
-  color: var(--badge-red-text);
-  border: 1px solid color-mix(in srgb, var(--status-danger), transparent 70%);
+  background: var(--sub-bg);
+  color: var(--sub-text);
+  border: 1px solid color-mix(in srgb, var(--sub-tone), transparent 70%);
 }
+.submission-status-badge.pending  { --sub-bg: var(--badge-amber-bg); --sub-text: var(--badge-amber-text); --sub-tone: var(--status-warning); }
+.submission-status-badge.approved { --sub-bg: var(--badge-green-bg); --sub-text: var(--badge-green-text); --sub-tone: var(--status-success); }
+.submission-status-badge.rejected { --sub-bg: var(--badge-red-bg);   --sub-text: var(--badge-red-text);   --sub-tone: var(--status-danger); }
 
 /* ─── Semantic Inline Banners (error, warning, info, success) ─── */
 .sys-banner {

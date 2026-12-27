@@ -279,14 +279,12 @@ body[data-keyboard="open"] .attendance-mobile-list {
   flex: 1;
 }
 
+/* Truncation for __emp-name & __meta-line lives canonically in systemCards.css (.sys-truncate) */
 .attendance-list-item__emp-name {
   font-weight: 600;
   font-size: 0.94rem;
   line-height: 1.25;
   color: var(--text-color);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* Quiet dot-separated identity metadata (code · hub) — recedes calmly behind employee name */
@@ -297,9 +295,6 @@ body[data-keyboard="open"] .attendance-mobile-list {
   line-height: 1.25;
   color: var(--text-secondary);
   opacity: 0.56;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .attendance-list-item__date {

@@ -128,46 +128,22 @@
   height: 7px;
   border-radius: 50%;
   flex-shrink: 0;
+  background: var(--prio-tone);
 }
 
-.mobile-composer__priority-btn--success .mobile-composer__priority-dot {
-  background: var(--status-success);
-}
-.mobile-composer__priority-btn--neutral .mobile-composer__priority-dot {
-  background: var(--status-neutral);
-}
-.mobile-composer__priority-btn--warning .mobile-composer__priority-dot {
-  background: var(--status-warning);
-}
-.mobile-composer__priority-btn--danger .mobile-composer__priority-dot {
-  background: var(--status-danger);
-}
+/* Semantic priority button tones (unified via --prio-tone) */
+.mobile-composer__priority-btn--success { --prio-tone: var(--status-success); }
+.mobile-composer__priority-btn--neutral { --prio-tone: var(--status-neutral); }
+.mobile-composer__priority-btn--warning { --prio-tone: var(--status-warning); }
+.mobile-composer__priority-btn--danger  { --prio-tone: var(--status-danger); }
 
 .mobile-composer__priority-btn.is-active {
   opacity: 1;
   font-weight: 700;
   border-width: 1.5px;
-}
-
-.mobile-composer__priority-btn--success.is-active {
-  border-color: var(--status-success);
-  background: color-mix(in srgb, var(--status-success), transparent 88%);
-  color: var(--status-success);
-}
-.mobile-composer__priority-btn--neutral.is-active {
-  border-color: var(--status-neutral);
-  background: color-mix(in srgb, var(--status-neutral), transparent 88%);
-  color: var(--status-neutral);
-}
-.mobile-composer__priority-btn--warning.is-active {
-  border-color: var(--status-warning);
-  background: color-mix(in srgb, var(--status-warning), transparent 88%);
-  color: var(--status-warning);
-}
-.mobile-composer__priority-btn--danger.is-active {
-  border-color: var(--status-danger);
-  background: color-mix(in srgb, var(--status-danger), transparent 88%);
-  color: var(--status-danger);
+  border-color: var(--prio-tone);
+  background: color-mix(in srgb, var(--prio-tone), transparent 88%);
+  color: var(--prio-tone);
 }
 
 /* ── 3. Compact 2x2 Property Chips ── */
@@ -247,11 +223,7 @@
   gap: 4px;
 }
 
-.mobile-composer__chip .selected-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+/* .mobile-composer__chip .selected-label truncation lives canonically in systemCards.css (.sys-truncate) */
 
 .mobile-composer__chip.is-filled .custom-select-container .bd-trigger,
 .mobile-composer__chip.is-filled .custom-select-container .custom-select-trigger,

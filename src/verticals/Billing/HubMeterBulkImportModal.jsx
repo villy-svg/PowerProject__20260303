@@ -195,7 +195,7 @@ const HubMeterBulkImportModal = ({
               <label htmlFor="hub-meter-bulk-textarea">Paste Meter Rows</label>
               <button
                 type="button"
-                className="billing-ghost-btn billing-dir-row-btn"
+                className="sys-btn-ghost billing-dir-row-btn"
                 onClick={() => setRawText(sampleText)}
               >
                 Load Sample
@@ -274,7 +274,7 @@ const HubMeterBulkImportModal = ({
         </div>
 
         <div className="modal-footer">
-          <button type="button" className="billing-ghost-btn" onClick={onClose} disabled={submitting}>
+          <button type="button" className="sys-btn-ghost" onClick={onClose} disabled={submitting}>
             Cancel
           </button>
           <button

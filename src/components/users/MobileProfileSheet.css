@@ -29,13 +29,10 @@
   border-radius: var(--radius-squircle, 20px) var(--radius-squircle, 20px) 0 0;
   box-shadow: 0 -12px 40px color-mix(in srgb, var(--bg-color), transparent 35%);
   padding-bottom: max(12px, var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
-  animation: mpsSlideUp 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  /* Reuses canonical @keyframes sheetSlideUp from globalTheme.css */
+  animation: sheetSlideUp 220ms cubic-bezier(0.22, 1, 0.36, 1);
   transition: transform 180ms ease-out;
   will-change: transform;
-}
-
-.mps-sheet--dragging {
-  transition: none;
 }
 
 .mps-handle-zone {
@@ -103,22 +100,17 @@
   gap: 1px;
 }
 
+/* .mps-name & .mps-email truncation lives canonically in systemCards.css (.sys-truncate) */
 .mps-name {
   color: var(--text-color);
   font-weight: 700;
   font-size: 0.95rem;
   line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .mps-email {
   color: color-mix(in srgb, var(--text-color), transparent 48%);
   font-size: 0.72rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .mps-badges {
@@ -504,11 +496,7 @@ body[data-keyboard="open"] .mps-sheet {
   outline-offset: 2px;
 }
 
-/* Overlay reuses canonical opacityFadeIn from globalTheme.css */
-@keyframes mpsSlideUp {
-  from { transform: translate3d(0, 100%, 0); }
-  to { transform: translate3d(0, 0, 0); }
-}
+/* Overlay & sheet reuse canonical opacityFadeIn & sheetSlideUp from globalTheme.css */
 
 @media (prefers-reduced-motion: reduce) {
   .mps-overlay,

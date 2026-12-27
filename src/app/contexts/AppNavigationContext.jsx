@@ -1,3 +1,4 @@
+// @prod-critical
 /**
  * AppNavigationContext.jsx
  * Provides global navigation state: activeVertical, sidebar visibility,

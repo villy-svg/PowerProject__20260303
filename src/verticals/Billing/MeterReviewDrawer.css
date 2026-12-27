@@ -36,6 +36,7 @@
 .meter-review-result,
 .meter-review-trail-item,
 .meter-review-anomaly-block,
+.meter-review-blocker-card,
 .meter-review-note-box,
 .meter-review-switch-text,
 .meter-review-self-body,
@@ -360,6 +361,51 @@
   color: var(--status-warning);
 }
 
+/* Structural workflow blocker resolution card (Unlinked Meter / Unable to Read) */
+.meter-review-blocker-card {
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius-button);
+  background: color-mix(in srgb, var(--status-warning), transparent 90%);
+  color: var(--status-warning);
+}
+
+.meter-review-blocker-card.is-linked {
+  background: var(--halo-bg);
+  color: var(--brand-green);
+}
+
+.meter-review-blocker-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.meter-review-blocker-head > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.meter-review-blocker-copy {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--text-color);
+}
+
+.meter-review-match-btn {
+  align-self: flex-start;
+  border-color: color-mix(in srgb, var(--brand-green), transparent 45%);
+  color: var(--brand-green);
+  white-space: normal;
+  text-align: left;
+}
+
+.meter-review-match-btn:hover:not(:disabled) {
+  background: var(--halo-bg);
+  border-color: var(--brand-green);
+}
+
 .meter-review-note-box {
   gap: 4px;
   padding: 12px 16px;
@@ -575,18 +621,66 @@
   gap: 8px;
 }
 
-.meter-review-primary-btn {
+/* Unified borderless, equal-size compact uppercase footer buttons (UI Design System §2 & §15) */
+.meter-review-footer .sys-btn-ghost,
+.meter-review-footer .halo-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-width: 168px;
-  min-height: 44px;
-  padding: 0 24px;
-  font-size: 0.875rem;
+  gap: 6px;
+  min-width: 172px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: none;
+  border-radius: var(--radius-button);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  line-height: 1;
+  white-space: nowrap;
+  box-sizing: border-box;
 }
 
-.meter-review-primary-btn:disabled {
+.meter-review-footer .sys-btn-ghost:focus-visible,
+.meter-review-footer .halo-button:focus-visible {
+  outline: 2px solid var(--brand-green);
+  outline-offset: 2px;
+}
+
+.meter-review-footer .sys-btn-ghost {
+  background: color-mix(in srgb, var(--text-color), transparent 94%);
+  color: var(--text-color);
+  box-shadow: none;
+}
+
+.meter-review-footer .sys-btn-ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text-color), transparent 88%);
+}
+
+.meter-review-footer .sys-btn-ghost--danger {
+  background: color-mix(in srgb, var(--status-danger), transparent 90%);
+  color: var(--status-danger);
+}
+
+.meter-review-footer .sys-btn-ghost--danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--status-danger), transparent 82%);
+}
+
+.meter-review-footer .meter-review-primary-btn {
+  background: color-mix(in srgb, var(--brand-green), transparent 88%);
+  color: var(--brand-green);
+  box-shadow: 0 0 3px var(--halo-glow);
+}
+
+.meter-review-footer .meter-review-primary-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--brand-green), transparent 80%);
+  box-shadow: 0 0 18px var(--halo-glow);
+}
+
+.meter-review-footer .meter-review-primary-btn:disabled {
   opacity: 0.5;
   box-shadow: none;
   transform: none;
@@ -633,6 +727,7 @@
     order: 3;
   }
 
+  .meter-review-form-pane > .meter-review-blocker-card,
   .meter-review-form-pane > .meter-review-anomaly-block { order: 0; }
   .meter-review-form-pane > .meter-review-result { order: 1; padding: 16px; }
   .meter-review-photo-pane { order: 2; padding: 0; }
@@ -652,15 +747,29 @@
     background: var(--surface-card);
   }
 
+  .meter-review-footer .sys-btn-ghost,
+  .meter-review-footer .halo-button {
+    min-width: 0;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 12px;
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+  }
+
   .meter-review-footer-secondary {
     gap: 8px;
+  }
+
+  .meter-review-footer--readonly .meter-review-footer-secondary {
+    flex-wrap: wrap;
   }
 
   .meter-review-footer-secondary > button {
     flex: 1 1 0;
   }
 
-  .meter-review-primary-btn {
+  .meter-review-footer .meter-review-primary-btn {
     width: 100%;
   }
 }
@@ -693,6 +802,7 @@
   }
 
   .meter-review-anomaly-bar .meter-review-accept-btn,
+  .meter-review-match-btn,
   .meter-review-chip-btn {
     min-height: 44px;
   }

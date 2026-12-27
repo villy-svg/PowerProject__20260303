@@ -29,9 +29,11 @@ const StatusMsg = ({
       ? (resolvedType === 'error' ? 'alert' : 'status')
       : undefined;
 
+  const hasControls = Boolean(action) || typeof onDismiss === 'function';
+
   return (
     <div
-      className={`status-message ${resolvedType} u-mt-12 ${className}`.trim()}
+      className={`status-message ${resolvedType} u-mt-12 ${hasControls ? 'u-flex-between u-flex-center-gap-10' : ''} ${className}`.trim()}
       role={resolvedRole}
     >
       <span className="u-flex-1">{children || resolvedText}</span>

@@ -64,7 +64,7 @@ const CaptureMeterList = ({
           </div>
           <button
             type="button"
-            className="billing-ghost-btn billing-ghost-btn--icon meter-capture-refresh-btn"
+            className="sys-btn-ghost sys-btn-ghost--icon meter-capture-refresh-btn"
             onClick={onRefresh}
             title="Refresh hub meters"
             aria-label="Refresh hub meters"
@@ -90,11 +90,11 @@ const CaptureMeterList = ({
     </div>
 
     {loadingHub ? (
-      <div className="meter-capture-card billing-empty-state">
+      <div className="meter-capture-card sys-center-state sys-center-state--compact">
         Loading meters for {confirmedHub?.hub_code}…
       </div>
     ) : filteredMeters.length === 0 ? (
-      <div className="meter-capture-card billing-empty-state">
+      <div className="meter-capture-card sys-center-state sys-center-state--compact">
         {meters.length === 0
           ? `No active meters are configured for ${confirmedHub?.name} yet.`
           : listFilter === 'remaining' && !search
@@ -165,7 +165,7 @@ const CaptureMeterList = ({
               {captured?.whatsapp_caption_snapshot ? (
                 <button
                   type="button"
-                  className="billing-ghost-btn meter-capture-action-btn"
+                  className="sys-btn-ghost meter-capture-action-btn"
                   onClick={() => onReShare(captured.whatsapp_caption_snapshot, null, captured.id)}
                 >
                   Re-Share
@@ -186,7 +186,7 @@ const CaptureMeterList = ({
     <div className="meter-capture-footer-link">
       <button
         type="button"
-        className="billing-ghost-btn meter-capture-unlisted-btn"
+        className="sys-btn-ghost meter-capture-unlisted-btn"
         onClick={onStartUnlisted}
       >
         Meter not listed in {confirmedHub?.hub_code}? Flag Unlisted Meter

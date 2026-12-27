@@ -1,3 +1,4 @@
+// @prod-critical
 import React, { useImperativeHandle, useEffect, useMemo } from 'react';
 import StatusMsg from '../../components/ui/StatusMsg';
 import InlineNavTray from '../../components/ui/InlineNavTray';
@@ -193,7 +194,7 @@ const MeterReadingsNavigator = ({
             </button>
             <button
               type="button"
-              className="billing-ghost-btn billing-dir-row-btn"
+              className="sys-btn-ghost billing-dir-row-btn"
               disabled={nav.undoingLastBatch}
               onClick={() => nav.handleOpenBulkImport('batches')}
             >
@@ -201,7 +202,7 @@ const MeterReadingsNavigator = ({
             </button>
             <button
               type="button"
-              className="billing-ghost-btn billing-dir-row-btn"
+              className="sys-btn-ghost billing-dir-row-btn"
               disabled={nav.undoingLastBatch}
               onClick={() => nav.setLastImportBatch(null)}
               aria-label="Dismiss undo banner"
@@ -557,6 +558,7 @@ const MeterReadingsNavigator = ({
           reading={nav.reviewingReading}
           queue={nav.pendingQueue}
           partners={nav.partners}
+          activeMeters={nav.activeMeters}
           user={user}
           onClose={() => nav.setReviewingReading(null)}
           onSelectReading={nav.setReviewingReading}

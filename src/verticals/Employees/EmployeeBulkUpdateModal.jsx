@@ -82,7 +82,7 @@ const EmployeeBulkUpdateModal = ({ selectedCount, onUpdate, loading }) => {
           You are updating <strong>{selectedCount}</strong> employees. Select the fields you wish to modify:
         </p>
 
-        <div className="form-grid u-flex-wrap-gap-24">
+        <div className="form-grid">
           {/* Hub */}
           <div className="bulk-field-row">
             <div className="selection-area bulk-selection-container" onClick={() => handleFieldToggle('hub_id')}>

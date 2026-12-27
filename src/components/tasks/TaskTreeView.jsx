@@ -501,7 +501,7 @@ const TaskTreeView = ({
         )}
 
         {projectTreeTasks.length === 0 && standaloneTasks.length === 0 && (
-          <p className="empty-msg u-p-2rem-center">No tasks found in this vertical.</p>
+          <p className="empty-msg u-py-24 u-text-center">No tasks found in this vertical.</p>
         )}
       </div>
     </div>

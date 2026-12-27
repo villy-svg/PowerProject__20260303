@@ -1,3 +1,4 @@
+// @prod-critical
 import React, { useState, useRef, useMemo, useCallback } from 'react';
 import MasterPageHeader from '../../components/layout/MasterPageHeader';
 import RBACManageButton from '../../components/ui/RBACManageButton';

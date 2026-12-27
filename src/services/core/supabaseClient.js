@@ -1,3 +1,4 @@
+// @prod-critical
 import { createClient } from '@supabase/supabase-js';
 
 // Supabase configuration

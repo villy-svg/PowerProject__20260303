@@ -1,3 +1,4 @@
+// @prod-critical
 import { supabase } from '../core/supabaseClient';
 import { isOfflineBypassEnv } from '../core/offlineSnapshotService';
 import { round3 } from './billingUtils';
@@ -27,6 +28,36 @@ export const ANOMALY_FLAG_LABELS = {
   unlisted_meter_flag: 'Unlisted meter',
 };
 
+// Structural workflow blockers cannot be dismissed via "Accept anomaly" — they require linking a meter,
+// entering a verified reading, or rejecting/requesting revision.
+export const BLOCKING_EXCEPTION_FLAGS = new Set(['unlisted_meter_flag', 'unable_to_read']);
+
+export const isBlockingExceptionFlag = (flag) => BLOCKING_EXCEPTION_FLAGS.has(flag);
+
+export const splitAnomalyFlags = (flags = []) => {
+  const dataAnomalies = [];
+  const blockingExceptions = [];
+  if (!Array.isArray(flags)) return { dataAnomalies, blockingExceptions };
+  flags.forEach((flag) => {
+    if (BLOCKING_EXCEPTION_FLAGS.has(flag)) blockingExceptions.push(flag);
+    else if (flag) dataAnomalies.push(flag);
+  });
+  return { dataAnomalies, blockingExceptions };
+};
+
+export const findHubMeterByNumber = (meters = [], rawNumber = '') => {
+  const needle = String(rawNumber || '').trim().toLowerCase();
+  if (!needle || !Array.isArray(meters)) return null;
+  return (
+    meters.find((m) => {
+      if (!m || (m.status && m.status !== 'active')) return false;
+      const code = String(m.meter_code || '').trim().toLowerCase();
+      const serial = String(m.serial_number || '').trim().toLowerCase();
+      return (code && code === needle) || (serial && serial === needle);
+    }) || null
+  );
+};
+
 export const isSelfSubmission = (reading, userId) =>
   Boolean(reading?.submitted_by && userId && String(reading.submitted_by) === String(userId));
 
@@ -48,7 +79,7 @@ export const hasCheckerModification = (reading, { approvedReading, approvedPartn
 
   const submittedPartner = reading.tentative_partner_id || null;
   const nextPartner = approvedPartnerId || null;
-  const partnerChanged = Boolean(nextPartner) && nextPartner !== submittedPartner;
+  const partnerChanged = Boolean(submittedPartner && nextPartner && nextPartner !== submittedPartner);
 
   return readingChanged || partnerChanged;
 };
@@ -84,6 +115,13 @@ export const parseApprovalRpcError = (err) => {
     return {
       code: 'MAKER_CHECKER_BLOCKED',
       message: 'Maker-Checker rule: You cannot approve or accept anomalies on your own meter reading submission.',
+    };
+  }
+  if (raw.includes('BLOCKING_EXCEPTION_NOT_ACCEPTABLE')) {
+    return {
+      code: 'BLOCKING_EXCEPTION_NOT_ACCEPTABLE',
+      message:
+        'Blocking exceptions (unlisted meter or unable to read) cannot be accepted as anomalies. Link an active meter, enter a verified reading, or reject/request revision.',
     };
   }
   if (raw.includes('NO_ACTIVE_ANOMALIES')) {
@@ -123,6 +161,7 @@ const offlineReviewReading = ({
   reason = '',
   isMeterReset = null,
   allowSelfOverride = false,
+  meterId = null,
   actorUser = null,
 }) => {
   const rows = getOfflineReadingsRaw();
@@ -175,8 +214,31 @@ const offlineReviewReading = ({
   if (isSelfSubmission(row, actorId) && !(isMasterAdmin && allowSelfOverride)) {
     throw new Error('MAKER_CHECKER_BLOCKED: You cannot approve your own meter reading submission.');
   }
+
+  const allOfflineMeters = getOfflineMetersRaw();
+  let targetMeterId = row.meter_id || null;
+  let linkedMeter = false;
+  let meter = null;
+
   if (!row.meter_id) {
-    throw new Error('Cannot approve an unlisted meter flag without a linked meter.');
+    if (!meterId) {
+      throw new Error('Cannot approve an unlisted meter flag without a linked meter.');
+    }
+    meter = allOfflineMeters.find((m) => m.id === meterId) || null;
+    if (!meter) throw new Error('Selected meter was not found.');
+    if (meter.status && meter.status !== 'active') {
+      throw new Error(`Only an active meter can be linked to a reading (meter status: ${meter.status}).`);
+    }
+    if (meter.hub_id !== row.hub_id) {
+      throw new Error('Selected meter belongs to a different hub.');
+    }
+    targetMeterId = meter.id;
+    linkedMeter = true;
+  } else {
+    if (meterId && meterId !== row.meter_id) {
+      throw new Error('Cannot reassign meter on an already-linked reading.');
+    }
+    meter = allOfflineMeters.find((m) => m.id === row.meter_id) || null;
   }
 
   const finalReading =
@@ -191,7 +253,11 @@ const offlineReviewReading = ({
     throw new Error('Approved reading cannot be negative.');
   }
 
-  const finalPartnerId = approvedPartnerId || row.tentative_partner_id;
+  const finalPartnerId =
+    approvedPartnerId || row.tentative_partner_id || meter?.default_tentative_partner_id || null;
+  if (linkedMeter && !finalPartnerId) {
+    throw new Error('A tentative partner is required before approving this linked reading.');
+  }
   const wasEdited = hasCheckerModification(row, {
     approvedReading: finalReading,
     approvedPartnerId: finalPartnerId,
@@ -204,7 +270,7 @@ const offlineReviewReading = ({
   const dup = rows.find(
     (r) =>
       r.id !== row.id &&
-      r.meter_id === row.meter_id &&
+      r.meter_id === targetMeterId &&
       r.reading_date === row.reading_date &&
       r.status === 'approved'
   );
@@ -214,7 +280,6 @@ const offlineReviewReading = ({
     );
   }
 
-  const meter = getOfflineMetersRaw().find((m) => m.id === row.meter_id);
   const multiplier = Number(meter?.multiplier || 1);
   const effectiveReset = isMeterReset === null || isMeterReset === undefined ? Boolean(row.is_meter_reset) : Boolean(isMeterReset);
 
@@ -222,7 +287,7 @@ const offlineReviewReading = ({
     .filter(
       (r) =>
         r.id !== row.id &&
-        r.meter_id === row.meter_id &&
+        r.meter_id === targetMeterId &&
         r.status === 'approved' &&
         String(r.reading_date) < String(row.reading_date)
     )
@@ -238,8 +303,27 @@ const offlineReviewReading = ({
     isMeterReset: effectiveReset,
   });
 
+  const cleanedAcceptedFlags = splitAnomalyFlags(row.accepted_anomaly_flags).dataAnomalies;
+  const preservedDataFlags = splitAnomalyFlags(row.anomaly_flags).dataAnomalies.filter(
+    (f) => f !== 'lower_than_previous' && f !== 'zero_consumption'
+  );
+  const nextFlags = [...preservedDataFlags];
+  if (prevVal !== null) {
+    if (finalReading < prevVal && !effectiveReset && !cleanedAcceptedFlags.includes('lower_than_previous')) {
+      nextFlags.push('lower_than_previous');
+    } else if (finalReading === prevVal && !cleanedAcceptedFlags.includes('zero_consumption')) {
+      nextFlags.push('zero_consumption');
+    }
+  }
+
   const updated = {
     ...row,
+    meter_id: targetMeterId,
+    tentative_partner_id: row.tentative_partner_id || finalPartnerId,
+    entry_type:
+      linkedMeter && row.submitted_reading !== null && row.submitted_reading !== undefined
+        ? 'standard'
+        : row.entry_type,
     status: 'approved',
     approved_reading: finalReading,
     approved_tentative_partner_id: finalPartnerId,
@@ -248,6 +332,8 @@ const offlineReviewReading = ({
     previous_reading: prevVal,
     units_consumed: units,
     is_meter_reset: effectiveReset,
+    anomaly_flags: nextFlags,
+    accepted_anomaly_flags: cleanedAcceptedFlags,
     correction_reason: wasEdited ? trimmedReason : null,
     rejection_reason: null,
     updated_at: nowIso,
@@ -261,7 +347,7 @@ const offlineReviewReading = ({
     .filter(
       (r) =>
         r.id !== row.id &&
-        r.meter_id === row.meter_id &&
+        r.meter_id === targetMeterId &&
         r.status === 'approved' &&
         String(r.reading_date) > String(row.reading_date)
     )
@@ -298,6 +384,8 @@ const offlineReviewReading = ({
       submitted_reading: row.submitted_reading,
       approved_reading: finalReading,
       self_approval_override: Boolean(isSelfSubmission(row, actorId) && allowSelfOverride),
+      linked_meter_id: linkedMeter ? targetMeterId : null,
+      unlisted_meter_number: row.extra_data?.unlisted_meter_number || null,
     },
     created_at: nowIso,
   });
@@ -424,8 +512,13 @@ const offlineAcceptAnomalies = ({ readingId, reason = '', allowSelfOverride = fa
       `Anomalies can only be accepted on pending or approved readings (current status: ${row.status}).`
     );
   }
-  const active = Array.isArray(row.anomaly_flags) ? row.anomaly_flags : [];
-  if (active.length === 0) {
+  const { dataAnomalies, blockingExceptions } = splitAnomalyFlags(row.anomaly_flags);
+  if (dataAnomalies.length === 0) {
+    if (blockingExceptions.length > 0) {
+      throw new Error(
+        'BLOCKING_EXCEPTION_NOT_ACCEPTABLE: Blocking exceptions (unlisted meter / unable to read) cannot be accepted as anomalies.'
+      );
+    }
     throw new Error('NO_ACTIVE_ANOMALIES: This reading has no active anomalies to accept.');
   }
 
@@ -440,8 +533,8 @@ const offlineAcceptAnomalies = ({ readingId, reason = '', allowSelfOverride = fa
   const now = new Date().toISOString();
   const updated = {
     ...row,
-    accepted_anomaly_flags: Array.from(new Set([...(row.accepted_anomaly_flags || []), ...active])),
-    anomaly_flags: [],
+    accepted_anomaly_flags: Array.from(new Set([...(row.accepted_anomaly_flags || []), ...dataAnomalies])),
+    anomaly_flags: blockingExceptions,
     anomalies_accepted_by: actorId,
     anomalies_accepted_at: now,
     anomalies_accept_reason: trimmedReason,
@@ -458,7 +551,7 @@ const offlineAcceptAnomalies = ({ readingId, reason = '', allowSelfOverride = fa
     to_status: row.status,
     actor_id: actorId,
     reason: trimmedReason,
-    extra_data: { accepted_flags: active },
+    extra_data: { accepted_flags: dataAnomalies },
   });
 
   return hydrateOfflineReading(updated);
@@ -501,6 +594,7 @@ export const billingMeterApprovalService = {
     reason = '',
     isMeterReset = null,
     allowSelfOverride = false,
+    meterId = null,
     actorUser = null,
   }) {
     if (!readingId) throw new Error('readingId is required');
@@ -522,6 +616,7 @@ export const billingMeterApprovalService = {
         reason,
         isMeterReset,
         allowSelfOverride,
+        meterId,
         actorUser,
       });
     }
@@ -534,6 +629,7 @@ export const billingMeterApprovalService = {
       p_reason: String(reason || '').trim() || null,
       p_is_meter_reset: isMeterReset === null || isMeterReset === undefined ? null : Boolean(isMeterReset),
       p_allow_self_override: Boolean(allowSelfOverride),
+      p_meter_id: meterId || null,
     });
 
     if (error) throwRpcError(error);

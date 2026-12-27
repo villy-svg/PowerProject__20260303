@@ -1,3 +1,4 @@
+// @prod-critical
 import { useState, useCallback, useMemo } from 'react';
 import { employeeService } from '../services/employees/employeeService';
 import {

@@ -490,9 +490,10 @@ const EmployeeForm = ({ onSubmit, onCancel, loading, initialData = {}, isViewOnl
         </div>
       </div>
 
+      {/* Footer actions: max 1 .halo-button primary CTA; secondary actions use quiet .sys-btn-ghost */}
       <div className="form-footer sticky page-controls">
         {currentPage > 1 && (
-          <button type="button" className="halo-button back-btn" onClick={handleBack} disabled={loading}>
+          <button type="button" className="sys-btn-ghost back-btn" onClick={handleBack} disabled={loading}>
             Back
           </button>
         )}
@@ -501,11 +502,11 @@ const EmployeeForm = ({ onSubmit, onCancel, loading, initialData = {}, isViewOnl
           <div className="button-group">
             {!isViewOnly && initialData.id && (
               isDirty ? (
-                <button type="button" className="halo-button save-btn secondary-action" onClick={handleSaveAndExit} disabled={loading}>
+                <button type="button" className="sys-btn-ghost save-btn" onClick={handleSaveAndExit} disabled={loading}>
                   {loading ? 'Processing...' : 'Save Changes'}
                 </button>
               ) : (
-                <button type="button" className="halo-button close-btn secondary-action u-opacity-60" onClick={onCancel}>
+                <button type="button" className="sys-btn-ghost close-btn emp-footer-close-btn" onClick={onCancel}>
                   Close
                 </button>
               )
@@ -521,7 +522,7 @@ const EmployeeForm = ({ onSubmit, onCancel, loading, initialData = {}, isViewOnl
                 {loading ? 'Processing...' : (initialData.id ? 'Save Changes' : 'Create Record')}
               </button>
             ) : (
-              <button type="button" className="halo-button close-btn u-opacity-60" onClick={onCancel}>
+              <button type="button" className="sys-btn-ghost close-btn" onClick={onCancel}>
                 Close
               </button>
             )

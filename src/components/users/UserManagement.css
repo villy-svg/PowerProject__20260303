@@ -214,16 +214,7 @@
   background: color-mix(in srgb, var(--brand-mint), transparent 80%);
   box-shadow: 0 0 20px var(--halo-glow);
 }
-.status-banner {
-  padding: 16px;
-  border-radius: 8px;
-  margin-bottom: 20px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.status-banner.success { background: color-mix(in srgb, var(--status-success, var(--badge-green-text)), transparent 85%); color: var(--status-success, var(--badge-green-text)); }
-.status-banner.error { background: color-mix(in srgb, var(--status-danger, var(--priority-urgent)), transparent 85%); color: var(--status-danger, var(--priority-urgent)); }
+/* Status banner unified via shared <StatusMsg /> component (ManagementForms.css .status-message) */
 /* 2D Role Selection UI */
 .user-role-modal {
   max-width: 600px; /* Slightly wider to accommodate grid */
@@ -1061,13 +1052,7 @@
   flex: 1;
 }
 
-.sync-target-name,
-.sync-target-sublabel {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
+/* .sync-target-name & .sync-target-sublabel truncation lives canonically in systemCards.css (.sys-truncate) */
 .sync-target-name {
   font-size: 0.84rem;
   font-weight: 600;

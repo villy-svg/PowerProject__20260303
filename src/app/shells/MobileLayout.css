@@ -463,12 +463,9 @@
    never drift off-screen on iOS Safari or get buried under Android keyboards */
 body[data-keyboard="open"] .modal-overlay,
 body[data-keyboard="open"] .task-modal-overlay,
-body[data-keyboard="open"] .edit-modal-overlay,
 body[data-keyboard="open"] .leave-modal-overlay,
 body[data-keyboard="open"] .board-rbac-overlay,
-body[data-keyboard="open"] .sandbox-modal-overlay,
-body[data-keyboard="open"] .billing-modal-overlay,
-body[data-keyboard="open"] .emp-status-modal-overlay {
+body[data-keyboard="open"] .sandbox-modal-overlay {
   top: var(--visual-viewport-top, 0px);
   bottom: auto;
   height: var(--visual-viewport-height, 100dvh);
@@ -486,8 +483,6 @@ body[data-keyboard="open"] .leave-modal-body,
 body[data-keyboard="open"] .board-rbac-modal,
 body[data-keyboard="open"] .sandbox-modal-card,
 body[data-keyboard="open"] .suggest-edit-modal,
-body[data-keyboard="open"] .billing-modal-card,
-body[data-keyboard="open"] .emp-status-modal-card,
 body[data-keyboard="open"] .drawer {
   max-height: calc(var(--visual-viewport-height, 100dvh) - max(12px, env(safe-area-inset-top, 0px)));
   height: auto;
@@ -498,8 +493,7 @@ body[data-keyboard="open"] .drawer {
    scroll-padding so focused inputs stay well clear of sticky footers */
 body[data-keyboard="open"] .modal-content-area,
 body[data-keyboard="open"] .master-modal-scroll-area,
-body[data-keyboard="open"] .emp-status-modal-body,
-body[data-keyboard="open"] .billing-modal-card {
+body[data-keyboard="open"] .emp-status-modal-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -512,7 +506,6 @@ body[data-keyboard="open"] .billing-modal-card {
 body[data-keyboard="open"] .form-footer,
 body[data-keyboard="open"] .modal-footer,
 body[data-keyboard="open"] .master-modal-footer,
-body[data-keyboard="open"] .rejection-actions,
 body[data-keyboard="open"] .emp-status-modal-footer {
   flex-direction: row;
   flex-wrap: nowrap;

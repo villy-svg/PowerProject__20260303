@@ -146,7 +146,7 @@ const MeterHistoryModal = ({
                 <span className="billing-dir-muted">{activePhoto.caption}</span>
                 <button
                   type="button"
-                  className="billing-ghost-btn billing-dir-row-btn"
+                  className="sys-btn-ghost billing-dir-row-btn"
                   onClick={() => setActivePhoto(null)}
                 >
                   Close Photo
@@ -206,7 +206,7 @@ const MeterHistoryModal = ({
                           {links.length > 0 ? (
                             <button
                               type="button"
-                              className="billing-ghost-btn billing-dir-row-btn"
+                              className="sys-btn-ghost billing-dir-row-btn"
                               onClick={() => handleOpenPhoto(row, links[0])}
                             >
                               Photo{links.length > 1 ? ` (${links.length})` : ''}
@@ -238,7 +238,7 @@ const MeterHistoryModal = ({
                             ) : isMasterAdmin && row.status === 'approved' ? (
                               <button
                                 type="button"
-                                className="billing-ghost-btn billing-dir-row-btn"
+                                className="sys-btn-ghost billing-dir-row-btn"
                                 onClick={() =>
                                   onReviewReading({ ...row, meter, hub: meter?.hub || row.hub })
                                 }
@@ -292,7 +292,7 @@ const MeterHistoryModal = ({
               {recalculating ? 'Recalculating...' : 'Recalculate Units'}
             </button>
           )}
-          <button type="button" className="billing-ghost-btn" onClick={onClose}>
+          <button type="button" className="sys-btn-ghost" onClick={onClose}>
             Close
           </button>
         </div>

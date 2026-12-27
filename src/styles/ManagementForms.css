@@ -351,7 +351,7 @@ select:-webkit-autofill:focus {
   }
 }
 
-/* ─── Shared Status Message (used in all management form modals) ─── */
+/* ─── Shared Status Message (used in all management form modals; unified via --msg-tone) ─── */
 .status-message {
   padding: 0.6rem 0.9rem;
   border-radius: 8px;
@@ -362,23 +362,17 @@ select:-webkit-autofill:focus {
   background: color-mix(in srgb, var(--text-color), transparent 95%);
 }
 
-.status-message.success {
-  color: var(--brand-green);
-  border-color: color-mix(in srgb, var(--brand-green), transparent 65%);
-  background: color-mix(in srgb, var(--brand-green), transparent 92%);
-}
-
-.status-message.error {
-  color: var(--status-danger);
-  border-color: color-mix(in srgb, var(--status-danger), transparent 65%);
-  background: color-mix(in srgb, var(--status-danger), transparent 92%);
-}
-
+.status-message.success,
+.status-message.error,
 .status-message.warning {
-  color: var(--status-warning);
-  border-color: color-mix(in srgb, var(--status-warning), transparent 65%);
-  background: color-mix(in srgb, var(--status-warning), transparent 90%);
+  color: var(--msg-tone);
+  border-color: color-mix(in srgb, var(--msg-tone), transparent 65%);
+  background: color-mix(in srgb, var(--msg-tone), transparent var(--msg-bg-mix, 92%));
 }
+
+.status-message.success { --msg-tone: var(--brand-green); }
+.status-message.error   { --msg-tone: var(--status-danger); }
+.status-message.warning { --msg-tone: var(--status-warning); --msg-bg-mix: 90%; }
 
 /* ─── Shared Toggle Switch (used in RuleManagement & RuleFormModal) ─── */
 .rule-toggle.rule-toggle {

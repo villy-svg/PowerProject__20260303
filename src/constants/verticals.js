@@ -1,3 +1,4 @@
+// @prod-critical
 /**
  * Frontend-only vertical lock overrides (UI lock without DB migration).
  * Remove a vertical ID from this set and set locked: false below to unlock it.

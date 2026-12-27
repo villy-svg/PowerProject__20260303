@@ -94,7 +94,7 @@ const CapturePhotoStep = ({
         </button>
         <button
           type="button"
-          className="billing-ghost-btn meter-capture-photo-btn"
+          className="sys-btn-ghost meter-capture-photo-btn"
           onClick={() => galleryInputRef.current?.click()}
         >
           <IconUpload size={17} /> Gallery

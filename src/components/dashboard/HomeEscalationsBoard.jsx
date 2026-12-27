@@ -1,3 +1,4 @@
+// @prod-critical
 import React from 'react';
 import CentralisedTaskBoard from '../tasks/CentralisedTaskBoard';
 import './HomeEscalationsBoard.css';

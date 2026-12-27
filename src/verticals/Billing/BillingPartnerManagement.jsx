@@ -1,3 +1,4 @@
+// @prod-critical
 import React, { useState, useEffect, useMemo, useCallback, useImperativeHandle } from 'react';
 import MasterPageHeader from '../../components/layout/MasterPageHeader';
 import BaseDropdown from '../../components/ui/BaseDropdown';
@@ -209,7 +210,7 @@ const BillingPartnerManagement = ({
           rightActions={
             <button
               type="button"
-              className="billing-ghost-btn master-action-btn"
+              className="sys-btn-ghost master-action-btn"
               onClick={() => setActiveVertical('configuration')}
             >
               ← Back to Configuration

@@ -1,3 +1,4 @@
+// @prod-critical
 import React, { useRef } from 'react';
 import MasterPageHeader from '../../components/layout/MasterPageHeader';
 import RBACManageButton from '../../components/ui/RBACManageButton';
@@ -67,7 +68,7 @@ const MeterSetupBoard = ({
               <>
                 <button
                   type="button"
-                  className="billing-ghost-btn master-action-btn"
+                  className="sys-btn-ghost master-action-btn"
                   onClick={() => setupActionsRef.current?.openBulkImport()}
                 >
                   Bulk Import

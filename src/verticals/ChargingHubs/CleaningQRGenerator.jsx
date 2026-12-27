@@ -189,7 +189,7 @@ const CleaningQRGenerator = ({ permissions = {}, onBack }) => {
           <div className="cqr-input-container">
             {loadingHubs ? (
               <div className="cqr-loading">
-                <span className="cqr-spinner" aria-hidden="true" />
+                <span className="sys-spinner sys-spinner--xs" aria-hidden="true" />
                 Loading hubs…
               </div>
             ) : (
@@ -222,7 +222,7 @@ const CleaningQRGenerator = ({ permissions = {}, onBack }) => {
               </select>
             ) : loadingManagers ? (
               <div className="cqr-loading">
-                <span className="cqr-spinner" aria-hidden="true" />
+                <span className="sys-spinner sys-spinner--xs" aria-hidden="true" />
                 Loading staff…
               </div>
             ) : managers.length === 0 ? (

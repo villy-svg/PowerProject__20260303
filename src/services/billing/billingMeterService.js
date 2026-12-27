@@ -1,3 +1,4 @@
+// @prod-critical
 import { supabase } from '../core/supabaseClient';
 import { isOfflineBypassEnv } from '../core/offlineSnapshotService';
 import { splitDelimitedLine } from './billingUtils';

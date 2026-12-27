@@ -74,68 +74,98 @@
   padding-bottom: 120px; /* Essential: Room for the bottom-most dropdown to open without clipping */
 }
 
-/* Scrollbar styling for the form */
-.modal-content-area::-webkit-scrollbar {
-  width: 6px;
-}
-.modal-content-area::-webkit-scrollbar-track {
-  background: color-mix(in srgb, var(--text-color), transparent 98%);
-}
-.modal-content-area::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--text-color), transparent 90%);
-  border-radius: 10px;
-}
+/* Thin scrollbar for .modal-content-area lives canonically in systemCards.css */
 .employee-form .form-footer.sticky.page-controls {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
   position: sticky;
   bottom: 0; /* Keep footer flush inside flex modal body */
   flex-shrink: 0;
   background: var(--panel-bg); /* Match modal background */
-  padding-top: 1rem;
-  padding-bottom: max(1rem, calc(0.75rem + env(safe-area-inset-bottom, 0px)));
+  padding: 1rem 0 max(1rem, calc(0.75rem + env(safe-area-inset-bottom, 0px)));
   border-top: 1px solid var(--border-color);
   margin-top: 1rem;
   z-index: 10;
   box-shadow: 0 -10px 20px color-mix(in srgb, var(--bg-color), transparent 50%);
 }
-.button-group {
+
+.employee-form .form-footer.sticky.page-controls .button-group {
   display: flex;
-  gap: 1rem;
+  align-items: center;
+  gap: 10px;
   margin-left: auto;
 }
-.employee-form .save-btn.secondary-action {
-  background: transparent;
-  border: 1px solid color-mix(in srgb, var(--brand-green), transparent 70%);
-  color: var(--brand-green);
-  opacity: 0.8;
-}
-.employee-form .save-btn.secondary-action:hover {
-  background: var(--halo-bg);
-  border-color: var(--brand-green);
+
+/* Unified borderless, equal-size compact uppercase footer buttons (UI Design System §2 & §15;
+   scoped specificity overrides ManagementForms.css, HubTaskForm.css, and UserProfile.css cascades) */
+.employee-form .form-footer.sticky.page-controls .sys-btn-ghost,
+.employee-form .form-footer.sticky.page-controls .halo-button {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  min-width: 148px;
+  height: 40px;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 18px;
+  border: none;
+  border-radius: var(--radius-button);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  line-height: 1;
+  white-space: nowrap;
   opacity: 1;
+  box-sizing: border-box;
 }
-.employee-form .save-btn,
-.employee-form .next-btn {
-  padding: 0.75rem 2rem;
-  font-weight: 700;
-  min-width: 160px;
+
+.employee-form .form-footer.sticky.page-controls .sys-btn-ghost:focus-visible,
+.employee-form .form-footer.sticky.page-controls .halo-button:focus-visible {
+  outline: 2px solid var(--brand-green);
+  outline-offset: 2px;
 }
-.employee-form .next-btn {
-  margin-left: auto;
-}
-.employee-form .halo-button.back-btn {
-  padding: 0.75rem 1.5rem;
-  font-weight: 600;
-  opacity: 0.8;
-  background: transparent;
-  border-color: transparent;
+
+.employee-form .form-footer.sticky.page-controls .sys-btn-ghost {
+  background: color-mix(in srgb, var(--text-color), transparent 94%);
+  color: var(--text-color);
   box-shadow: none;
 }
-.employee-form .halo-button.back-btn:hover {
-  opacity: 1;
-  background: color-mix(in srgb, var(--text-color), transparent 95%);
+
+.employee-form .form-footer.sticky.page-controls .sys-btn-ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text-color), transparent 88%);
+  color: var(--text-color);
+}
+
+.employee-form .form-footer.sticky.page-controls .halo-button {
+  background: color-mix(in srgb, var(--brand-green), transparent 88%);
+  color: var(--brand-green);
+  box-shadow: 0 0 3px var(--halo-glow);
+}
+
+.employee-form .form-footer.sticky.page-controls .halo-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--brand-green), transparent 80%);
+  box-shadow: 0 0 18px var(--halo-glow);
+}
+
+.employee-form .form-footer.sticky.page-controls .halo-button:disabled,
+.employee-form .form-footer.sticky.page-controls .sys-btn-ghost:disabled {
+  opacity: 0.45;
+  box-shadow: none;
+  transform: none;
+  cursor: not-allowed;
+}
+
+/* Keep final-step CTA right-aligned whether Back is rendered or not */
+.employee-form .form-footer.sticky.page-controls > .save-btn,
+.employee-form .form-footer.sticky.page-controls > .close-btn {
+  margin-left: auto;
 }
 /* View-Only Mode (Wizard tabs/steps & .form-page.fade-in are canonically styled in ManagementForms.css) */
 .employee-form.view-only-mode .form-group input,
@@ -165,10 +195,12 @@
     gap: 1.25rem;
   }
 
-  .employee-form .save-btn,
-  .employee-form .next-btn {
-    min-width: 120px;
-    padding: 0.75rem 1rem;
+  .employee-form .form-footer.sticky.page-controls .sys-btn-ghost,
+  .employee-form .form-footer.sticky.page-controls .halo-button {
+    min-width: 124px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 14px;
   }
 
   /* 5-step wizard: keep the tab row usable on narrow screens */
@@ -631,5 +663,36 @@
 
   .form-content-area {
     padding-bottom: 24px;
+  }
+
+  .employee-form .form-footer.sticky.page-controls {
+    flex-wrap: nowrap;
+    justify-content: stretch;
+    gap: 8px;
+    padding: 10px 0 max(12px, calc(10px + env(safe-area-inset-bottom, 0px)));
+  }
+
+  /* Flatten button-group on phones so all visible actions share one equal-width row */
+  .employee-form .form-footer.sticky.page-controls .button-group {
+    display: contents;
+  }
+
+  /* Phone footer discipline (UI Design System §15.D): omit redundant Close when modal header has × */
+  .employee-form .form-footer.sticky.page-controls .emp-footer-close-btn {
+    display: none;
+  }
+
+  .employee-form .form-footer.sticky.page-controls .sys-btn-ghost,
+  .employee-form .form-footer.sticky.page-controls .halo-button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 10px;
+    font-size: 0.7rem;
+    letter-spacing: 0.03em;
+  }
+
+  .employee-form .form-footer.sticky.page-controls > .save-btn,
+  .employee-form .form-footer.sticky.page-controls > .close-btn {
+    margin-left: 0;
   }
 }

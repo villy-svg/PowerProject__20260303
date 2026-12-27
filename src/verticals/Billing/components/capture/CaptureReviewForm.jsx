@@ -14,6 +14,8 @@ const CaptureReviewForm = ({
   prevInfo = null,
   photoPreviewUrl = '',
   unlistedMeterNumber = '',
+  matchedExistingMeter = null,
+  onSwitchToExistingMeter = null,
   readingInput = '',
   partnerId = '',
   partners = [],
@@ -80,18 +82,47 @@ const CaptureReviewForm = ({
     </div>
 
     {isUnlistedMode && (
-      <div className="form-group">
-        <label htmlFor="unlisted-meter-number">Meter Number (on physical meter)</label>
-        <input
-          id="unlisted-meter-number"
-          type="text"
-          className="meter-capture-input"
-          value={unlistedMeterNumber}
-          onChange={(e) => onPatchSession({ unlistedMeterNumber: e.target.value })}
-          placeholder="e.g. 24086908"
-          required
-        />
-      </div>
+      <>
+        <div className="form-group">
+          <label htmlFor="unlisted-meter-number">Meter Number (on physical meter)</label>
+          <input
+            id="unlisted-meter-number"
+            type="text"
+            className="meter-capture-input"
+            value={unlistedMeterNumber}
+            onChange={(e) => onPatchSession({ unlistedMeterNumber: e.target.value })}
+            placeholder="e.g. 24086908"
+            required
+          />
+        </div>
+
+        {matchedExistingMeter && (
+          <div className="meter-capture-banner meter-capture-banner--match" role="status">
+            <IconCheck size={16} aria-hidden="true" />
+            <div className="meter-capture-match-body">
+              <span>
+                <strong>
+                  {matchedExistingMeter.serial_number || matchedExistingMeter.meter_code}
+                  {matchedExistingMeter.meter_label ? ` · ${matchedExistingMeter.meter_label}` : ''}
+                </strong>
+                {matchedExistingMeter.default_partner?.partner_name
+                  ? ` (${matchedExistingMeter.default_partner.partner_name})`
+                  : ''}
+                {' is already listed in '}
+                {confirmedHub?.hub_code || confirmedHub?.name || 'this hub'}.
+              </span>
+              <button
+                type="button"
+                className="sys-btn-ghost meter-capture-match-btn"
+                onClick={() => onSwitchToExistingMeter?.(matchedExistingMeter)}
+                disabled={submitting}
+              >
+                Switch to {matchedExistingMeter.serial_number || matchedExistingMeter.meter_code}
+              </button>
+            </div>
+          </div>
+        )}
+      </>
     )}
 
     {!unableToRead && (

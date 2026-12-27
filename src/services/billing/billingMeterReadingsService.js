@@ -1,3 +1,4 @@
+// @prod-critical
 import { supabase } from '../core/supabaseClient';
 import { billingMeterService } from './billingMeterService';
 import { isOfflineBypassEnv } from '../core/offlineSnapshotService';

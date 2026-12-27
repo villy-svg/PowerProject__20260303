@@ -12,6 +12,7 @@ import { useLayoutShell } from '../../app/shells/useLayoutShell';
 import { useAppNavigation } from '../../app/contexts/AppNavigationContext';
 import './UserManagement.css';
 import MassSyncProgressModal from './MassSyncProgressModal';
+import StatusMsg from '../ui/StatusMsg';
 /**
  * CATEGORY METADATA
  * Defines display label, description, and semantic color token per lifecycle category.
@@ -340,12 +341,12 @@ const UserManagement = ({ currentUser, setActiveVertical, onShowBottomNav }) => 
         }
       />
 
-      {status.text && (
-        <div className={`status-banner ${status.type} user-management__section-gap`}>
-          <span>{status.text}</span>
-          <button className="action-icon-btn" onClick={() => setStatus({ type: '', text: '' })}>×</button>
-        </div>
-      )}
+      <StatusMsg
+        type={status.type}
+        text={status.text}
+        onDismiss={() => setStatus({ type: '', text: '' })}
+        className="user-management__section-gap"
+      />
 
       {/* Presets render in a dedicated section; Actual users group by lifecycle category */}
       {profileMode === 'preset' ? (

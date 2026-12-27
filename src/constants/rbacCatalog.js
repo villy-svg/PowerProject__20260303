@@ -660,7 +660,7 @@ export const RAW_CONTEXT = {
     editor: {
       can: [
         'Everything Contributor can do',
-        'Verify, approve, correct (with reason), accept anomalies (with reason), or reject other users’ meter readings (Checker — no self-approval)',
+        'Verify, approve, link unlisted submissions to active hub meters, correct (with reason), accept anomalies (data anomalies only, with reason), or reject other users’ meter readings (Checker — no self-approval)',
         'Add, reorder, move, or retire hub meters',
       ],
       cannot: [
@@ -672,7 +672,7 @@ export const RAW_CONTEXT = {
     },
     admin: {
       can: [
-        'Full operational access to Billing → Meter Readings across all hubs (including accepting anomalies with reason)',
+        'Full operational access to Billing → Meter Readings across all hubs (including linking unlisted submissions to active hub meters and accepting anomalies — data anomalies only, with reason)',
         'Manage Partner & Account Directory, Tentative Partners, and Hub Meters (including moves and permanent spoilt retirement)',
       ],
       cannot: [
@@ -718,7 +718,7 @@ export const RAW_CONTEXT = {
       can: [
         'Everything Contributor can do, plus Navigator access on phone & desktop',
         'Flag Meter Replaced / Reset or Unable to Read / Faulty readings during capture',
-        'Review, approve, inline-correct (with reason), accept anomalies (with reason), request revision, or reject other users’ submissions (Checker)',
+        'Review, approve, link unlisted submissions to active hub meters, inline-correct (with reason), accept anomalies (data anomalies only, with reason), request revision, or reject other users’ submissions (Checker)',
       ],
       cannot: [
         'Self-approve or accept anomalies on own submitted readings (Maker-Checker enforced server-side)',
@@ -731,7 +731,7 @@ export const RAW_CONTEXT = {
     admin: {
       can: [
         'Full operational access to Meter Readings across all hubs (Navigator, Capture, and CSV Export)',
-        'Review, approve, inline-correct (with reason), accept anomalies (with reason), request revision, or reject other users’ submissions',
+        'Review, approve, link unlisted submissions to active hub meters, inline-correct (with reason), accept anomalies (data anomalies only, with reason), request revision, or reject other users’ submissions',
         'Manage Partner & Account Directory and Tentative Partners',
       ],
       cannot: [
