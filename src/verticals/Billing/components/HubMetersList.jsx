@@ -1,6 +1,7 @@
 import React from 'react';
 import BaseDropdown from '../../../components/ui/BaseDropdown';
 import { IconSettings, IconClock, IconCopy } from '../../../components/ui/Icons';
+import { getParentMeterId } from '../../../services/billing/billingMeterService';
 import MappedMachinesBadges from './MappedMachinesBadges';
 
 /**
@@ -8,6 +9,7 @@ import MappedMachinesBadges from './MappedMachinesBadges';
  */
 const HubMetersList = ({
   rows = [],
+  meterById = null,
   showHub = false,
   isMobile = false,
   statusLens = 'active',
@@ -48,6 +50,8 @@ const HubMetersList = ({
         {rows.map((meter) => {
           const primaryId = meter.serial_number || meter.meter_code;
           const isReadOnlyMeter = !canUpdateSetup || meter.status === 'spoilt_retired';
+          const parentId = getParentMeterId(meter);
+          const parentMeter = parentId ? meterById?.get(parentId) : null;
           const subParts = [
             meter.serial_number && meter.meter_code !== meter.serial_number ? meter.meter_code : null,
             meter.meter_label,
@@ -104,6 +108,17 @@ const HubMetersList = ({
 
               <MappedMachinesBadges meter={meter} />
 
+              {parentId && (
+                <div className="u-flex-wrap-gap-8 u-items-center">
+                  <span
+                    className="badge-base"
+                    title="Sub-meter: tracked individually, excluded from Approved Units totals to avoid double-counting its Master Meter"
+                  >
+                    Sub of {parentMeter?.meter_code || 'Master'}
+                  </span>
+                </div>
+              )}
+
               <div className="billing-mobile-card__meta">
                 <span>{meter.unit || 'kWh'} · ×{meter.multiplier ?? 1}</span>
                 {meter.default_partner?.partner_code && (
@@ -147,6 +162,8 @@ const HubMetersList = ({
             ].filter(Boolean);
 
             const isReadOnlyMeter = !canUpdateSetup || meter.status === 'spoilt_retired';
+            const parentId = getParentMeterId(meter);
+            const parentMeter = parentId ? meterById?.get(parentId) : null;
             return (
               <tr key={meter.id} className={meter.status === 'spoilt_retired' ? 'is-muted' : ''}>
                 {showHub && (
@@ -158,7 +175,17 @@ const HubMetersList = ({
                 )}
                 <td>
                   <div className="hub-meter-label-cell">
-                    <span className="hub-meter-name hub-meter-serial-primary">{primarySerial}</span>
+                    <div className="u-flex-wrap-gap-8 u-items-center">
+                      <span className="hub-meter-name hub-meter-serial-primary">{primarySerial}</span>
+                      {parentId && (
+                        <span
+                          className="badge-base"
+                          title="Sub-meter: tracked individually, excluded from Approved Units totals to avoid double-counting its Master Meter"
+                        >
+                          Sub of {parentMeter?.meter_code || 'Master'}
+                        </span>
+                      )}
+                    </div>
                     {metaParts.length > 0 && (
                       <span className="billing-dir-muted">{metaParts.join(' · ')}</span>
                     )}

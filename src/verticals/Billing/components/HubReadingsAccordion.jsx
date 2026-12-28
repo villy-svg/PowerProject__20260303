@@ -8,6 +8,7 @@ import ReadingsTableView from './ReadingsTableView';
  */
 const HubReadingsAccordion = ({
   hubGroups = [],
+  meterById = null,
   expandedIds = {},
   isMobile = false,
   onToggleExpand,
@@ -44,6 +45,7 @@ const HubReadingsAccordion = ({
           <ReadingsTableView
             mode="hub_meters"
             items={group.meters}
+            meterById={meterById}
             isMobile={isMobile}
             onSelectMeter={onSelectMeter}
           />

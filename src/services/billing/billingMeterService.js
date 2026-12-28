@@ -72,6 +72,60 @@ export const normalizeMappedMachines = (input) => {
 export const getMappedMachines = (meter) =>
   normalizeMappedMachines(meter?.extra_data?.mapped_machines || []);
 
+/**
+ * Returns the parent/master meter UUID stored in extra_data.parent_meter_id, or null.
+ * Sub-meters point to their master meter so unit rollups count only the master meter
+ * and never double-count sub-meters.
+ */
+export const getParentMeterId = (meter) => {
+  const cleaned = String(meter?.extra_data?.parent_meter_id ?? '').trim();
+  return cleaned.length > 0 ? cleaned : null;
+};
+
+export const isSubMeter = (meter) => Boolean(getParentMeterId(meter));
+
+/**
+ * Builds dropdown options for selecting an optional Master / Parent Meter within the same hub.
+ * Excludes the meter itself and excludes other sub-meters (prevents chains/cycles).
+ */
+export const buildParentMeterOptions = (
+  meters = [],
+  { hubId = null, excludeMeterId = null } = {}
+) => {
+  const base = [{ value: '', label: 'None (Counted in totals)' }];
+  if (!hubId || hubId === '__spare__') return base;
+  const candidates = meters
+    .filter(
+      (m) =>
+        m.status === 'active' &&
+        m.hub_id === hubId &&
+        m.id !== excludeMeterId &&
+        !isSubMeter(m)
+    )
+    .sort((a, b) =>
+      String(a.meter_code || '').localeCompare(String(b.meter_code || ''), undefined, {
+        numeric: true,
+        sensitivity: 'base',
+      })
+    );
+  return [
+    ...base,
+    ...candidates.map((m) => ({
+      value: m.id,
+      label: m.meter_label ? `${m.meter_code} — ${m.meter_label}` : m.meter_code,
+    })),
+  ];
+};
+
+const stripParentMeterFromExtraData = (extraData) => {
+  const next =
+    extraData && typeof extraData === 'object' && !Array.isArray(extraData)
+      ? { ...extraData }
+      : {};
+  delete next.parent_meter_id;
+  return next;
+};
+
 const parseOptionalHandoffReading = (handoffReading) => {
   if (handoffReading === null || handoffReading === undefined || handoffReading === '') {
     return null;
@@ -466,6 +520,7 @@ export const billingMeterService = {
     display_order = 0,
     status = 'active',
     mapped_machines = [],
+    parent_meter_id = null,
     extra_data = {},
     created_by = null,
   }) {
@@ -473,11 +528,22 @@ export const billingMeterService = {
     const cleanLabel = String(meter_label || '').trim();
     const mult = Number(multiplier);
     const cleanMachines = normalizeMappedMachines(mapped_machines);
+    const cleanParentId = status === 'spare' ? null : normalizeOptionalText(parent_meter_id);
 
     if (status === 'active' && !hub_id) throw new Error('Select a hub for an active meter.');
     if (!cleanCode) throw new Error('Meter code is required.');
     if (!cleanLabel) throw new Error('Meter label is required.');
     if (!Number.isFinite(mult) || mult <= 0) throw new Error('Multiplier must be greater than 0.');
+
+    const mergedExtra = {
+      ...(extra_data && typeof extra_data === 'object' && !Array.isArray(extra_data) ? extra_data : {}),
+      mapped_machines: cleanMachines,
+    };
+    if (cleanParentId) {
+      mergedExtra.parent_meter_id = cleanParentId;
+    } else {
+      delete mergedExtra.parent_meter_id;
+    }
 
     const record = {
       hub_id: status === 'spare' ? null : hub_id,
@@ -490,10 +556,7 @@ export const billingMeterService = {
       multiplier: mult,
       display_order: Number.isFinite(Number(display_order)) ? Number(display_order) : 0,
       status,
-      extra_data: {
-        ...(extra_data && typeof extra_data === 'object' ? extra_data : {}),
-        mapped_machines: cleanMachines,
-      },
+      extra_data: mergedExtra,
       created_by,
     };
 
@@ -597,7 +660,7 @@ export const billingMeterService = {
       if (!Number.isFinite(mult) || mult <= 0) throw new Error('Multiplier must be greater than 0.');
       cleanPatch.multiplier = mult;
     }
-    if ('mapped_machines' in cleanPatch) {
+    if ('mapped_machines' in cleanPatch || 'parent_meter_id' in cleanPatch) {
       let existingExtra = {};
       if (
         cleanPatch.extra_data &&
@@ -631,11 +694,25 @@ export const billingMeterService = {
           existingExtra = existingRow.extra_data;
         }
       }
-      cleanPatch.extra_data = {
-        ...existingExtra,
-        mapped_machines: normalizeMappedMachines(cleanPatch.mapped_machines),
-      };
-      delete cleanPatch.mapped_machines;
+
+      const nextExtra = { ...existingExtra };
+      if ('mapped_machines' in cleanPatch) {
+        nextExtra.mapped_machines = normalizeMappedMachines(cleanPatch.mapped_machines);
+        delete cleanPatch.mapped_machines;
+      }
+      if ('parent_meter_id' in cleanPatch) {
+        const cleanParentId = normalizeOptionalText(cleanPatch.parent_meter_id);
+        if (cleanParentId && cleanParentId === meterId) {
+          throw new Error('A meter cannot be its own master meter.');
+        }
+        if (cleanParentId) {
+          nextExtra.parent_meter_id = cleanParentId;
+        } else {
+          delete nextExtra.parent_meter_id;
+        }
+        delete cleanPatch.parent_meter_id;
+      }
+      cleanPatch.extra_data = nextExtra;
     }
 
     if (isOfflineBypassEnv()) {
@@ -661,6 +738,8 @@ export const billingMeterService = {
     if (!toHubId) throw new Error('Select a destination hub.');
 
     const parsedHandoff = parseOptionalHandoffReading(handoffReading);
+    // Clear hub-local parent link when relocating to a different hub
+    const shouldClearParent = Boolean(getParentMeterId(meter)) && toHubId !== meter.hub_id;
 
     return applyMeterLifecyclePatch({
       meter,
@@ -668,6 +747,7 @@ export const billingMeterService = {
         hub_id: toHubId,
         default_tentative_partner_id: toPartnerId || null,
         status: 'active',
+        ...(shouldClearParent ? { extra_data: stripParentMeterFromExtraData(meter.extra_data) } : {}),
         updated_at: new Date().toISOString(),
       },
       errorFallback: 'Failed to move meter',
@@ -688,12 +768,14 @@ export const billingMeterService = {
     }
 
     const parsedHandoff = parseOptionalHandoffReading(handoffReading);
+    const shouldClearParent = Boolean(getParentMeterId(meter));
 
     return applyMeterLifecyclePatch({
       meter,
       patch: {
         hub_id: null,
         status: 'spare',
+        ...(shouldClearParent ? { extra_data: stripParentMeterFromExtraData(meter.extra_data) } : {}),
         updated_at: new Date().toISOString(),
       },
       errorFallback: 'Failed to move meter to Spare Pool',

@@ -236,6 +236,116 @@ describe('billingMeterReadingsService pure analytics & CSV helpers', () => {
     expect(csv).toContain('Mapped Machines');
     expect(csv).toContain('2026-12-05,BLR01,Whitefield Hub,MTR01,Bay 01,BluSmart,1000,1200,1210,210,kWh,approved,,Yes,Glare on last digit,');
   });
+
+  it('excludes sub-meters from Approved Units across all 4 rollups while still tracking coverage & anomalies (branching + burnt-out sub-meter)', () => {
+    const HUB_KB = { id: 'h-kb', name: 'KB Hub', hub_code: 'KB' };
+    const INDOFAST = {
+      id: 'p-inf',
+      partner_name: 'Indofast Energy',
+      partner_code: 'INF',
+      whatsapp_tag: '#Indofast',
+      partner_type: 'client',
+      is_active: true,
+    };
+
+    const masterA = { id: 'kb-ma', hub_id: 'h-kb', meter_code: 'KB-MAIN-A', meter_label: 'Master A', unit: 'kWh', multiplier: 1, hub: HUB_KB, default_partner: INDOFAST, extra_data: {} };
+    const subA1 = { id: 'kb-sa1', hub_id: 'h-kb', meter_code: 'KB-SUB-A1', meter_label: 'Sub A1', unit: 'kWh', multiplier: 1, hub: HUB_KB, default_partner: INDOFAST, extra_data: { parent_meter_id: 'kb-ma' } };
+    const subA2Burnt = { id: 'kb-sa2', hub_id: 'h-kb', meter_code: 'KB-SUB-A2', meter_label: 'Sub A2 (Burnt)', unit: 'kWh', multiplier: 1, hub: HUB_KB, default_partner: INDOFAST, extra_data: { parent_meter_id: 'kb-ma' } };
+    const standalone1 = { id: 'kb-st1', hub_id: 'h-kb', meter_code: 'KB-ST-1', meter_label: 'Standalone 1', unit: 'kWh', multiplier: 1, hub: HUB_KB, default_partner: INDOFAST, extra_data: {} };
+    const standalone2 = { id: 'kb-st2', hub_id: 'h-kb', meter_code: 'KB-ST-2', meter_label: 'Standalone 2', unit: 'kWh', multiplier: 1, hub: HUB_KB, default_partner: INDOFAST, extra_data: {} };
+    const masterB = { id: 'kb-mb', hub_id: 'h-kb', meter_code: 'KB-MAIN-B', meter_label: 'Master B', unit: 'kWh', multiplier: 1, hub: HUB_KB, default_partner: INDOFAST, extra_data: {} };
+    const subB1 = { id: 'kb-sb1', hub_id: 'h-kb', meter_code: 'KB-SUB-B1', meter_label: 'Sub B1', unit: 'kWh', multiplier: 1, hub: HUB_KB, default_partner: INDOFAST, extra_data: { parent_meter_id: 'kb-mb' } };
+
+    const kbMeters = [masterA, subA1, subA2Burnt, standalone1, standalone2, masterB, subB1];
+    const makeApproved = (id, meter, units, extra = {}) => ({
+      id,
+      hub_id: 'h-kb',
+      meter_id: meter.id,
+      reading_date: '2026-12-10',
+      submitted_at: '2026-12-10T10:00:00Z',
+      units_consumed: units,
+      status: 'approved',
+      anomaly_flags: [],
+      hub: HUB_KB,
+      meter,
+      tentative_partner_id: 'p-inf',
+      tentative_partner: INDOFAST,
+      ...extra,
+    });
+
+    // Sub A1 (300) + Sub A2 missing/burnt does NOT equal Master A (1000) — Master A is still source of truth!
+    // Expected total: Master A (1000) + Standalone 1 (200) + Standalone 2 (150) + Master B (500) = 1850
+    const kbReadings = [
+      makeApproved('r-ma', masterA, 1000),
+      makeApproved('r-sa1', subA1, 300, { anomaly_flags: ['high_spike'] }),
+      // subA2Burnt has no reading (burnt out / missing)
+      makeApproved('r-st1', standalone1, 200),
+      makeApproved('r-st2', standalone2, 150),
+      makeApproved('r-mb', masterB, 500),
+      makeApproved('r-sb1', subB1, 480),
+    ];
+
+    const metrics = computeNavigatorMetrics({ activeMeters: kbMeters, readings: kbReadings });
+    expect(metrics.totalApprovedUnits).toBe(1850);
+    expect(metrics.capturedCount).toBe(6);
+    expect(metrics.missingMeters.map((m) => m.id)).toEqual(['kb-sa2']);
+    expect(metrics.anomalyCount).toBe(1);
+
+    const byHub = groupMetersByHub({ activeMeters: kbMeters, readings: kbReadings });
+    expect(byHub[0].approvedUnits).toBe(1850);
+    expect(byHub[0].capturedCount).toBe(6);
+    expect(byHub[0].missingCount).toBe(1);
+
+    const byPartner = groupReadingsByPartner({
+      activeMeters: kbMeters,
+      readings: kbReadings,
+      partners: [INDOFAST],
+    });
+    expect(byPartner[0].approvedUnits).toBe(1850);
+    expect(byPartner[0].meterCount).toBe(7);
+    expect(byPartner[0].capturedCount).toBe(6);
+
+    const byMonth = groupReadingsByMonth({ readings: kbReadings, cycleMode: 'first_to_first' });
+    expect(byMonth[0].approvedUnits).toBe(1850);
+  });
+
+  it('sums mid-month + closing readings in By Hub and flags unclosed mid-month meters as anomalies once period close is reached', () => {
+    const HUB_KB = { id: 'h-kb', name: 'KB Hub', hub_code: 'KB' };
+    const mClosed = { id: 'm-closed', hub_id: 'h-kb', meter_code: 'KB-01', meter_label: 'Closed Meter', unit: 'kWh', multiplier: 1, hub: HUB_KB, default_partner: PARTNER_1, extra_data: {} };
+    const mMidOnly = { id: 'm-mid', hub_id: 'h-kb', meter_code: 'KB-02', meter_label: 'Mid-Month Only', unit: 'kWh', multiplier: 1, hub: HUB_KB, default_partner: PARTNER_1, extra_data: {} };
+
+    const readings = [
+      // mClosed has Dec 28 (250) + Jan 1 (50) => total 300 kWh, properly closed on 2027-01-01
+      { id: 'r1', hub_id: 'h-kb', meter_id: 'm-closed', reading_date: '2026-12-28', submitted_at: '2026-12-28T10:00:00Z', units_consumed: 250, status: 'approved', anomaly_flags: [], hub: HUB_KB, meter: mClosed },
+      { id: 'r2', hub_id: 'h-kb', meter_id: 'm-closed', reading_date: '2027-01-01', submitted_at: '2027-01-01T08:00:00Z', units_consumed: 50, status: 'approved', anomaly_flags: [], hub: HUB_KB, meter: mClosed },
+      // mMidOnly only has Dec 17 (120) and no Jan 1 closing reading
+      { id: 'r3', hub_id: 'h-kb', meter_id: 'm-mid', reading_date: '2026-12-17', submitted_at: '2026-12-17T10:00:00Z', units_consumed: 120, status: 'approved', anomaly_flags: [], hub: HUB_KB, meter: mMidOnly },
+    ];
+
+    // Before Jan 1 (e.g., Dec 28): no unclosed mid-month anomaly yet, and full 300 + 120 = 420 kWh summed
+    const beforeClose = groupMetersByHub({
+      activeMeters: [mClosed, mMidOnly],
+      readings,
+      periodToDate: '2027-01-01',
+      todayDate: '2026-12-28',
+    });
+    expect(beforeClose[0].approvedUnits).toBe(420);
+    expect(beforeClose[0].anomalyCount).toBe(0);
+    expect(beforeClose[0].meters.find((m) => m.meter.id === 'm-closed').periodApprovedUnits).toBe(300);
+    expect(beforeClose[0].meters.find((m) => m.meter.id === 'm-mid').isUnclosedMidMonth).toBe(false);
+
+    // On/after Jan 1: mMidOnly is flagged as an unclosed mid-month anomaly; mClosed is clean
+    const onClose = groupMetersByHub({
+      activeMeters: [mClosed, mMidOnly],
+      readings,
+      periodToDate: '2027-01-01',
+      todayDate: '2027-01-01',
+    });
+    expect(onClose[0].approvedUnits).toBe(420);
+    expect(onClose[0].anomalyCount).toBe(1);
+    expect(onClose[0].meters.find((m) => m.meter.id === 'm-closed').isUnclosedMidMonth).toBe(false);
+    expect(onClose[0].meters.find((m) => m.meter.id === 'm-mid').isUnclosedMidMonth).toBe(true);
+  });
 });
 
 describe('bulk historical readings parser, import & batch undo', () => {

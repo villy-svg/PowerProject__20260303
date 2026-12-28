@@ -4,11 +4,22 @@ import {
   formatMeterNumber,
   getEffectiveReadingValue,
   getEffectivePartner,
+  getParentMeterId,
   hasAnomalies,
   isEditedByChecker,
 } from '../../../services/billing/billingMeterReadingsService';
 import { isSelfSubmission } from '../../../services/billing/billingMeterApprovalService';
 import ReadingStatusBadge from './ReadingStatusBadge';
+
+const SUB_METER_TOOLTIP =
+  'Sub-meter: excluded from Approved Units totals to avoid double-counting its Master Meter';
+
+const renderSubMeterBadge = (parentId, parentMeter) =>
+  parentId ? (
+    <span className="badge-base" title={SUB_METER_TOOLTIP}>
+      Sub of {parentMeter?.meter_code || 'Master'}
+    </span>
+  ) : null;
 
 /**
  * Unified mobile card list and desktop table view for MeterReadingsNavigator.
@@ -20,6 +31,7 @@ const ReadingsTableView = ({
   mode = 'readings',
   rows = [],
   items = [],
+  meterById = null,
   showPartner = true,
   isMobile = false,
   canReview = false,
@@ -39,10 +51,13 @@ const ReadingsTableView = ({
 }) => {
   const isHubMode = mode === 'hub_meters';
   const entries = isHubMode
-    ? items.map(({ meter, latestReading }) => ({
+    ? items.map(({ meter, latestReading, periodApprovedUnits = null, isUnclosedMidMonth = false, periodToDate = null }) => ({
         key: meter.id,
         meter,
         reading: latestReading || null,
+        periodApprovedUnits,
+        isUnclosedMidMonth,
+        periodToDate,
         hub: meter.hub || null,
         partner: getEffectivePartner(latestReading) || meter.default_partner || null,
         meterTarget: meter,
@@ -51,6 +66,9 @@ const ReadingsTableView = ({
         key: r.id,
         meter: r.meter || null,
         reading: r,
+        periodApprovedUnits: null,
+        isUnclosedMidMonth: false,
+        periodToDate: null,
         hub: r.hub || null,
         partner: getEffectivePartner(r),
         meterTarget: r.meter ? { ...r.meter, hub: r.hub } : null,
@@ -59,12 +77,21 @@ const ReadingsTableView = ({
   if (isMobile) {
     return (
       <div className="billing-mobile-list">
-        {entries.map(({ key, meter, reading, hub, partner, meterTarget }) => {
+        {entries.map(({ key, meter, reading, periodApprovedUnits, isUnclosedMidMonth, periodToDate, hub, partner, meterTarget }) => {
           const effVal = getEffectiveReadingValue(reading);
+          const parentId = getParentMeterId(meter);
+          const parentMeter = parentId ? meterById?.get(parentId) : null;
+          const displayUnits = isHubMode && periodApprovedUnits != null
+            ? periodApprovedUnits
+            : reading?.units_consumed;
           const unitsText =
-            reading?.units_consumed != null
-              ? `${formatMeterNumber(reading.units_consumed)} ${meter?.unit || 'kWh'}`
+            displayUnits != null
+              ? `${formatMeterNumber(displayUnits)} ${meter?.unit || 'kWh'}`
               : '—';
+          const showHubAnomaly = isHubMode && (isUnclosedMidMonth || hasAnomalies(reading));
+          const hubAnomalyTitle = isUnclosedMidMonth
+            ? `Last captured on ${reading?.reading_date} — no closing reading on ${periodToDate}`
+            : 'Reading has active anomaly flags';
           const canReviewRow = !isHubMode && canReview && reading?.status === 'pending_approval';
           const canOpenHistory = Boolean(meterTarget);
 
@@ -90,11 +117,17 @@ const ReadingsTableView = ({
                     <span className="badge-base">{hub?.hub_code || hub?.name || '—'}</span>
                   )}
                   <strong className="meter-nav-code">{meter?.meter_code || '—'}</strong>
+                  {renderSubMeterBadge(parentId, parentMeter)}
                   {meter?.meter_label && (
                     <span className="meter-nav-reading-card__label">{meter.meter_label}</span>
                   )}
                 </div>
-                <span className="meter-nav-units">{unitsText}</span>
+                <span
+                  className={`meter-nav-units ${parentId ? 'meter-nav-usage-val--sub' : ''}`.trim()}
+                  title={parentId ? 'Excluded from Approved Units totals (counted via Master Meter)' : undefined}
+                >
+                  {unitsText}
+                </span>
               </div>
 
               <div className="billing-mobile-card__meta">
@@ -102,6 +135,8 @@ const ReadingsTableView = ({
                 {isHubMode ? (
                   reading && (
                     <>
+                      <span>·</span>
+                      <span className="billing-dir-mono">{reading.reading_date}</span>
                       <span>·</span>
                       <span className="billing-dir-mono">
                         {reading.previous_reading ?? '—'} → {effVal ?? '—'}
@@ -119,7 +154,14 @@ const ReadingsTableView = ({
               <div className="billing-mobile-card__bottom">
                 {isHubMode ? (
                   <>
-                    <ReadingStatusBadge status={reading?.status} fallbackLabel="Missing" />
+                    <div className="meter-nav-reading-card__badges">
+                      <ReadingStatusBadge status={reading?.status} fallbackLabel="Missing" />
+                      {showHubAnomaly && (
+                        <span className="badge-base badge-danger" title={hubAnomalyTitle}>
+                          Anomaly
+                        </span>
+                      )}
+                    </div>
                     {reading && (
                       <span className={`badge-base ${reading.shared_to_whatsapp_at ? 'badge-success' : ''}`}>
                         {reading.shared_to_whatsapp_at ? 'Shared' : 'Not Shared'}
@@ -218,12 +260,21 @@ const ReadingsTableView = ({
           </tr>
         </thead>
         <tbody>
-          {entries.map(({ key, meter, reading, hub, partner, meterTarget }) => {
+          {entries.map(({ key, meter, reading, periodApprovedUnits, isUnclosedMidMonth, periodToDate, hub, partner, meterTarget }) => {
             const effVal = getEffectiveReadingValue(reading);
+            const parentId = getParentMeterId(meter);
+            const parentMeter = parentId ? meterById?.get(parentId) : null;
+            const displayUnits = isHubMode && periodApprovedUnits != null
+              ? periodApprovedUnits
+              : reading?.units_consumed;
             const unitsText =
-              reading?.units_consumed != null
-                ? `${formatMeterNumber(reading.units_consumed)} ${meter?.unit || 'kWh'}`
+              displayUnits != null
+                ? `${formatMeterNumber(displayUnits)} ${meter?.unit || 'kWh'}`
                 : '—';
+            const showHubAnomaly = isHubMode && (isUnclosedMidMonth || hasAnomalies(reading));
+            const hubAnomalyTitle = isUnclosedMidMonth
+              ? `Last captured on ${reading?.reading_date} — no closing reading on ${periodToDate}`
+              : 'Reading has active anomaly flags';
             const canSelectRow = showBulkSelect && isRowBulkApprovable(reading);
 
             return (
@@ -247,25 +298,41 @@ const ReadingsTableView = ({
                   <div className="meter-nav-cell-stack">
                     {isHubMode ? (
                       <>
-                        <span className="meter-nav-code">{meter?.meter_code}</span>
-                        {meter?.meter_label && (
-                          <span className="meter-nav-cell-sub">{meter.meter_label}</span>
+                        <div className="u-flex-wrap-gap-8 u-items-center">
+                          <span className="meter-nav-code">{meter?.meter_code}</span>
+                          {renderSubMeterBadge(parentId, parentMeter)}
+                        </div>
+                        {(meter?.meter_label || reading?.reading_date) && (
+                          <span className="meter-nav-cell-sub">
+                            {meter?.meter_label && <span>{meter.meter_label}</span>}
+                            {meter?.meter_label && reading?.reading_date && (
+                              <span aria-hidden="true">·</span>
+                            )}
+                            {reading?.reading_date && (
+                              <span className="billing-dir-mono" title="Last captured date">
+                                Last: {reading.reading_date}
+                              </span>
+                            )}
+                          </span>
                         )}
                       </>
                     ) : (
                       <>
                         {meter ? (
-                          <button
-                            type="button"
-                            className="meter-nav-meter-link"
-                            onClick={() => onSelectMeter?.(meterTarget)}
-                            title="View meter reading history"
-                          >
-                            <span className="meter-nav-code">{meter.meter_code}</span>
-                            {meter.meter_label && (
-                              <span className="meter-nav-sub-inline">{meter.meter_label}</span>
-                            )}
-                          </button>
+                          <div className="u-flex-wrap-gap-8 u-items-center">
+                            <button
+                              type="button"
+                              className="meter-nav-meter-link"
+                              onClick={() => onSelectMeter?.(meterTarget)}
+                              title="View meter reading history"
+                            >
+                              <span className="meter-nav-code">{meter.meter_code}</span>
+                              {meter.meter_label && (
+                                <span className="meter-nav-sub-inline">{meter.meter_label}</span>
+                              )}
+                            </button>
+                            {renderSubMeterBadge(parentId, parentMeter)}
+                          </div>
                         ) : (
                           <span>—</span>
                         )}
@@ -283,7 +350,12 @@ const ReadingsTableView = ({
                 )}
                 <td>
                   <div className="meter-nav-cell-stack">
-                    <span className="meter-nav-usage-val">{unitsText}</span>
+                    <span
+                      className={`meter-nav-usage-val ${parentId ? 'meter-nav-usage-val--sub' : ''}`.trim()}
+                      title={parentId ? 'Excluded from Approved Units totals (counted via Master Meter)' : undefined}
+                    >
+                      {unitsText}
+                    </span>
                     {(!isHubMode || reading) && (
                       <span className="meter-nav-cell-sub billing-dir-mono">
                         {reading?.previous_reading ?? '—'} → {effVal ?? '—'}
@@ -294,11 +366,21 @@ const ReadingsTableView = ({
                 <td>
                   {isHubMode ? (
                     <div className="meter-nav-cell-stack">
-                      <ReadingStatusBadge
-                        status={reading?.status}
-                        fallbackLabel="Missing"
-                        variant="dot"
-                      />
+                      <div className="meter-nav-status-inline">
+                        <ReadingStatusBadge
+                          status={reading?.status}
+                          fallbackLabel="Missing"
+                          variant="dot"
+                        />
+                        {showHubAnomaly && (
+                          <span
+                            className="meter-nav-status-flag meter-nav-status-flag--danger"
+                            title={hubAnomalyTitle}
+                          >
+                            anomaly
+                          </span>
+                        )}
+                      </div>
                       {reading && (
                         <span className="meter-nav-cell-sub">
                           {reading.shared_to_whatsapp_at ? 'Shared on WhatsApp' : 'Not shared'}

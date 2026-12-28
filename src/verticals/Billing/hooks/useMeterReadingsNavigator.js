@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { billingPartnerService } from '../../../services/billing/billingPartnerService';
 import { getMappedMachines } from '../../../services/billing/billingMeterService';
+import { getTodayDateIST } from '../../../services/billing/billingUtils';
 import {
   billingMeterReadingsService,
   BILLING_PERIOD_MODES,
@@ -406,7 +407,12 @@ export function useMeterReadingsNavigator({ user = null, canReview = false, defa
 
   const hubGroups = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const groups = groupMetersByHub({ activeMeters: scopedActiveMeters, readings });
+    const groups = groupMetersByHub({
+      activeMeters: scopedActiveMeters,
+      readings,
+      periodToDate: periodMode === 'month' ? activeDateBounds.toDate : null,
+      todayDate: getTodayDateIST(),
+    });
     if (!q) return groups;
     return groups
       .map((g) => {
@@ -427,7 +433,7 @@ export function useMeterReadingsNavigator({ user = null, canReview = false, defa
         return matchingMeters.length > 0 ? { ...g, meters: matchingMeters } : null;
       })
       .filter(Boolean);
-  }, [scopedActiveMeters, readings, search]);
+  }, [scopedActiveMeters, readings, periodMode, activeDateBounds.toDate, search]);
 
   const partnerGroups = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -581,6 +587,11 @@ export function useMeterReadingsNavigator({ user = null, canReview = false, defa
     }
   }, [isAnomalyQueueActive]);
 
+  const meterById = useMemo(
+    () => new Map(activeMeters.map((m) => [m.id, m])),
+    [activeMeters]
+  );
+
   return {
     isMasterAdmin,
     lens,
@@ -592,6 +603,7 @@ export function useMeterReadingsNavigator({ user = null, canReview = false, defa
     showMissingOnly,
     setShowMissingOnly,
     activeMeters,
+    meterById,
     partners,
     loading,
     error,

@@ -392,6 +392,13 @@ export function useMeterReadingCapture({
       });
     } else if (res.method === 'native_text') {
       setShareFeedback({ type: 'success', message: 'Caption shared to WhatsApp.' });
+    } else if (res.method === 'whatsapp_deeplink') {
+      setShareFeedback({
+        type: 'success',
+        message: res.clipboardCopied
+          ? 'Opening WhatsApp with caption (also copied to clipboard).'
+          : 'Opening WhatsApp with caption.',
+      });
     } else if (res.method === 'cancelled') {
       setShareFeedback({
         type: 'info',
@@ -466,6 +473,7 @@ export function useMeterReadingCapture({
     setReadingDate,
     meters,
     capturedByMeterId,
+    previousByMeterId,
     loadingHub,
     hubError,
     listFilter,

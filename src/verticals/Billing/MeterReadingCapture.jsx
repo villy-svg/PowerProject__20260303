@@ -148,6 +148,7 @@ const MeterReadingCapture = ({
           meters={c.meters}
           filteredMeters={c.filteredMeters}
           capturedByMeterId={c.capturedByMeterId}
+          previousByMeterId={c.previousByMeterId}
           remainingCount={c.remainingCount}
           capturedCount={c.capturedCount}
           listFilter={c.listFilter}

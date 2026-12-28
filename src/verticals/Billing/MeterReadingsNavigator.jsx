@@ -106,6 +106,7 @@ const MeterReadingsNavigator = ({
 
   const sharedReadingsTableProps = {
     isMobile,
+    meterById: nav.meterById,
     canReview,
     isMasterAdmin: nav.isMasterAdmin,
     userId: user?.id || null,
@@ -437,6 +438,7 @@ const MeterReadingsNavigator = ({
         ) : nav.lens === 'by_hub' ? (
           <HubReadingsAccordion
             hubGroups={nav.hubGroups}
+            meterById={nav.meterById}
             expandedIds={nav.expandedIds}
             isMobile={isMobile}
             onToggleExpand={nav.toggleExpand}

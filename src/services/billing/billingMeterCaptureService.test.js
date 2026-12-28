@@ -5,6 +5,28 @@ vi.mock('browser-image-compression', () => ({
 }));
 
 let mockOffline = true;
+let mockIsNative = false;
+
+vi.mock('@capacitor/core', () => ({
+  Capacitor: {
+    isNativePlatform: () => mockIsNative,
+  },
+}));
+
+const mockCapShare = vi.fn();
+vi.mock('@capacitor/share', () => ({
+  Share: {
+    share: (...args) => mockCapShare(...args),
+  },
+}));
+
+const mockFsWriteFile = vi.fn();
+vi.mock('@capacitor/filesystem', () => ({
+  Filesystem: {
+    writeFile: (...args) => mockFsWriteFile(...args),
+  },
+  Directory: { Cache: 'CACHE' },
+}));
 
 vi.mock('../core/offlineSnapshotService', () => ({
   isOfflineBypassEnv: () => mockOffline,
@@ -37,6 +59,7 @@ describe('billingMeterCaptureService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockOffline = true;
+    mockIsNative = false;
     localStorage.clear();
   });
 
@@ -163,6 +186,97 @@ describe('billingMeterCaptureService', () => {
       })
     );
     expect(res).toEqual({ shared: true, method: 'native_files', clipboardCopied: true });
+  });
+
+  it('uses native Capacitor Share + Filesystem Cache with photo + caption on Android/iOS APK', async () => {
+    mockIsNative = true;
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    mockFsWriteFile.mockResolvedValueOnce({ uri: 'file:///data/user/0/in.powerproject.app/cache/meter-reading-share.jpg' });
+    mockCapShare.mockResolvedValueOnce({});
+
+    const photoFile = new File(['img-bytes'], 'meter.jpg', { type: 'image/jpeg' });
+    const res = await shareCaptureToWhatsapp({ caption: 'METER READING #ECT', photoFile });
+
+    expect(writeText).toHaveBeenCalledWith('METER READING #ECT');
+    expect(mockFsWriteFile).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'meter-reading-share.jpg',
+        directory: 'CACHE',
+      })
+    );
+    expect(mockCapShare).toHaveBeenCalledWith(
+      expect.objectContaining({
+        text: 'METER READING #ECT',
+        files: ['file:///data/user/0/in.powerproject.app/cache/meter-reading-share.jpg'],
+      })
+    );
+    expect(res).toEqual({ shared: true, method: 'native_files', clipboardCopied: true });
+  });
+
+  it('falls back to wa.me deep link on older APKs when @capacitor/share is unimplemented', async () => {
+    mockIsNative = true;
+    const writeText = vi.fn(async () => {});
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue({});
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    mockFsWriteFile.mockRejectedValueOnce(new Error('UNIMPLEMENTED'));
+    mockCapShare.mockRejectedValueOnce(new Error('"Share" plugin is not implemented on android'));
+
+    const photoFile = new File(['img-bytes'], 'meter.jpg', { type: 'image/jpeg' });
+    const res = await shareCaptureToWhatsapp({ caption: 'METER READING #OLD', photoFile });
+
+    expect(openSpy).toHaveBeenCalledWith(
+      'https://wa.me/?text=METER%20READING%20%23OLD',
+      '_blank',
+      'noopener,noreferrer'
+    );
+    expect(res).toEqual({ shared: true, method: 'whatsapp_deeplink', clipboardCopied: true });
+    openSpy.mockRestore();
+  });
+
+  it('returns cancelled without opening wa.me when user dismisses native share sheet', async () => {
+    mockIsNative = true;
+    const writeText = vi.fn(async () => {});
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue({});
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    mockFsWriteFile.mockResolvedValueOnce({ uri: 'file:///cache/meter-reading-share.jpg' });
+    mockCapShare.mockRejectedValueOnce(new Error('Share canceled'));
+
+    const photoFile = new File(['img-bytes'], 'meter.jpg', { type: 'image/jpeg' });
+    const res = await shareCaptureToWhatsapp({ caption: 'METER READING #CANCEL', photoFile });
+
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(res).toEqual({ shared: false, method: 'cancelled', clipboardCopied: true });
+    openSpy.mockRestore();
+  });
+
+  it('retries web text-only share if web file share rejects, and falls back to wa.me if navigator.share is missing', async () => {
+    const writeText = vi.fn(async () => {});
+    const share = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('File share blocked'))
+      .mockResolvedValueOnce(undefined);
+    const canShare = vi.fn(() => true);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+    Object.defineProperty(navigator, 'canShare', { value: canShare, configurable: true });
+
+    const photoFile = new File(['img'], 'meter.jpg', { type: 'image/jpeg' });
+    const retryRes = await shareCaptureToWhatsapp({ caption: 'METER READING #RETRY', photoFile });
+    expect(share).toHaveBeenCalledTimes(2);
+    expect(retryRes).toEqual({ shared: true, method: 'native_text', clipboardCopied: true });
+
+    // Now simulate browser without navigator.share
+    Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue({});
+    const fallbackRes = await shareCaptureToWhatsapp({ caption: 'METER READING #WEB', photoFile });
+    expect(openSpy).toHaveBeenCalledWith(
+      'https://wa.me/?text=METER%20READING%20%23WEB',
+      '_blank',
+      'noopener,noreferrer'
+    );
+    expect(fallbackRes).toEqual({ shared: true, method: 'whatsapp_deeplink', clipboardCopied: true });
+    openSpy.mockRestore();
   });
 
   it('submits a standard reading, enforces deduplication via client_submission_id, and supports unable_to_read', async () => {

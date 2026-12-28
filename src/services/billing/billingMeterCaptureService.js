@@ -275,11 +275,63 @@ const compressMeterPhoto = async (file) => {
 };
 
 export const copyTextToClipboard = async (text = '') => {
-  if (!text || typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
-    return false;
+  if (!text) return false;
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to legacy textarea copy for older Android WebViews
+    }
   }
+  if (typeof document !== 'undefined' && typeof document.execCommand === 'function') {
+    try {
+      const el = document.createElement('textarea');
+      el.value = text;
+      el.setAttribute('readonly', '');
+      el.setAttribute('aria-hidden', 'true');
+      el.className = 'sr-only';
+      document.body.appendChild(el);
+      el.select();
+      const copied = document.execCommand('copy');
+      document.body.removeChild(el);
+      return Boolean(copied);
+    } catch {
+      return false;
+    }
+  }
+  return false;
+};
+
+const SHARE_CACHE_FILENAME = 'meter-reading-share.jpg';
+
+const blobToBase64 = (file) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const idx = result.indexOf(',');
+      resolve(idx >= 0 ? result.slice(idx + 1) : result);
+    };
+    reader.onerror = () => reject(reader.error || new Error('Failed to encode photo for share.'));
+    reader.readAsDataURL(file);
+  });
+
+const isShareCancelError = (err) => {
+  if (!err) return false;
+  if (err.name === 'AbortError') return true;
+  const msg = String(err.message || '').toLowerCase();
+  return msg.includes('cancel');
+};
+
+const openWhatsappDeepLink = (caption) => {
+  if (!caption || typeof window === 'undefined') return false;
+  const url = `https://wa.me/?text=${encodeURIComponent(caption)}`;
   try {
-    await navigator.clipboard.writeText(text);
+    const popup = window.open(url, '_blank', 'noopener,noreferrer');
+    if (!popup) {
+      window.location.href = url;
+    }
     return true;
   } catch {
     return false;
@@ -287,33 +339,127 @@ export const copyTextToClipboard = async (text = '') => {
 };
 
 /**
- * Copies caption to clipboard (safety net for Android WebViews that drop text on file share)
- * and invokes Web Share API (photo + caption when supported, else text-only).
+ * 3-tier WhatsApp share waterfall:
+ *  1. Native Capacitor APK: writes compressed photo to Directory.Cache (overwriting a single
+ *     temp file so WhatsApp can read it asynchronously without disk bloat) and opens the real
+ *     Android/iOS Share Sheet via @capacitor/share. Copies caption to clipboard as a safety net
+ *     because Android WhatsApp occasionally drops EXTRA_TEXT when attaching an image.
+ *  2. Mobile Web Browser: invokes Web Share API BEFORE clipboard write so the transient user
+ *     gesture is preserved, retrying text-only if file sharing is rejected.
+ *  3. Universal Fallback (older APKs via OTA & unsupported browsers): copies caption and opens
+ *     https://wa.me/?text=... directly.
  */
 export const shareCaptureToWhatsapp = async ({ caption = '', photoFile = null } = {}) => {
-  const clipboardCopied = await copyTextToClipboard(caption);
+  // Tier 1: Native Capacitor (Android / iOS APK)
+  let isNative = false;
+  try {
+    const { Capacitor } = await import('@capacitor/core');
+    isNative = Boolean(Capacitor?.isNativePlatform?.());
+  } catch {
+    isNative = false;
+  }
 
-  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+  if (isNative) {
+    const clipboardCopied = await copyTextToClipboard(caption);
     try {
-      const canShareFiles =
-        Boolean(photoFile) &&
-        typeof navigator.canShare === 'function' &&
-        navigator.canShare({ files: [photoFile] });
+      const { Share } = await import('@capacitor/share');
+      let fileUri = null;
 
-      await navigator.share(
-        canShareFiles
-          ? { title: 'Meter Reading', text: caption, files: [photoFile] }
-          : { title: 'Meter Reading', text: caption }
-      );
-      return { shared: true, method: canShareFiles ? 'native_files' : 'native_text', clipboardCopied };
+      if (photoFile) {
+        try {
+          const { Filesystem, Directory } = await import('@capacitor/filesystem');
+          const base64Data = await blobToBase64(photoFile);
+          const written = await Filesystem.writeFile({
+            path: SHARE_CACHE_FILENAME,
+            data: base64Data,
+            directory: Directory.Cache,
+          });
+          fileUri = written?.uri || null;
+        } catch (fsErr) {
+          console.warn('[billingMeterCaptureService] Cache photo write failed; falling back to text share:', fsErr?.message || fsErr);
+        }
+      }
+
+      if (fileUri) {
+        try {
+          await Share.share({
+            title: 'Meter Reading',
+            text: caption,
+            files: [fileUri],
+            dialogTitle: 'Share Meter Reading to WhatsApp',
+          });
+          return { shared: true, method: 'native_files', clipboardCopied };
+        } catch (fileShareErr) {
+          if (isShareCancelError(fileShareErr)) {
+            return { shared: false, method: 'cancelled', clipboardCopied };
+          }
+          // Fall through to native text-only share or wa.me if plugin is unimplemented
+          console.warn('[billingMeterCaptureService] Native file share failed:', fileShareErr?.message || fileShareErr);
+        }
+      }
+
+      await Share.share({
+        title: 'Meter Reading',
+        text: caption,
+        dialogTitle: 'Share Meter Reading to WhatsApp',
+      });
+      return { shared: true, method: 'native_text', clipboardCopied };
+    } catch (nativeErr) {
+      if (isShareCancelError(nativeErr)) {
+        return { shared: false, method: 'cancelled', clipboardCopied };
+      }
+      // Older APK updated via OTA without @capacitor/share compiled in -> fall back to wa.me
+      console.warn('[billingMeterCaptureService] Native share unavailable; falling back to wa.me:', nativeErr?.message || nativeErr);
+      const opened = openWhatsappDeepLink(caption);
+      return {
+        shared: opened,
+        method: opened ? 'whatsapp_deeplink' : 'clipboard_only',
+        clipboardCopied,
+      };
+    }
+  }
+
+  // Tier 2: Web Share API (invoked immediately to preserve transient user gesture)
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    const canShareFiles =
+      Boolean(photoFile) &&
+      typeof navigator.canShare === 'function' &&
+      navigator.canShare({ files: [photoFile] });
+
+    if (canShareFiles) {
+      try {
+        await navigator.share({ title: 'Meter Reading', text: caption, files: [photoFile] });
+        const clipboardCopied = await copyTextToClipboard(caption);
+        return { shared: true, method: 'native_files', clipboardCopied };
+      } catch (err) {
+        if (isShareCancelError(err)) {
+          const clipboardCopied = await copyTextToClipboard(caption);
+          return { shared: false, method: 'cancelled', clipboardCopied };
+        }
+        // Browser rejected file share -> retry text-only below
+      }
+    }
+
+    try {
+      await navigator.share({ title: 'Meter Reading', text: caption });
+      const clipboardCopied = await copyTextToClipboard(caption);
+      return { shared: true, method: 'native_text', clipboardCopied };
     } catch (err) {
-      if (err?.name === 'AbortError') {
+      if (isShareCancelError(err)) {
+        const clipboardCopied = await copyTextToClipboard(caption);
         return { shared: false, method: 'cancelled', clipboardCopied };
       }
     }
   }
 
-  return { shared: false, method: 'clipboard_only', clipboardCopied };
+  // Tier 3: Universal fallback (wa.me deep link + clipboard)
+  const clipboardCopied = await copyTextToClipboard(caption);
+  const opened = openWhatsappDeepLink(caption);
+  return {
+    shared: opened,
+    method: opened ? 'whatsapp_deeplink' : 'clipboard_only',
+    clipboardCopied,
+  };
 };
 
 const uploadMeterPhotoToBucket = async ({ file, hubCode, meterKey, readingDate }) => {

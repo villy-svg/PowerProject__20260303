@@ -5,6 +5,7 @@ import {
   billingMeterService,
   normalizeMappedMachines,
   getMappedMachines,
+  getParentMeterId,
 } from '../../../services/billing/billingMeterService';
 import {
   buildActivePartnerOptions,
@@ -39,6 +40,7 @@ const INITIAL_METER_FORM = {
   meter_group: '',
   serial_number: '',
   default_tentative_partner_id: '',
+  parent_meter_id: '',
   unit: 'kWh',
   multiplier: '1',
   mapped_machines_text: '',
@@ -340,6 +342,7 @@ export function useHubMetersSetup({ user, permissions }) {
         display_order: nextOrder,
         status: isSpare ? 'spare' : 'active',
         mapped_machines: normalizeMappedMachines(meterForm.mapped_machines_text),
+        parent_meter_id: isSpare ? null : (meterForm.parent_meter_id || null),
         created_by: user?.id || null,
       });
 
@@ -400,6 +403,7 @@ export function useHubMetersSetup({ user, permissions }) {
       meter_group: sourceMeter.meter_group || '',
       serial_number: '',
       default_tentative_partner_id: sourceMeter.default_tentative_partner_id || '',
+      parent_meter_id: getParentMeterId(sourceMeter) || '',
       unit: sourceMeter.unit || 'kWh',
       multiplier: String(sourceMeter.multiplier ?? 1),
       mapped_machines_text: getMappedMachines(sourceMeter).join(', '),
@@ -410,6 +414,11 @@ export function useHubMetersSetup({ user, permissions }) {
   const handleOpenLifecycle = useCallback((mode, meter) => {
     setLifecycleModal({ mode, meter });
   }, []);
+
+  const meterById = useMemo(
+    () => new Map(meters.map((m) => [m.id, m])),
+    [meters]
+  );
 
   const scopeSummaryText = useMemo(() => {
     const parts = [];
@@ -456,6 +465,7 @@ export function useHubMetersSetup({ user, permissions }) {
     expandedGroups,
     setExpandedGroups,
     meters,
+    meterById,
     allKnownSerials,
     loadingBoot,
     loadingMeters,

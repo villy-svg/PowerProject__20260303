@@ -5,6 +5,7 @@ import {
   METER_UNITS,
   normalizeMeterCode,
   normalizeMappedMachines,
+  buildParentMeterOptions,
 } from '../../../services/billing/billingMeterService';
 import MappedMachinesBadges from './MappedMachinesBadges';
 
@@ -18,6 +19,7 @@ const AddMeterModal = ({
   setMeterForm,
   placementOptions = [],
   partnerOptions = [],
+  meters = [],
   modalError = '',
   saving = false,
   onSubmit,
@@ -25,6 +27,12 @@ const AddMeterModal = ({
   const addPreviewMachines = useMemo(
     () => normalizeMappedMachines(meterForm?.mapped_machines_text || ''),
     [meterForm?.mapped_machines_text]
+  );
+
+  const isSparePlacement = !meterForm?.hub_id || meterForm.hub_id === '__spare__';
+  const parentMeterOptions = useMemo(
+    () => buildParentMeterOptions(meters, { hubId: meterForm?.hub_id }),
+    [meters, meterForm?.hub_id]
   );
 
   return (
@@ -47,7 +55,13 @@ const AddMeterModal = ({
                 <BaseDropdown
                   id="meter-hub-placement"
                   value={meterForm.hub_id}
-                  onChange={(val) => setMeterForm((prev) => ({ ...prev, hub_id: val || '__spare__' }))}
+                  onChange={(val) =>
+                    setMeterForm((prev) => ({
+                      ...prev,
+                      hub_id: val || '__spare__',
+                      parent_meter_id: '',
+                    }))
+                  }
                   options={placementOptions}
                   mode="single"
                   searchable={true}
@@ -168,6 +182,29 @@ const AddMeterModal = ({
               </div>
             </div>
           </div>
+
+          {!isSparePlacement && parentMeterOptions.length > 1 && (
+            <div className="form-group">
+              <label htmlFor="meter-parent-select">Master Meter (Optional — if this is a sub-meter)</label>
+              <div className="form-input-container">
+                <BaseDropdown
+                  id="meter-parent-select"
+                  value={meterForm.parent_meter_id || ''}
+                  onChange={(val) =>
+                    setMeterForm((prev) => ({ ...prev, parent_meter_id: val || '' }))
+                  }
+                  options={parentMeterOptions}
+                  mode="single"
+                  searchable={true}
+                  sheetTitle="Master Meter"
+                  placeholder="None (Counted in totals)"
+                />
+              </div>
+              <span className="billing-dir-muted">
+                Sub-meters are still tracked &amp; approved, but excluded from Approved Units totals so the Master Meter is not double-counted.
+              </span>
+            </div>
+          )}
 
           <div className="form-group">
             <label htmlFor="meter-machines-input">Mapped Machines (comma or | separated)</label>

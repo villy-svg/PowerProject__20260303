@@ -1,6 +1,8 @@
-import { getMappedMachines } from './billingMeterService';
+import { getMappedMachines, getParentMeterId, isSubMeter } from './billingMeterService';
 import { round3 } from './billingUtils';
 import { formatBillingMonthLabel, getReadingBillingMonth } from './billingCycleUtils';
+
+export { getParentMeterId, isSubMeter };
 
 export const READING_STATUS_BADGE = {
   approved: { label: 'Approved', cls: 'badge-success' },
@@ -108,7 +110,14 @@ export const computeNavigatorMetrics = ({ activeMeters = [], readings = [] } = {
     }
     if (r.status === 'pending_approval') pendingCount += 1;
     if (hasAnomalies(r)) anomalyCount += 1;
-    if (r.status === 'approved' && r.units_consumed !== null && r.units_consumed !== undefined) {
+    // Exclude sub-meters so master + sub-meters are never double-counted.
+    // Master meter remains the source of truth even if a sub-meter burns out or is missing.
+    if (
+      r.status === 'approved' &&
+      r.units_consumed !== null &&
+      r.units_consumed !== undefined &&
+      !isSubMeter(r.meter)
+    ) {
       totalApprovedUnits += Number(r.units_consumed) || 0;
     }
   });
@@ -134,9 +143,22 @@ export const computeNavigatorMetrics = ({ activeMeters = [], readings = [] } = {
 
 /**
  * Lens 1: Groups active meters and their latest period reading by Hub.
+ * Sums all approved readings per non-sub-meter in the period so mid-month +
+ * closing readings match Top KPI / By Partner / By Month totals.
+ * When periodToDate is reached/passed (todayDate >= periodToDate), any meter
+ * whose latest reading is earlier than periodToDate is flagged as an unclosed
+ * mid-month anomaly so ops can capture the closing reading.
  */
-export const groupMetersByHub = ({ activeMeters = [], readings = [] } = {}) => {
+export const groupMetersByHub = ({
+  activeMeters = [],
+  readings = [],
+  periodToDate = null,
+  todayDate = null,
+} = {}) => {
   const latestReadingByMeter = new Map();
+  const approvedUnitsByMeter = new Map();
+  const hasApprovedByMeter = new Set();
+
   readings
     .filter((r) => r.status !== 'superseded')
     .forEach((r) => {
@@ -150,7 +172,17 @@ export const groupMetersByHub = ({ activeMeters = [], readings = [] } = {}) => {
       ) {
         latestReadingByMeter.set(r.meter_id, r);
       }
+      if (r.status === 'approved' && r.units_consumed != null) {
+        hasApprovedByMeter.add(r.meter_id);
+        approvedUnitsByMeter.set(
+          r.meter_id,
+          (approvedUnitsByMeter.get(r.meter_id) || 0) + (Number(r.units_consumed) || 0)
+        );
+      }
     });
+
+  const periodCloseReached =
+    Boolean(periodToDate) && Boolean(todayDate) && String(todayDate) >= String(periodToDate);
 
   const hubMap = new Map();
   activeMeters.forEach((meter) => {
@@ -170,14 +202,31 @@ export const groupMetersByHub = ({ activeMeters = [], readings = [] } = {}) => {
     }
     const group = hubMap.get(hubId);
     const latest = latestReadingByMeter.get(meter.id) || null;
+    const periodApprovedUnits = hasApprovedByMeter.has(meter.id)
+      ? round3(approvedUnitsByMeter.get(meter.id))
+      : null;
+    const isUnclosedMidMonth = Boolean(
+      periodCloseReached &&
+        latest &&
+        latest.status !== 'rejected' &&
+        latest.reading_date &&
+        String(latest.reading_date) < String(periodToDate)
+    );
+
     group.totalMeters += 1;
     if (latest && latest.status !== 'rejected') group.capturedCount += 1;
     if (latest?.status === 'pending_approval') group.pendingCount += 1;
-    if (latest && hasAnomalies(latest)) group.anomalyCount += 1;
-    if (latest?.status === 'approved' && latest.units_consumed != null) {
-      group.approvedUnits += Number(latest.units_consumed) || 0;
+    if ((latest && hasAnomalies(latest)) || isUnclosedMidMonth) group.anomalyCount += 1;
+    if (periodApprovedUnits !== null && !isSubMeter(meter)) {
+      group.approvedUnits += periodApprovedUnits;
     }
-    group.meters.push({ meter, latestReading: latest });
+    group.meters.push({
+      meter,
+      latestReading: latest,
+      periodApprovedUnits,
+      isUnclosedMidMonth,
+      periodToDate: isUnclosedMidMonth ? periodToDate : null,
+    });
   });
 
   return Array.from(hubMap.values())
@@ -239,7 +288,7 @@ export const groupReadingsByPartner = ({ activeMeters = [], readings = [], partn
       }
       if (r.status === 'pending_approval') entry.pendingCount += 1;
       if (hasAnomalies(r)) entry.anomalyCount += 1;
-      if (r.status === 'approved' && r.units_consumed != null) {
+      if (r.status === 'approved' && r.units_consumed != null && !isSubMeter(r.meter)) {
         entry.approvedUnits += Number(r.units_consumed) || 0;
       }
       entry.readings.push(r);
@@ -293,7 +342,7 @@ export const groupReadingsByMonth = ({ readings = [], cycleMode = 'first_to_firs
       if (r.hub_id) entry.hubIds.add(r.hub_id);
       if (r.status === 'pending_approval') entry.pendingCount += 1;
       if (hasAnomalies(r)) entry.anomalyCount += 1;
-      if (r.status === 'approved' && r.units_consumed != null) {
+      if (r.status === 'approved' && r.units_consumed != null && !isSubMeter(r.meter)) {
         entry.approvedUnits += Number(r.units_consumed) || 0;
       }
       entry.readings.push(r);

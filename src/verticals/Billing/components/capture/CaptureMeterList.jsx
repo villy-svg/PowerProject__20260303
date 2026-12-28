@@ -2,6 +2,7 @@ import React from 'react';
 import { BoardViewToggle } from '../../../../components/ui/board-menu';
 import { IconSearch, IconRefresh, IconChevronRight, IconX } from '../../../../components/ui/Icons';
 import { formatMeterNumber } from '../../../../services/billing/billingMeterReadingsService';
+import { formatShortCaptureDate } from '../../hooks/useMeterReadingCapture';
 
 const FILTER_TABS = [
   { id: 'remaining', label: 'Remaining' },
@@ -18,6 +19,7 @@ const CaptureMeterList = ({
   meters = [],
   filteredMeters = [],
   capturedByMeterId = new Map(),
+  previousByMeterId = new Map(),
   remainingCount = 0,
   capturedCount = 0,
   listFilter = 'remaining',
@@ -105,6 +107,8 @@ const CaptureMeterList = ({
       <div className="meter-capture-list">
         {filteredMeters.map((meter) => {
           const captured = capturedByMeterId.get(meter.id);
+          const prevInfo = previousByMeterId.get(meter.id);
+          const lastCapturedDate = captured?.reading_date || prevInfo?.readingDate || '';
           const primaryNumber = meter.serial_number || meter.meter_code;
           const partnerName =
             meter.default_partner?.partner_name || meter.default_partner?.partner_code || '';
@@ -140,8 +144,14 @@ const CaptureMeterList = ({
                   )}
                 </div>
 
-                {partnerName && (
-                  <span className="meter-capture-row__partner">{partnerName}</span>
+                {(partnerName || lastCapturedDate) && (
+                  <div className="meter-capture-row__partner u-flex-wrap-gap-8 u-items-center">
+                    {partnerName && <span>{partnerName}</span>}
+                    {partnerName && lastCapturedDate && <span aria-hidden="true">·</span>}
+                    {lastCapturedDate && (
+                      <span>Last: {formatShortCaptureDate(lastCapturedDate)}</span>
+                    )}
+                  </div>
                 )}
 
                 {captured && (

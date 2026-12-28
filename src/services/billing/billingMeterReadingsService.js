@@ -43,6 +43,8 @@ export {
   computeDeltaFlags,
   getEffectiveReadingValue,
   getEffectivePartner,
+  getParentMeterId,
+  isSubMeter,
   hasAnomalies,
   isEditedByChecker,
   computeNavigatorMetrics,

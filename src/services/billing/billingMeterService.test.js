@@ -3,6 +3,9 @@ import {
   normalizeMeterCode,
   normalizeMappedMachines,
   getMappedMachines,
+  getParentMeterId,
+  isSubMeter,
+  buildParentMeterOptions,
   parseBulkMetersText,
   billingMeterService,
 } from './billingMeterService';
@@ -220,5 +223,66 @@ describe('billingMeterService helpers & validation', () => {
       vendor_ref: 'BESCOM-9',
       mapped_machines: ['CHG-20', 'CHG-21'],
     });
+  });
+
+  it('resolves parent_meter_id helpers and builds same-hub master meter options without self or nested sub-meters', () => {
+    const meters = [
+      { id: 'm-master-a', hub_id: 'h1', status: 'active', meter_code: 'MTR-MAIN-A', meter_label: 'Main A', extra_data: {} },
+      { id: 'm-sub-1', hub_id: 'h1', status: 'active', meter_code: 'MTR-SUB-1', meter_label: 'Sub 1', extra_data: { parent_meter_id: 'm-master-a' } },
+      { id: 'm-standalone', hub_id: 'h1', status: 'active', meter_code: 'MTR-02', meter_label: 'Standalone', extra_data: {} },
+      { id: 'm-other-hub', hub_id: 'h2', status: 'active', meter_code: 'MTR-OTHER', meter_label: 'Other Hub', extra_data: {} },
+      { id: 'm-retired', hub_id: 'h1', status: 'spoilt_retired', meter_code: 'MTR-OLD', meter_label: 'Retired', extra_data: {} },
+    ];
+
+    expect(getParentMeterId(meters[0])).toBeNull();
+    expect(isSubMeter(meters[0])).toBe(false);
+    expect(getParentMeterId(meters[1])).toBe('m-master-a');
+    expect(isSubMeter(meters[1])).toBe(true);
+
+    const opts = buildParentMeterOptions(meters, { hubId: 'h1', excludeMeterId: 'm-standalone' });
+    expect(opts.map((o) => o.value)).toEqual(['', 'm-master-a']);
+    expect(buildParentMeterOptions(meters, { hubId: '__spare__' })).toEqual([
+      { value: '', label: 'None (Counted in totals)' },
+    ]);
+  });
+
+  it('persists, clears, and guards parent_meter_id on create, update, move, and spare in offline mode', async () => {
+    mockOffline = true;
+    const created = await billingMeterService.createMeter({
+      hub_id: 'hub-kb',
+      meter_code: 'KB-SUB-01',
+      meter_label: 'Bay 1 Sub',
+      parent_meter_id: 'master-kb-1',
+      mapped_machines: ['CHG-1'],
+    });
+    expect(created.extra_data).toEqual({
+      mapped_machines: ['CHG-1'],
+      parent_meter_id: 'master-kb-1',
+    });
+
+    await expect(
+      billingMeterService.updateMeter(created.id, { parent_meter_id: created.id })
+    ).rejects.toThrow(/own master meter/i);
+
+    // Moving to a different hub clears hub-local parent_meter_id while keeping mapped_machines
+    const moved = await billingMeterService.moveMeter({
+      meter: created,
+      toHubId: 'hub-other',
+      reason: 'Relocated',
+    });
+    expect(moved.extra_data).toEqual({ mapped_machines: ['CHG-1'] });
+
+    // Re-linking and then moving to Spare Pool also clears parent_meter_id
+    const relinked = await billingMeterService.updateMeter(moved.id, {
+      parent_meter_id: 'master-other-1',
+    });
+    expect(getParentMeterId(relinked)).toBe('master-other-1');
+
+    const spared = await billingMeterService.moveToSparePool({
+      meter: relinked,
+      reason: 'Removed for maintenance',
+    });
+    expect(getParentMeterId(spared)).toBeNull();
+    expect(spared.extra_data).toEqual({ mapped_machines: ['CHG-1'] });
   });
 });

@@ -12,6 +12,8 @@ import {
   normalizeMeterCode,
   normalizeMappedMachines,
   getMappedMachines,
+  getParentMeterId,
+  buildParentMeterOptions,
 } from '../../services/billing/billingMeterService';
 import { formatReadingTimestamp } from '../../services/billing/billingMeterReadingsService';
 
@@ -29,6 +31,7 @@ const HubMeterLifecycleModal = ({
   meter,
   hubs = [],
   partners = [],
+  meters = [],
   userId = null,
   readOnly = false,
   onClose,
@@ -42,6 +45,7 @@ const HubMeterLifecycleModal = ({
   const [editUnit, setEditUnit] = useState(meter?.unit || 'kWh');
   const [editMultiplier, setEditMultiplier] = useState(String(meter?.multiplier ?? 1));
   const [editMachinesText, setEditMachinesText] = useState(getMappedMachines(meter).join(', '));
+  const [editParentMeterId, setEditParentMeterId] = useState(getParentMeterId(meter) || '');
   const [toHubId, setToHubId] = useState(meter?.hub_id || '');
   const [toPartnerId, setToPartnerId] = useState(meter?.default_tentative_partner_id || '');
   const [handoffReading, setHandoffReading] = useState('');
@@ -67,6 +71,7 @@ const HubMeterLifecycleModal = ({
     setEditUnit(meter.unit || 'kWh');
     setEditMultiplier(String(meter.multiplier ?? 1));
     setEditMachinesText(getMappedMachines(meter).join(', '));
+    setEditParentMeterId(getParentMeterId(meter) || '');
     setToHubId(meter.hub_id || '');
     setToPartnerId(meter.default_tentative_partner_id || '');
     setHandoffReading('');
@@ -135,6 +140,27 @@ const HubMeterLifecycleModal = ({
     [editMachinesText]
   );
 
+  // Prevent a meter that already acts as a Master Meter from becoming a sub-meter (no nesting/cycles)
+  const childSubMetersCount = useMemo(
+    () => (meter?.id ? meters.filter((m) => getParentMeterId(m) === meter.id).length : 0),
+    [meters, meter?.id]
+  );
+
+  const parentMeterOptions = useMemo(() => {
+    const base = buildParentMeterOptions(meters, {
+      hubId: meter?.hub_id,
+      excludeMeterId: meter?.id,
+    });
+    // Preserve visibility if the currently linked master meter was retired or moved
+    if (editParentMeterId && !base.some((o) => o.value === editParentMeterId)) {
+      return [
+        ...base,
+        { value: editParentMeterId, label: 'Linked Master (Retired / Unavailable)' },
+      ];
+    }
+    return base;
+  }, [meters, meter?.hub_id, meter?.id, editParentMeterId]);
+
   const titles = {
     edit: `Edit Meter — ${meter?.meter_code || ''}`,
     move: `${meter?.status === 'spare' ? 'Deploy' : 'Move'} Meter — ${meter?.meter_code || ''}`,
@@ -160,6 +186,7 @@ const HubMeterLifecycleModal = ({
           default_tentative_partner_id: toPartnerId || null,
           extra_data: meter.extra_data || {},
           mapped_machines: normalizeMappedMachines(editMachinesText),
+          parent_meter_id: childSubMetersCount > 0 ? null : (editParentMeterId || null),
         });
       } else if (activeMode === 'move') {
         updated = await billingMeterService.moveMeter({
@@ -344,6 +371,36 @@ const HubMeterLifecycleModal = ({
                   />
                 </div>
               </div>
+
+              {meter?.status === 'active' && (
+                <div className="form-group">
+                  <label htmlFor="edit-meter-parent">Master Meter (Optional — if this is a sub-meter)</label>
+                  {childSubMetersCount > 0 ? (
+                    <span className="billing-dir-muted">
+                      This meter is currently a Master Meter for {childSubMetersCount} sub-meter
+                      {childSubMetersCount === 1 ? '' : 's'} (counted in totals).
+                    </span>
+                  ) : (
+                    <>
+                      <div className="form-input-container">
+                        <BaseDropdown
+                          id="edit-meter-parent"
+                          value={editParentMeterId}
+                          onChange={(val) => setEditParentMeterId(val || '')}
+                          options={parentMeterOptions}
+                          mode="single"
+                          searchable={true}
+                          sheetTitle="Master Meter"
+                          placeholder="None (Counted in totals)"
+                        />
+                      </div>
+                      <span className="billing-dir-muted">
+                        Sub-meters are still tracked &amp; approved, but excluded from Approved Units totals so the Master Meter is not double-counted.
+                      </span>
+                    </>
+                  )}
+                </div>
+              )}
 
               <div className="form-group">
                 <label htmlFor="edit-meter-machines">Mapped Machines (comma or | separated)</label>

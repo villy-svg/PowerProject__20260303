@@ -42,6 +42,7 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
 
   const sharedListProps = {
     isMobile,
+    meterById: s.meterById,
     statusLens: s.statusLens,
     sortConfig: s.sortConfig,
     canCreateSetup: s.canCreateSetup,
@@ -146,6 +147,7 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
         setMeterForm={s.setMeterForm}
         placementOptions={s.placementOptions}
         partnerOptions={s.partnerOptions}
+        meters={s.meters}
         modalError={s.modalError}
         saving={s.saving}
         onSubmit={s.handleAddMeter}
@@ -173,6 +175,7 @@ const HubMetersSetup = ({ user, permissions, actionsRef = null, hideDesktopHeade
         meter={s.lifecycleModal.meter}
         hubs={s.hubs}
         partners={s.partners}
+        meters={s.meters}
         userId={user?.id || null}
         readOnly={!s.canUpdateSetup}
         onClose={() => s.setLifecycleModal({ mode: null, meter: null })}

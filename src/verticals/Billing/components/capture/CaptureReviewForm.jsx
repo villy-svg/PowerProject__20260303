@@ -2,6 +2,7 @@ import React from 'react';
 import StatusMsg from '../../../../components/ui/StatusMsg';
 import { IconWarning, IconArrowLeft, IconCheck } from '../../../../components/ui/Icons';
 import { formatMeterNumber } from '../../../../services/billing/billingMeterReadingsService';
+import { formatShortCaptureDate } from '../../hooks/useMeterReadingCapture';
 
 /**
  * Step 3: Pre-Filled Review & Reading Entry form.
@@ -63,6 +64,14 @@ const CaptureReviewForm = ({
             <span className="meter-capture-field-label">Meter #</span>
             <strong className="meter-capture-summary-val">{meterDisplayNumber}</strong>
           </div>
+          {prevInfo?.readingDate && (
+            <div>
+              <span className="meter-capture-field-label">Last Captured</span>
+              <strong className="meter-capture-summary-val">
+                {formatShortCaptureDate(prevInfo.readingDate)}
+              </strong>
+            </div>
+          )}
           {canReview && prevInfo && (
             <div>
               <span className="meter-capture-field-label">Prev Reading</span>
