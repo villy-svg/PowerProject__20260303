@@ -47,7 +47,9 @@ function formatDateHeader(dateStr) {
 }
 
 function formatHoverTooltip(record, status, shiftType, shiftHubBadge) {
-  const parts = [formatAttendanceStatusLabel(status, shiftType)];
+  const parts = record?.is_planned_shift
+    ? [`Planned: ${shiftType === 'night' ? 'Night' : 'Day'} Shift (Roster — Not Checked In)`]
+    : [formatAttendanceStatusLabel(status, shiftType)];
   if (shiftHubBadge?.tooltip) {
     parts.push(shiftHubBadge.tooltip);
   }
@@ -73,13 +75,14 @@ const AttendanceCell = React.memo(({ record, employeeId, date, onCellClick, isTo
   const meta = ATTENDANCE_STATUS_META[status] || ATTENDANCE_STATUS_META['null'];
   const hasPendingEdit = !!record?.has_pending_edit;
   const shiftType = record?.shift_type;
+  const isPlannedShift = Boolean(record?.is_planned_shift);
   const isUnmarked = !status || status === 'null';
   const isOutOfWindow = isPreJoin || isPostExit;
   const isCellLocked = isOutOfWindow && !hasPendingEdit;
   const handleActivate = () => onCellClick(employeeId, date);
 
   let icon = null;
-  if (isOutOfWindow && isUnmarked) {
+  if (isOutOfWindow && (isUnmarked || isPlannedShift)) {
     icon = <span className="u-fw-800 u-opacity-50">—</span>;
   } else if (status === 'present') {
     icon = shiftType === 'night' ? <IconMoon size={14} /> : <IconSun size={14} />;
@@ -105,16 +108,24 @@ const AttendanceCell = React.memo(({ record, employeeId, date, onCellClick, isTo
       ? `Exited on ${formatJoiningDateLabel(exitDate)} — attendance cannot be marked after exit date`
       : 'Attendance cannot be marked after exit date');
 
+  const cellStatusClass = isOutOfWindow && (isUnmarked || isPlannedShift)
+    ? 'attendance-cell--pre-join'
+    : `${isPlannedShift ? 'attendance-cell--planned' : meta.gridClass}${isOutOfWindow ? ' attendance-cell--pre-join' : ''}`;
+
+  const ariaStatusText = isPlannedShift
+    ? `Planned: ${shiftType === 'night' ? 'Night' : 'Day'} Shift (Roster)`
+    : `Status: ${meta.label}`;
+
   return (
     <td
-      className={`attendance-cell ${isOutOfWindow && isUnmarked ? 'attendance-cell--pre-join' : `${meta.gridClass}${isOutOfWindow ? ' attendance-cell--pre-join' : ''}`} ${hasPendingEdit ? 'attendance-cell--has-pending' : ''} ${isToday ? 'attendance-cell--today' : ''}`}
+      className={`attendance-cell ${cellStatusClass} ${hasPendingEdit ? 'attendance-cell--has-pending' : ''} ${isToday ? 'attendance-cell--today' : ''}`}
       onClick={isCellLocked ? undefined : handleActivate}
       role={isCellLocked ? undefined : 'button'}
       tabIndex={isCellLocked ? undefined : 0}
       aria-disabled={isCellLocked ? 'true' : undefined}
       onKeyDown={isCellLocked ? undefined : (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleActivate(); } }}
       title={isOutOfWindow ? outOfWindowTooltip : formatHoverTooltip(record, status, shiftType, shiftHubBadge)}
-      aria-label={isOutOfWindow ? outOfWindowTooltip : `Status: ${meta.label}${shiftHubBadge ? `, ${shiftHubBadge.tooltip}` : ''}${hasPendingEdit ? ', has pending edit' : ''}`}
+      aria-label={isOutOfWindow ? outOfWindowTooltip : `${ariaStatusText}${shiftHubBadge ? `, ${shiftHubBadge.tooltip}` : ''}${hasPendingEdit ? ', has pending edit' : ''}`}
     >
       <span className={`attendance-cell__status-label u-flex-center ${shiftHubBadge ? 'attendance-cell__status-label--with-hub' : ''}`}>
         {icon}
@@ -150,6 +161,8 @@ const AttendanceCell = React.memo(({ record, employeeId, date, onCellClick, isTo
          prev.record?.logout_time === next.record?.logout_time &&
          prev.record?.hub_id === next.record?.hub_id &&
          prev.record?.has_pending_edit === next.record?.has_pending_edit &&
+         prev.record?.is_planned_shift === next.record?.is_planned_shift &&
+         prev.record?.is_scheduled_only === next.record?.is_scheduled_only &&
          prev.record?.is_draft === next.record?.is_draft;
 });
 

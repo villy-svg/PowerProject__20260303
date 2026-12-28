@@ -195,6 +195,7 @@ body[data-keyboard="open"] .attendance-mobile-list {
 }
 
 .attendance-summary-pill--present { --pill-tone: var(--brand-green); }
+.attendance-summary-pill--planned { --pill-tone: var(--brand-green); opacity: 0.78; }
 .attendance-summary-pill--absent  { --pill-tone: var(--status-danger); }
 .attendance-summary-pill--weekoff { --pill-tone: var(--status-neutral); }
 .attendance-summary-pill--leave   { --pill-tone: var(--status-warning); }
@@ -253,6 +254,12 @@ body[data-keyboard="open"] .attendance-mobile-list {
   background: color-mix(in srgb, var(--att-tone), transparent var(--att-bg-mix, 94%));
 }
 .attendance-list-item--present  { --att-tone: var(--brand-green); --att-bg-mix: 96%; }
+/* Faded planned Day/Night roster shift (today/future only — visually muted vs actual check-ins) */
+.attendance-list-item--planned {
+  --att-tone: var(--brand-green);
+  background: color-mix(in srgb, var(--brand-green), transparent 98%);
+  border: 1px dashed color-mix(in srgb, var(--brand-green), transparent 72%);
+}
 .attendance-list-item--week-off { --att-tone: var(--status-neutral); }
 .attendance-list-item--leave    { --att-tone: var(--status-warning); }
 .attendance-list-item--absent,
@@ -368,6 +375,11 @@ body[data-keyboard="open"] .attendance-mobile-list {
 .attendance-list-item__status-label--unmarked {
   font-weight: 500;
   opacity: 0.45;
+}
+
+.attendance-list-item__status-label--planned {
+  font-weight: 600;
+  opacity: 0.52;
 }
 
 .attendance-list-item__status-sub {

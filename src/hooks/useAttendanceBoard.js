@@ -15,6 +15,7 @@ import { fetchPendingRequests } from '../services/employees/editRequestService';
 import {
   buildDateRange,
   getDefaultWeekRange,
+  getTodayISTString,
 } from '../verticals/Employees/attendance/utils/attendanceDateUtils';
 import { getMinLevel } from '../constants/roles';
 
@@ -64,8 +65,10 @@ export function resolveAttendanceEmployeeFilters(user) {
 /**
  * Pure cell-resolution rule for Attendance Board:
  *   1) Actual live daily_attendances record always wins.
- *   2) Approved schedule fallback ONLY applies to pre-markable statuses ('week-off', 'leave') —
- *      never planned 'present' (Day/Night), so scheduled shifts never masquerade as actual punch-ins.
+ *   2) Approved schedule fallback:
+ *      - 'week-off' & 'leave' render in normal UI (never marked is_planned_shift).
+ *      - 'present' (Day/Night) renders in faded planned UI (is_planned_shift: true) ONLY for
+ *        today & future dates (date >= todayStr in IST), so past missed shifts stay unmarked ('null').
  *   3) Otherwise returns an unmarked ('null') shell.
  */
 export function resolveBoardCellData({
@@ -75,6 +78,7 @@ export function resolveBoardCellData({
   scheduled = null,
   hasPendingFromQueue = false,
   defaultStatus = null,
+  todayStr = getTodayISTString(),
 }) {
   if (
     live &&
@@ -99,6 +103,27 @@ export function resolveBoardCellData({
       attendance_status: scheduled.attendance_status,
       hub_id: scheduled.hub_id,
       is_scheduled_only: true,
+      has_pending_edit: hasPendingFromQueue,
+    };
+  }
+
+  const normalizedDate = date ? String(date).slice(0, 10) : '';
+  const normalizedToday = todayStr ? String(todayStr).slice(0, 10) : '';
+  if (
+    scheduled &&
+    scheduled.attendance_status === 'present' &&
+    normalizedDate &&
+    normalizedToday &&
+    normalizedDate >= normalizedToday
+  ) {
+    return {
+      employee_id: employeeId,
+      shift_date: date,
+      attendance_status: 'present',
+      shift_type: scheduled.shift_type || 'day',
+      hub_id: scheduled.hub_id || null,
+      is_scheduled_only: true,
+      is_planned_shift: true,
       has_pending_edit: hasPendingFromQueue,
     };
   }
@@ -235,7 +260,10 @@ export function useAttendanceBoard(user, defaultStatus = null) {
     return map;
   }, [pendingRequests]);
 
-  // Priority: 1. valid live record (incl. manually marked/approved absent) → 2. approved WO/Leave schedule → 3. default shell
+  const todayStr = useMemo(() => getTodayISTString(), []);
+
+  // Priority: 1. valid live record (incl. manually marked/approved absent) →
+  //           2. approved WO/Leave (normal) or today/future planned D/N (faded) → 3. default shell
   // Merges pendingRequests so future dates without a daily_attendances row still display has_pending_edit.
   const getCellData = useCallback((employeeId, date) => {
     const key = `${employeeId}_${date}`;
@@ -246,8 +274,9 @@ export function useAttendanceBoard(user, defaultStatus = null) {
       scheduled: scheduleMap[key],
       hasPendingFromQueue: Boolean(pendingMap[key]),
       defaultStatus,
+      todayStr,
     });
-  }, [liveMap, scheduleMap, pendingMap, defaultStatus]);
+  }, [liveMap, scheduleMap, pendingMap, defaultStatus, todayStr]);
 
   return {
     employees,

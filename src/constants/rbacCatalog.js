@@ -403,52 +403,51 @@ export const RAW_CONTEXT = {
     },
     viewer: {
       can: [
-        'View YOUR OWN historical attendance records only & download your own attendance (.xlsx) on Desktop',
-        'View YOUR OWN published schedule in the Hub Roster View (read-only)',
+        'View YOUR OWN historical attendance records & faded future planned shifts only, and download your own attendance (.xlsx) on Desktop',
         'Apply for YOUR OWN future Leave (7 to 60 days ahead, single or multi-day via +) — strictly Maker-Checker (requires Editor/Admin approval)',
         'Re-submit over an existing pending future leave request (supersedes the previous pending request upon confirmation)',
       ],
       cannot: [
-        'View other employees\' attendance or roster, download/upload Roster templates, mark past/today/under-7-day dates, or request non-leave statuses (Present/Week-Off/Absent)',
+        'View other employees\' attendance, download/upload Roster templates, mark past/today/under-7-day dates, or request non-leave statuses (Present/Week-Off/Absent)',
         'Act as Maker on Unmarked Attendance closure tasks or approve any edit requests',
       ],
       summary: 'Self-only attendance history & future Leave requests (7–60 days ahead, Maker-Checker approval required).',
     },
     contributor: {
       can: [
-        'View attendance records & Hub Roster View for YOURSELF + YOUR DOWNWARD REPORTING TREE (reportees) only',
-        'Download scoped attendance reports (.xlsx) for your visible team on Desktop',
+        'View attendance records & faded today/future planned shifts for YOURSELF + YOUR DOWNWARD REPORTING TREE (reportees) only',
+        'Download scoped attendance reports (.xlsx) & pre-filled Roster Template (.xlsx) for your visible team on Desktop',
         'Suggest single-day or Multi-Day (+ Multi) attendance edits for your team (Maker — requires Checker approval)',
         'Act as Maker on assigned Unmarked Attendance / Week-Off closure tasks for direct reportees',
       ],
       cannot: [
-        'View employees outside your reporting tree, download/upload Roster templates, approve edits (Checker), or copy unmarked attendances',
+        'View employees outside your reporting tree, upload/publish Roster (.xlsx), approve edits (Checker), or copy unmarked attendances',
       ],
-      summary: 'For team leads viewing their own downward team and suggesting attendance corrections.',
+      summary: 'For team leads viewing their own downward team, downloading team roster templates, and suggesting attendance corrections.',
     },
     editor: {
       can: [
-        'View & download attendance records (.xlsx on Desktop) ORG-WIDE (all active employees)',
-        'Browse full-team Hub Roster View & download hub-wise Roster Template (.xlsx on Desktop)',
+        'View & download attendance records (.xlsx on Desktop) ORG-WIDE (all active employees), including faded today/future planned shifts',
+        'Download pre-filled org-wide Roster Template (.xlsx on Desktop)',
         'Suggest single-day or Multi-Day attendance edits (Maker — requires Checker approval)',
         'Review & approve/reject pending attendance edits, leave requests, & closure tasks (Checker — no self-approval)',
         'Copy unmarked attendances for 2+ day old dates on Desktop (requires Editor+ on both Employees vertical & Attendance Board)',
         'Act as upward reporting manager Maker on Unmarked Attendance / Week-Off closure tasks',
       ],
       cannot: [
-        'Upload/publish Roster (.xlsx), bypass Maker-Checker for direct edits, delete attendance records, self-approve own requests, or view Orphan attendance tasks (Master Admin only)',
+        'Upload/publish Roster (.xlsx — frontend-locked to Master Admin for now), bypass Maker-Checker for direct edits, delete attendance records, self-approve own requests, or view Orphan attendance tasks (Master Admin only)',
       ],
       summary: 'For HR managers & senior upward managers who review, approve, and close attendance records.',
     },
     admin: {
       can: [
-        'Org-wide Attendance Board access — view, download (.xlsx on Desktop), suggest edits (Maker), and approve/reject edits & leave requests (Checker; no self-approval)',
-        'Browse full-team Hub Roster View & download hub-wise Roster Template (.xlsx on Desktop)',
+        'Org-wide Attendance Board access — view (including faded today/future planned shifts), download (.xlsx on Desktop), suggest edits (Maker), and approve/reject edits & leave requests (Checker; no self-approval)',
+        'Download pre-filled org-wide Roster Template (.xlsx on Desktop)',
         'Copy unmarked attendances for 2+ day old dates on Desktop (when Employees vertical is Editor+)',
         'Act as Maker or Checker on Unmarked Attendance / Week-Off closure tasks',
       ],
       cannot: [
-        'No UI delete for attendance entries; Roster Manager upload, Orphan attendance tasks & self-approval bypass remain Master Admin only',
+        'No UI delete for attendance entries; Roster Manager upload (frontend-locked for now), Orphan attendance tasks & self-approval bypass remain Master Admin only',
       ],
       summary: 'Complete vertical authority over the Attendance Board.',
     },
@@ -493,7 +492,7 @@ export const RAW_CONTEXT = {
     },
     viewer: {
       can: [
-        'Submit self-service attendance check-in / check-out, Week-Off prompts, & view your own upcoming 3-day planned roster (non-binding)',
+        'Submit self-service attendance check-in / check-out, Week-Off prompts, & view your own upcoming 7-day planned roster (non-binding)',
       ],
       cannot: [
         'View the Live Attendance tab or Force Checkout other employees',
@@ -502,7 +501,7 @@ export const RAW_CONTEXT = {
     },
     contributor: {
       can: [
-        'Submit self-service attendance check-in / check-out & view your own upcoming 3-day planned roster',
+        'Submit self-service attendance check-in / check-out & view your own upcoming 7-day planned roster',
         'Unlocks the Live Attendance tab to monitor today\'s active hub sessions',
       ],
       cannot: [
@@ -512,7 +511,7 @@ export const RAW_CONTEXT = {
     },
     editor: {
       can: [
-        'Submit self-service attendance check-in / check-out & view your own upcoming 3-day planned roster',
+        'Submit self-service attendance check-in / check-out & view your own upcoming 7-day planned roster',
         'Monitor today\'s active hub sessions on the Live Attendance tab',
       ],
       cannot: [
@@ -522,7 +521,7 @@ export const RAW_CONTEXT = {
     },
     admin: {
       can: [
-        'Submit self-service attendance check-in / check-out & view your own upcoming 3-day planned roster',
+        'Submit self-service attendance check-in / check-out & view your own upcoming 7-day planned roster',
         'Monitor today\'s active hub sessions on the Live Attendance tab',
       ],
       cannot: [

@@ -279,6 +279,19 @@
 .attendance-cell--present:hover {
   background-color: color-mix(in srgb, var(--brand-green), transparent 78%);
 }
+/* Faded planned Day/Night roster shift (today/future only — visually distinct from solid actual check-ins) */
+.attendance-cell--planned {
+  background-color: color-mix(in srgb, var(--brand-green), transparent 95%);
+  color: var(--brand-green);
+  outline: 1px dashed color-mix(in srgb, var(--brand-green), transparent 62%);
+  outline-offset: -3px;
+}
+.attendance-cell--planned .attendance-cell__status-label {
+  opacity: 0.46;
+}
+.attendance-cell--planned:hover {
+  background-color: color-mix(in srgb, var(--brand-green), transparent 90%);
+}
 .attendance-cell--absent,
 .attendance-cell--no-show,
 .attendance-cell--no-call-no-show { --att-tone: var(--status-danger); }

@@ -101,7 +101,8 @@ function resolveCityMultiCode(resolvedHubs, hubMap) {
 export function resolveNonNativeShiftHub(record, employee, hubMap, options = {}) {
   const { preferCityMulti = true } = options;
 
-  if (!record || record.attendance_status !== 'present') return null;
+  // Planned-only roster shifts have not been worked yet — never display "Worked at" hub badges
+  if (!record || record.attendance_status !== 'present' || record.is_planned_shift) return null;
 
   const workedHubIds = extractWorkedHubIds(record);
   if (workedHubIds.length === 0) return null;

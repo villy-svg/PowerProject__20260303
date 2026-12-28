@@ -242,7 +242,11 @@ const AttendanceSuggestEditModal = ({
               <div className="form-group">
                 <label className="form-label">CURRENT STATUS</label>
                 <div className="form-input-container suggest-edit-modal__current-status">
-                  <span>{record.attendance_status.toUpperCase()}</span>
+                  <span>
+                    {record.is_planned_shift
+                      ? `PLANNED (${(record.shift_type || 'day').toUpperCase()}) — NOT MARKED`
+                      : record.attendance_status.toUpperCase()}
+                  </span>
                 </div>
               </div>
             )}

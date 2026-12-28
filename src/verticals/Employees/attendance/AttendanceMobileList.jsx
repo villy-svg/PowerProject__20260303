@@ -39,7 +39,8 @@ function formatCompactStatusLabel(status) {
   }
 }
 
-function getStatusBucket(status) {
+function getStatusBucket(status, isPlannedShift = false) {
+  if (isPlannedShift) return 'planned';
   if (status === 'present') return 'present';
   if (status === 'week-off') return 'week-off';
   if (status === 'leave') return 'leave';
@@ -146,7 +147,8 @@ const AttendanceMobileList = ({
       const isPreJoin = isBeforeJoiningDate(selectedDay, joiningDate);
       const isPostExit = isAfterExitDate(selectedDay, exitDate);
       const isOutOfWindow = isPreJoin || isPostExit;
-      const rawBucket = getStatusBucket(status);
+      const isPlannedShift = Boolean(record?.is_planned_shift);
+      const rawBucket = getStatusBucket(status, isPlannedShift);
       return {
         emp,
         record,
@@ -155,15 +157,15 @@ const AttendanceMobileList = ({
         exitDate,
         isPreJoin,
         isPostExit,
-        // Exclude out-of-window unmarked days from the 'null' (Not Marked) bucket
-        bucket: isOutOfWindow && rawBucket === 'null' ? 'pre-join' : rawBucket,
+        // Exclude out-of-window unmarked/planned days from active status buckets
+        bucket: isOutOfWindow && (rawBucket === 'null' || rawBucket === 'planned') ? 'pre-join' : rawBucket,
         hasPendingEdit: !!record?.has_pending_edit,
       };
     });
   }, [employees, selectedDay, getCellData]);
 
   const dayCounts = useMemo(() => {
-    const c = { all: dayRows.length, present: 0, 'week-off': 0, leave: 0, absent: 0, null: 0, pending: 0 };
+    const c = { all: dayRows.length, present: 0, planned: 0, 'week-off': 0, leave: 0, absent: 0, null: 0, pending: 0 };
     dayRows.forEach((row) => {
       c[row.bucket] = (c[row.bucket] || 0) + 1;
       if (row.hasPendingEdit) c.pending++;
@@ -190,9 +192,9 @@ const AttendanceMobileList = ({
     const exitDate = getEmployeeExitDate(selectedEmployee);
     dateRange.forEach((date) => {
       const record = getCellData(selectedEmployee.id, date);
-      const bucket = getStatusBucket(record?.attendance_status || 'null');
+      const bucket = getStatusBucket(record?.attendance_status || 'null', Boolean(record?.is_planned_shift));
       const isOutOfWindow = isBeforeJoiningDate(date, joiningDate) || isAfterExitDate(date, exitDate);
-      if (isOutOfWindow && bucket === 'null') return;
+      if (isOutOfWindow && (bucket === 'null' || bucket === 'planned')) return;
       if (bucket === 'present') c.present++;
       else if (bucket === 'week-off') c.weekOff++;
       else if (bucket === 'leave') c.leave++;
@@ -249,11 +251,14 @@ const AttendanceMobileList = ({
   }) => {
     const meta = ATTENDANCE_STATUS_META[status] || ATTENDANCE_STATUS_META['null'];
     const shiftType = record?.shift_type;
+    const isPlannedShift = Boolean(record?.is_planned_shift);
     const isUnmarked = !status || status === 'null';
     const isOutOfWindow = isPreJoin || isPostExit;
-    const readableLabel = isOutOfWindow && isUnmarked
+    const readableLabel = isOutOfWindow && (isUnmarked || isPlannedShift)
       ? (isPreJoin ? 'Pre-Join' : 'Post-Exit')
-      : formatCompactStatusLabel(status);
+      : isPlannedShift
+        ? 'Planned'
+        : formatCompactStatusLabel(status);
     const outOfWindowTooltip = isPreJoin
       ? (joiningDate
         ? `Joined on ${formatJoiningDateLabel(joiningDate)} — attendance cannot be marked before joining date`
@@ -270,11 +275,14 @@ const AttendanceMobileList = ({
     const isRowLocked = isOutOfWindow && !hasPendingEdit;
     const handleActivate = () => onCellClick(emp.id, date);
     const hasStatusSubline = Boolean(timeRange || shiftHubBadge);
+    const rowToneClass = isOutOfWindow && (isUnmarked || isPlannedShift)
+      ? 'attendance-list-item--pre-join'
+      : `${isPlannedShift ? 'attendance-list-item--planned' : meta.mobileClass}${isOutOfWindow ? ' attendance-list-item--pre-join' : ''}`;
 
     return (
       <div
         key={rowKey}
-        className={`attendance-list-item ${isOutOfWindow && isUnmarked ? 'attendance-list-item--pre-join' : `${meta.mobileClass}${isOutOfWindow ? ' attendance-list-item--pre-join' : ''}`} ${
+        className={`attendance-list-item ${rowToneClass} ${
           hasPendingEdit ? 'attendance-list-item--has-pending' : ''
         }`}
         onClick={isRowLocked ? undefined : handleActivate}
@@ -282,7 +290,7 @@ const AttendanceMobileList = ({
         role={isRowLocked ? undefined : 'button'}
         tabIndex={isRowLocked ? undefined : 0}
         aria-disabled={isRowLocked ? 'true' : undefined}
-        title={isOutOfWindow ? outOfWindowTooltip : undefined}
+        title={isOutOfWindow ? outOfWindowTooltip : (isPlannedShift ? `Planned: ${shiftType === 'night' ? 'Night' : 'Day'} Shift (Roster — Not Checked In)` : undefined)}
       >
         <div className="attendance-list-item__emp-col">{leftContent}</div>
         <div className="attendance-list-item__right">
@@ -295,9 +303,9 @@ const AttendanceMobileList = ({
               <span
                 className={`attendance-list-item__status-label u-flex-center-gap-4${
                   isUnmarked && !isOutOfWindow ? ' attendance-list-item__status-label--unmarked' : ''
-                }`}
+                }${isPlannedShift && !isOutOfWindow ? ' attendance-list-item__status-label--planned' : ''}`}
               >
-                {renderStatusIcon(status, shiftType)}
+                {!(isOutOfWindow && isPlannedShift) && renderStatusIcon(status, shiftType)}
                 <span>{readableLabel}</span>
               </span>
             </div>
@@ -390,6 +398,9 @@ const AttendanceMobileList = ({
             {[
               { id: 'all', label: `All ${dayCounts.all}`, count: dayCounts.all, mod: '' },
               { id: 'present', label: `Present ${dayCounts.present}`, count: dayCounts.present, mod: 'attendance-summary-pill--present' },
+              ...(dayCounts.planned > 0 || dayStatusFilter === 'planned'
+                ? [{ id: 'planned', label: `Planned ${dayCounts.planned}`, count: dayCounts.planned, mod: 'attendance-summary-pill--planned' }]
+                : []),
               { id: 'week-off', label: `WO ${dayCounts['week-off']}`, count: dayCounts['week-off'], mod: 'attendance-summary-pill--weekoff' },
               { id: 'leave', label: `Leave ${dayCounts.leave}`, count: dayCounts.leave, mod: 'attendance-summary-pill--leave' },
               { id: 'absent', label: `Absent ${dayCounts.absent}`, count: dayCounts.absent, mod: 'attendance-summary-pill--absent' },

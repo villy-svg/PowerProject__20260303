@@ -84,5 +84,7 @@ describe('AttendanceMobileBar', () => {
     const childrenByDay = Array.from(container.querySelector('.attendance-mobile-bar').children);
     expect(childrenByDay[0].className).toContain('attendance-mobile-mode-toggle');
     expect(childrenByDay[1].className).toContain('attendance-mobile-bar__row');
+    // Mobile bar does not render a Roster button (Excel download/upload is Desktop-only)
+    expect(screen.queryByRole('button', { name: /roster/i })).toBeNull();
   });
 });

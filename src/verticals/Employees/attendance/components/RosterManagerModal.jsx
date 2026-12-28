@@ -1,12 +1,11 @@
-// Roster modal combining:
-//  1) One-go full-team Hub Roster View (all Attendance Board users)
-//  2) Download Template (.xlsx) (Editors+ on Desktop)
-//  3) Upload Roster (.xlsx) with dry-run validation (Master Admin on Desktop)
+// Roster Manager modal for Desktop Attendance Board:
+//  1) Download Template (.xlsx) — Contributors, Editors, Vertical Admins & Master roles
+//  2) Upload Roster (.xlsx) with dry-run validation — Master Admin only in frontend
+//     (backend RPC already permits 'editor' & 'admin' for future unlock).
 
 import React, { useState, useMemo, useRef } from 'react';
 import ModalShell from '../../../../components/ui/ModalShell';
 import { IconDownload, IconUpload, IconWarning, IconCheckCircle } from '../../../../components/ui/Icons';
-import RosterMatrixView from './RosterMatrixView';
 import {
   buildDateRange,
   formatReadableDate,
@@ -26,7 +25,6 @@ import {
 } from '../../../../services/employees/rosterService';
 import './RosterManagerModal.css';
 
-const TAB_VIEW = 'view';
 const TAB_DOWNLOAD = 'download';
 const TAB_UPLOAD = 'upload';
 
@@ -63,26 +61,24 @@ const ModalAlert = ({ tone, title, items = [], children }) => {
 
 const RosterManagerModal = ({
   employees = [],
-  initialStartDate = '',
-  initialEndDate = '',
   canDownload = true,
   canUpload = true,
-  defaultTab = TAB_VIEW,
+  isTeamScoped = false,
+  defaultTab = TAB_DOWNLOAD,
   onClose,
   onPublishComplete,
 }) => {
   const todayStr = useMemo(() => getTodayISTString(), []);
   const availableTabs = useMemo(() => {
-    const list = [{ id: TAB_VIEW, label: 'Roster View' }];
+    const list = [];
     if (canDownload) list.push({ id: TAB_DOWNLOAD, label: 'Download Template' });
     if (canUpload) list.push({ id: TAB_UPLOAD, label: 'Upload Roster' });
     return list;
   }, [canDownload, canUpload]);
 
   const [activeTab, setActiveTab] = useState(() =>
-    availableTabs.some((t) => t.id === defaultTab) ? defaultTab : TAB_VIEW
+    availableTabs.some((t) => t.id === defaultTab) ? defaultTab : (availableTabs[0]?.id || TAB_DOWNLOAD)
   );
-  const [matrixRefreshKey, setMatrixRefreshKey] = useState(0);
 
   // Download tab state
   const [tplStartDate, setTplStartDate] = useState(() => shiftDateString(todayStr, 1));
@@ -115,6 +111,20 @@ const RosterManagerModal = ({
     [hubSections, seniorEmployees]
   );
 
+  // Scope filename & summary cleanly for team-scoped Contributors vs org-wide roles
+  const templateScopeTag = useMemo(() => {
+    if (!isTeamScoped) return 'AllHubs';
+    if (hubSections.length === 1 && hubSections[0]?.hubCode) return hubSections[0].hubCode;
+    return 'Team';
+  }, [isTeamScoped, hubSections]);
+
+  const templateScopeSummary = useMemo(() => {
+    const hubText = `${hubSections.length} ${hubSections.length === 1 ? 'hub' : 'hubs'}`;
+    const empText = `${eligibleCount} ${eligibleCount === 1 ? 'employee' : 'employees'}`;
+    const prefix = isTeamScoped ? 'Your Team' : 'All Hubs';
+    return `${prefix} (${hubText} · ${empText})`;
+  }, [isTeamScoped, hubSections.length, eligibleCount]);
+
   const templateRangeError = useMemo(() => {
     if (!tplStartDate || !tplEndDate) return 'Select both start and end dates.';
     if (tplEndDate < tplStartDate) return 'End date cannot be earlier than start date.';
@@ -140,7 +150,13 @@ const RosterManagerModal = ({
     setDownloadFeedback('');
     try {
       const existingRosterMap = await fetchApprovedRosterMap(tplStartDate, tplEndDate);
-      const res = await downloadRosterTemplate({ employees, startDate: tplStartDate, endDate: tplEndDate, existingRosterMap });
+      const res = await downloadRosterTemplate({
+        employees,
+        startDate: tplStartDate,
+        endDate: tplEndDate,
+        existingRosterMap,
+        scopeTag: templateScopeTag,
+      });
       setDownloadFeedback(`Downloaded ${res.filename} (${res.hubCount} hub sections · ${res.dayCount} days).`);
     } catch (err) {
       setDownloadError(err?.message || 'Could not generate roster template.');
@@ -182,7 +198,6 @@ const RosterManagerModal = ({
         reviewNote: reviewNote || selectedFileName,
       });
       setPublishResult(result);
-      setMatrixRefreshKey((k) => k + 1);
       if (onPublishComplete) onPublishComplete(result);
     } catch (err) {
       setUploadError(err?.message || 'Failed to publish roster.');
@@ -191,7 +206,9 @@ const RosterManagerModal = ({
     }
   };
 
-  const footer = activeTab === TAB_VIEW ? null : activeTab === TAB_DOWNLOAD ? (
+  if (availableTabs.length === 0) return null;
+
+  const footer = activeTab === TAB_DOWNLOAD ? (
     <>
       <button type="button" className="sys-btn-ghost" onClick={onClose}>Close</button>
       <button type="button" className="halo-button" onClick={handleDownloadTemplate} disabled={Boolean(templateRangeError) || isDownloading}>
@@ -212,19 +229,17 @@ const RosterManagerModal = ({
   );
 
   const subtitle = canUpload
-    ? 'Browse the hub-wise roster, download the template, or upload a filled roster (.xlsx).'
-    : canDownload
-      ? 'Browse the hub-wise roster or download a pre-filled roster template (.xlsx).'
-      : 'Hub-wise planned roster across physical hubs.';
+    ? 'Download a pre-filled hub roster template (.xlsx) or upload a filled roster.'
+    : 'Download a pre-filled hub roster template (.xlsx) with dropdown shift codes.';
 
   return (
     <ModalShell
       isOpen
       onClose={onClose}
-      title="Hub Roster"
+      title="Roster Manager"
       subtitle={subtitle}
       closeAriaLabel="Close Roster Manager modal"
-      cardClassName={`roster-modal${activeTab === TAB_VIEW ? ' roster-modal--wide' : ''}`}
+      cardClassName="roster-modal"
       bodyClassName="roster-modal__body"
       footer={footer}
     >
@@ -245,14 +260,7 @@ const RosterManagerModal = ({
         </div>
       )}
 
-      {activeTab === TAB_VIEW ? (
-        <RosterMatrixView
-          employees={employees}
-          initialStartDate={initialStartDate}
-          initialEndDate={initialEndDate}
-          refreshKey={matrixRefreshKey}
-        />
-      ) : activeTab === TAB_DOWNLOAD ? (
+      {activeTab === TAB_DOWNLOAD ? (
         <div className="roster-modal__section">
           <div className="roster-modal__presets" role="group" aria-label="Template date presets">
             {TEMPLATE_PRESETS.map((p) => (
@@ -291,9 +299,7 @@ const RosterManagerModal = ({
           <div className="roster-modal__meta">
             <div>
               <span className="roster-modal__label">HUB SECTIONS INCLUDED</span>
-              <span className="roster-modal__value">
-                All Hubs ({hubSections.length} {hubSections.length === 1 ? 'hub' : 'hubs'} · {eligibleCount} {eligibleCount === 1 ? 'employee' : 'employees'})
-              </span>
+              <span className="roster-modal__value">{templateScopeSummary}</span>
             </div>
             <div>
               <span className="roster-modal__label">DATE WINDOW</span>
@@ -306,7 +312,7 @@ const RosterManagerModal = ({
             <div>
               <span className="roster-modal__label">FILE NAME</span>
               <span className="roster-modal__value roster-modal__value--mono">
-                {buildRosterTemplateFilename(tplStartDate, tplEndDate)}
+                {buildRosterTemplateFilename(tplStartDate, tplEndDate, templateScopeTag)}
               </span>
             </div>
           </div>
@@ -316,7 +322,7 @@ const RosterManagerModal = ({
           {downloadFeedback && <ModalAlert tone="success" title={downloadFeedback} />}
 
           <p className="roster-modal__note">
-            Matches the online Hub Roster layout (actual hubs only, color-coded hub groups, subtle JM1 highlight, separate senior section) with native Excel/Sheets dropdowns (D, N, WO, L) and existing entries pre-filled.
+            Includes physical hubs grouped by hub (with subtle JM1 highlight and separate senior section), native Excel/Sheets dropdowns (D, N, WO, L), and existing published entries pre-filled.
           </p>
         </div>
       ) : (
@@ -335,7 +341,7 @@ const RosterManagerModal = ({
               {isParsing ? 'Reading spreadsheet…' : selectedFileName ? `Selected: ${selectedFileName} (click to replace)` : 'Choose filled Roster Excel file (.xlsx)'}
             </span>
             <span className="roster-modal__dropzone-hint">
-              Max {MAX_ROSTER_DAYS} days · Supports D, N, WO, L across all hub sections
+              Max {MAX_ROSTER_DAYS} days · Supports D, N, WO, L across hub sections
             </span>
           </label>
 
@@ -397,7 +403,7 @@ const RosterManagerModal = ({
               </label>
 
               <p className="roster-modal__note">
-                Non-binding schedule: Week-Off (WO) and Leave (L) are pre-marked for today/future dates only. Real punch-ins and manual attendance marks always win.
+                Non-binding schedule: Week-Off (WO) and Leave (L) pre-mark in normal UI; planned Day (D) and Night (N) appear faded on the Attendance Board for today/future until actual check-in.
               </p>
             </>
           )}

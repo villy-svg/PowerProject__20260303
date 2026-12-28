@@ -91,41 +91,76 @@ describe('resolveAttendanceEmployeeFilters', () => {
   });
 });
 
-describe('resolveBoardCellData (non-binding roster precedence)', () => {
-  it('never renders planned Day/Night (present) schedule entries as actual Present attendance', () => {
-    const cell = resolveBoardCellData({
+describe('resolveBoardCellData (faded today/future planned shifts + normal WO/L + live precedence)', () => {
+  it('returns faded planned Day/Night (is_planned_shift: true) for today and future dates only', () => {
+    const todayCell = resolveBoardCellData({
+      employeeId: 'e1',
+      date: '2026-12-28',
+      todayStr: '2026-12-28',
+      live: null,
+      scheduled: { attendance_status: 'present', shift_type: 'night', hub_id: 'h1' },
+    });
+    expect(todayCell).toMatchObject({
+      attendance_status: 'present',
+      shift_type: 'night',
+      is_scheduled_only: true,
+      is_planned_shift: true,
+    });
+
+    const futureCell = resolveBoardCellData({
       employeeId: 'e1',
       date: '2026-12-29',
+      todayStr: '2026-12-28',
       live: null,
       scheduled: { attendance_status: 'present', shift_type: 'day', hub_id: 'h1' },
     });
-    expect(cell.attendance_status).toBe('null');
+    expect(futureCell).toMatchObject({
+      attendance_status: 'present',
+      shift_type: 'day',
+      is_scheduled_only: true,
+      is_planned_shift: true,
+    });
   });
 
-  it('allows week-off and leave schedule fallbacks when no actual attendance exists', () => {
-    expect(
-      resolveBoardCellData({
-        employeeId: 'e1',
-        date: '2026-12-30',
-        live: null,
-        scheduled: { attendance_status: 'week-off', hub_id: 'h1' },
-      })
-    ).toMatchObject({ attendance_status: 'week-off', is_scheduled_only: true });
-
-    expect(
-      resolveBoardCellData({
-        employeeId: 'e1',
-        date: '2026-12-31',
-        live: null,
-        scheduled: { attendance_status: 'leave', hub_id: 'h1' },
-      })
-    ).toMatchObject({ attendance_status: 'leave', is_scheduled_only: true });
+  it('never shows planned Day/Night on past dates so missed attendance stays unmarked (null)', () => {
+    const pastCell = resolveBoardCellData({
+      employeeId: 'e1',
+      date: '2026-12-27',
+      todayStr: '2026-12-28',
+      live: null,
+      scheduled: { attendance_status: 'present', shift_type: 'day', hub_id: 'h1' },
+    });
+    expect(pastCell.attendance_status).toBe('null');
+    expect(pastCell.is_planned_shift).toBeUndefined();
   });
 
-  it('always lets actual punch-in override a planned week-off or leave', () => {
+  it('keeps week-off and leave schedule fallbacks in normal UI (not is_planned_shift)', () => {
+    const wo = resolveBoardCellData({
+      employeeId: 'e1',
+      date: '2026-12-30',
+      todayStr: '2026-12-28',
+      live: null,
+      scheduled: { attendance_status: 'week-off', hub_id: 'h1' },
+    });
+    expect(wo).toMatchObject({ attendance_status: 'week-off', is_scheduled_only: true });
+    expect(wo.is_planned_shift).toBeUndefined();
+
+    const leave = resolveBoardCellData({
+      employeeId: 'e1',
+      date: '2026-12-31',
+      todayStr: '2026-12-28',
+      live: null,
+      scheduled: { attendance_status: 'leave', hub_id: 'h1' },
+    });
+    expect(leave).toMatchObject({ attendance_status: 'leave', is_scheduled_only: true });
+    expect(leave.is_planned_shift).toBeUndefined();
+  });
+
+  it('always lets actual punch-in override planned Day/Night, week-off, or leave', () => {
     const cell = resolveBoardCellData({
       employeeId: 'e1',
       date: '2026-12-30',
+      todayStr: '2026-12-28',
       live: {
         employee_id: 'e1',
         shift_date: '2026-12-30',
@@ -134,9 +169,11 @@ describe('resolveBoardCellData (non-binding roster precedence)', () => {
         first_login_time: '2026-12-30T04:30:00Z',
         marked_source: 'self_checkin',
       },
-      scheduled: { attendance_status: 'week-off', hub_id: 'h1' },
+      scheduled: { attendance_status: 'present', shift_type: 'night', hub_id: 'h1' },
     });
     expect(cell.attendance_status).toBe('present');
+    expect(cell.shift_type).toBe('day');
     expect(cell.is_scheduled_only).toBeUndefined();
+    expect(cell.is_planned_shift).toBeUndefined();
   });
 });

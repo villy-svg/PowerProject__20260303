@@ -164,4 +164,32 @@ describe('AttendanceGrid Copy Unmarked Button (Desktop)', () => {
     const interactiveCellMatches = html.match(/role="button"/g) || [];
     expect(interactiveCellMatches).toHaveLength(2);
   });
+
+  it('renders faded attendance-cell--planned for planned Day/Night shifts and normal UI for Week-Off/Leave', () => {
+    const plannedGetCellData = (_empId, date) => {
+      if (date === '2026-12-01') {
+        return { attendance_status: 'present', shift_type: 'day', is_planned_shift: true, is_scheduled_only: true };
+      }
+      if (date === '2026-12-02') {
+        return { attendance_status: 'week-off', is_scheduled_only: true };
+      }
+      return { attendance_status: 'present', shift_type: 'day', first_login_time: '2026-11-29T04:30:00Z' };
+    };
+
+    const html = renderToStaticMarkup(
+      <AttendanceGrid
+        employees={[employees[0]]}
+        dateRange={['2026-11-29', '2026-12-01', '2026-12-02']}
+        getCellData={plannedGetCellData}
+        hubMap={new Map()}
+        isLoading={false}
+        onCellClick={vi.fn()}
+      />
+    );
+
+    expect(html).toContain('attendance-cell--planned');
+    expect(html).toContain('Planned: Day Shift (Roster — Not Checked In)');
+    expect(html).toContain('attendance-cell--week-off');
+    expect(html).toContain('attendance-cell--present');
+  });
 });

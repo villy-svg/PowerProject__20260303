@@ -63,6 +63,50 @@ describe('attendanceExportUtils', () => {
       expect(formatMatrixCellCode({ attendance_status: 'null' }, true)).toBe('—');
       // Out-of-window with an explicit legacy record still displays status code
       expect(formatMatrixCellCode({ attendance_status: 'present', shift_type: 'day' }, true)).toBe('P (Day)');
+      // Planned-only roster Day/Night shifts are NOT actual attendance — export as unmarked
+      expect(
+        formatMatrixCellCode({ attendance_status: 'present', shift_type: 'day', is_planned_shift: true }, false)
+      ).toBe('NULL');
+      expect(
+        formatMatrixCellCode({ attendance_status: 'present', shift_type: 'night', is_planned_shift: true }, true)
+      ).toBe('—');
+    });
+
+    it('never counts planned Day/Night shifts toward Present totals in matrix or detailed log exports', () => {
+      const emp = {
+        id: 'e-plan',
+        emp_code: 'EMP555',
+        full_name: 'Planned Worker',
+        status: 'Active',
+        hire_date: '2026-01-01',
+        hub_id: 'h1',
+        hubs: { id: 'h1', name: 'Indiranagar', hub_code: 'BLR-01' },
+      };
+      const getCellData = (_id, date) =>
+        date === '2026-12-29'
+          ? { attendance_status: 'present', shift_type: 'day', is_planned_shift: true, is_scheduled_only: true }
+          : { attendance_status: 'week-off', is_scheduled_only: true };
+
+      const { rows: matrixRows } = buildAttendanceMatrixData({
+        employees: [emp],
+        dateRange: ['2026-12-29', '2026-12-30'],
+        getCellData,
+      });
+      expect(matrixRows[0]['d_2026-12-29']).toBe('NULL');
+      expect(matrixRows[0]['d_2026-12-30']).toBe('WO');
+      expect(matrixRows[0].sum_present).toBe(0);
+      expect(matrixRows[0].sum_present_day).toBe(0);
+      expect(matrixRows[0].sum_unmarked).toBe(1);
+      expect(matrixRows[0].sum_week_off).toBe(1);
+
+      const { rows: logRows } = buildAttendanceDetailedLogData({
+        employees: [emp],
+        dateRange: ['2026-12-29', '2026-12-30'],
+        getCellData,
+        hubMap: new Map(),
+      });
+      expect(logRows[0]).toMatchObject({ status_label: 'Not Marked', shift_type: '', source: '' });
+      expect(logRows[1]).toMatchObject({ status_label: 'Week-Off', source: 'Scheduled' });
     });
   });
 

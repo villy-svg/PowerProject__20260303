@@ -1,22 +1,29 @@
 // Service layer for Roster Manager (approved roster template prefill, atomic publish,
-// and 6-hour cached employee self-read for the 3-day upcoming roster strip).
+// and 6-hour cached employee self-read for the 7-day upcoming roster strip).
 
 import { supabase } from '../core/supabaseClient';
 import { getTodayISTString } from '../../verticals/Employees/attendance/utils/attendanceDateUtils';
 
-const UPCOMING_ROSTER_CACHE_PREFIX = 'power_project_cache_upcoming_roster_v1_';
+const LEGACY_UPCOMING_ROSTER_CACHE_PREFIX = 'power_project_cache_upcoming_roster_v1_';
+const UPCOMING_ROSTER_CACHE_PREFIX = 'power_project_cache_upcoming_roster_v2_';
+export const DEFAULT_UPCOMING_ROSTER_DAYS = 7;
 export const UPCOMING_ROSTER_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 
 const inFlightUpcomingMap = new Map();
 
-function buildCacheKey(userId) {
-  return `${UPCOMING_ROSTER_CACHE_PREFIX}${userId}`;
+function buildCacheKey(userId, days = DEFAULT_UPCOMING_ROSTER_DAYS) {
+  return `${UPCOMING_ROSTER_CACHE_PREFIX}${userId}_${days}`;
 }
 
-export function readCachedUpcomingRoster(userId, todayStr = getTodayISTString(), nowMs = Date.now()) {
+export function readCachedUpcomingRoster(
+  userId,
+  todayStr = getTodayISTString(),
+  nowMs = Date.now(),
+  days = DEFAULT_UPCOMING_ROSTER_DAYS
+) {
   if (!userId) return null;
   try {
-    const raw = localStorage.getItem(buildCacheKey(userId));
+    const raw = localStorage.getItem(buildCacheKey(userId, days));
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || !Array.isArray(parsed.data) || typeof parsed.fetchedAt !== 'number') {
@@ -31,11 +38,17 @@ export function readCachedUpcomingRoster(userId, todayStr = getTodayISTString(),
   }
 }
 
-export function writeCachedUpcomingRoster(userId, data, todayStr = getTodayISTString(), nowMs = Date.now()) {
+export function writeCachedUpcomingRoster(
+  userId,
+  data,
+  todayStr = getTodayISTString(),
+  nowMs = Date.now(),
+  days = DEFAULT_UPCOMING_ROSTER_DAYS
+) {
   if (!userId || !Array.isArray(data)) return;
   try {
     localStorage.setItem(
-      buildCacheKey(userId),
+      buildCacheKey(userId, days),
       JSON.stringify({ data, cachedDate: todayStr, fetchedAt: nowMs })
     );
   } catch {
@@ -45,14 +58,20 @@ export function writeCachedUpcomingRoster(userId, data, todayStr = getTodayISTSt
 
 export function clearCachedUpcomingRoster(userId) {
   try {
-    if (userId) {
-      localStorage.removeItem(buildCacheKey(userId));
-      return;
-    }
-    // Clear all cached upcoming roster keys on the current browser (e.g. after Master Admin upload)
     for (let i = localStorage.length - 1; i >= 0; i -= 1) {
       const k = localStorage.key(i);
-      if (k && k.startsWith(UPCOMING_ROSTER_CACHE_PREFIX)) {
+      if (!k) continue;
+      if (userId) {
+        if (
+          k.startsWith(`${UPCOMING_ROSTER_CACHE_PREFIX}${userId}_`) ||
+          k === `${LEGACY_UPCOMING_ROSTER_CACHE_PREFIX}${userId}`
+        ) {
+          localStorage.removeItem(k);
+        }
+      } else if (
+        k.startsWith(UPCOMING_ROSTER_CACHE_PREFIX) ||
+        k.startsWith(LEGACY_UPCOMING_ROSTER_CACHE_PREFIX)
+      ) {
         localStorage.removeItem(k);
       }
     }
@@ -132,12 +151,16 @@ export async function publishRosterPlan({ dateFrom, dateTo, entries = [], review
  * with a 6-hour localStorage cache (invalidated on IST date rollover).
  * Strictly fail-safe: never throws so check-in UX is never disrupted.
  */
-export async function fetchMyUpcomingRoster({ userId, days = 3, forceRefresh = false } = {}) {
+export async function fetchMyUpcomingRoster({
+  userId,
+  days = DEFAULT_UPCOMING_ROSTER_DAYS,
+  forceRefresh = false,
+} = {}) {
   if (!userId) return [];
   const todayStr = getTodayISTString();
 
   if (!forceRefresh) {
-    const cached = readCachedUpcomingRoster(userId, todayStr);
+    const cached = readCachedUpcomingRoster(userId, todayStr, Date.now(), days);
     if (cached !== null) return cached;
   }
 
@@ -159,7 +182,7 @@ export async function fetchMyUpcomingRoster({ userId, days = 3, forceRefresh = f
       // Only cache non-empty roster responses so employees never get stuck on
       // "Not Set" for 6 hours after a Master Admin publishes a new roster.
       if (rows.length > 0) {
-        writeCachedUpcomingRoster(userId, rows, todayStr);
+        writeCachedUpcomingRoster(userId, rows, todayStr, Date.now(), days);
       } else {
         clearCachedUpcomingRoster(userId);
       }

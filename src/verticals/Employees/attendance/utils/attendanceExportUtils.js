@@ -45,7 +45,9 @@ export function formatMatrixDateHeader(dateStr) {
 }
 
 export function formatMatrixCellCode(record, isOutOfWindow) {
-  const status = record?.attendance_status || 'null';
+  // Planned-only Day/Night roster cells are not actual attendance — export as unmarked
+  const isPlannedShift = Boolean(record?.is_planned_shift);
+  const status = isPlannedShift ? 'null' : (record?.attendance_status || 'null');
   const isUnmarked = !status || status === 'null';
   if (isOutOfWindow && isUnmarked) return '—';
   if (status === 'present') {
@@ -136,7 +138,8 @@ export function buildAttendanceMatrixData({ employees = [], dateRange = [], getC
 
     safeDates.forEach((date) => {
       const record = typeof getCellData === 'function' ? getCellData(emp.id, date) : null;
-      const status = record?.attendance_status || 'null';
+      const isPlannedShift = Boolean(record?.is_planned_shift);
+      const status = isPlannedShift ? 'null' : (record?.attendance_status || 'null');
       const isUnmarked = !status || status === 'null';
       const isOutOfWindow = isBeforeJoiningDate(date, joiningDate) || isAfterExitDate(date, exitDate);
 
@@ -192,14 +195,18 @@ export function buildAttendanceDetailedLogData({ employees = [], dateRange = [],
 
     safeDates.forEach((date) => {
       const record = typeof getCellData === 'function' ? getCellData(emp.id, date) : null;
-      const status = record?.attendance_status || 'null';
+      const isPlannedShift = Boolean(record?.is_planned_shift);
+      const status = isPlannedShift ? 'null' : (record?.attendance_status || 'null');
+      const effectiveShiftType = isPlannedShift ? null : record?.shift_type;
       const isUnmarked = !status || status === 'null';
       const isOutOfWindow = isBeforeJoiningDate(date, joiningDate) || isAfterExitDate(date, exitDate);
       if (isOutOfWindow && isUnmarked && !record?.has_pending_edit) return;
 
-      const source = record?.is_scheduled_only
-        ? 'Scheduled'
-        : record?.marked_source || (record?.first_login_time ? 'Self Check-In' : '');
+      const source = isPlannedShift
+        ? ''
+        : record?.is_scheduled_only
+          ? 'Scheduled'
+          : record?.marked_source || (record?.first_login_time ? 'Self Check-In' : '');
 
       const merged = mergeRecordWithGeo(record, emp.id, date, geoRecordsMap);
       const { firstLoginEvent, lastLogoutEvent } = extractAttendanceGeoEvents(merged, emp, hubMap);
@@ -207,8 +214,8 @@ export function buildAttendanceDetailedLogData({ employees = [], dateRange = [],
       rows.push({
         ...meta,
         shift_date: date,
-        status_label: sanitizeSpreadsheetCell(formatAttendanceStatusLabel(status, record?.shift_type)),
-        shift_type: record?.shift_type === 'day' ? 'Day' : record?.shift_type === 'night' ? 'Night' : '',
+        status_label: sanitizeSpreadsheetCell(formatAttendanceStatusLabel(status, effectiveShiftType)),
+        shift_type: effectiveShiftType === 'day' ? 'Day' : effectiveShiftType === 'night' ? 'Night' : '',
         worked_hubs: sanitizeSpreadsheetCell(isUnmarked ? '' : resolveWorkedHubsLabel(record, emp, hubMap)),
         check_in: formatISTTime(record?.first_login_time),
         check_out: formatISTTime(record?.logout_time),

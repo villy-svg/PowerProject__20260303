@@ -37,12 +37,17 @@ export function buildAttendanceSearchRecords(employees = [], dateRange = [], get
 
     days.forEach((date) => {
       const rec = getCellData(emp.id, date);
-      const st = rec?.attendance_status || 'null';
+      const isPlannedShift = Boolean(rec?.is_planned_shift);
+      const st = isPlannedShift ? 'null' : (rec?.attendance_status || 'null');
       if (rec?.has_pending_edit) {
         pending++;
         statusTokens.add('pending');
       }
-      if (st === 'present') {
+      if (isPlannedShift) {
+        unmarked++;
+        statusTokens.add('planned');
+        if (rec?.shift_type) statusTokens.add(rec.shift_type);
+      } else if (st === 'present') {
         present++;
         statusTokens.add('present');
         if (rec?.shift_type) statusTokens.add(rec.shift_type);

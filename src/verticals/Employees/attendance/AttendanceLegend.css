@@ -37,6 +37,14 @@
   color: var(--status-success);
 }
 
+.attendance-legend__item--planned {
+  color: var(--brand-green);
+}
+
+.attendance-legend__item--planned .attendance-legend__icon {
+  opacity: 0.46;
+}
+
 .attendance-legend__item--week-off,
 .attendance-legend__item--leave {
   color: var(--status-neutral);

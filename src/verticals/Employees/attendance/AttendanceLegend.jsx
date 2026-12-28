@@ -12,6 +12,9 @@ const AttendanceLegend = () => {
       <span className="attendance-legend__item attendance-legend__item--present-night">
         <IconMoon size={14} strokeWidth={3} className="attendance-legend__icon" /> <span className="attendance-legend__label">Present (Night)</span>
       </span>
+      <span className="attendance-legend__item attendance-legend__item--planned">
+        <IconSun size={14} strokeWidth={2.4} className="attendance-legend__icon" /> <span className="attendance-legend__label">Planned Shift</span>
+      </span>
       <span className="attendance-legend__item attendance-legend__item--week-off">
         <IconCoffee size={14} strokeWidth={3} className="attendance-legend__icon" /> <span className="attendance-legend__label">Week-Off</span>
       </span>

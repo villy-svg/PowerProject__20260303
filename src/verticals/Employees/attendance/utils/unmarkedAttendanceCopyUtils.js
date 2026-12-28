@@ -39,6 +39,7 @@ export function isDateEligibleForUnmarkedCopy(
  * Returns true when a resolved attendance cell represents an unmarked ('null') entry.
  */
 export function isCellUnmarked(record) {
+  if (record?.is_planned_shift) return true;
   const status = record?.attendance_status;
   return !status || status === 'null';
 }

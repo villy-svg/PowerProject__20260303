@@ -164,14 +164,14 @@ const AttendanceBoardHeader = ({
             </button>
           )}
 
-          {/* Icon-only Hub Roster button (immediately after Approvals) */}
+          {/* Icon-only Roster Manager button (Desktop Contributors+ Download; Master Admin Upload) */}
           {shellType !== 'mobile' && canManageRoster && onOpenRosterModal && (
             <button
               type="button"
               className="halo-button attendance-board__roster-btn"
               onClick={onOpenRosterModal}
-              title="Hub Roster"
-              aria-label="Open Hub Roster"
+              title="Roster Manager"
+              aria-label="Open Roster Manager"
             >
               <IconCalendar size={16} strokeWidth={1.8} />
             </button>

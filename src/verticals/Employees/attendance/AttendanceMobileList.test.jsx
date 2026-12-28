@@ -141,4 +141,34 @@ describe('AttendanceMobileList — sleek tiles', () => {
     expect(screen.getByRole('button', { name: 'Leave 0' }).className)
       .toContain('attendance-summary-pill--zero');
   });
+
+  it('renders faded Planned rows without inflating actual Present counts', () => {
+    render(
+      <AttendanceMobileList
+        employees={EMPLOYEES}
+        dateRange={DATE_RANGE}
+        getCellData={(empId) => (
+          empId === 'e1'
+            ? { attendance_status: 'present', shift_type: 'night', is_planned_shift: true, is_scheduled_only: true }
+            : { attendance_status: 'week-off', is_scheduled_only: true }
+        )}
+        hubMap={new Map()}
+        isLoading={false}
+        onCellClick={vi.fn()}
+      />
+    );
+
+    // Actual Present count stays 0 while conditional Planned 1 chip appears
+    expect(screen.getByRole('button', { name: 'Present 0' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Planned 1' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'WO 1' })).toBeTruthy();
+
+    const plannedRow = screen.getByText('Aarav Sharma').closest('.attendance-list-item');
+    expect(plannedRow.className).toContain('attendance-list-item--planned');
+    expect(screen.getByText('Planned')).toBeTruthy();
+
+    const woRow = screen.getByText('Meera Nair').closest('.attendance-list-item');
+    expect(woRow.className).toContain('attendance-list-item--week-off');
+    expect(woRow.className).not.toContain('attendance-list-item--planned');
+  });
 });

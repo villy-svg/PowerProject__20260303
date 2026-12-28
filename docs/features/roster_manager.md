@@ -134,3 +134,27 @@ From `supabase/migrations/20260626000000_attendance_enum_and_weekoff_planner.sql
 3. **Phase 3 — Master Admin UI**: `RosterManagerModal.jsx` + `.css` + `rosterService.js` + button in `AttendanceBoardHeader.jsx` + tests.
 4. **Phase 4 — Employee 3-Day Strip**: `UpcomingRosterCard.jsx` + `.css` mounted below Start Shift in `AttendanceSelfService.jsx` + fail-safe fetch in `useAttendanceSelfService.js` + tests.
 5. **Phase 5 — Verification**: `npx vitest run`, post-edit audit, staging DB verification.
+
+---
+
+## Amendment: 2026-12-28 — 7-Day Phone Roster, Streamlined Roster Modal & Faded Future Planned Shifts
+**Type:** Major
+**Requested Change:**
+1. Expand the employee phone upcoming roster card (`UpcomingRosterCard`) from next **3 days** to next **7 days** with a clear, compact mobile-friendly UI.
+2. Remove the **Roster View** tab (`RosterMatrixView.jsx`) and its Mobile entry point; keep only **Download Template** and **Upload Roster** in `RosterManagerModal`.
+3. Restore **faded planned Day (`☀`) / Night (`☾`) shift UI** on the Attendance Board (Desktop Grid + Mobile List) when a roster exists for future/today dates without an actual attendance record yet, while keeping **Week-Off (`WO`)** and **Leave (`L`)** in normal solid UI.
+
+**Reason:** Managers already view the team roster directly on the Attendance Board, making the separate Roster View tab redundant; employees need a full 7-day forward view on their phones; and faded planned Day/Night cells give managers immediate visibility into scheduled shifts without confusing them with confirmed check-ins.
+
+**Phases Affected:** Phase 0 (Scope & Metrics), Phase 1b/1c (Board Cell Precedence & Downstream Guards), Phase 2 (UI Options, RBAC Entry Points & Trade-offs), Phase 3 (Risks, Vitest Suite & Rollback).
+
+**Conflict Detection:** Re-checked `docs/features/README.md` on 2026-12-28 — zero active `Draft`, `In Review`, or `Approved` conflicts.
+
+**Updated Plan Summary:**
+- **Zero DB migrations needed:** `rpc_get_my_upcoming_roster(p_days)` already accepts `1..15`, and `vw_latest_approved_schedules` already exposes `shift_type` (fetched by `useAttendanceBoard`).
+- **Phone 7-Day Card:** Fetch `days: 7` with bumped `v2_` client cache key in `rosterService.js` so existing 3-day caches invalidate cleanly; layout options (1A: 7-col week strip vs 1B: 7-row slim list) presented for user selection.
+- **Streamlined Roster Modal:** Delete `RosterMatrixView.jsx` + `.roster-matrix*` CSS; remove `TAB_VIEW` and mobile Roster icon in `AttendanceMobileBar.jsx`; desktop RBAC options (3A: Editor+ Download / Master Admin Upload vs 3B: Master Admin only) presented for user selection.
+- **Faded Planned Shifts:** `resolveBoardCellData` returns `is_planned_shift: true` for approved `present` (`day`/`night`) schedules on `date >= todayIST` (Option 2A) or `date > todayIST` (Option 2B) when no live record exists; `WO`/`L` remain normal UI; past dates stay `NULL`. Downstream guards protect `AttendanceGrid` memo comparator, `AttendanceMobileList` counts, `attendanceExportUtils` Present sums, `attendanceHubUtils` non-native hub badges, `unmarkedAttendanceCopyUtils`, `attendanceBoardUtils`, and `AttendanceSuggestEditModal`.
+- **RBAC Sync:** Update `src/constants/rbacCatalog.js` (`Attendance Board` & `Current Attendance`) in lockstep.
+
+**Approved:** Approved & Implemented (2026-12-28) — Locked choices: **1A** (compact 7-col phone strip), **2A** (today + future faded planned Day/Night; normal solid WO/L; past stays `NULL`), and **Desktop Download Template for Contributors / Editors / Vertical Admins / Master roles** (team-scoped for Vertical Contributors) with **Upload Roster frontend-locked to Master Admin** while backend RPCs remain `'editor'`/`'admin'` ready.

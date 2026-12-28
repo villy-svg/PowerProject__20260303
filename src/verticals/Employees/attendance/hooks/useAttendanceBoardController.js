@@ -1,6 +1,6 @@
 // @prod-critical
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
-import { useAttendanceBoard } from '../../../../hooks/useAttendanceBoard';
+import { useAttendanceBoard, resolveAttendanceEmployeeFilters } from '../../../../hooks/useAttendanceBoard';
 import { hasAttendanceBoardEditorAccess } from '../../../../services/employees/unmarkedAttendanceTaskService';
 import { useLayoutShell } from '../../../../app/shells/useLayoutShell';
 import {
@@ -52,14 +52,19 @@ export function useAttendanceBoardController({ user, permissions }) {
   const canRequestSelfLeave = Boolean(
     permissions?.canAccessEmployeeAttendanceBoard && !canSuggestEdit && user?.employeeId
   );
-  // Roster capabilities:
-  // - All Attendance Board users can browse the full-team hub Roster View (Desktop & Mobile)
-  // - Editors+ on Desktop can download the pre-filled .xlsx Roster Template
-  // - Master Admin on Desktop can upload & publish a filled Roster (.xlsx)
+  // Roster capabilities (Desktop-only .xlsx workflow; Roster View removed):
+  // - Contributors, Editors, Vertical Admins & Master roles can download the pre-filled template
+  //   (Vertical Contributors automatically receive their reporting tree's scoped team).
+  // - Upload Roster is frontend-locked to Master Admin for now; backend RPC already permits
+  //   'editor' & 'admin' so unlocking for Editors & Vertical Admins later is a 1-line UI switch.
   const isMasterAdmin = user?.roleId === 'master_admin';
-  const canViewRoster = Boolean(permissions?.canAccessEmployeeAttendanceBoard);
-  const canDownloadRoster = Boolean(shellType !== 'mobile' && (isMasterAdmin || canApprove));
+  const canDownloadRoster = Boolean(shellType !== 'mobile' && (isMasterAdmin || canSuggestEdit));
   const canUploadRoster = Boolean(shellType !== 'mobile' && isMasterAdmin);
+  const canManageRoster = Boolean(canDownloadRoster || canUploadRoster);
+  const isRosterTeamScoped = useMemo(() => {
+    const { filters } = resolveAttendanceEmployeeFilters(user);
+    return Array.isArray(filters?.employeeIds);
+  }, [user]);
   // Strict Editor+ on BOTH Employees vertical & Attendance Board feature (intersection)
   const canCopyUnmarked = useMemo(() => hasAttendanceBoardEditorAccess(user), [user]);
   const todayStr = useMemo(() => toISTDateString(new Date()), []);
@@ -271,9 +276,9 @@ export function useAttendanceBoardController({ user, permissions }) {
   }, [isDownloading, isBoardLoading, copySourceEmployees.length, dateRange]);
 
   const handleOpenRosterModal = useCallback(() => {
-    if (!canViewRoster) return;
+    if (!canManageRoster) return;
     setShowRosterModal(true);
-  }, [canViewRoster]);
+  }, [canManageRoster]);
 
   const handleRosterPublishComplete = useCallback(() => {
     refreshBoard();
@@ -389,9 +394,10 @@ export function useAttendanceBoardController({ user, permissions }) {
     canRequestSelfLeave,
     canCopyUnmarked,
     isMasterAdmin,
-    canViewRoster,
+    canManageRoster,
     canDownloadRoster,
     canUploadRoster,
+    isRosterTeamScoped,
     viewMode,
     setViewMode,
     isMenuOpen,

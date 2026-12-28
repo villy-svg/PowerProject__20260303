@@ -6,6 +6,7 @@ import { getTodayISTString, shiftDateString } from '../utils/attendanceDateUtils
 const mockFetchMyUpcomingRoster = vi.fn();
 
 vi.mock('../../../../services/employees/rosterService', () => ({
+  DEFAULT_UPCOMING_ROSTER_DAYS: 7,
   fetchMyUpcomingRoster: (...args) => mockFetchMyUpcomingRoster(...args),
 }));
 
@@ -16,37 +17,43 @@ describe('UpcomingRosterCard', () => {
     vi.clearAllMocks();
   });
 
-  it('renders today badge and next 3 days planned shifts from rosterService', async () => {
+  it('renders today badge and compact 7-day planned week strip from rosterService', async () => {
     const today = getTodayISTString();
-    const d1 = shiftDateString(today, 1);
-    const d2 = shiftDateString(today, 2);
-    const d3 = shiftDateString(today, 3);
+    const dates = [1, 2, 3, 4, 5, 6, 7].map((offset) => shiftDateString(today, offset));
 
     mockFetchMyUpcomingRoster.mockResolvedValueOnce([
       { shift_date: today, attendance_status: 'present', shift_type: 'day' },
-      { shift_date: d1, attendance_status: 'present', shift_type: 'night' },
-      { shift_date: d2, attendance_status: 'week-off', shift_type: null },
-      { shift_date: d3, attendance_status: 'leave', shift_type: null },
+      { shift_date: dates[0], attendance_status: 'present', shift_type: 'day' },
+      { shift_date: dates[1], attendance_status: 'present', shift_type: 'night' },
+      { shift_date: dates[2], attendance_status: 'week-off', shift_type: null },
+      { shift_date: dates[3], attendance_status: 'leave', shift_type: null },
+      { shift_date: dates[4], attendance_status: 'present', shift_type: 'day' },
+      { shift_date: dates[5], attendance_status: 'present', shift_type: 'night' },
     ]);
 
     render(<UpcomingRosterCard userId="user-42" />);
 
     await waitFor(() => {
+      expect(screen.getByText('Next 7 Days')).toBeInTheDocument();
       expect(screen.getByText(/Today: Day/i)).toBeInTheDocument();
-      expect(screen.getByText('Tomorrow')).toBeInTheDocument();
-      expect(screen.getByText('Night')).toBeInTheDocument();
-      expect(screen.getByText('Week-Off')).toBeInTheDocument();
-      expect(screen.getByText('Leave')).toBeInTheDocument();
+      const items = screen.getAllByRole('listitem');
+      expect(items).toHaveLength(7);
+      expect(items[0]).toHaveAttribute('aria-label', expect.stringContaining('Tomorrow'));
+      expect(items[0]).toHaveAttribute('aria-label', expect.stringContaining('Day Shift'));
+      expect(items[1]).toHaveAttribute('aria-label', expect.stringContaining('Night Shift'));
+      expect(items[2]).toHaveAttribute('aria-label', expect.stringContaining('Week-Off'));
+      expect(items[3]).toHaveAttribute('aria-label', expect.stringContaining('Leave'));
+      expect(items[6]).toHaveAttribute('aria-label', expect.stringContaining('Not Set'));
     });
-    expect(mockFetchMyUpcomingRoster).toHaveBeenCalledWith({ userId: 'user-42', days: 3 });
+    expect(mockFetchMyUpcomingRoster).toHaveBeenCalledWith({ userId: 'user-42', days: 7 });
   });
 
-  it('renders Not Set placeholders by default when no roster entries exist', async () => {
+  it('renders 7 Not Set tiles when no roster entries exist', async () => {
     mockFetchMyUpcomingRoster.mockResolvedValueOnce([]);
     render(<UpcomingRosterCard userId="user-99" />);
 
     await waitFor(() => {
-      expect(screen.getAllByText('Not Set')).toHaveLength(3);
+      expect(screen.getAllByText('—')).toHaveLength(7);
     });
     expect(screen.getByText(/Planned schedule only/i)).toBeInTheDocument();
   });

@@ -41,20 +41,20 @@ describe('rosterService', () => {
     expect(readCachedUpcomingRoster('user-1', '2026-12-28', t0 + UPCOMING_ROSTER_CACHE_TTL_MS)).toBeNull();
   });
 
-  it('fetchMyUpcomingRoster hits RPC once and serves subsequent reads from 6-hour cache', async () => {
+  it('fetchMyUpcomingRoster defaults to 7 days, hits RPC once, and isolates cache by day span', async () => {
     const rows = [
       { shift_date: '2026-12-29', attendance_status: 'present', shift_type: 'day' },
       { shift_date: '2026-12-30', attendance_status: 'week-off', shift_type: null },
     ];
     mockRpc.mockResolvedValueOnce({ data: rows, error: null });
 
-    const first = await fetchMyUpcomingRoster({ userId: 'u-1', days: 3 });
-    const second = await fetchMyUpcomingRoster({ userId: 'u-1', days: 3 });
+    const first = await fetchMyUpcomingRoster({ userId: 'u-1' });
+    const second = await fetchMyUpcomingRoster({ userId: 'u-1' });
 
     expect(first).toEqual(rows);
     expect(second).toEqual(rows);
     expect(mockRpc).toHaveBeenCalledTimes(1);
-    expect(mockRpc).toHaveBeenCalledWith('rpc_get_my_upcoming_roster', { p_days: 3 });
+    expect(mockRpc).toHaveBeenCalledWith('rpc_get_my_upcoming_roster', { p_days: 7 });
   });
 
   it('fetchMyUpcomingRoster fails soft to empty array on RPC error', async () => {
@@ -122,11 +122,13 @@ describe('rosterService', () => {
     expect(fallback.size).toBe(0);
   });
 
-  it('clearCachedUpcomingRoster removes only matching keys', () => {
+  it('clearCachedUpcomingRoster removes both v2 and legacy v1 keys without touching unrelated storage', () => {
     localStorage.setItem('unrelated_key', 'keep');
+    localStorage.setItem('power_project_cache_upcoming_roster_v1_u-1', JSON.stringify({ data: [] }));
     writeCachedUpcomingRoster('u-1', []);
     clearCachedUpcomingRoster();
     expect(localStorage.getItem('unrelated_key')).toBe('keep');
+    expect(localStorage.getItem('power_project_cache_upcoming_roster_v1_u-1')).toBeNull();
     expect(readCachedUpcomingRoster('u-1')).toBeNull();
   });
 });

@@ -207,8 +207,13 @@ export function groupEmployeesByHubSections(employees = [], startDate = '') {
   return buildRosterDisplayGroups(employees, startDate).hubSections;
 }
 
-export function buildRosterTemplateFilename(startDate, endDate) {
-  return `Roster_Template_AllHubs_${String(startDate || 'start').slice(0, 10)}_to_${String(endDate || 'end').slice(0, 10)}.xlsx`;
+export function buildRosterTemplateFilename(startDate, endDate, scopeTag = 'AllHubs') {
+  const safeTag = String(scopeTag || 'AllHubs')
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 32) || 'AllHubs';
+  return `Roster_Template_${safeTag}_${String(startDate || 'start').slice(0, 10)}_to_${String(endDate || 'end').slice(0, 10)}.xlsx`;
 }
 
 function addMergedBanner(ws, text, lastColLetter, { bg, fg, size = 10.5, bold = true, italic = false, height = 22 }) {
@@ -307,15 +312,14 @@ function appendEmployeeRosterRow({
 }
 
 /**
- * Generates the Hub-Wise Roster `.xlsx` workbook in the exact same one-go visual format
- * as the online Roster View:
+ * Generates the Hub-Wise Roster `.xlsx` workbook:
  *  - Actual physical hubs only (excludes MULTI, MULTI-BLR, ALL, Unassigned)
  *  - SL NO | Name | Hub | Date columns | Work Days (+ hidden Emp Code for upload round-trip)
  *  - Distinct pastel hub colors, light JM1 row highlight, separate unlabeled JM2/JM3 section
  *  - Static cell fills + native Excel D/N/WO/L dropdowns + conditional formatting
  */
 export async function buildRosterTemplateWorkbook({
-  employees = [], startDate, endDate, existingRosterMap = null,
+  employees = [], startDate, endDate, existingRosterMap = null, scopeTag = 'AllHubs',
 }) {
   const dates = buildDateRange(startDate, endDate);
   if (dates.length === 0) throw new Error('Please choose a valid start and end date.');
@@ -431,15 +435,20 @@ export async function buildRosterTemplateWorkbook({
   legHeader.font = { bold: true, color: { argb: 'FFFFFFFF' } };
   legHeader.eachCell((cell) => { cell.fill = solidFill('FF0F766E'); });
   [
-    ['D', 'Day Shift', 'Shown on employee Current Attendance (next 3 days). Not pre-marked — employee still punches in.'],
-    ['N', 'Night Shift', 'Shown on employee Current Attendance (next 3 days). Not pre-marked — employee still punches in.'],
-    ['WO', 'Week-Off', 'Pre-marks Week-Off for today/future dates (overridden automatically if employee punches in).'],
-    ['L', 'Planned Leave', 'Pre-marks Leave for today/future dates (overridden automatically if employee punches in).'],
+    ['D', 'Day Shift', 'Shown on employee Current Attendance (next 7 days) & faded on Attendance Board for today/future. Employee still punches in.'],
+    ['N', 'Night Shift', 'Shown on employee Current Attendance (next 7 days) & faded on Attendance Board for today/future. Employee still punches in.'],
+    ['WO', 'Week-Off', 'Pre-marks Week-Off for today/future dates (normal UI; overridden automatically if employee punches in).'],
+    ['L', 'Planned Leave', 'Pre-marks Leave for today/future dates (normal UI; overridden automatically if employee punches in).'],
     ['(Blank)', 'Not Scheduled', 'Ignored on upload — leaves existing attendance untouched.'],
   ].forEach((r) => legendWs.addRow(r));
-  [12, 18, 76].forEach((w, i) => { legendWs.getColumn(i + 1).width = w; });
+  [12, 18, 86].forEach((w, i) => { legendWs.getColumn(i + 1).width = w; });
 
-  return { workbook: wb, sections, dates, filename: buildRosterTemplateFilename(startDate, endDate) };
+  return {
+    workbook: wb,
+    sections,
+    dates,
+    filename: buildRosterTemplateFilename(startDate, endDate, scopeTag),
+  };
 }
 
 /** Triggers a browser download for the generated all-hubs roster `.xlsx` template. */
