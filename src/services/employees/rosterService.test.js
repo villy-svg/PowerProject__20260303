@@ -63,6 +63,22 @@ describe('rosterService', () => {
     expect(result).toEqual([]);
   });
 
+  it('does not cache empty upcoming roster results so newly published rosters appear immediately', async () => {
+    mockRpc
+      .mockResolvedValueOnce({ data: [], error: null })
+      .mockResolvedValueOnce({
+        data: [{ shift_date: '2026-12-29', attendance_status: 'present', shift_type: 'day' }],
+        error: null,
+      });
+
+    const first = await fetchMyUpcomingRoster({ userId: 'u-empty', days: 3 });
+    const second = await fetchMyUpcomingRoster({ userId: 'u-empty', days: 3 });
+
+    expect(first).toEqual([]);
+    expect(second).toHaveLength(1);
+    expect(mockRpc).toHaveBeenCalledTimes(2);
+  });
+
   it('publishRosterPlan calls rpc_publish_roster_plan with sanitized payload and busts local cache', async () => {
     writeCachedUpcomingRoster('u-1', [{ shift_date: '2026-12-29' }]);
     mockRpc.mockResolvedValueOnce({

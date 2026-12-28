@@ -1,6 +1,7 @@
 /* Scoped styles for RosterManagerModal (shell & footer owned by ModalShell + systemModals.css) */
 
 .roster-modal { max-width: 600px; }
+.roster-modal--wide { max-width: 960px; }
 
 .roster-modal__body {
   display: flex;
@@ -154,4 +155,216 @@
 @media (max-width: 540px) {
   .roster-modal__date-row { grid-template-columns: 1fr; }
   .roster-modal__counts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ── Full-Team One-Go Hub Roster Matrix ──────────────────────────────── */
+.roster-matrix { display: flex; flex-direction: column; gap: 10px; }
+
+.roster-matrix__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.roster-matrix__nav,
+.roster-matrix__quick-btns { display: inline-flex; align-items: center; gap: 6px; }
+
+.roster-matrix__nav-btn {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-button, 12px);
+  border: 1px solid var(--border-color);
+  background: var(--halo-bg);
+  color: var(--text-color);
+  cursor: pointer;
+  transition: border-color 0.18s ease, color 0.18s ease;
+}
+
+.roster-matrix__nav-btn:hover { border-color: var(--brand-green); color: var(--brand-green); }
+
+.roster-matrix__range-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-color);
+  padding: 0 4px;
+}
+
+.roster-matrix__legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: var(--radius-button, 12px);
+  background: var(--halo-bg);
+  font-size: 0.72rem;
+  color: var(--text-color);
+}
+
+.roster-matrix__legend-item { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+
+.roster-matrix__legend-item--muted {
+  margin-left: auto;
+  opacity: 0.7;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* Status pills & cells — aligned to ui-design-system §7 Global 4-Color Status Palette */
+.roster-matrix__pill,
+.roster-matrix__cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 800;
+  border-radius: 4px;
+  line-height: 1;
+  background: color-mix(in srgb, var(--cell-tone), transparent 84%);
+  color: var(--cell-tone);
+  border: 1px solid color-mix(in srgb, var(--cell-tone), transparent 65%);
+}
+
+.roster-matrix__pill { padding: 3px 6px; font-size: 0.65rem; }
+.roster-matrix__cell { min-width: 38px; padding: 5px 6px; font-size: 0.7rem; }
+
+.roster-matrix__pill--day,   .roster-matrix__cell--day   { --cell-tone: var(--status-success); }
+.roster-matrix__pill--night, .roster-matrix__cell--night { --cell-tone: var(--brand-green); }
+.roster-matrix__pill--wo,    .roster-matrix__cell--wo    { --cell-tone: var(--status-neutral); }
+.roster-matrix__pill--leave, .roster-matrix__cell--leave { --cell-tone: var(--status-warning); }
+
+.roster-matrix__cell--empty {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-color);
+  opacity: 0.35;
+}
+
+.roster-matrix__state {
+  padding: 28px 16px;
+  text-align: center;
+  font-size: 0.84rem;
+  color: var(--text-color);
+  opacity: 0.72;
+  border: 1px dashed var(--border-color);
+  border-radius: var(--radius-button, 12px);
+}
+
+.roster-matrix__table-wrap {
+  width: 100%;
+  overflow: auto;
+  max-height: 62vh;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-button, 12px);
+}
+
+.roster-matrix__table {
+  width: 100%;
+  min-width: 620px;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+}
+
+.roster-matrix__th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 7px 6px;
+  background: var(--bg-color);
+  border-bottom: 1px solid var(--border-color);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-color);
+  text-align: center;
+}
+
+.roster-matrix__th--name { text-align: left; padding-left: 10px; min-width: 140px; }
+.roster-matrix__th--sl   { width: 34px; }
+.roster-matrix__th--hub  { width: 78px; }
+.roster-matrix__th--day  { min-width: 56px; }
+.roster-matrix__th-sub   { display: block; font-weight: 600; opacity: 0.65; margin-top: 1px; }
+
+.roster-matrix__td {
+  padding: 5px 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border-color), transparent 35%);
+  vertical-align: middle;
+  text-align: center;
+  color: var(--text-color);
+}
+
+.roster-matrix__td--sl {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  opacity: 0.85;
+  border-left: 3px solid var(--hub-tone, var(--border-color));
+}
+
+.roster-matrix__td--name {
+  text-align: left;
+  padding-left: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Single row-level hub tone inherited by both the left stripe and Hub badge */
+.roster-matrix__row--tone-0 { --hub-tone: var(--status-warning); }
+.roster-matrix__row--tone-1 { --hub-tone: var(--brand-green); }
+.roster-matrix__row--tone-2 { --hub-tone: var(--status-success); }
+.roster-matrix__row--tone-3 { --hub-tone: var(--status-danger); }
+.roster-matrix__row--tone-4 { --hub-tone: var(--brand-mint, var(--brand-green)); }
+.roster-matrix__row--tone-5,
+.roster-matrix__row--senior { --hub-tone: var(--status-neutral); }
+
+/* Subtle JM1 highlight inside physical hubs */
+.roster-matrix__row--jm1 { background: color-mix(in srgb, var(--brand-green), transparent 90%); }
+.roster-matrix__row--jm1 .roster-matrix__td--name { color: var(--brand-green); }
+
+.roster-matrix__spacer-row td {
+  height: 8px;
+  padding: 0;
+  background: var(--halo-bg);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.roster-matrix__divider-row td {
+  height: 10px;
+  padding: 0;
+  background: color-mix(in srgb, var(--text-color), transparent 92%);
+  border-top: 2px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+}
+
+/* Hub badge geometry aligned to ui-design-system §3A (4px radius, JetBrains Mono 0.65rem) */
+.roster-matrix__hub-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  line-height: 1;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--hub-tone), transparent 86%);
+  color: var(--hub-tone);
+  border: 1px solid color-mix(in srgb, var(--hub-tone), transparent 65%);
+}
+
+.roster-matrix__dash { opacity: 0.4; }
+
+/* Mobile touch-target & spacing compliance (ui-design-system §14B/§14G) */
+@media screen and (max-width: 768px) {
+  .roster-modal__body { padding: 12px 14px 16px; }
+  .roster-matrix__nav-btn { min-width: 44px; min-height: 44px; }
+  .roster-modal__preset-btn { min-height: 44px; }
 }

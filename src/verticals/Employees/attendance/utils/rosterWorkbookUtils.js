@@ -38,8 +38,34 @@ const CODE_ALIAS_MAP = {
 
 const SKIP_ROW_PREFIXES = [
   'POWERPROJECT', 'ONLY FILL', 'EMP CODE', 'HUB:', 'HUB DAY', 'HUB NIGHT',
-  'HUB WEEK-OFF', 'HUB LEAVE', 'ALL HUBS', 'GRAND TOTAL', META_ROW_MARKER,
+  'HUB WEEK-OFF', 'HUB LEAVE', 'ALL HUBS', 'GRAND TOTAL', '—', META_ROW_MARKER,
 ];
+
+const SENIOR_SEPARATE_ROLES = new Set(['JM2', 'JM3']);
+
+/** Extracts normalized uppercase role_code (e.g. 'JM1', 'JM2', 'JM3') from an employee record. */
+export function getEmployeeRoleCode(emp) {
+  if (!emp) return '';
+  const rel = Array.isArray(emp.employee_roles) ? emp.employee_roles[0] : emp.employee_roles;
+  const raw = rel?.role_code || emp.role_code || '';
+  return String(raw).trim().toUpperCase();
+}
+
+/** Returns true for virtual/meta hubs (MULTI, MULTI-BLR, ALL, Unassigned) excluded from hub rosters. */
+export function isVirtualHub(hubCode = '', hubName = '') {
+  const code = String(hubCode || '').trim().toUpperCase();
+  const name = String(hubName || '').trim().toUpperCase();
+  if (!code && !name) return true;
+  const isMeta = (v) =>
+    v === 'ALL' ||
+    v === 'ALL HUBS' ||
+    v === 'MULTI' ||
+    v.startsWith('MULTI-') ||
+    v.startsWith('MULTI ') ||
+    v === 'UNASSIGNED' ||
+    v === 'UNASSIGNED HUB';
+  return isMeta(code) || isMeta(name);
+}
 
 const DROPDOWN_VALIDATION = {
   type: 'list',
@@ -101,46 +127,72 @@ export function mapRosterRecordToCode(record) {
   return '';
 }
 
-/** Groups active, non-exempt employees into sorted hub-wise sections across ALL hubs. */
-export function groupEmployeesByHubSections(employees = [], startDate = '') {
+/**
+ * Splits active, non-exempt employees into:
+ *  - hubSections: actual physical hubs only (excludes MULTI, MULTI-BLR, ALL, Unassigned);
+ *                 each entry carries `isJm1` for subtle JM1 row highlighting.
+ *  - seniorEmployees: separate JM2 / JM3 section (rendered without role-code labels).
+ */
+export function buildRosterDisplayGroups(employees = [], startDate = '') {
   const buckets = new Map();
+  const seniorEmployees = [];
+
+  const sortByName = (a, b) =>
+    String(a.full_name || a.name || '').localeCompare(String(b.full_name || b.name || '')) ||
+    String(a.emp_code || '').localeCompare(String(b.emp_code || ''));
+
   (employees || []).forEach((emp) => {
     if (!emp || emp.is_attendance_exempt) return;
     const exitDate = getEmployeeExitDate(emp);
     if (startDate && exitDate && isAfterExitDate(startDate, exitDate)) return;
 
+    const roleCode = getEmployeeRoleCode(emp);
     const hubId = emp.hub_id || emp.hubs?.id || null;
     const hubCode = String(emp.hubs?.hub_code || '').trim();
     const hubName = String(emp.hubs?.name || '').trim();
-    const key = hubId ? String(hubId) : '__UNASSIGNED__';
 
+    if (SENIOR_SEPARATE_ROLES.has(roleCode)) {
+      seniorEmployees.push({
+        ...emp,
+        _hubCode: isVirtualHub(hubCode, hubName) ? '' : (hubCode || hubName),
+      });
+      return;
+    }
+
+    // Actual physical hubs ONLY — exclude MULTI, MULTI-BLR, ALL, and Unassigned
+    if (!hubId || isVirtualHub(hubCode, hubName)) return;
+
+    const key = String(hubId);
     if (!buckets.has(key)) {
       const label = hubCode && hubName && hubCode !== hubName
         ? `${hubCode} — ${hubName}`
-        : hubCode || hubName || 'Unassigned Hub';
+        : hubCode || hubName;
       buckets.set(key, {
         hubId,
-        hubCode: hubCode || hubName || 'Unassigned',
+        hubCode: hubCode || hubName,
         hubHeaderLabel: label,
-        isUnassigned: !hubId,
+        isUnassigned: false,
         employees: [],
       });
     }
-    buckets.get(key).employees.push(emp);
+    buckets.get(key).employees.push({
+      ...emp,
+      _isJm1: roleCode === 'JM1',
+    });
   });
 
-  const sections = Array.from(buckets.values()).sort((a, b) =>
-    a.isUnassigned !== b.isUnassigned
-      ? (a.isUnassigned ? 1 : -1)
-      : a.hubHeaderLabel.localeCompare(b.hubHeaderLabel)
+  const hubSections = Array.from(buckets.values()).sort((a, b) =>
+    a.hubHeaderLabel.localeCompare(b.hubHeaderLabel)
   );
-  sections.forEach((sec) => {
-    sec.employees.sort((a, b) =>
-      String(a.full_name || '').localeCompare(String(b.full_name || '')) ||
-      String(a.emp_code || '').localeCompare(String(b.emp_code || ''))
-    );
-  });
-  return sections;
+  hubSections.forEach((sec) => sec.employees.sort(sortByName));
+  seniorEmployees.sort(sortByName);
+
+  return { hubSections, seniorEmployees };
+}
+
+/** Groups active, non-exempt employees into sorted actual-hub sections (excludes MULTI, MULTI-BLR, ALL, Unassigned). */
+export function groupEmployeesByHubSections(employees = [], startDate = '') {
+  return buildRosterDisplayGroups(employees, startDate).hubSections;
 }
 
 export function buildRosterTemplateFilename(startDate, endDate) {
@@ -166,6 +218,58 @@ function styleSummaryRow(row, totalCols, spec, fontSize = 9.5) {
   });
 }
 
+function appendEmployeeRosterRow({
+  ws, emp, hubLabel, dates, existingRosterMap, firstDateCol, firstDateLetter, lastDateLetter, totalCols,
+}) {
+  const joiningDate = getEmployeeJoiningDate(emp);
+  const exitDate = getEmployeeExitDate(emp);
+  const outFlags = dates.map((d) => isBeforeJoiningDate(d, joiningDate) || isAfterExitDate(d, exitDate));
+  const dateVals = dates.map((d, i) =>
+    outFlags[i]
+      ? '—'
+      : mapRosterRecordToCode(existingRosterMap instanceof Map ? existingRosterMap.get(`${emp.id}_${d}`) : null)
+  );
+
+  const empRow = ws.addRow([
+    sanitizeSpreadsheetCell(emp.emp_code || ''),
+    sanitizeSpreadsheetCell(emp.full_name || emp.name || ''),
+    sanitizeSpreadsheetCell(hubLabel),
+    ...dateVals,
+    null,
+  ]);
+  const rNum = empRow.number;
+
+  for (let c = 1; c <= 3; c += 1) {
+    const cell = empRow.getCell(c);
+    cell.fill = solidFill('FFF8FAFC');
+    cell.font = { size: 10, bold: c === 1, color: { argb: 'FF1E293B' } };
+    cell.alignment = { vertical: 'middle', horizontal: c === 3 ? 'center' : 'left' };
+    cell.border = boxBorder('hair');
+  }
+
+  dates.forEach((_d, idx) => {
+    const cell = empRow.getCell(firstDateCol + idx);
+    cell.alignment = { vertical: 'middle', horizontal: 'center' };
+    cell.border = boxBorder('thin');
+    if (outFlags[idx]) {
+      cell.fill = solidFill('FFF1F5F9');
+      cell.font = { size: 9.5, color: { argb: 'FF94A3B8' } };
+    } else {
+      cell.font = { size: 10, bold: true, color: { argb: 'FF0F172A' } };
+      cell.dataValidation = DROPDOWN_VALIDATION;
+    }
+  });
+
+  const workCell = empRow.getCell(totalCols);
+  workCell.value = {
+    formula: `COUNTIF(${firstDateLetter}${rNum}:${lastDateLetter}${rNum},"D")+COUNTIF(${firstDateLetter}${rNum}:${lastDateLetter}${rNum},"N")`,
+  };
+  workCell.alignment = { vertical: 'middle', horizontal: 'center' };
+  workCell.font = { bold: true, size: 10, color: { argb: 'FF0F766E' } };
+  workCell.fill = solidFill('FFF0FDFA');
+  return empRow;
+}
+
 /** Generates the all-hubs sectioned `.xlsx` template with dropdowns, summaries & Legend tab. */
 export async function buildRosterTemplateWorkbook({
   employees = [], startDate, endDate, existingRosterMap = null,
@@ -175,8 +279,8 @@ export async function buildRosterTemplateWorkbook({
   if (dates.length > MAX_ROSTER_DAYS) {
     throw new Error(`Roster template supports at most ${MAX_ROSTER_DAYS} days per sheet.`);
   }
-  const sections = groupEmployeesByHubSections(employees, startDate);
-  if (sections.length === 0) {
+  const { hubSections: sections, seniorEmployees } = buildRosterDisplayGroups(employees, startDate);
+  if (sections.length === 0 && seniorEmployees.length === 0) {
     throw new Error('No eligible employees found to include in the roster template.');
   }
 
@@ -231,52 +335,10 @@ export async function buildRosterTemplateWorkbook({
     const firstEmpRow = banner.number + 1;
 
     section.employees.forEach((emp) => {
-      const joiningDate = getEmployeeJoiningDate(emp);
-      const exitDate = getEmployeeExitDate(emp);
-      const outFlags = dates.map((d) => isBeforeJoiningDate(d, joiningDate) || isAfterExitDate(d, exitDate));
-      const dateVals = dates.map((d, i) =>
-        outFlags[i]
-          ? '—'
-          : mapRosterRecordToCode(existingRosterMap instanceof Map ? existingRosterMap.get(`${emp.id}_${d}`) : null)
-      );
-
-      const empRow = ws.addRow([
-        sanitizeSpreadsheetCell(emp.emp_code || ''),
-        sanitizeSpreadsheetCell(emp.full_name || emp.name || ''),
-        sanitizeSpreadsheetCell(section.hubCode),
-        ...dateVals,
-        null,
-      ]);
-      const rNum = empRow.number;
-
-      for (let c = 1; c <= 3; c += 1) {
-        const cell = empRow.getCell(c);
-        cell.fill = solidFill('FFF8FAFC');
-        cell.font = { size: 10, bold: c === 1, color: { argb: 'FF1E293B' } };
-        cell.alignment = { vertical: 'middle', horizontal: c === 3 ? 'center' : 'left' };
-        cell.border = boxBorder('hair');
-      }
-
-      dates.forEach((_d, idx) => {
-        const cell = empRow.getCell(firstDateCol + idx);
-        cell.alignment = { vertical: 'middle', horizontal: 'center' };
-        cell.border = boxBorder('thin');
-        if (outFlags[idx]) {
-          cell.fill = solidFill('FFF1F5F9');
-          cell.font = { size: 9.5, color: { argb: 'FF94A3B8' } };
-        } else {
-          cell.font = { size: 10, bold: true, color: { argb: 'FF0F172A' } };
-          cell.dataValidation = DROPDOWN_VALIDATION;
-        }
+      appendEmployeeRosterRow({
+        ws, emp, hubLabel: section.hubCode, dates, existingRosterMap,
+        firstDateCol, firstDateLetter, lastDateLetter, totalCols,
       });
-
-      const workCell = empRow.getCell(totalCols);
-      workCell.value = {
-        formula: `COUNTIF(${firstDateLetter}${rNum}:${lastDateLetter}${rNum},"D")+COUNTIF(${firstDateLetter}${rNum}:${lastDateLetter}${rNum},"N")`,
-      };
-      workCell.alignment = { vertical: 'middle', horizontal: 'center' };
-      workCell.font = { bold: true, size: 10, color: { argb: 'FF0F766E' } };
-      workCell.fill = solidFill('FFF0FDFA');
     });
 
     const lastEmpRow = firstEmpRow + empCount - 1;
@@ -300,6 +362,20 @@ export async function buildRosterTemplateWorkbook({
 
     ws.addRow([]); // Spacer between hubs
   });
+
+  // Separate unlabeled section for JM2 / JM3 employees (if any)
+  if (seniorEmployees.length > 0) {
+    addMergedBanner(ws, '—', lastColLetter, { bg: 'FFE2E8F0', fg: 'FF475569', size: 9.5, height: 18 });
+    const firstSeniorRow = ws.rowCount + 1;
+    seniorEmployees.forEach((emp) => {
+      appendEmployeeRosterRow({
+        ws, emp, hubLabel: emp._hubCode || '', dates, existingRosterMap,
+        firstDateCol, firstDateLetter, lastDateLetter, totalCols,
+      });
+    });
+    employeeRowRanges.push({ start: firstSeniorRow, end: firstSeniorRow + seniorEmployees.length - 1 });
+    ws.addRow([]);
+  }
 
   // Grand Total across all hubs
   addMergedBanner(ws, `ALL HUBS — OVERALL STAFFING SUMMARY (${sections.length} Hubs)`, lastColLetter, {

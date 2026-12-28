@@ -59,6 +59,8 @@ const AttendanceMobileBar = ({
   onDismissLeaveHint,
   canApprove,
   pendingRequestsCount,
+  canViewRoster = false,
+  onOpenRosterModal,
   isBoardLoading,
   onOpenBulkUpdate,
   onOpenApprovals,
@@ -159,6 +161,17 @@ const AttendanceMobileBar = ({
                 {pendingRequestsCount > 99 ? '99+' : pendingRequestsCount}
               </span>
             )}
+          </button>
+        )}
+        {canViewRoster && onOpenRosterModal && (
+          <button
+            type="button"
+            className="attendance-mobile-bar__icon-btn"
+            onClick={onOpenRosterModal}
+            aria-label="Open Hub Roster"
+            title="Hub Roster"
+          >
+            <IconCalendar size={17} strokeWidth={1.9} />
           </button>
         )}
         {showPlusAction && (

@@ -5,6 +5,8 @@ import {
   LEGEND_SHEET_NAME,
   normalizeRosterCode,
   mapRosterRecordToCode,
+  isVirtualHub,
+  buildRosterDisplayGroups,
   groupEmployeesByHubSections,
   buildRosterTemplateWorkbook,
   parseRosterWorkbook,
@@ -79,6 +81,27 @@ describe('rosterWorkbookUtils', () => {
     expect(sections[0].employees.map((e) => e.id)).toEqual(['emp-1']);
     expect(sections[1].hubCode).toBe('HYD-01');
     expect(sections[1].employees.map((e) => e.id)).toEqual(['emp-2']);
+  });
+
+  it('excludes virtual hubs (MULTI, MULTI-BLR, ALL), flags JM1 rows, and separates JM2/JM3', () => {
+    expect(isVirtualHub('MULTI', 'Multi Hub')).toBe(true);
+    expect(isVirtualHub('MULTI-BLR', 'Multi BLR')).toBe(true);
+    expect(isVirtualHub('ALL', 'All Hubs')).toBe(true);
+    expect(isVirtualHub('YPR', 'Yeshwantpur')).toBe(false);
+
+    const mixed = [
+      ...SAMPLE_EMPLOYEES,
+      { id: 'emp-jm1', emp_code: 'PP-201', full_name: 'JM1 Lead', hub_id: 'hub-blr', hubs: { id: 'hub-blr', hub_code: 'BLR-01', name: 'Indiranagar' }, employee_roles: { role_code: 'JM1' } },
+      { id: 'emp-jm2', emp_code: 'PP-202', full_name: 'JM2 Mgr', hub_id: 'hub-multi', hubs: { id: 'hub-multi', hub_code: 'MULTI-BLR', name: 'Multi BLR' }, employee_roles: { role_code: 'JM2' } },
+      { id: 'emp-jm3', emp_code: 'PP-203', full_name: 'JM3 Mgr', hub_id: 'hub-all', hubs: { id: 'hub-all', hub_code: 'ALL', name: 'All' }, employee_roles: { role_code: 'JM3' } },
+      { id: 'emp-multi', emp_code: 'PP-204', full_name: 'Floater', hub_id: 'hub-multi', hubs: { id: 'hub-multi', hub_code: 'MULTI', name: 'Multi' }, employee_roles: { role_code: 'OP' } },
+    ];
+
+    const { hubSections, seniorEmployees } = buildRosterDisplayGroups(mixed, '2026-12-29');
+    expect(hubSections.map((s) => s.hubCode)).toEqual(['BLR-01', 'HYD-01']);
+    const jm1 = hubSections[0].employees.find((e) => e.id === 'emp-jm1');
+    expect(jm1?._isJm1).toBe(true);
+    expect(seniorEmployees.map((e) => e.id)).toEqual(['emp-jm2', 'emp-jm3']);
   });
 
   it('enforces the 15-day maximum template window', async () => {

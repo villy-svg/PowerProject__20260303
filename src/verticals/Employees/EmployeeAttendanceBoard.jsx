@@ -80,7 +80,7 @@ const EmployeeAttendanceBoard = ({
         isDownloading={c.isDownloading}
         canDownload={c.copySourceEmployees.length > 0 && Array.isArray(c.dateRange) && c.dateRange.length > 0}
         exportCount={c.copySourceEmployees.length}
-        canManageRoster={c.isMasterAdmin}
+        canManageRoster={c.canViewRoster}
         onOpenRosterModal={c.handleOpenRosterModal}
         pendingRequestsCount={c.pendingRequests.length}
         canApprove={c.canApprove}
@@ -117,6 +117,8 @@ const EmployeeAttendanceBoard = ({
           onDismissLeaveHint={c.handleDismissLeaveHint}
           canApprove={c.canApprove}
           pendingRequestsCount={c.pendingRequests.length}
+          canViewRoster={c.canViewRoster}
+          onOpenRosterModal={c.handleOpenRosterModal}
           isBoardLoading={c.isBoardLoading}
           onOpenBulkUpdate={c.handleOpenBulkOrLeaveModal}
           onOpenApprovals={() => c.setViewMode('pending-requests')}
@@ -240,10 +242,14 @@ const EmployeeAttendanceBoard = ({
         />
       )}
 
-      {/* Master Admin Roster Manager Modal (All-Hubs Template Download & Upload) */}
-      {c.showRosterModal && c.isMasterAdmin && (
+      {/* Hub Roster Modal (One-Go Roster View for Team · Template Download for Editors+ · Upload for Master Admin) */}
+      {c.showRosterModal && c.canViewRoster && (
         <RosterManagerModal
           employees={c.baseEmployees}
+          initialStartDate={c.startDate}
+          initialEndDate={c.endDate}
+          canDownload={c.canDownloadRoster}
+          canUpload={c.canUploadRoster}
           onClose={() => c.setShowRosterModal(false)}
           onPublishComplete={c.handleRosterPublishComplete}
         />

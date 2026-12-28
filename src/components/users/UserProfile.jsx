@@ -221,6 +221,17 @@ const UserProfile = ({
 
   const handleHardRefresh = useCallback(async () => {
     closeMenu();
+    // Clear cached app/profile/roster/query data while preserving Supabase auth session (sb-*-auth-token)
+    try {
+      localStorage.removeItem('power_project_user');
+      localStorage.removeItem('power_project_react_query_cache');
+      for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith('power_project_cache_')) {
+          localStorage.removeItem(key);
+        }
+      }
+    } catch (e) { console.error(e); }
     if (typeof navigator !== 'undefined' && navigator.serviceWorker?.getRegistrations) {
       try {
         const registrations = await navigator.serviceWorker.getRegistrations();

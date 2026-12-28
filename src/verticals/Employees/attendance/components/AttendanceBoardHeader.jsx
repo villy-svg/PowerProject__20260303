@@ -164,16 +164,16 @@ const AttendanceBoardHeader = ({
             </button>
           )}
 
-          {/* Master Admin-only Roster Manager (all-hubs template download + upload) */}
+          {/* Icon-only Hub Roster button (immediately after Approvals) */}
           {shellType !== 'mobile' && canManageRoster && onOpenRosterModal && (
             <button
               type="button"
-              className="halo-button master-action-btn"
+              className="halo-button attendance-board__roster-btn"
               onClick={onOpenRosterModal}
-              title="Download hub-wise roster template or upload filled roster (.xlsx)"
+              title="Hub Roster"
+              aria-label="Open Hub Roster"
             >
-              <IconCalendar size={14} strokeWidth={2} />
-              <span>Roster</span>
+              <IconCalendar size={16} strokeWidth={1.8} />
             </button>
           )}
 

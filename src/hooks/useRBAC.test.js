@@ -27,8 +27,8 @@ describe('useRBAC', () => {
     expect(adminPerms.current.canAccessConfig).toBe(true);
   });
 
-  it('does not treat explicit canAccessHubTasks="none" as truthy for canAccessEscalationTasks', () => {
-    const restrictedUser = {
+  it('inherits CHARGING_HUBS vertical level for canAccessEscalationTasks even when canAccessHubTasks is restricted or none', () => {
+    const restrictedHubTasksUser = {
       roleId: 'vertical_editor',
       verticalPermissions: {
         CHARGING_HUBS: {
@@ -40,8 +40,32 @@ describe('useRBAC', () => {
       },
     };
 
-    const { result } = renderHook(() => useRBAC(restrictedUser, 'escalation_tasks', VERTICALS));
-    expect(result.current.canAccessEscalationTasks).toBe(false);
+    const { result } = renderHook(() => useRBAC(restrictedHubTasksUser, 'escalation_tasks', VERTICALS));
+    expect(result.current.canAccessHubTasks).toBe(false);
+    expect(result.current.canAccessEscalationTasks).toBe(true);
+    expect(result.current.canCreateEscalationTasks).toBe(true);
+    expect(result.current.canUpdateEscalationTasks).toBe(true);
+    expect(result.current.canDeleteEscalationTasks).toBe(false);
+    expect(result.current.level).toBe('editor');
+
+    const downgradedHubTasksUser = {
+      roleId: 'vertical_editor',
+      verticalPermissions: {
+        CHARGING_HUBS: {
+          level: 'editor',
+          features: {
+            canAccessHubTasks: 'viewer',
+          },
+        },
+      },
+    };
+
+    const { result: downgradedResult } = renderHook(() =>
+      useRBAC(downgradedHubTasksUser, 'escalation_tasks', VERTICALS)
+    );
+    expect(downgradedResult.current.canCreateHubTasks).toBe(false);
+    expect(downgradedResult.current.canUpdateEscalationTasks).toBe(true);
+    expect(downgradedResult.current.level).toBe('editor');
   });
 
   it('maps leave_wallet to EMPLOYEES vertical permissions', () => {

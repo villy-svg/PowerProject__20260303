@@ -163,7 +163,8 @@ export async function fetchAllEmployeesForAttendanceSearch(filters = {}) {
       rejoin_date,
       hub_id,
       hubs ( id, name, hub_code ),
-      departments ( id, name, dept_code )
+      departments ( id, name, dept_code ),
+      employee_roles ( id, role_code, name )
     `)
     .in('status', trackedCodes.length > 0 ? trackedCodes : ['Active'])
     .order('full_name', { ascending: true });

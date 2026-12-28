@@ -102,11 +102,6 @@ export const useRBAC = (user, activeVertical, verticals = {}) => {
     const verticalLevel = permData?.level || 'none';
     const featureLevels = permData?.features || {};
 
-    const hubTasksRawLevel = featureLevels['canAccessHubTasks'];
-    const effectiveHubTasksLevel = hubTasksRawLevel !== undefined && hubTasksRawLevel !== null
-      ? getMinLevel(verticalLevel, hubTasksRawLevel)
-      : verticalLevel;
-
     // 1. Determine the active feature name (if any) to set the board's effective base level
     // This allows a "Contributor" on a specific board to be treated as a Contributor globally within that view.
     const isFeatureView = (current.includes('_') && !verticals[current] && current !== verticals.CHARGING_HUBS?.id) || current === 'DATA_MANAGER' || current === 'BILLING' || current === verticals.BILLING?.id;
@@ -130,12 +125,10 @@ export const useRBAC = (user, activeVertical, verticals = {}) => {
             featureKey = `canAccess${featureName}`;
         }
         
-        // Scenario 1 & 2: Get specific feature level if it exists, otherwise fallback to vertical level
-        // (or effectiveHubTasksLevel for Escalation Tasks). Use ?? (nullish coalesce) not || so that
-        // an explicit 'none' override stored in the DB is respected rather than falling back.
-        // THEN cap it by the vertical level using getMinLevel (Scenario 2).
-        const fallbackLevel = featureKey === 'canAccessEscalationTasks' ? effectiveHubTasksLevel : verticalLevel;
-        const rawFeatureLevel = featureLevels[featureKey] ?? fallbackLevel;
+        // Scenario 1 & 2: Get specific feature level if it exists, otherwise inherit vertical level.
+        // Use ?? (nullish coalesce) not || so an explicit 'none' override stored in the DB is
+        // respected rather than falling back. THEN cap it by the vertical level using getMinLevel.
+        const rawFeatureLevel = featureLevels[featureKey] ?? verticalLevel;
         activeFeatureLevel = getMinLevel(verticalLevel, rawFeatureLevel);
     }
     
@@ -154,7 +147,6 @@ export const useRBAC = (user, activeVertical, verticals = {}) => {
       scope: 'assigned',
       canAccessConfig: current === 'configuration' ? hasAnyVerticalAdmin : verticalLevel === 'admin',
       canViewKanbanHierarchy,
-      canAccessEscalationTasks: effectiveHubTasksLevel !== 'none',
       canSkipTutorial: !!effectiveCaps.canCreate,
     };
 
@@ -166,8 +158,7 @@ export const useRBAC = (user, activeVertical, verticals = {}) => {
 
     allFeatureIds.forEach(fId => {
       const explicitLevel = featureLevels[fId];
-      const fallbackLevel = fId === 'canAccessEscalationTasks' ? effectiveHubTasksLevel : verticalLevel;
-      const rawFeatureLevel = explicitLevel ?? fallbackLevel;
+      const rawFeatureLevel = explicitLevel ?? verticalLevel;
 
       // Cascading downgrade: feature cannot exceed vertical level
       const cappedLevel = getMinLevel(verticalLevel, rawFeatureLevel);

@@ -52,8 +52,14 @@ export function useAttendanceBoardController({ user, permissions }) {
   const canRequestSelfLeave = Boolean(
     permissions?.canAccessEmployeeAttendanceBoard && !canSuggestEdit && user?.employeeId
   );
-  // Master Admin-only UI gate for Roster Manager v1 (backend stays on existing editor/admin rules)
+  // Roster capabilities:
+  // - All Attendance Board users can browse the full-team hub Roster View (Desktop & Mobile)
+  // - Editors+ on Desktop can download the pre-filled .xlsx Roster Template
+  // - Master Admin on Desktop can upload & publish a filled Roster (.xlsx)
   const isMasterAdmin = user?.roleId === 'master_admin';
+  const canViewRoster = Boolean(permissions?.canAccessEmployeeAttendanceBoard);
+  const canDownloadRoster = Boolean(shellType !== 'mobile' && (isMasterAdmin || canApprove));
+  const canUploadRoster = Boolean(shellType !== 'mobile' && isMasterAdmin);
   // Strict Editor+ on BOTH Employees vertical & Attendance Board feature (intersection)
   const canCopyUnmarked = useMemo(() => hasAttendanceBoardEditorAccess(user), [user]);
   const todayStr = useMemo(() => toISTDateString(new Date()), []);
@@ -265,9 +271,9 @@ export function useAttendanceBoardController({ user, permissions }) {
   }, [isDownloading, isBoardLoading, copySourceEmployees.length, dateRange]);
 
   const handleOpenRosterModal = useCallback(() => {
-    if (!isMasterAdmin) return;
+    if (!canViewRoster) return;
     setShowRosterModal(true);
-  }, [isMasterAdmin]);
+  }, [canViewRoster]);
 
   const handleRosterPublishComplete = useCallback(() => {
     refreshBoard();
@@ -383,6 +389,9 @@ export function useAttendanceBoardController({ user, permissions }) {
     canRequestSelfLeave,
     canCopyUnmarked,
     isMasterAdmin,
+    canViewRoster,
+    canDownloadRoster,
+    canUploadRoster,
     viewMode,
     setViewMode,
     isMenuOpen,

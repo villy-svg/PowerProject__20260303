@@ -46,7 +46,8 @@
   letter-spacing: var(--menu-control-letter-spacing, 0.5px);
 }
 
-/* Icon-only Refresh, Download & Viewer '+' Leave buttons (36px square header controls) */
+/* Icon-only Roster, Refresh, Download & Viewer '+' Leave buttons (36px square header controls) */
+.attendance-board__wrapper .master-header-actions-row .attendance-board__roster-btn.halo-button,
 .attendance-board__wrapper .master-header-actions-row .attendance-board__refresh-btn.halo-button,
 .attendance-board__wrapper .master-header-actions-row .attendance-board__download-btn.halo-button,
 .attendance-board__wrapper .master-header-actions-row .attendance-board__leave-plus-btn.halo-button {
@@ -69,6 +70,7 @@
   border-color: color-mix(in srgb, var(--brand-green), transparent 55%);
 }
 
+.attendance-board__wrapper .master-header-actions-row .attendance-board__roster-btn.halo-button:hover:not(:disabled),
 .attendance-board__wrapper .master-header-actions-row .attendance-board__refresh-btn.halo-button:hover:not(:disabled),
 .attendance-board__wrapper .master-header-actions-row .attendance-board__download-btn.halo-button:hover:not(:disabled) {
   color: var(--text-color);
@@ -84,6 +86,7 @@
 }
 
 /* Override global .standard-icon { opacity: 0.6 } so standalone icons stay crisp */
+.attendance-board__roster-btn .standard-icon,
 .attendance-board__refresh-btn .standard-icon,
 .attendance-board__download-btn .standard-icon {
   opacity: 1;

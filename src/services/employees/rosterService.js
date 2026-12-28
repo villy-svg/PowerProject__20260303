@@ -156,7 +156,13 @@ export async function fetchMyUpcomingRoster({ userId, days = 3, forceRefresh = f
         return [];
       }
       const rows = Array.isArray(data) ? data : [];
-      writeCachedUpcomingRoster(userId, rows, todayStr);
+      // Only cache non-empty roster responses so employees never get stuck on
+      // "Not Set" for 6 hours after a Master Admin publishes a new roster.
+      if (rows.length > 0) {
+        writeCachedUpcomingRoster(userId, rows, todayStr);
+      } else {
+        clearCachedUpcomingRoster(userId);
+      }
       return rows;
     } catch (err) {
       console.warn('[rosterService] fetchMyUpcomingRoster exception:', err);

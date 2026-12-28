@@ -377,6 +377,11 @@ describe('UserProfile & MobileProfileSheet', () => {
     const cacheKeys = vi.fn().mockResolvedValue(['workbox-precache', 'vite-hashed-assets']);
     const cacheDelete = vi.fn().mockResolvedValue(true);
 
+    localStorage.setItem('power_project_user', JSON.stringify(baseUser));
+    localStorage.setItem('power_project_react_query_cache', '{"cached":true}');
+    localStorage.setItem('power_project_cache_upcoming_roster_v1_user-1', '[]');
+    localStorage.setItem('sb-test-auth-token', '{"access_token":"keep"}');
+
     await withBrowserRefreshMocks({ getRegistrations, cacheKeys, cacheDelete }, async ({ reloadSpy }) => {
       render(
         <UserProfile
@@ -400,6 +405,11 @@ describe('UserProfile & MobileProfileSheet', () => {
       expect(cacheKeys).toHaveBeenCalledTimes(1);
       expect(cacheDelete).toHaveBeenCalledWith('workbox-precache');
       expect(cacheDelete).toHaveBeenCalledWith('vite-hashed-assets');
+      expect(localStorage.getItem('power_project_user')).toBeNull();
+      expect(localStorage.getItem('power_project_react_query_cache')).toBeNull();
+      expect(localStorage.getItem('power_project_cache_upcoming_roster_v1_user-1')).toBeNull();
+      // Supabase auth session must stay intact so Hard Refresh never logs the user out
+      expect(localStorage.getItem('sb-test-auth-token')).toBe('{"access_token":"keep"}');
     });
   });
 

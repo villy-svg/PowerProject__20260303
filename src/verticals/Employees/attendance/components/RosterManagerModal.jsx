@@ -1,9 +1,12 @@
-// Master Admin modal for downloading the all-hubs sectioned Roster `.xlsx` template
-// and uploading a filled roster with client-side dry-run validation before publishing.
+// Roster modal combining:
+//  1) One-go full-team Hub Roster View (all Attendance Board users)
+//  2) Download Template (.xlsx) (Editors+ on Desktop)
+//  3) Upload Roster (.xlsx) with dry-run validation (Master Admin on Desktop)
 
 import React, { useState, useMemo, useRef } from 'react';
 import ModalShell from '../../../../components/ui/ModalShell';
 import { IconDownload, IconUpload, IconWarning, IconCheckCircle } from '../../../../components/ui/Icons';
+import RosterMatrixView from './RosterMatrixView';
 import {
   buildDateRange,
   formatReadableDate,
@@ -14,7 +17,7 @@ import {
   MAX_ROSTER_DAYS,
   buildRosterTemplateFilename,
   downloadRosterTemplate,
-  groupEmployeesByHubSections,
+  buildRosterDisplayGroups,
   parseRosterWorkbook,
 } from '../utils/rosterWorkbookUtils';
 import {
@@ -23,6 +26,7 @@ import {
 } from '../../../../services/employees/rosterService';
 import './RosterManagerModal.css';
 
+const TAB_VIEW = 'view';
 const TAB_DOWNLOAD = 'download';
 const TAB_UPLOAD = 'upload';
 
@@ -57,9 +61,28 @@ const ModalAlert = ({ tone, title, items = [], children }) => {
   );
 };
 
-const RosterManagerModal = ({ employees = [], onClose, onPublishComplete }) => {
+const RosterManagerModal = ({
+  employees = [],
+  initialStartDate = '',
+  initialEndDate = '',
+  canDownload = true,
+  canUpload = true,
+  defaultTab = TAB_VIEW,
+  onClose,
+  onPublishComplete,
+}) => {
   const todayStr = useMemo(() => getTodayISTString(), []);
-  const [activeTab, setActiveTab] = useState(TAB_DOWNLOAD);
+  const availableTabs = useMemo(() => {
+    const list = [{ id: TAB_VIEW, label: 'Roster View' }];
+    if (canDownload) list.push({ id: TAB_DOWNLOAD, label: 'Download Template' });
+    if (canUpload) list.push({ id: TAB_UPLOAD, label: 'Upload Roster' });
+    return list;
+  }, [canDownload, canUpload]);
+
+  const [activeTab, setActiveTab] = useState(() =>
+    availableTabs.some((t) => t.id === defaultTab) ? defaultTab : TAB_VIEW
+  );
+  const [matrixRefreshKey, setMatrixRefreshKey] = useState(0);
 
   // Download tab state
   const [tplStartDate, setTplStartDate] = useState(() => shiftDateString(todayStr, 1));
@@ -83,8 +106,14 @@ const RosterManagerModal = ({ employees = [], onClose, onPublishComplete }) => {
     () => (tplStartDate && tplEndDate && tplEndDate >= tplStartDate ? buildDateRange(tplStartDate, tplEndDate) : []),
     [tplStartDate, tplEndDate]
   );
-  const hubSections = useMemo(() => groupEmployeesByHubSections(employees, tplStartDate), [employees, tplStartDate]);
-  const eligibleCount = useMemo(() => hubSections.reduce((sum, s) => sum + s.employees.length, 0), [hubSections]);
+  const { hubSections, seniorEmployees } = useMemo(
+    () => buildRosterDisplayGroups(employees, tplStartDate),
+    [employees, tplStartDate]
+  );
+  const eligibleCount = useMemo(
+    () => hubSections.reduce((sum, s) => sum + s.employees.length, 0) + seniorEmployees.length,
+    [hubSections, seniorEmployees]
+  );
 
   const templateRangeError = useMemo(() => {
     if (!tplStartDate || !tplEndDate) return 'Select both start and end dates.';
@@ -153,6 +182,7 @@ const RosterManagerModal = ({ employees = [], onClose, onPublishComplete }) => {
         reviewNote: reviewNote || selectedFileName,
       });
       setPublishResult(result);
+      setMatrixRefreshKey((k) => k + 1);
       if (onPublishComplete) onPublishComplete(result);
     } catch (err) {
       setUploadError(err?.message || 'Failed to publish roster.');
@@ -161,7 +191,7 @@ const RosterManagerModal = ({ employees = [], onClose, onPublishComplete }) => {
     }
   };
 
-  const footer = activeTab === TAB_DOWNLOAD ? (
+  const footer = activeTab === TAB_VIEW ? null : activeTab === TAB_DOWNLOAD ? (
     <>
       <button type="button" className="sys-btn-ghost" onClick={onClose}>Close</button>
       <button type="button" className="halo-button" onClick={handleDownloadTemplate} disabled={Boolean(templateRangeError) || isDownloading}>
@@ -181,33 +211,48 @@ const RosterManagerModal = ({ employees = [], onClose, onPublishComplete }) => {
     </>
   );
 
+  const subtitle = canUpload
+    ? 'Browse the hub-wise roster, download the template, or upload a filled roster (.xlsx).'
+    : canDownload
+      ? 'Browse the hub-wise roster or download a pre-filled roster template (.xlsx).'
+      : 'Hub-wise planned roster across physical hubs.';
+
   return (
     <ModalShell
       isOpen
       onClose={onClose}
-      title="Roster Manager"
-      subtitle="Download an all-hubs roster template or upload a filled roster (.xlsx)."
+      title="Hub Roster"
+      subtitle={subtitle}
       closeAriaLabel="Close Roster Manager modal"
-      cardClassName="roster-modal"
+      cardClassName={`roster-modal${activeTab === TAB_VIEW ? ' roster-modal--wide' : ''}`}
       bodyClassName="roster-modal__body"
       footer={footer}
     >
-      <div className="sys-tabs sys-tabs--compact roster-modal__tabs" role="tablist" aria-label="Roster actions">
-        {[{ id: TAB_DOWNLOAD, label: 'Download Template' }, { id: TAB_UPLOAD, label: 'Upload Roster' }].map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === tab.id}
-            className={`sys-tab${activeTab === tab.id ? ' sys-tab--active' : ''}`}
-            onClick={() => setActiveTab(tab.id)}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      {availableTabs.length > 1 && (
+        <div className="sys-tabs sys-tabs--compact roster-modal__tabs" role="tablist" aria-label="Roster actions">
+          {availableTabs.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              className={`sys-tab${activeTab === tab.id ? ' sys-tab--active' : ''}`}
+              onClick={() => setActiveTab(tab.id)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      )}
 
-      {activeTab === TAB_DOWNLOAD ? (
+      {activeTab === TAB_VIEW ? (
+        <RosterMatrixView
+          employees={employees}
+          initialStartDate={initialStartDate}
+          initialEndDate={initialEndDate}
+          refreshKey={matrixRefreshKey}
+        />
+      ) : activeTab === TAB_DOWNLOAD ? (
         <div className="roster-modal__section">
           <div className="roster-modal__presets" role="group" aria-label="Template date presets">
             {TEMPLATE_PRESETS.map((p) => (
