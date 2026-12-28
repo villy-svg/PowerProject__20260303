@@ -69,6 +69,8 @@ describe('EmployeeStatusChangeModal', () => {
 
     expect(html).toContain('Request Approval');
     expect(html).toContain('Apply ');
+    expect(html).toContain('emp-status-modal-footer--triple');
+    expect(html).toContain('class="sys-btn-ghost"');
     expect(html).not.toContain('Requires Maker-Checker approval');
   });
 

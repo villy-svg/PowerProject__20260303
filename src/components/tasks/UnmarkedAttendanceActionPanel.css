@@ -194,27 +194,20 @@
   color: var(--brand-green);
 }
 
+/* @stable — Locked action grid; button visuals inherit canonically from .sys-action-bar in systemButtons.css */
 .attendance-task-panel__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.65rem;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  --action-bar-btn-width: 100%;
+  --action-bar-btn-padding: 0 14px;
+  --action-bar-primary-tone: var(--status-success);
+  --action-bar-primary-glow: color-mix(in srgb, var(--status-success), transparent 84%);
+  --action-bar-primary-hover-glow: color-mix(in srgb, var(--status-success), transparent 76%);
 }
 
-.attendance-task-panel__btn {
-  min-height: 44px;
-  padding: 0.55rem 1rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.82rem;
-  font-weight: 700;
-}
-
-.attendance-task-panel__btn--primary,
-.attendance-task-panel__btn--approve {
-  color: var(--status-success);
-  border-color: color-mix(in srgb, var(--status-success), transparent 55%);
-  background: color-mix(in srgb, var(--status-success), transparent 88%);
+.attendance-task-panel__actions--pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .attendance-task-panel__completed {
@@ -235,5 +228,10 @@
 @media screen and (max-width: 768px) {
   .attendance-task-panel__textarea {
     font-size: 16px;
+  }
+
+  .attendance-task-panel__actions {
+    --action-bar-btn-font-size: 0.72rem;
+    --action-bar-btn-letter-spacing: 0.04em;
   }
 }

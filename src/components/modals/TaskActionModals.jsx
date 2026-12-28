@@ -5,7 +5,6 @@ import ConfirmDialog from '../ui/ConfirmDialog';
 import { STAGE_LIST } from '../../constants/stages';
 import { hierarchyUtils } from '../../utils/hierarchyUtils';
 import { resolvePriorityLabel, resolvePriorityTitle, resolveModalTitle } from '../../registry/verticalRegistry';
-import { IconUpload } from '../ui/Icons';
 
 /**
  * TaskActionModals Component
@@ -37,6 +36,13 @@ const TaskActionModals = ({
     setEditingTask(null);
   };
 
+  const availableTasks = (tasks || []).filter((t) => {
+    if (t.verticalId !== (rootVerticalId || activeVertical)) return false;
+    if (!(editingTask && editingTask.id)) return true;
+    if (t.id === editingTask.id) return false;
+    return !hierarchyUtils.detectCycle(tasks || [], editingTask.id, t.id, 'id', 'parentTask');
+  });
+
   return (
     <>
       <TaskModal
@@ -55,15 +61,10 @@ const TaskActionModals = ({
             permissions={permissions}
             onSubmissionStatusUpdate={onSubmissionReview}
             activeVertical={activeVertical}
-            availableTasks={(tasks || []).filter(t => {
-              if (t.verticalId !== (rootVerticalId || activeVertical)) return false;
-              if (!(editingTask && editingTask.id)) return true;
-              if (t.id === editingTask.id) return false;
-              return !hierarchyUtils.detectCycle(tasks || [], editingTask.id, t.id, 'id', 'parentTask');
-            })}
+            availableTasks={availableTasks}
           />
         ) : (
-          <form className="simple-task-form" onSubmit={(e) => {
+          <form className="simple-task-form sys-scroll-region" onSubmit={(e) => {
             e.preventDefault();
             const text = e.target.elements.taskText.value;
             const parentTask = e.target.elements.parentTask?.value || null;
@@ -87,17 +88,9 @@ const TaskActionModals = ({
                 defaultValue={editingTask?.parentTask || ''}
               >
                 <option value="">None (Top-level)</option>
-                {(tasks || [])
-                  .filter(t => {
-                    if (t.verticalId !== (rootVerticalId || activeVertical)) return false;
-                    if (!(editingTask && editingTask.id)) return true;
-                    if (t.id === editingTask.id) return false;
-                    return !hierarchyUtils.detectCycle(tasks || [], editingTask.id, t.id, 'id', 'parentTask');
-                  })
-                  .map(t => (
-                    <option key={t.id} value={t.id}>{t.text}</option>
-                  ))
-                }
+                {availableTasks.map((t) => (
+                  <option key={t.id} value={t.id}>{t.text}</option>
+                ))}
               </select>
             </div>
             {(((editingTask && editingTask.id) && permissions.canUpdate) || (!(editingTask && editingTask.id) && permissions.canCreate)) ? (

@@ -18,7 +18,6 @@ import {
   toAttendanceOptionValue,
 } from '../../services/employees/unmarkedAttendanceTaskService';
 import AttendanceStatusPicker from './AttendanceStatusPicker';
-import '../../styles/ManagementForms.css';
 import './QuickMarkAttendance.css';
 
 const QuickMarkAttendance = ({ task, className = '', onActionComplete = null }) => {
@@ -142,7 +141,7 @@ const QuickMarkAttendance = ({ task, className = '', onActionComplete = null }) 
                 </button>
               </div>
 
-              <form onSubmit={handleSubmit}>
+              <form onSubmit={handleSubmit} className="vertical-task-form">
                 <div className="modal-content-area quick-mark-body">
                   {/* Person & Date — single sleek summary row */}
                   <div className="quick-mark-meta">

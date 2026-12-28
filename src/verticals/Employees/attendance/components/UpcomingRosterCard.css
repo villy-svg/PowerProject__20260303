@@ -1,0 +1,83 @@
+/* Scoped styles for UpcomingRosterCard (Employee 3-day planned roster below Start Shift) */
+
+.upcoming-roster {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--radius-squircle, 24px);
+  border: 1px solid var(--border-color);
+  background: var(--halo-bg);
+  flex-shrink: 0;
+}
+
+.upcoming-roster__header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+.upcoming-roster__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-color);
+}
+
+.upcoming-roster__title .standard-icon { color: var(--brand-green); opacity: 1; }
+
+.upcoming-roster__today-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  min-height: 20px;
+  border-radius: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.62rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  border: 1px solid color-mix(in srgb, var(--tone), transparent 60%);
+  background: color-mix(in srgb, var(--tone), transparent 88%);
+  color: var(--tone);
+}
+
+.upcoming-roster__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+
+.upcoming-roster__day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 10px 6px;
+  border-radius: var(--radius-button, 12px);
+  border: 1px solid color-mix(in srgb, var(--tone, var(--border-color)), transparent 72%);
+  background: color-mix(in srgb, var(--tone, var(--text-color)), transparent 94%);
+  text-align: center;
+}
+
+.upcoming-roster__day--day, .upcoming-roster__today-tag--day { --tone: var(--status-success); }
+.upcoming-roster__day--night, .upcoming-roster__today-tag--night { --tone: var(--brand-green); }
+.upcoming-roster__day--week-off, .upcoming-roster__today-tag--week-off { --tone: var(--status-neutral); }
+.upcoming-roster__day--leave, .upcoming-roster__today-tag--leave { --tone: var(--status-warning); }
+.upcoming-roster__day--unassigned { border-color: var(--border-color); background: transparent; }
+
+.upcoming-roster__date-label { font-family: 'JetBrains Mono', monospace; font-size: 0.64rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; color: var(--text-color); opacity: 0.72; }
+.upcoming-roster__date-sub { font-size: 0.7rem; font-weight: 500; color: var(--text-color); opacity: 0.55; }
+
+.upcoming-roster__status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--tone, var(--text-color));
+}
+
+.upcoming-roster__status--muted { font-weight: 500; opacity: 0.5; }
+.upcoming-roster__status .standard-icon { opacity: 1; flex-shrink: 0; }
+.upcoming-roster__footnote { margin: 0; font-size: 0.72rem; line-height: 1.35; color: var(--text-color); opacity: 0.6; text-align: center; }

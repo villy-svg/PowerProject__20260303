@@ -76,7 +76,7 @@ const UserEditorModal = (props) => {
           </button>
         </header>
         
-        <form onSubmit={onSave}>
+        <form className="sys-scroll-region" onSubmit={onSave}>
           <div className="preset-selector-section">
             <div className="form-group preset-selector-group">
               <label className="section-label preset-selector-label">Load from Preset Profile (Optional)</label>

@@ -161,4 +161,12 @@
   padding: 0;
 }
 
+/* Fallback simple task form inside TaskActionModals (scroll rules inherit from .sys-scroll-region) */
+.task-modal-body > .simple-task-form {
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 /* Overlay & mobile sheet reuse canonical opacityFadeIn & slideUp from globalTheme.css */

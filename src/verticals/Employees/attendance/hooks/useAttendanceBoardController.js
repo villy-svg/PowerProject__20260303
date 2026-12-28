@@ -52,6 +52,8 @@ export function useAttendanceBoardController({ user, permissions }) {
   const canRequestSelfLeave = Boolean(
     permissions?.canAccessEmployeeAttendanceBoard && !canSuggestEdit && user?.employeeId
   );
+  // Master Admin-only UI gate for Roster Manager v1 (backend stays on existing editor/admin rules)
+  const isMasterAdmin = user?.roleId === 'master_admin';
   // Strict Editor+ on BOTH Employees vertical & Attendance Board feature (intersection)
   const canCopyUnmarked = useMemo(() => hasAttendanceBoardEditorAccess(user), [user]);
   const todayStr = useMemo(() => toISTDateString(new Date()), []);
@@ -60,6 +62,7 @@ export function useAttendanceBoardController({ user, permissions }) {
   const [viewMode, setViewMode] = useState('attendance');
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [showBulkUpdateModal, setShowBulkUpdateModal] = useState(false);
+  const [showRosterModal, setShowRosterModal] = useState(false);
   const [showMobileDatePicker, setShowMobileDatePicker] = useState(false);
   const [mobileMode, setMobileMode] = useState('by-day');
   const hasAutoSelectedMobileModeRef = useRef(false);
@@ -261,6 +264,15 @@ export function useAttendanceBoardController({ user, permissions }) {
     setShowDownloadModal(true);
   }, [isDownloading, isBoardLoading, copySourceEmployees.length, dateRange]);
 
+  const handleOpenRosterModal = useCallback(() => {
+    if (!isMasterAdmin) return;
+    setShowRosterModal(true);
+  }, [isMasterAdmin]);
+
+  const handleRosterPublishComplete = useCallback(() => {
+    refreshBoard();
+  }, [refreshBoard]);
+
   const handleConfirmDownload = useCallback(() => {
     setShowDownloadModal(false);
     startAttendanceExport({
@@ -370,12 +382,15 @@ export function useAttendanceBoardController({ user, permissions }) {
     canSuggestEdit,
     canRequestSelfLeave,
     canCopyUnmarked,
+    isMasterAdmin,
     viewMode,
     setViewMode,
     isMenuOpen,
     setIsMenuOpen,
     showBulkUpdateModal,
     setShowBulkUpdateModal,
+    showRosterModal,
+    setShowRosterModal,
     showMobileDatePicker,
     setShowMobileDatePicker,
     mobileMode,
@@ -416,6 +431,8 @@ export function useAttendanceBoardController({ user, permissions }) {
     handleSetPage,
     handleCopyUnmarked,
     handleOpenDownloadModal,
+    handleOpenRosterModal,
+    handleRosterPublishComplete,
     handleConfirmDownload,
     handleCellClick,
     handleCloseModal,

@@ -1,3 +1,4 @@
+// @stable
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   DEFAULT_EMPLOYEE_STATUS_DEFINITIONS,
@@ -162,7 +163,7 @@ const EmployeeStatusChangeModal = ({
           </span>
         </div>
 
-        <div className="emp-status-modal-body">
+        <div className="sys-modal-body emp-status-modal-body">
           <div className="emp-status-section-label">Select Destination Status</div>
           <div className="emp-status-options" role="radiogroup" aria-label="Destination status">
             {availableTargets.map((def) => {
@@ -282,10 +283,15 @@ const EmployeeStatusChangeModal = ({
           )}
         </div>
 
-        <div className="emp-status-modal-footer">
+        {/* @stable — Locked 3-equal / 2-equal borderless compact ALL CAPS footer (.sys-action-bar in systemButtons.css); max 1 .halo-button primary CTA */}
+        <div
+          className={`emp-status-modal-footer sys-action-bar${
+            isMasterAdmin ? ' emp-status-modal-footer--triple' : ''
+          }`}
+        >
           <button
             type="button"
-            className="halo-button secondary"
+            className="sys-btn-ghost"
             onClick={onClose}
             disabled={submitting}
           >
@@ -293,10 +299,10 @@ const EmployeeStatusChangeModal = ({
           </button>
 
           {isMasterAdmin ? (
-            <div className="emp-status-master-actions">
+            <>
               <button
                 type="button"
-                className="halo-button secondary"
+                className="sys-btn-ghost"
                 onClick={() => handleSubmit(false)}
                 disabled={!canSubmit}
               >
@@ -310,7 +316,7 @@ const EmployeeStatusChangeModal = ({
               >
                 {submitting ? 'Applying...' : `Apply ${targetStatus || 'Status'}`}
               </button>
-            </div>
+            </>
           ) : (
             <button
               type="button"

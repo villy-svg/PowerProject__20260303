@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { resolveAttendanceEmployeeFilters } from './useAttendanceBoard';
+import { resolveAttendanceEmployeeFilters, resolveBoardCellData } from './useAttendanceBoard';
 
 describe('resolveAttendanceEmployeeFilters', () => {
   it('skips when user is null/missing', () => {
@@ -88,5 +88,55 @@ describe('resolveAttendanceEmployeeFilters', () => {
         },
       })
     ).toEqual({ skip: false, filters: { employeeIds: ['e6', 'e7'] } });
+  });
+});
+
+describe('resolveBoardCellData (non-binding roster precedence)', () => {
+  it('never renders planned Day/Night (present) schedule entries as actual Present attendance', () => {
+    const cell = resolveBoardCellData({
+      employeeId: 'e1',
+      date: '2026-12-29',
+      live: null,
+      scheduled: { attendance_status: 'present', shift_type: 'day', hub_id: 'h1' },
+    });
+    expect(cell.attendance_status).toBe('null');
+  });
+
+  it('allows week-off and leave schedule fallbacks when no actual attendance exists', () => {
+    expect(
+      resolveBoardCellData({
+        employeeId: 'e1',
+        date: '2026-12-30',
+        live: null,
+        scheduled: { attendance_status: 'week-off', hub_id: 'h1' },
+      })
+    ).toMatchObject({ attendance_status: 'week-off', is_scheduled_only: true });
+
+    expect(
+      resolveBoardCellData({
+        employeeId: 'e1',
+        date: '2026-12-31',
+        live: null,
+        scheduled: { attendance_status: 'leave', hub_id: 'h1' },
+      })
+    ).toMatchObject({ attendance_status: 'leave', is_scheduled_only: true });
+  });
+
+  it('always lets actual punch-in override a planned week-off or leave', () => {
+    const cell = resolveBoardCellData({
+      employeeId: 'e1',
+      date: '2026-12-30',
+      live: {
+        employee_id: 'e1',
+        shift_date: '2026-12-30',
+        attendance_status: 'present',
+        shift_type: 'day',
+        first_login_time: '2026-12-30T04:30:00Z',
+        marked_source: 'self_checkin',
+      },
+      scheduled: { attendance_status: 'week-off', hub_id: 'h1' },
+    });
+    expect(cell.attendance_status).toBe('present');
+    expect(cell.is_scheduled_only).toBeUndefined();
   });
 });

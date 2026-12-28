@@ -1,0 +1,157 @@
+/* Scoped styles for RosterManagerModal (shell & footer owned by ModalShell + systemModals.css) */
+
+.roster-modal { max-width: 600px; }
+
+.roster-modal__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 24px 20px;
+  overflow-y: auto;
+}
+
+.roster-modal__tabs { width: 100%; }
+.roster-modal__section { display: flex; flex-direction: column; gap: 12px; }
+.roster-modal__presets { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.roster-modal__preset-btn {
+  padding: 6px 12px;
+  min-height: 32px;
+  border-radius: var(--radius-button, 12px);
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-color);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.roster-modal__preset-btn:hover { border-color: var(--brand-green); color: var(--brand-green); }
+
+.roster-modal__preset-btn--active {
+  border: 2px solid var(--brand-green);
+  background: var(--halo-bg);
+  color: var(--brand-green);
+}
+
+.roster-modal__date-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.roster-modal__field { display: flex; flex-direction: column; gap: 6px; }
+
+.roster-modal__label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-color);
+  opacity: 0.65;
+}
+
+.roster-modal__input {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-button, 12px);
+  border: 1px solid var(--border-color);
+  background: var(--halo-bg);
+  color: var(--text-color);
+  font-size: 0.875rem;
+}
+
+.roster-modal__input:focus { outline: none; border-color: var(--brand-green); }
+
+.roster-modal__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius-button, 12px);
+  background: var(--halo-bg);
+}
+
+.roster-modal__meta > div { display: flex; flex-direction: column; gap: 2px; }
+.roster-modal__value { font-size: 0.85rem; font-weight: 600; color: var(--text-color); }
+.roster-modal__value--mono { font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; word-break: break-all; }
+
+.roster-modal__dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 20px 16px;
+  border-radius: var(--radius-button, 12px);
+  border: 1px dashed color-mix(in srgb, var(--brand-green), transparent 45%);
+  background: var(--halo-bg);
+  color: var(--text-color);
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.roster-modal__dropzone:hover {
+  border-color: var(--brand-green);
+  background: color-mix(in srgb, var(--brand-green), transparent 90%);
+}
+
+.roster-modal__file-input { display: none; }
+.roster-modal__dropzone-title { font-size: 0.88rem; font-weight: 600; color: var(--brand-green); }
+.roster-modal__dropzone-hint { font-size: 0.76rem; color: var(--text-color); opacity: 0.7; }
+
+.roster-modal__counts-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+
+.roster-modal__count-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 8px;
+  border-radius: var(--radius-button, 12px);
+  border: 1px solid color-mix(in srgb, var(--tile-tone), transparent 72%);
+  background: color-mix(in srgb, var(--tile-tone), transparent 92%);
+}
+
+.roster-modal__count-tile--day { --tile-tone: var(--status-success); }
+.roster-modal__count-tile--night { --tile-tone: var(--brand-green); }
+.roster-modal__count-tile--wo { --tile-tone: var(--status-neutral); }
+.roster-modal__count-tile--leave { --tile-tone: var(--status-warning); }
+
+.roster-modal__count-num { font-family: 'JetBrains Mono', monospace; font-size: 1.05rem; font-weight: 800; color: var(--tile-tone); }
+.roster-modal__count-label { font-family: 'JetBrains Mono', monospace; font-size: 0.62rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; color: var(--text-color); opacity: 0.75; }
+
+.roster-modal__alert {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-button, 12px);
+  border: 1px solid color-mix(in srgb, var(--alert-tone), transparent 65%);
+  background: color-mix(in srgb, var(--alert-tone), transparent 92%);
+  color: var(--alert-tone);
+  font-size: 0.8rem;
+}
+
+.roster-modal__alert--danger { --alert-tone: var(--status-danger); }
+.roster-modal__alert--warning { --alert-tone: var(--status-warning); }
+.roster-modal__alert--success { --alert-tone: var(--status-success); }
+
+.roster-modal__alert-title { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+
+.roster-modal__alert-list {
+  margin: 0;
+  padding-left: 18px;
+  max-height: 120px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: var(--text-color);
+  opacity: 0.9;
+  font-size: 0.76rem;
+}
+
+.roster-modal__note { margin: 0; font-size: 0.78rem; line-height: 1.45; color: var(--text-color); opacity: 0.75; }
+
+@media (max-width: 540px) {
+  .roster-modal__date-row { grid-template-columns: 1fr; }
+  .roster-modal__counts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -192,6 +192,81 @@
 .sys-icon-btn--reject  { --icon-tone: var(--status-danger); }
 .sys-icon-btn--warn    { --icon-tone: var(--status-warning); }
 
+/* @stable — Canonical borderless, equal-size compact ALL CAPS action bar buttons (UI Design System §2 & §15).
+   Shared across EmployeeApprovalReviewCard, UnmarkedAttendanceActionPanel, EmployeeStatusChangeModal,
+   HubTaskForm, EmployeeForm, and MeterReviewDrawer. Do not override without approval. */
+.sys-action-bar.sys-action-bar .sys-btn-ghost,
+.sys-action-bar.sys-action-bar .halo-button {
+  flex: var(--action-bar-btn-flex, 0 0 auto);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: var(--action-bar-btn-width, auto);
+  min-width: var(--action-bar-btn-min-width, 0);
+  height: var(--action-bar-btn-height, 40px);
+  min-height: var(--action-bar-btn-height, 40px);
+  padding: var(--action-bar-btn-padding, 0 12px);
+  border: none;
+  border-radius: var(--radius-button);
+  font-family: inherit;
+  font-size: var(--action-bar-btn-font-size, 0.75rem);
+  font-weight: 800;
+  letter-spacing: var(--action-bar-btn-letter-spacing, 0.05em);
+  text-transform: uppercase;
+  line-height: 1;
+  white-space: nowrap;
+  opacity: 1;
+  box-sizing: border-box;
+}
+
+.sys-action-bar.sys-action-bar .sys-btn-ghost:focus-visible,
+.sys-action-bar.sys-action-bar .halo-button:focus-visible {
+  outline: 2px solid var(--brand-green);
+  outline-offset: 2px;
+}
+
+.sys-action-bar.sys-action-bar .sys-btn-ghost {
+  background: color-mix(in srgb, var(--text-color), transparent 94%);
+  color: var(--text-color);
+  box-shadow: none;
+}
+
+.sys-action-bar.sys-action-bar .sys-btn-ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text-color), transparent 88%);
+  color: var(--text-color);
+}
+
+.sys-action-bar.sys-action-bar .sys-btn-ghost--danger {
+  background: color-mix(in srgb, var(--status-danger), transparent 90%);
+  color: var(--status-danger);
+  box-shadow: none;
+}
+
+.sys-action-bar.sys-action-bar .sys-btn-ghost--danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--status-danger), transparent 82%);
+  color: var(--status-danger);
+}
+
+.sys-action-bar.sys-action-bar .halo-button {
+  background: color-mix(in srgb, var(--action-bar-primary-tone, var(--brand-green)), transparent 88%);
+  color: var(--action-bar-primary-tone, var(--brand-green));
+  box-shadow: 0 0 3px var(--action-bar-primary-glow, var(--halo-glow));
+}
+
+.sys-action-bar.sys-action-bar .halo-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--action-bar-primary-tone, var(--brand-green)), transparent 80%);
+  box-shadow: 0 0 18px var(--action-bar-primary-hover-glow, var(--action-bar-primary-glow, var(--halo-glow)));
+}
+
+.sys-action-bar.sys-action-bar .sys-btn-ghost:disabled,
+.sys-action-bar.sys-action-bar .halo-button:disabled {
+  opacity: 0.45;
+  box-shadow: none;
+  transform: none;
+  cursor: not-allowed;
+}
+
 @media screen and (max-width: 768px) {
   .sys-btn-ghost,
   .sys-btn-ghost--sm,
@@ -204,5 +279,16 @@
   .sys-icon-btn {
     min-width: 44px;
     min-height: 44px;
+  }
+
+  .sys-action-bar.sys-action-bar {
+    --action-bar-btn-height: 44px;
+  }
+}
+
+@media screen and (max-width: 480px) {
+  .sys-action-bar.sys-action-bar {
+    --action-bar-btn-font-size: 0.72rem;
+    --action-bar-btn-letter-spacing: 0.04em;
   }
 }

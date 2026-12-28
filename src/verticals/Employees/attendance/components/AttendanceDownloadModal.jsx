@@ -13,7 +13,7 @@ import './AttendanceDownloadModal.css';
 const SHEET_ITEMS = [
   {
     name: '1. Attendance Matrix',
-    desc: 'Employee × Date status grid with Present, Week-Off, Leave, Absent, Unmarked & Pending Edit totals.',
+    desc: 'Employee × Date status grid with Present (Day/Night/Total), Week-Off, Leave, Absent, Unmarked & Pending Edit totals.',
   },
   {
     name: '2. Detailed Log',

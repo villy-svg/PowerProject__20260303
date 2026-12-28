@@ -217,7 +217,16 @@ describe('attendanceExportUtils', () => {
     it('builds Matrix rows with accurate out-of-window dashes and summary totals', () => {
       const { columns, rows } = buildAttendanceMatrixData({ employees, dateRange, getCellData });
 
-      expect(columns.map((c) => c.header)).toContain('02 Dec (Wed)');
+      const headers = columns.map((c) => c.header);
+      expect(headers).toContain('02 Dec (Wed)');
+      // Verify Present (Day) and Present (Night) appear immediately to the left of Present (Total)
+      const totalIdx = headers.indexOf('Present (Total)');
+      expect(totalIdx).toBeGreaterThan(1);
+      expect(headers.slice(totalIdx - 2, totalIdx + 1)).toEqual([
+        'Present (Day)',
+        'Present (Night)',
+        'Present (Total)',
+      ]);
       expect(rows).toHaveLength(2);
 
       // Employee 1: pre-join Dec 1 = '—', Dec 2 = P (Day), Dec 3 = WO, Dec 4 = NULL, post-exit Dec 5 = '—'
@@ -226,6 +235,8 @@ describe('attendanceExportUtils', () => {
       expect(rows[0]['d_2026-12-03']).toBe('WO');
       expect(rows[0]['d_2026-12-04']).toBe('NULL');
       expect(rows[0]['d_2026-12-05']).toBe('—');
+      expect(rows[0].sum_present_day).toBe(1);
+      expect(rows[0].sum_present_night).toBe(0);
       expect(rows[0].sum_present).toBe(1);
       expect(rows[0].sum_week_off).toBe(1);
       expect(rows[0].sum_leave).toBe(0);
@@ -233,12 +244,30 @@ describe('attendanceExportUtils', () => {
       expect(rows[0].sum_unmarked).toBe(1); // Out-of-window Dec 1 & Dec 5 excluded
       expect(rows[0].sum_pending).toBe(1);
 
-      // Employee 2: formula injection sanitized, 3 absent-family statuses aggregated
+      // Employee 2: formula injection sanitized, 1 night shift present, 3 absent-family statuses aggregated
       expect(rows[1].full_name).toBe("'=Malicious Name");
+      expect(rows[1].sum_present_day).toBe(0);
+      expect(rows[1].sum_present_night).toBe(1);
       expect(rows[1].sum_present).toBe(1);
       expect(rows[1].sum_leave).toBe(1);
       expect(rows[1].sum_absent).toBe(3);
       expect(rows[1].sum_unmarked).toBe(0);
+    });
+
+    it('counts shift-unspecified present records in Present (Total) without inflating Day or Night counts', () => {
+      const { rows } = buildAttendanceMatrixData({
+        employees: [employees[1]],
+        dateRange: ['2026-12-01', '2026-12-02', '2026-12-03'],
+        getCellData: (_empId, date) => {
+          if (date === '2026-12-01') return { attendance_status: 'present', shift_type: 'day' };
+          if (date === '2026-12-02') return { attendance_status: 'present', shift_type: 'night' };
+          return { attendance_status: 'present' };
+        },
+      });
+
+      expect(rows[0].sum_present_day).toBe(1);
+      expect(rows[0].sum_present_night).toBe(1);
+      expect(rows[0].sum_present).toBe(3);
     });
 
     it('builds Detailed Log skipping out-of-window unmarked dates and resolving worked hubs, coords, distances & IST times', () => {

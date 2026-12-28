@@ -258,7 +258,7 @@ const HubTaskForm = ({
   const fanOutInfo = orchestrationService.predictFanOut(formData.hub_ids, formData.assigned_to);
 
   return (
-    <form className="vertical-task-form" onSubmit={handleSubmit}>
+    <form className="vertical-task-form hub-task-form" onSubmit={handleSubmit}>
       <div className="modal-content-area">
         {initialData?.id && (
           <div className="task-form-tabs">
@@ -368,13 +368,14 @@ const HubTaskForm = ({
         </div>
       )}
 
-      <div className="form-footer sticky">
+      {/* @stable — Locked borderless equal-size compact ALL CAPS footer (.sys-action-bar in systemButtons.css); max 1 .halo-button primary CTA */}
+      <div className="form-footer sticky sys-action-bar">
         {step === 2 ? (
           <>
-            <button key="back-btn" type="button" className="halo-button close-btn u-mr-auto" onClick={() => setStep(1)}>
+            <button key="back-btn" type="button" className="sys-btn-ghost u-mr-auto" onClick={() => setStep(1)}>
               ← Back
             </button>
-            <button key="close-btn" type="button" className="halo-button close-btn" onClick={handleCancelWithConfirm}>
+            <button key="close-btn" type="button" className="sys-btn-ghost" onClick={handleCancelWithConfirm}>
               Close
             </button>
             <button key="save-btn" type="submit" className="halo-button save-btn" disabled={loading}>
@@ -404,7 +405,7 @@ const HubTaskForm = ({
                     : 'Create Task'}
           </button>
         ) : (
-          <button key="close-btn" type="button" className="halo-button close-btn u-opacity-60 u-ml-auto" onClick={handleCancelWithConfirm}>
+          <button key="close-btn" type="button" className="sys-btn-ghost u-ml-auto" onClick={handleCancelWithConfirm}>
             Close
           </button>
         )}

@@ -15,6 +15,7 @@ import AttendanceSuggestEditModal from './attendance/AttendanceSuggestEditModal'
 import SingleEmployeeBulkUpdateModal from './attendance/SingleEmployeeBulkUpdateModal';
 import AttendanceBoardHeader from './attendance/components/AttendanceBoardHeader';
 import AttendanceDownloadModal from './attendance/components/AttendanceDownloadModal';
+import RosterManagerModal from './attendance/components/RosterManagerModal';
 import AttendanceMobileBar from './attendance/components/AttendanceMobileBar';
 import { useAttendanceBoardController } from './attendance/hooks/useAttendanceBoardController';
 import './EmployeeAttendanceBoard.css';
@@ -79,6 +80,8 @@ const EmployeeAttendanceBoard = ({
         isDownloading={c.isDownloading}
         canDownload={c.copySourceEmployees.length > 0 && Array.isArray(c.dateRange) && c.dateRange.length > 0}
         exportCount={c.copySourceEmployees.length}
+        canManageRoster={c.isMasterAdmin}
+        onOpenRosterModal={c.handleOpenRosterModal}
         pendingRequestsCount={c.pendingRequests.length}
         canApprove={c.canApprove}
         canSuggestEdit={c.canSuggestEdit}
@@ -234,6 +237,15 @@ const EmployeeAttendanceBoard = ({
           isExportRunning={c.isDownloading}
           onConfirm={c.handleConfirmDownload}
           onClose={() => c.setShowDownloadModal(false)}
+        />
+      )}
+
+      {/* Master Admin Roster Manager Modal (All-Hubs Template Download & Upload) */}
+      {c.showRosterModal && c.isMasterAdmin && (
+        <RosterManagerModal
+          employees={c.baseEmployees}
+          onClose={() => c.setShowRosterModal(false)}
+          onPublishComplete={c.handleRosterPublishComplete}
         />
       )}
     </div>

@@ -10,6 +10,7 @@
   gap: 12px;
   padding: clamp(1rem, 2.5vw, 1.5rem);
   border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
 }
 
 .emp-status-modal-title {
@@ -26,11 +27,14 @@
   opacity: 0.7;
 }
 
+/* Scroll flex container rules inherit canonically from .sys-modal-body in systemModals.css */
 .emp-status-modal-body {
   padding: clamp(1rem, 2.5vw, 1.5rem);
-  display: flex;
-  flex-direction: column;
   gap: 16px;
+}
+
+.emp-status-modal-body > * {
+  flex-shrink: 0;
 }
 
 /* Shared mono uppercase label/tag base */
@@ -177,24 +181,24 @@
   line-height: 1.4;
 }
 
+/* @stable — Locked 3-equal / 2-equal footer grid; button visuals inherit canonically from .sys-action-bar in systemButtons.css */
 .emp-status-modal-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: clamp(0.875rem, 2vw, 1.25rem) clamp(1rem, 2.5vw, 1.5rem);
-  border-top: 1px solid var(--border-color);
-}
-
-.emp-status-master-actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
   gap: 8px;
+  padding: clamp(0.875rem, 2vw, 1.25rem) clamp(1rem, 2.5vw, 1.5rem);
+  border-top: 1px solid var(--border-color);
+  flex-shrink: 0;
+  --action-bar-btn-width: 100%;
+}
+
+.emp-status-modal-footer--triple {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 @media screen and (max-width: 768px) {
-  .emp-status-option,
-  .emp-status-modal-footer button {
+  .emp-status-option {
     min-height: 44px;
   }
 
@@ -204,7 +208,22 @@
   }
 
   .emp-status-modal-footer {
-    flex-wrap: wrap;
     padding-bottom: max(0.875rem, calc(0.75rem + env(safe-area-inset-bottom, 0px)));
+  }
+}
+
+@media screen and (max-width: 480px) {
+  /* Phone layout: primary CTA full-width on top, equal 50/50 secondary row below */
+  .emp-status-modal-footer {
+    --action-bar-btn-padding: 0 10px;
+  }
+
+  .emp-status-modal-footer--triple {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .emp-status-modal-footer--triple .halo-button {
+    grid-column: 1 / -1;
+    order: -1;
   }
 }

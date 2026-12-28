@@ -113,7 +113,10 @@ export function buildAttendanceMatrixData({ employees = [], dateRange = [], getC
     { header: 'Department', key: 'department', width: 14 },
     { header: 'Status', key: 'emp_status', width: 12 },
     ...safeDates.map((date) => ({ header: formatMatrixDateHeader(date), key: `d_${date}`, width: 14 })),
-    { header: 'Present', key: 'sum_present', width: 10 },
+    // Split Present totals into Day, Night, and Total (includes shift-unspecified present records)
+    { header: 'Present (Day)', key: 'sum_present_day', width: 14 },
+    { header: 'Present (Night)', key: 'sum_present_night', width: 15 },
+    { header: 'Present (Total)', key: 'sum_present', width: 15 },
     { header: 'Week-Off', key: 'sum_week_off', width: 10 },
     { header: 'Leave', key: 'sum_leave', width: 10 },
     { header: 'Absent', key: 'sum_absent', width: 10 },
@@ -127,7 +130,8 @@ export function buildAttendanceMatrixData({ employees = [], dateRange = [], getC
     const row = {
       ...extractEmpMeta(emp),
       emp_status: sanitizeSpreadsheetCell(emp.status || ''),
-      sum_present: 0, sum_week_off: 0, sum_leave: 0, sum_absent: 0, sum_unmarked: 0, sum_pending: 0,
+      sum_present_day: 0, sum_present_night: 0, sum_present: 0,
+      sum_week_off: 0, sum_leave: 0, sum_absent: 0, sum_unmarked: 0, sum_pending: 0,
     };
 
     safeDates.forEach((date) => {
@@ -140,8 +144,11 @@ export function buildAttendanceMatrixData({ employees = [], dateRange = [], getC
       if (record?.has_pending_edit) row.sum_pending += 1;
       if (isOutOfWindow && isUnmarked) return;
 
-      if (status === 'present') row.sum_present += 1;
-      else if (status === 'week-off') row.sum_week_off += 1;
+      if (status === 'present') {
+        row.sum_present += 1;
+        if (record?.shift_type === 'day') row.sum_present_day += 1;
+        else if (record?.shift_type === 'night') row.sum_present_night += 1;
+      } else if (status === 'week-off') row.sum_week_off += 1;
       else if (status === 'leave') row.sum_leave += 1;
       else if (status === 'absent' || status === 'no-show' || status === 'no-call-no-show') row.sum_absent += 1;
       else row.sum_unmarked += 1;

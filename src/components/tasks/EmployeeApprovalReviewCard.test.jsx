@@ -78,8 +78,16 @@ describe('EmployeeApprovalReviewCard', () => {
     );
 
     expect(screen.getByText(/Bank Details Update Request/i)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /Approve & Update Employee/i }));
-    await user.click(screen.getByRole('button', { name: /Reject/i }));
+    const approveBtn = screen.getByRole('button', { name: /Approve & Update Employee/i });
+    const rejectBtn = screen.getByRole('button', { name: /Reject/i });
+    const actionsRow = approveBtn.closest('.employee-request-actions');
+    expect(actionsRow).toHaveClass('sys-action-bar');
+    expect(actionsRow.querySelectorAll('.halo-button')).toHaveLength(1);
+    expect(rejectBtn).toHaveClass('sys-btn-ghost', 'sys-btn-ghost--danger');
+    expect(approveBtn).toHaveClass('halo-button');
+
+    await user.click(approveBtn);
+    await user.click(rejectBtn);
 
     expect(onBankApproval).toHaveBeenNthCalledWith(1, 'approved');
     expect(onBankApproval).toHaveBeenNthCalledWith(2, 'rejected');

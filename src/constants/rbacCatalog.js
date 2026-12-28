@@ -168,7 +168,7 @@ export const MASTER_ROLE_ACCESS = {
       'Manage Users, Roles, Presets, Mass Sync, and Board RBAC',
       'Bypasses all Sphere of Influence & Maker-Checker self-approval restrictions',
       'Direct bank/PAN updates, Date of Exit edits, & immediate employee status changes (or submit for Maker-Checker)',
-      'Toggle Unmarked Attendance task exemptions (attendance_exempt) per employee',
+      'Toggle Unmarked Attendance task exemptions (attendance_exempt) per employee & manage Hub Rosters (all-hubs template download & publish on Attendance Board)',
       'Permanently delete employee documents & Force Checkout on Live Attendance',
       'View & resolve Orphan Attendance tasks; bulk-import historical Meter Readings, submit/edit baseline & historical backfill readings, recalculate Meter History chains, re-open approved readings, & audited self-approval / anomaly-accept override',
       'Global Startup Tutorials toggle, Hub Board Clear/Fix/Archive tools, Factory Reset Tasks, Sandbox Mode & Dev Tools',
@@ -445,7 +445,7 @@ export const RAW_CONTEXT = {
         'Act as Maker or Checker on Unmarked Attendance / Week-Off closure tasks',
       ],
       cannot: [
-        'No UI delete for attendance entries; Orphan attendance tasks & self-approval bypass remain Master Admin only',
+        'No UI delete for attendance entries; Roster Manager upload, Orphan attendance tasks & self-approval bypass remain Master Admin only',
       ],
       summary: 'Complete vertical authority over the Attendance Board.',
     },
@@ -490,7 +490,7 @@ export const RAW_CONTEXT = {
     },
     viewer: {
       can: [
-        'Submit self-service attendance check-in / check-out & Week-Off prompts for yourself only',
+        'Submit self-service attendance check-in / check-out, Week-Off prompts, & view your own upcoming 3-day planned roster (non-binding)',
       ],
       cannot: [
         'View the Live Attendance tab or Force Checkout other employees',
@@ -499,7 +499,7 @@ export const RAW_CONTEXT = {
     },
     contributor: {
       can: [
-        'Submit self-service attendance check-in / check-out',
+        'Submit self-service attendance check-in / check-out & view your own upcoming 3-day planned roster',
         'Unlocks the Live Attendance tab to monitor today\'s active hub sessions',
       ],
       cannot: [
@@ -509,7 +509,7 @@ export const RAW_CONTEXT = {
     },
     editor: {
       can: [
-        'Submit self-service attendance check-in / check-out',
+        'Submit self-service attendance check-in / check-out & view your own upcoming 3-day planned roster',
         'Monitor today\'s active hub sessions on the Live Attendance tab',
       ],
       cannot: [
@@ -519,7 +519,7 @@ export const RAW_CONTEXT = {
     },
     admin: {
       can: [
-        'Submit self-service attendance check-in / check-out',
+        'Submit self-service attendance check-in / check-out & view your own upcoming 3-day planned roster',
         'Monitor today\'s active hub sessions on the Live Attendance tab',
       ],
       cannot: [

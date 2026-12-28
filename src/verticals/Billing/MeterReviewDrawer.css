@@ -605,10 +605,13 @@
 }
 
 /* ───────── Footer ───────── */
+/* @stable — Locked MeterReviewDrawer footer layout; button visuals inherit canonically from .sys-action-bar in systemButtons.css */
 .meter-review-footer {
   gap: 16px;
   padding: 16px 24px;
   border-top: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
+  --action-bar-btn-min-width: 172px;
+  --action-bar-btn-padding: 0 16px;
 }
 
 .meter-review-footer--readonly {
@@ -619,72 +622,6 @@
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-/* Unified borderless, equal-size compact uppercase footer buttons (UI Design System §2 & §15) */
-.meter-review-footer .sys-btn-ghost,
-.meter-review-footer .halo-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 172px;
-  height: 40px;
-  min-height: 40px;
-  padding: 0 16px;
-  border: none;
-  border-radius: var(--radius-button);
-  font-family: inherit;
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  line-height: 1;
-  white-space: nowrap;
-  box-sizing: border-box;
-}
-
-.meter-review-footer .sys-btn-ghost:focus-visible,
-.meter-review-footer .halo-button:focus-visible {
-  outline: 2px solid var(--brand-green);
-  outline-offset: 2px;
-}
-
-.meter-review-footer .sys-btn-ghost {
-  background: color-mix(in srgb, var(--text-color), transparent 94%);
-  color: var(--text-color);
-  box-shadow: none;
-}
-
-.meter-review-footer .sys-btn-ghost:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--text-color), transparent 88%);
-}
-
-.meter-review-footer .sys-btn-ghost--danger {
-  background: color-mix(in srgb, var(--status-danger), transparent 90%);
-  color: var(--status-danger);
-}
-
-.meter-review-footer .sys-btn-ghost--danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--status-danger), transparent 82%);
-}
-
-.meter-review-footer .meter-review-primary-btn {
-  background: color-mix(in srgb, var(--brand-green), transparent 88%);
-  color: var(--brand-green);
-  box-shadow: 0 0 3px var(--halo-glow);
-}
-
-.meter-review-footer .meter-review-primary-btn:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--brand-green), transparent 80%);
-  box-shadow: 0 0 18px var(--halo-glow);
-}
-
-.meter-review-footer .meter-review-primary-btn:disabled {
-  opacity: 0.5;
-  box-shadow: none;
-  transform: none;
-  cursor: not-allowed;
 }
 
 /*
@@ -745,16 +682,11 @@
     gap: 8px;
     padding: 12px 20px max(12px, env(safe-area-inset-bottom));
     background: var(--surface-card);
-  }
-
-  .meter-review-footer .sys-btn-ghost,
-  .meter-review-footer .halo-button {
-    min-width: 0;
-    height: 44px;
-    min-height: 44px;
-    padding: 0 12px;
-    font-size: 0.72rem;
-    letter-spacing: 0.04em;
+    --action-bar-btn-min-width: 0;
+    --action-bar-btn-height: 44px;
+    --action-bar-btn-padding: 0 12px;
+    --action-bar-btn-font-size: 0.72rem;
+    --action-bar-btn-letter-spacing: 0.04em;
   }
 
   .meter-review-footer-secondary {

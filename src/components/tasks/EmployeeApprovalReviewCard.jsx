@@ -1,3 +1,4 @@
+// @stable
 import React from 'react';
 import { REQUEST_TYPES } from '../../services/employees/employeeRequestService';
 import { getStatusTransitionEffects } from '../../services/employees/employeeStatusService';
@@ -9,12 +10,13 @@ import { IconCheck, IconX } from '../ui/Icons';
 const ApprovalCardFooter = ({ canReview, isResolved, stageId, isBusy, approveLabel, onApprove, onReject }) => (
   <>
     {canReview && !isResolved && (
-      <div className="employee-request-actions">
-        <button type="button" className="halo-button" onClick={onApprove} disabled={isBusy}>
-          {isBusy ? 'Processing...' : <><IconCheck size={14} className="u-mr-4" /> {approveLabel}</>}
+      /* @stable — Locked borderless compact ALL CAPS action row (.sys-action-bar in systemButtons.css); max 1 .halo-button primary CTA */
+      <div className="employee-request-actions sys-action-bar">
+        <button type="button" className="sys-btn-ghost sys-btn-ghost--danger" onClick={onReject} disabled={isBusy}>
+          {isBusy ? 'Processing...' : <><IconX size={14} /> Reject</>}
         </button>
-        <button type="button" className="halo-button danger" onClick={onReject} disabled={isBusy}>
-          {isBusy ? 'Processing...' : <><IconX size={14} className="u-mr-4" /> Reject</>}
+        <button type="button" className="halo-button" onClick={onApprove} disabled={isBusy}>
+          {isBusy ? 'Processing...' : <><IconCheck size={14} /> {approveLabel}</>}
         </button>
       </div>
     )}

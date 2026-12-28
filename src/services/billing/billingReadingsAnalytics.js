@@ -67,8 +67,15 @@ export const getEffectiveReadingValue = (row) => {
 export const getEffectivePartner = (row) =>
   row?.approved_partner || row?.tentative_partner || null;
 
+const INACTIVE_ANOMALY_STATUSES = new Set(['rejected', 'superseded']);
+
+// Rejected and superseded readings retain anomaly_flags for audit history,
+// but do not count as active anomalies in KPIs, queues, or row badges.
 export const hasAnomalies = (row) =>
-  Array.isArray(row?.anomaly_flags) && row.anomaly_flags.length > 0;
+  Boolean(row) &&
+  !INACTIVE_ANOMALY_STATUSES.has(row.status) &&
+  Array.isArray(row.anomaly_flags) &&
+  row.anomaly_flags.length > 0;
 
 export const isEditedByChecker = (row) => {
   if (!row || row.status !== 'approved') return false;

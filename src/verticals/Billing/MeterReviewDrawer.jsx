@@ -1,4 +1,5 @@
 // @prod-critical
+// @stable
 import React from 'react';
 import TaskModal from '../../components/modals/TaskModal';
 import BaseDropdown from '../../components/ui/BaseDropdown';
@@ -10,7 +11,6 @@ import ReadingStatusBadge from './components/ReadingStatusBadge';
 import ReviewPhotoPane from './components/ReviewPhotoPane';
 import ReviewReasonPanel from './components/ReviewReasonPanel';
 import { useMeterReviewActions } from './hooks/useMeterReviewActions';
-import '../../styles/ManagementForms.css';
 import './BillingDirectory.css';
 import './MeterReviewDrawer.css';
 
@@ -496,8 +496,8 @@ const MeterReviewDrawer = ({
           </section>
         </div>
 
-        {/* Action bar: destructive/secondary on the left, one primary on the right */}
-        <div className={`meter-review-footer${review.isPending ? '' : ' meter-review-footer--readonly'}`}>
+        {/* @stable — Locked borderless compact ALL CAPS footer (.sys-action-bar in systemButtons.css); max 1 .halo-button primary CTA */}
+        <div className={`meter-review-footer sys-action-bar${review.isPending ? '' : ' meter-review-footer--readonly'}`}>
           {review.isPending ? (
             <>
               <div className="meter-review-footer-secondary">

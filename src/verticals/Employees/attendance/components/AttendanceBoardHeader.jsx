@@ -7,7 +7,7 @@ import CustomSelect from '../../../../components/ui/CustomSelect';
 import RBACManageButton from '../../../../components/ui/RBACManageButton';
 import BoardFilterPill from '../../../../components/ui/board-menu/BoardFilterPill';
 import ActionHintPopup from '../../../../components/ui/ActionHintPopup';
-import { IconRefresh, IconDownload, IconChevronLeft, IconChevronRightSingle, IconPlus } from '../../../../components/ui/Icons';
+import { IconRefresh, IconDownload, IconChevronLeft, IconChevronRightSingle, IconPlus, IconCalendar } from '../../../../components/ui/Icons';
 import { ATTENDANCE_DATE_PRESETS } from '../utils/attendanceDateUtils';
 
 // TODO(future-rebuild): Bulk Schedule Planner controls parked per A.2/A.4/A.5; replaced by "+ Multi" button.
@@ -39,8 +39,9 @@ const AttendanceBoardHeader = ({
   parsedStart, parsedEnd, handleRangeChange, handleApplyDates, onApplyPreset,
   page, setPage, hasMore, isBoardLoading, refreshBoard,
   pendingRequestsCount = 0,
-  // Desktop Attendance Export (.xlsx)
+  // Desktop Attendance Export (.xlsx) & Master Admin Roster Manager
   onDownload, isDownloading = false, canDownload = false, exportCount = 0,
+  canManageRoster = false, onOpenRosterModal,
   // Desktop-only Hub Filter (C.1), By-Hub Grouping & Shell Type (B.3)
   hubOptions = [], selectedHubId = '', onHubChange,
   groupByHub = false, onToggleGroupByHub,
@@ -160,6 +161,19 @@ const AttendanceBoardHeader = ({
                 </span>
               )}
               Approvals
+            </button>
+          )}
+
+          {/* Master Admin-only Roster Manager (all-hubs template download + upload) */}
+          {shellType !== 'mobile' && canManageRoster && onOpenRosterModal && (
+            <button
+              type="button"
+              className="halo-button master-action-btn"
+              onClick={onOpenRosterModal}
+              title="Download hub-wise roster template or upload filled roster (.xlsx)"
+            >
+              <IconCalendar size={14} strokeWidth={2} />
+              <span>Roster</span>
             </button>
           )}
 

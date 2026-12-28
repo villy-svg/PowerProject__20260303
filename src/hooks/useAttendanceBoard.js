@@ -61,6 +61,56 @@ export function resolveAttendanceEmployeeFilters(user) {
   return { skip: true, filters: {} };
 }
 
+/**
+ * Pure cell-resolution rule for Attendance Board:
+ *   1) Actual live daily_attendances record always wins.
+ *   2) Approved schedule fallback ONLY applies to pre-markable statuses ('week-off', 'leave') —
+ *      never planned 'present' (Day/Night), so scheduled shifts never masquerade as actual punch-ins.
+ *   3) Otherwise returns an unmarked ('null') shell.
+ */
+export function resolveBoardCellData({
+  employeeId,
+  date,
+  live = null,
+  scheduled = null,
+  hasPendingFromQueue = false,
+  defaultStatus = null,
+}) {
+  if (
+    live &&
+    (live.first_login_time ||
+      live.attendance_status !== 'absent' ||
+      live.marked_source ||
+      live.marked_by ||
+      live.approved_by)
+  ) {
+    return hasPendingFromQueue && !live.has_pending_edit
+      ? { ...live, has_pending_edit: true }
+      : live;
+  }
+
+  if (
+    scheduled &&
+    (scheduled.attendance_status === 'week-off' || scheduled.attendance_status === 'leave')
+  ) {
+    return {
+      employee_id: employeeId,
+      shift_date: date,
+      attendance_status: scheduled.attendance_status,
+      hub_id: scheduled.hub_id,
+      is_scheduled_only: true,
+      has_pending_edit: hasPendingFromQueue,
+    };
+  }
+
+  return {
+    employee_id: employeeId,
+    shift_date: date,
+    attendance_status: defaultStatus || 'null',
+    has_pending_edit: hasPendingFromQueue,
+  };
+}
+
 export function useAttendanceBoard(user, defaultStatus = null) {
   const { startDate: defaultStart, endDate: defaultEnd } = getDefaultWeekRange();
 
@@ -185,43 +235,18 @@ export function useAttendanceBoard(user, defaultStatus = null) {
     return map;
   }, [pendingRequests]);
 
-  // Priority: 1. valid live record (incl. manually marked/approved absent) → 2. approved schedule → 3. default shell
+  // Priority: 1. valid live record (incl. manually marked/approved absent) → 2. approved WO/Leave schedule → 3. default shell
   // Merges pendingRequests so future dates without a daily_attendances row still display has_pending_edit.
   const getCellData = useCallback((employeeId, date) => {
     const key = `${employeeId}_${date}`;
-    const hasPendingFromQueue = Boolean(pendingMap[key]);
-    const live = liveMap[key];
-    if (
-      live &&
-      (live.first_login_time ||
-        live.attendance_status !== 'absent' ||
-        live.marked_source ||
-        live.marked_by ||
-        live.approved_by)
-    ) {
-      return hasPendingFromQueue && !live.has_pending_edit
-        ? { ...live, has_pending_edit: true }
-        : live;
-    }
-
-    const scheduled = scheduleMap[key];
-    if (scheduled) {
-      return {
-        employee_id: employeeId,
-        shift_date: date,
-        attendance_status: scheduled.attendance_status,
-        hub_id: scheduled.hub_id,
-        is_scheduled_only: true,
-        has_pending_edit: hasPendingFromQueue,
-      };
-    }
-
-    return {
-      employee_id: employeeId,
-      shift_date: date,
-      attendance_status: defaultStatus || 'null',
-      has_pending_edit: hasPendingFromQueue,
-    };
+    return resolveBoardCellData({
+      employeeId,
+      date,
+      live: liveMap[key],
+      scheduled: scheduleMap[key],
+      hasPendingFromQueue: Boolean(pendingMap[key]),
+      defaultStatus,
+    });
   }, [liveMap, scheduleMap, pendingMap, defaultStatus]);
 
   return {

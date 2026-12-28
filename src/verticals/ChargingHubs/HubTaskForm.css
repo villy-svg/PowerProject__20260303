@@ -98,17 +98,14 @@
   animation: pageFadeIn 0.3s ease-out;
 }
 
-.form-footer.sticky .close-btn {
-  background: transparent;
-  border: 1px solid var(--border-color);
-  color: var(--text-color);
-  opacity: 0.6;
-}
-
-.form-footer.sticky .close-btn:hover {
-  opacity: 1;
-  background: color-mix(in srgb, var(--text-color), transparent 95%);
-  border-color: var(--brand-green);
+/* @stable — Locked HubTaskForm footer layout (scoped to .hub-task-form so it never leaks into other
+   .vertical-task-form modals); button visuals inherit canonically from .sys-action-bar in systemButtons.css */
+.hub-task-form .form-footer.sticky {
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  --action-bar-btn-min-width: 148px;
+  --action-bar-btn-padding: 0 18px;
 }
 
 /* Fan-out Prediction Box (fixed undefined --brand-green-rgb -> color-mix with --brand-green) */
@@ -283,18 +280,19 @@
     min-width: unset;
   }
 
-  .form-footer.sticky {
+  .hub-task-form .form-footer.sticky {
     padding: 10px 16px max(12px, calc(10px + env(safe-area-inset-bottom, 0px)));
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 8px;
-    justify-content: flex-end;
+    justify-content: stretch;
+    --action-bar-btn-flex: 1 1 0;
+    --action-bar-btn-min-width: 0;
+    --action-bar-btn-padding: 0 10px;
   }
 
-  .form-footer.sticky .halo-button {
-    font-size: 0.78rem;
-    padding: 0 12px;
-    min-height: 44px;
-    min-width: 80px;
+  .hub-task-form .form-footer.sticky .sys-btn-ghost,
+  .hub-task-form .form-footer.sticky .halo-button {
+    margin: 0;
   }
 }
 

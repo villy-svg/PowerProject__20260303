@@ -270,4 +270,42 @@ describe('MeterReadingsNavigator (Sub-Runbook 1E)', () => {
       expect(screen.getByText(/Approved 2 meter readings\./i)).toBeInTheDocument();
     });
   });
+
+  it('excludes rejected readings from the Anomalies Flagged counter, queue, and row badge', async () => {
+    mockListReadings.mockResolvedValue([
+      {
+        ...READINGS[0],
+        id: 'r-rejected-anom',
+        meter_id: 'm1',
+        meter: METERS[0],
+        status: 'rejected',
+        anomaly_flags: ['lower_than_previous'],
+      },
+      {
+        ...READINGS[0],
+        id: 'r-pending-anom',
+        meter_id: 'm2',
+        meter: METERS[1],
+        status: 'pending_approval',
+        approved_reading: null,
+        anomaly_flags: ['high_spike'],
+      },
+    ]);
+
+    render(<MeterReadingsNavigator defaultLens="ledger" />);
+
+    // Only the active pending anomaly is counted; the rejected anomaly is excluded
+    const anomalyBtn = await screen.findByRole('button', { name: 'Anomalies Flagged (1)' });
+    expect(anomalyBtn).toBeInTheDocument();
+
+    // Ledger shows only one inline anomaly flag (for the pending row, not the rejected row)
+    expect(screen.getAllByText('anomaly')).toHaveLength(1);
+
+    // Clicking the Anomalies Flagged queue hides the rejected reading and shows only the active one
+    fireEvent.click(anomalyBtn);
+    await waitFor(() => {
+      expect(screen.queryByText('MTR01')).not.toBeInTheDocument();
+      expect(screen.getByText('MTR02')).toBeInTheDocument();
+    });
+  });
 });

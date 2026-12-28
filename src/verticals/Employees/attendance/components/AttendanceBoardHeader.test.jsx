@@ -88,4 +88,26 @@ describe('AttendanceBoardHeader — Desktop Download Button', () => {
     rerender(<AttendanceBoardHeader {...baseProps} canDownload={false} exportCount={0} />);
     expect(screen.getByRole('button', { name: /download attendance/i })).toBeDisabled();
   });
+
+  it('renders Roster Manager button on Desktop only when canManageRoster is true', async () => {
+    const user = userEvent.setup();
+    const onOpenRosterModal = vi.fn();
+
+    const { rerender } = render(
+      <AttendanceBoardHeader {...baseProps} canManageRoster={false} onOpenRosterModal={onOpenRosterModal} />
+    );
+    expect(screen.queryByRole('button', { name: /roster/i })).not.toBeInTheDocument();
+
+    rerender(
+      <AttendanceBoardHeader {...baseProps} canManageRoster={true} onOpenRosterModal={onOpenRosterModal} />
+    );
+    const rosterBtn = screen.getByRole('button', { name: /roster/i });
+    await user.click(rosterBtn);
+    expect(onOpenRosterModal).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <AttendanceBoardHeader {...baseProps} shellType="mobile" canManageRoster={true} onOpenRosterModal={onOpenRosterModal} />
+    );
+    expect(screen.queryByRole('button', { name: /roster/i })).not.toBeInTheDocument();
+  });
 });

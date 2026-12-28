@@ -8,6 +8,7 @@ import {
   groupMetersByHub,
   groupReadingsByPartner,
   groupReadingsByMonth,
+  hasAnomalies,
   isEditedByChecker,
   buildReadingsCsv,
   normalizeImportDate,
@@ -162,6 +163,47 @@ describe('billingMeterReadingsService pure analytics & CSV helpers', () => {
         approved_tentative_partner_id: 'p1',
       })
     ).toBe(false);
+  });
+
+  it('excludes rejected and superseded readings from active anomaly flags and counts', () => {
+    const rejectedAnomaly = {
+      ...READINGS[1],
+      id: 'r-rejected-anomaly',
+      meter_id: 'm2',
+      meter: ACTIVE_METERS[1],
+      hub_id: 'h1',
+      hub: HUB_A,
+      tentative_partner_id: 'p1',
+      tentative_partner: PARTNER_1,
+      status: 'rejected',
+      anomaly_flags: ['unlisted_meter_flag', 'lower_than_previous'],
+    };
+
+    expect(hasAnomalies(null)).toBe(false);
+    expect(hasAnomalies(rejectedAnomaly)).toBe(false);
+    expect(hasAnomalies(READINGS[2])).toBe(false); // superseded
+    expect(hasAnomalies(READINGS[1])).toBe(true); // pending_approval
+    expect(hasAnomalies({ ...READINGS[1], status: 'revision_requested' })).toBe(true);
+    expect(hasAnomalies({ ...READINGS[1], status: 'approved' })).toBe(true);
+
+    const combined = [...READINGS, rejectedAnomaly];
+    const metrics = computeNavigatorMetrics({ activeMeters: ACTIVE_METERS, readings: combined });
+    expect(metrics.anomalyCount).toBe(1);
+
+    const byHub = groupMetersByHub({ activeMeters: ACTIVE_METERS, readings: combined });
+    expect(byHub.find((h) => h.hubId === 'h1').anomalyCount).toBe(0);
+    expect(byHub.find((h) => h.hubId === 'h2').anomalyCount).toBe(1);
+
+    const byPartner = groupReadingsByPartner({
+      activeMeters: ACTIVE_METERS,
+      readings: combined,
+      partners: [PARTNER_1, PARTNER_2],
+    });
+    expect(byPartner.find((p) => p.partnerId === 'p1').anomalyCount).toBe(0);
+    expect(byPartner.find((p) => p.partnerId === 'p2').anomalyCount).toBe(1);
+
+    const byMonth = groupReadingsByMonth({ readings: combined, cycleMode: 'first_to_first' });
+    expect(byMonth[0].anomalyCount).toBe(1);
   });
 
   it('never re-raises delta anomaly flags that were already accepted on a reading', () => {

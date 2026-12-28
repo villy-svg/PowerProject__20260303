@@ -624,10 +624,12 @@
   opacity: 0.85;
 }
 
+/* @stable — Locked 2-column grid layout; button visuals inherit canonically from .sys-action-bar in systemButtons.css */
 .employee-request-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  --action-bar-btn-width: 100%;
 }
 
 .employee-photo-compare-frame {
@@ -684,8 +686,7 @@
   .history-event-row--expandable,
   .submission-summary-row,
   .submission-approve-btn,
-  .submission-reject-btn,
-  .employee-request-actions button {
+  .submission-reject-btn {
     min-height: 44px;
   }
 }
@@ -696,6 +697,6 @@
   }
 
   .employee-request-actions {
-    flex-direction: column;
+    grid-template-columns: 1fr;
   }
 }

@@ -490,8 +490,8 @@ const EmployeeForm = ({ onSubmit, onCancel, loading, initialData = {}, isViewOnl
         </div>
       </div>
 
-      {/* Footer actions: max 1 .halo-button primary CTA; secondary actions use quiet .sys-btn-ghost */}
-      <div className="form-footer sticky page-controls">
+      {/* @stable — Locked borderless compact ALL CAPS footer (.sys-action-bar in systemButtons.css); max 1 .halo-button primary CTA */}
+      <div className="form-footer sticky page-controls sys-action-bar">
         {currentPage > 1 && (
           <button type="button" className="sys-btn-ghost back-btn" onClick={handleBack} disabled={loading}>
             Back

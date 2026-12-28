@@ -30,6 +30,7 @@ import { useAttendanceSelfService } from '../../../hooks/useAttendanceSelfServic
 import AttendanceReceiptScreen from './AttendanceReceiptScreen';
 import LiveAttendanceTab from './LiveAttendanceTab';
 import WeekOffPromptCard from './WeekOffPromptCard';
+import UpcomingRosterCard from './components/UpcomingRosterCard';
 import CustomSelect from '../../../components/ui/CustomSelect';
 import RBACManageButton from '../../../components/ui/RBACManageButton';
 // Standardized monochrome SF-style SVG icons (consistent with LiveAttendanceTab across mobile WebViews)
@@ -499,6 +500,9 @@ const CurrentAttendanceTab = ({ user }) => {
           </button>
         </form>
       )}
+
+      {/* Read-only, 6-hour cached 3-day upcoming roster (strictly additive & fail-safe) */}
+      <UpcomingRosterCard userId={user?.id} />
     </>
   );
 };

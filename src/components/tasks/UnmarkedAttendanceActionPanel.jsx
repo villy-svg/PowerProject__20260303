@@ -1,3 +1,4 @@
+// @stable
 /**
  * UnmarkedAttendanceActionPanel.jsx
  *
@@ -194,10 +195,11 @@ const UnmarkedAttendanceActionPanel = ({ task, currentUser, onActionComplete }) 
             />
           </div>
 
-          <div className="attendance-task-panel__actions">
+          {/* @stable — Locked borderless compact ALL CAPS action button (.sys-action-bar in systemButtons.css) */}
+          <div className="attendance-task-panel__actions sys-action-bar">
             <button
               type="submit"
-              className="halo-button attendance-task-panel__btn attendance-task-panel__btn--primary"
+              className="halo-button attendance-task-panel__btn--primary"
               disabled={!selectedStatus || Boolean(submittingAction)}
             >
               {submittingAction === 'submit' ? 'Submitting…' : 'Submit for Approval'}
@@ -243,24 +245,11 @@ const UnmarkedAttendanceActionPanel = ({ task, currentUser, onActionComplete }) 
                 />
               </div>
 
-              <div className="attendance-task-panel__actions">
+              {/* @stable — Locked Option A borderless equal 50/50 compact ALL CAPS action row (.sys-action-bar in systemButtons.css) */}
+              <div className="attendance-task-panel__actions attendance-task-panel__actions--pair sys-action-bar">
                 <button
                   type="button"
-                  className="halo-button attendance-task-panel__btn attendance-task-panel__btn--approve"
-                  onClick={() => handleCheckerDecision('approve')}
-                  disabled={Boolean(submittingAction)}
-                >
-                  {submittingAction === 'approve' ? (
-                    'Approving…'
-                  ) : (
-                    <>
-                      <IconCheck size={14} className="u-mr-4" /> Approve &amp; Mark Attendance
-                    </>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  className="halo-button danger attendance-task-panel__btn"
+                  className="sys-btn-ghost sys-btn-ghost--danger"
                   onClick={() => handleCheckerDecision('reject')}
                   disabled={Boolean(submittingAction)}
                 >
@@ -268,7 +257,21 @@ const UnmarkedAttendanceActionPanel = ({ task, currentUser, onActionComplete }) 
                     'Rejecting…'
                   ) : (
                     <>
-                      <IconX size={14} className="u-mr-4" /> Reject to Manager
+                      <IconX size={14} /> Reject
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className="halo-button attendance-task-panel__btn--approve"
+                  onClick={() => handleCheckerDecision('approve')}
+                  disabled={Boolean(submittingAction)}
+                >
+                  {submittingAction === 'approve' ? (
+                    'Approving…'
+                  ) : (
+                    <>
+                      <IconCheck size={14} /> Approve
                     </>
                   )}
                 </button>
