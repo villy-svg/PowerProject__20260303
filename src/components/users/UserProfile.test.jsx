@@ -6,8 +6,10 @@ import userEvent from '@testing-library/user-event';
 // Mock external boundaries so tests stay fast and deterministic
 let mockIsMobile = true;
 const mockCheckForUpdate = vi.fn();
+const mockDownloadApkUpdate = vi.fn();
 const mockFetchTasks = vi.fn();
 const mockBankQueryLimit = vi.fn();
+let mockOtaContext = {};
 
 vi.mock('@capacitor/core', () => ({
   Capacitor: { isNativePlatform: () => false },
@@ -25,7 +27,13 @@ vi.mock('../../app/contexts/OTAContext', () => ({
     isChecking: false,
     isApplying: false,
     manualCheckStatus: null,
+    nativeApkVersion: null,
+    apkUpdateRequired: false,
+    apkTargetVersion: null,
+    isOpeningApkDownload: false,
     checkForUpdate: mockCheckForUpdate,
+    downloadApkUpdate: mockDownloadApkUpdate,
+    ...mockOtaContext,
   }),
 }));
 
@@ -99,6 +107,7 @@ const impersonationUsers = [
 describe('UserProfile & MobileProfileSheet', () => {
   beforeEach(() => {
     mockIsMobile = true;
+    mockOtaContext = {};
     vi.clearAllMocks();
     mockBankQueryLimit.mockResolvedValue({ data: [], error: null });
   });
@@ -425,5 +434,33 @@ describe('UserProfile & MobileProfileSheet', () => {
     } finally {
       consoleErrorSpy.mockRestore();
     }
+  });
+
+  it('shows Install APK Update and dual version footer when installed APK is older than MIN_NATIVE_APK_VERSION', async () => {
+    mockOtaContext = {
+      nativeApkVersion: '2.4.16',
+      apkUpdateRequired: true,
+      apkTargetVersion: '2.4.19',
+    };
+    const user = userEvent.setup();
+
+    render(
+      <UserProfile
+        user={baseUser}
+        realUser={baseUser}
+        onConfigClick={vi.fn()}
+        onLogout={vi.fn()}
+        onImpersonate={vi.fn()}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /Asha Rao/i }));
+
+    expect(screen.getByText(/APK v2\.4\.16/)).toBeInTheDocument();
+    const apkBtn = screen.getByRole('button', { name: /Install APK Update \(v2\.4\.19\)/i });
+    await user.click(apkBtn);
+
+    expect(mockDownloadApkUpdate).toHaveBeenCalledTimes(1);
+    expect(mockCheckForUpdate).not.toHaveBeenCalled();
   });
 });

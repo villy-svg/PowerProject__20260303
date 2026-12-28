@@ -268,3 +268,18 @@ Phone users running the Capacitor Android app currently cannot see or manually t
 
 **Follow-up items / future iterations:**
 - Validate success metrics in Post-Implementation Review after next OTA release.
+
+---
+
+## Update: 2026-12-28 — Native APK Minimum-Version Detection (`MIN_NATIVE_APK_VERSION`)
+
+- **Problem Solved:** Releases that add new native Capacitor plugins (such as `@capacitor/share` and `@capacitor/filesystem` in `v2.4.18`) cannot be delivered via OTA `ota-bundle.zip` alone; older APKs that auto-updated via OTA still displayed `v2.4.18` in Profile and said *"App is Up to Date"*.
+- **Architecture:**
+  - Added `MIN_NATIVE_APK_VERSION` (`'2.4.18'`) in `src/constants/appVersion.js` (incremented **only** when native Android/iOS plugins, permissions, or Gradle config change).
+  - Normalized semver comparisons in `otaUpdateService.js` (`normalizeSemver`) so Staging APK suffixes (`2.4.18-staging`) never trigger false APK update prompts.
+  - Added `getNativeAppInfo()` (via `@capacitor/app` `App.getInfo()`, platform-guarded), `isNativeApkOutdated()`, `getLatestApkRelease()` (resolves `.apk` asset from GitHub Releases with release-page fallback), and `openApkDownload()`.
+  - Extended `useOTAUpdate` & `OTAContext` with `nativeApkVersion`, `apkUpdateRequired`, `apkTargetVersion`, `showApkUpdateModal` (24h dismissal cooldown), and `downloadApkUpdate()`.
+  - Unified `OTARestartModal.jsx` with `mode="ota" | "apk"` (reusing `ConfirmDialog` and `.ota-modal__version-row` with zero duplicate CSS).
+  - Updated `UserProfile.jsx` & `MobileProfileSheet.jsx` to show **"Install APK Update (v…)"** when `apkUpdateRequired` is true and display dual version footer (`v2.4.19 · APK v2.4.16`) whenever OTA and APK versions differ.
+  - Added remote APK version diagnostics (`is_native`, `has_share_plugin`, `native_apk_version`, `native_apk_build`, `web_version`) to `billingMeterCaptureService.recordWhatsappShared()` and switched native older-APK fallback to `whatsapp://send?text=...`.
+- **Release Bump:** Bumped `APP_VERSION` (`2.4.19`), `package.json`, and `android/app/build.gradle` (`versionCode 36`, `versionName "2.4.19"`) with `MIN_NATIVE_APK_VERSION = '2.4.18'`.

@@ -38,6 +38,7 @@ const MobileProfileSheet = ({
   isApplying,
   manualCheckStatus,
   updateButtonLabel,
+  versionLabel,
   onClose,
   onOpenBankModal,
   onOpenIdCard,
@@ -234,7 +235,7 @@ const MobileProfileSheet = ({
               <span>Log Out</span>
             </button>
 
-            <div className="mps-version">v{APP_VERSION}</div>
+            <div className="mps-version">{versionLabel || `v${APP_VERSION}`}</div>
           </div>
         ) : (
           /* Impersonate Sub-View */

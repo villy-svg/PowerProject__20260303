@@ -394,10 +394,12 @@ export function useMeterReadingCapture({
       setShareFeedback({ type: 'success', message: 'Caption shared to WhatsApp.' });
     } else if (res.method === 'whatsapp_deeplink') {
       setShareFeedback({
-        type: 'success',
-        message: res.clipboardCopied
-          ? 'Opening WhatsApp with caption (also copied to clipboard).'
-          : 'Opening WhatsApp with caption.',
+        type: res.apkUpdateNeeded ? 'info' : 'success',
+        message: res.apkUpdateNeeded
+          ? 'Opening WhatsApp (text only). To share meter photos directly, open Profile → Install APK Update.'
+          : res.clipboardCopied
+            ? 'Opening WhatsApp with caption (also copied to clipboard).'
+            : 'Opening WhatsApp with caption.',
       });
     } else if (res.method === 'cancelled') {
       setShareFeedback({

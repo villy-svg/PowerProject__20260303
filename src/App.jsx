@@ -142,8 +142,13 @@ function AppShell({ verticals, verticalList }) {
     updateVersion,
     isApplying,
     showRestartModal,
+    nativeApkVersion,
+    apkTargetVersion,
+    showApkUpdateModal,
     dismissUpdateToast,
     dismissRestartModal,
+    dismissApkUpdateModal,
+    downloadApkUpdate,
   } = otaState;
 
   // Native push notification registration (Android / iOS).
@@ -509,6 +514,17 @@ function AppShell({ verticals, verticalList }) {
             newVersion={updateVersion}
             onRestartNow={() => otaUpdateService.restartNow()}
             onRestartLater={dismissRestartModal}
+          />
+        )}
+
+        {/* Native APK Update modal — shown when installed APK is older than MIN_NATIVE_APK_VERSION */}
+        {showApkUpdateModal && !showRestartModal && (
+          <OTARestartModal
+            mode="apk"
+            currentVersion={nativeApkVersion}
+            newVersion={apkTargetVersion || APP_VERSION}
+            onDownloadApk={downloadApkUpdate}
+            onDismiss={dismissApkUpdateModal}
           />
         )}
       </>

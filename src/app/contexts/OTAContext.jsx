@@ -27,8 +27,17 @@ const OTAContext = createContext({
   manualCheckStatus: 'idle',
   showRestartModal: false,
   downloadComplete: false,
+  nativeApkVersion: null,
+  nativeApkBuild: null,
+  apkUpdateRequired: false,
+  apkTargetVersion: null,
+  apkDownloadUrl: null,
+  showApkUpdateModal: false,
+  isOpeningApkDownload: false,
   dismissUpdateToast: () => {},
   dismissRestartModal: () => {},
+  dismissApkUpdateModal: () => {},
+  downloadApkUpdate: () => {},
   checkForUpdate: () => {},
 });
 

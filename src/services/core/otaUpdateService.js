@@ -14,8 +14,9 @@
  */
 
 import { Capacitor } from '@capacitor/core';
+import { App as CapApp } from '@capacitor/app';
 import { CapacitorUpdater } from '@capgo/capacitor-updater';
-import { APP_VERSION, OTA_CONFIG } from '../../constants/appVersion';
+import { APP_VERSION, MIN_NATIVE_APK_VERSION, OTA_CONFIG } from '../../constants/appVersion';
 
 // ── Environment Detection ──
 // Determine if this build targets staging or production
@@ -33,8 +34,129 @@ function getCurrentEnvironment() {
 }
 
 /**
+ * Strips leading "v" and flavor/pre-release suffixes (e.g., "2.4.18-staging" -> "2.4.18")
+ * so Staging APK versionNameSuffix never breaks semver comparisons.
+ * @param {string} version
+ * @returns {string}
+ */
+function normalizeSemver(version) {
+  if (!version) return '';
+  return String(version).trim().replace(/^v/i, '').split('-')[0].trim();
+}
+
+/**
+ * Fallback GitHub Release webpage URL when API lookup fails or is rate-limited.
+ */
+function getReleasePageFallbackUrl(version = APP_VERSION) {
+  const env = getCurrentEnvironment();
+  const prefix = OTA_CONFIG.tagPrefix[env];
+  const cleanVersion = normalizeSemver(version) || APP_VERSION;
+  return `https://github.com/${OTA_CONFIG.owner}/${OTA_CONFIG.repo}/releases/tag/${prefix}${cleanVersion}`;
+}
+
+/**
+ * Fetches and selects the highest-semver GitHub release for the current environment.
+ */
+async function fetchLatestRelevantRelease() {
+  const env = getCurrentEnvironment();
+  const prefix = OTA_CONFIG.tagPrefix[env];
+
+  const response = await fetch(
+    `https://api.github.com/repos/${OTA_CONFIG.owner}/${OTA_CONFIG.repo}/releases?per_page=50`,
+    {
+      headers: {
+        'Accept': 'application/vnd.github.v3+json',
+        // Public repo — no auth token needed
+      },
+    }
+  );
+
+  if (!response.ok) {
+    console.warn(`[OTA] GitHub API returned ${response.status}`);
+    return { error: true };
+  }
+
+  const releases = await response.json();
+
+  // Filter releases matching our environment prefix
+  const relevantReleases = releases.filter(r => {
+    const isCorrectEnv = r.tag_name.startsWith(prefix);
+    const isDraft = r.draft;
+    // Allow pre-releases ONLY for staging
+    const isAllowedPrerelease = IS_STAGING || !r.prerelease;
+
+    return isCorrectEnv && !isDraft && isAllowedPrerelease;
+  });
+
+  if (relevantReleases.length === 0) {
+    console.log('[OTA] No releases found for environment:', env);
+    return { release: null };
+  }
+
+  // Sort by semantic version descending (safer than relying on GitHub publish timestamp
+  // if an older release is ever re-edited or re-published)
+  const sortedReleases = [...relevantReleases].sort((a, b) => {
+    const vA = a.tag_name.replace(prefix, '');
+    const vB = b.tag_name.replace(prefix, '');
+    if (isNewerVersion(vA, vB)) return -1;
+    if (isNewerVersion(vB, vA)) return 1;
+    return 0;
+  });
+
+  const latest = sortedReleases[0];
+  const latestVersion = normalizeSemver(latest.tag_name.replace(prefix, ''));
+  const assets = Array.isArray(latest.assets) ? latest.assets : [];
+  const bundleAsset = assets.find(a => a.name === OTA_CONFIG.bundleAssetName) || null;
+  const apkAsset = assets.find(a => typeof a.name === 'string' && a.name.toLowerCase().endsWith('.apk')) || null;
+
+  return {
+    release: latest,
+    latestVersion,
+    bundleAsset,
+    apkAsset,
+    releaseUrl: latest.html_url || getReleasePageFallbackUrl(latestVersion),
+  };
+}
+
+/**
+ * Reads the installed native APK/IPA version from Capacitor App plugin.
+ * Returns null on web or if unavailable (never throws).
+ * @returns {Promise<{version: string, rawVersion: string, build: string | null} | null>}
+ */
+async function getNativeAppInfo() {
+  if (!Capacitor.isNativePlatform()) {
+    return null;
+  }
+
+  try {
+    const info = await CapApp.getInfo();
+    const normalized = normalizeSemver(info?.version);
+    if (!normalized) return null;
+    return {
+      version: normalized,
+      rawVersion: String(info.version),
+      build: info?.build != null ? String(info.build) : null,
+    };
+  } catch (error) {
+    console.warn('[OTA] App.getInfo() failed:', error);
+    return null;
+  }
+}
+
+/**
+ * Returns true if the installed native binary version is strictly older than
+ * MIN_NATIVE_APK_VERSION (meaning a full APK install is required for native plugins).
+ */
+function isNativeApkOutdated(nativeVersion, minRequired = MIN_NATIVE_APK_VERSION) {
+  const cleanNative = normalizeSemver(nativeVersion);
+  const cleanMin = normalizeSemver(minRequired);
+  if (!cleanNative || !cleanMin) return false;
+  return isNewerVersion(cleanMin, cleanNative);
+}
+
+/**
  * Checks GitHub Releases API for a newer version
- * @returns {Promise<{hasUpdate: boolean, version?: string, downloadUrl?: string, error?: boolean}>}
+ * @returns {Promise<{hasUpdate: boolean, version?: string, downloadUrl?: string, apkDownloadUrl?: string | null, releaseUrl?: string, latestVersion?: string, error?: boolean}>}
  */
 async function checkForUpdate(options = {}) {
   const allowWebCheck = Boolean(options && options.allowWebCheck === true);
@@ -44,80 +166,94 @@ async function checkForUpdate(options = {}) {
   }
 
   try {
-    const env = getCurrentEnvironment();
-    const prefix = OTA_CONFIG.tagPrefix[env];
-
-    const response = await fetch(
-      `https://api.github.com/repos/${OTA_CONFIG.owner}/${OTA_CONFIG.repo}/releases?per_page=50`,
-      {
-        headers: {
-          'Accept': 'application/vnd.github.v3+json',
-          // Public repo — no auth token needed
-        },
-      }
-    );
-
-    if (!response.ok) {
-      console.warn(`[OTA] GitHub API returned ${response.status}`);
+    const latestInfo = await fetchLatestRelevantRelease();
+    if (latestInfo.error) {
       return { hasUpdate: false, error: true };
     }
-
-    const releases = await response.json();
-
-    // Filter releases matching our environment prefix
-    const relevantReleases = releases.filter(r => {
-      const isCorrectEnv = r.tag_name.startsWith(prefix);
-      const isDraft = r.draft;
-      // Allow pre-releases ONLY for staging
-      const isAllowedPrerelease = IS_STAGING || !r.prerelease;
-      
-      return isCorrectEnv && !isDraft && isAllowedPrerelease;
-    });
-
-    if (relevantReleases.length === 0) {
-      console.log('[OTA] No releases found for environment:', env);
+    if (!latestInfo.release) {
       return { hasUpdate: false };
     }
 
-    // Sort by semantic version descending (safer than relying on GitHub publish timestamp
-    // if an older release is ever re-edited or re-published)
-    const sortedReleases = [...relevantReleases].sort((a, b) => {
-      const vA = a.tag_name.replace(prefix, '');
-      const vB = b.tag_name.replace(prefix, '');
-      if (isNewerVersion(vA, vB)) return -1;
-      if (isNewerVersion(vB, vA)) return 1;
-      return 0;
-    });
-
-    const latest = sortedReleases[0];
-    const latestVersion = latest.tag_name.replace(prefix, '');
+    const { release: latest, latestVersion, bundleAsset, apkAsset, releaseUrl } = latestInfo;
 
     // Compare versions
     if (isNewerVersion(latestVersion, APP_VERSION)) {
-      // Find the bundle asset
-      const bundleAsset = latest.assets.find(
-        a => a.name === OTA_CONFIG.bundleAssetName
-      );
-
       if (!bundleAsset) {
         console.warn('[OTA] Release found but no bundle asset:', latest.tag_name);
-        return { hasUpdate: false };
+        return {
+          hasUpdate: false,
+          latestVersion,
+          apkDownloadUrl: apkAsset?.browser_download_url || null,
+          releaseUrl,
+        };
       }
 
       console.log(`[OTA] Update available: ${APP_VERSION} → ${latestVersion}`);
       return {
         hasUpdate: true,
         version: latestVersion,
+        latestVersion,
         downloadUrl: bundleAsset.browser_download_url,
+        apkDownloadUrl: apkAsset?.browser_download_url || null,
+        releaseUrl,
         releaseNotes: latest.body || '',
       };
     }
 
     console.log('[OTA] App is up to date:', APP_VERSION);
-    return { hasUpdate: false };
+    return {
+      hasUpdate: false,
+      latestVersion,
+      apkDownloadUrl: apkAsset?.browser_download_url || null,
+      releaseUrl,
+    };
   } catch (error) {
     console.error('[OTA] Update check failed:', error);
     return { hasUpdate: false, error: true };
+  }
+}
+
+/**
+ * Resolves the latest signed APK asset URL from GitHub Releases, falling back
+ * to the GitHub Release webpage URL if the API is unreachable or rate-limited.
+ */
+async function getLatestApkRelease() {
+  try {
+    const latestInfo = await fetchLatestRelevantRelease();
+    if (!latestInfo.error && latestInfo.release) {
+      return {
+        version: latestInfo.latestVersion || APP_VERSION,
+        apkDownloadUrl: latestInfo.apkAsset?.browser_download_url || null,
+        releaseUrl: latestInfo.releaseUrl || getReleasePageFallbackUrl(latestInfo.latestVersion),
+      };
+    }
+  } catch (error) {
+    console.warn('[OTA] Failed to fetch latest APK asset:', error);
+  }
+
+  return {
+    version: APP_VERSION,
+    apkDownloadUrl: null,
+    releaseUrl: getReleasePageFallbackUrl(APP_VERSION),
+  };
+}
+
+/**
+ * Launches the APK download URL in the system browser (Chrome on Android),
+ * which triggers Android's native download & package-update installer flow.
+ */
+function openApkDownload(url) {
+  const target = url || getReleasePageFallbackUrl(APP_VERSION);
+  if (typeof window === 'undefined' || !target) return false;
+  try {
+    const popup = window.open(target, '_blank', 'noopener,noreferrer');
+    if (!popup) {
+      window.location.href = target;
+    }
+    return true;
+  } catch (error) {
+    console.error('[OTA] Failed to open APK download URL:', error);
+    return false;
   }
 }
 
@@ -182,12 +318,16 @@ async function notifyAppReady() {
  */
 function isNewerVersion(versionA, versionB) {
   try {
-    const partsA = versionA.split('.').map(Number);
-    const partsB = versionB.split('.').map(Number);
+    const cleanA = normalizeSemver(versionA);
+    const cleanB = normalizeSemver(versionB);
+    if (!cleanA || !cleanB) return false;
+
+    const partsA = cleanA.split('.').map(Number);
+    const partsB = cleanB.split('.').map(Number);
 
     for (let i = 0; i < 3; i++) {
-      const a = partsA[i] || 0;
-      const b = partsB[i] || 0;
+      const a = Number.isFinite(partsA[i]) ? partsA[i] : 0;
+      const b = Number.isFinite(partsB[i]) ? partsB[i] : 0;
       if (a > b) return true;
       if (a < b) return false;
     }
@@ -249,5 +389,11 @@ export const otaUpdateService = {
   checkAndApply,
   getCurrentEnvironment,
   isNewerVersion,
+  normalizeSemver,
+  getNativeAppInfo,
+  isNativeApkOutdated,
+  getLatestApkRelease,
+  openApkDownload,
+  getReleasePageFallbackUrl,
   restartNow,
 };

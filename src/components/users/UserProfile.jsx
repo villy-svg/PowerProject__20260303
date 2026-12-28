@@ -45,17 +45,23 @@ const UserProfile = ({
     isChecking,
     isApplying,
     manualCheckStatus,
+    nativeApkVersion,
+    apkUpdateRequired,
+    apkTargetVersion,
+    isOpeningApkDownload,
     checkForUpdate,
+    downloadApkUpdate,
   } = useOTAContext() || {};
 
   const { isMobile } = useIsMobile();
   const { fetchTasks } = useTaskBoard() || {};
 
   // Always show "Update App" for phone/mobile users (native APK + mobile viewport in browser/dev) or if an update was detected
-  const showUpdateButton = Boolean(Capacitor.isNativePlatform() || isMobile || updateAvailable);
+  const showUpdateButton = Boolean(Capacitor.isNativePlatform() || isMobile || updateAvailable || apkUpdateRequired);
+  const hasActionableUpdate = Boolean(apkUpdateRequired || updateAvailable);
 
   const getUpdateButtonClass = () => {
-    if (updateAvailable) return 'dropdown-item update-item';
+    if (hasActionableUpdate) return 'dropdown-item update-item';
     if (isChecking) return 'dropdown-item update-item--checking';
     if (manualCheckStatus === 'up_to_date') return 'dropdown-item update-item--up-to-date';
     if (manualCheckStatus === 'error') return 'dropdown-item update-item--error';
@@ -63,6 +69,10 @@ const UserProfile = ({
   };
 
   const getUpdateButtonLabel = () => {
+    if (apkUpdateRequired) {
+      if (isOpeningApkDownload) return 'Opening APK Download…';
+      return apkTargetVersion ? `Install APK Update (v${apkTargetVersion})` : 'Install APK Update';
+    }
     if (downloadComplete) {
       return updateVersion ? `Restart to Update (v${updateVersion})` : 'Restart to Update';
     }
@@ -83,6 +93,12 @@ const UserProfile = ({
     }
     return 'Update App';
   };
+
+  // Show both OTA web version and installed APK binary version whenever they differ
+  const versionLabel =
+    nativeApkVersion && nativeApkVersion !== APP_VERSION
+      ? `v${APP_VERSION} · APK v${nativeApkVersion}`
+      : `v${APP_VERSION}`;
 
   const closeMenuTimerRef = useRef(null);
 
@@ -185,6 +201,14 @@ const UserProfile = ({
   }, [closeMenu]);
 
   const handleUpdateClick = useCallback(() => {
+    // If installed APK binary is below MIN_NATIVE_APK_VERSION → open signed APK download
+    if (apkUpdateRequired) {
+      if (!isOpeningApkDownload && typeof downloadApkUpdate === 'function') {
+        closeMenu();
+        downloadApkUpdate();
+      }
+      return;
+    }
     // If bundle already downloaded → close menu and restart immediately into new version
     if (downloadComplete) {
       closeMenu();
@@ -193,7 +217,7 @@ const UserProfile = ({
       // Force an immediate check (bypasses 1-hour throttle); keep menu open for inline status
       checkForUpdate({ force: true });
     }
-  }, [downloadComplete, isChecking, isApplying, checkForUpdate, closeMenu]);
+  }, [apkUpdateRequired, isOpeningApkDownload, downloadApkUpdate, downloadComplete, isChecking, isApplying, checkForUpdate, closeMenu]);
 
   const handleHardRefresh = useCallback(async () => {
     closeMenu();
@@ -260,11 +284,12 @@ const UserProfile = ({
           setSearchQuery={setSearchQuery}
           filteredImpersonationUsers={filteredImpersonationUsers}
           showUpdateButton={showUpdateButton}
-          updateAvailable={updateAvailable}
+          updateAvailable={hasActionableUpdate}
           isChecking={isChecking}
-          isApplying={isApplying}
+          isApplying={isApplying || isOpeningApkDownload}
           manualCheckStatus={manualCheckStatus}
           updateButtonLabel={getUpdateButtonLabel()}
+          versionLabel={versionLabel}
           onClose={closeMenu}
           onOpenBankModal={() => setShowBankChangeModal(true)}
           onOpenIdCard={handleOpenIdCard}
@@ -379,10 +404,10 @@ const UserProfile = ({
               {showUpdateButton && (
                 <button
                   className={getUpdateButtonClass()}
-                  disabled={Boolean(isChecking || isApplying)}
+                  disabled={Boolean(isChecking || isApplying || isOpeningApkDownload)}
                   onClick={handleUpdateClick}
                 >
-                  {updateAvailable ? (
+                  {hasActionableUpdate ? (
                     <span className="update-dot" />
                   ) : (
                     <IconRefresh
@@ -407,7 +432,7 @@ const UserProfile = ({
               </button>
 
               {/* App version — shown at the bottom so support can verify which build a user is running */}
-              <div className="dropdown-version">v{APP_VERSION}</div>
+              <div className="dropdown-version">{versionLabel}</div>
             </>
           ) : (
             <>

@@ -7,7 +7,7 @@ npx supabase db push --linked --include-all --yes
 # 1. Commit Staging Local to Staging Server
 git checkout staging
 git add .
-git commit -m "261228 Backend Fixing 1.0.0"
+git commit -m "261228 Backend Fixing 1.0.1"
 git push origin staging
 git checkout main
 git merge staging 

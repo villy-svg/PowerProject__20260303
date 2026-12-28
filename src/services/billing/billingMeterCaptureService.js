@@ -2,6 +2,8 @@
 import imageCompression from 'browser-image-compression';
 import { supabase } from '../core/supabaseClient';
 import { isOfflineBypassEnv } from '../core/offlineSnapshotService';
+import { otaUpdateService } from '../core/otaUpdateService';
+import { APP_VERSION } from '../../constants/appVersion';
 import { billingMeterService } from './billingMeterService';
 import { getEffectiveReadingValue } from './billingReadingsAnalytics';
 import {
@@ -157,30 +159,30 @@ const sanitizeTagToken = (raw = '') =>
     .trim()
     .replace(/[^A-Za-z0-9]/g, '');
 
-const formatDisplayDateAndMonthTag = (isoDate = '') => {
+const isFiniteNumeric = (val) =>
+  val !== null && val !== undefined && val !== '' && Number.isFinite(Number(val));
+
+// Extracts #MonYYYY hashtag from ISO YYYY-MM-DD reading dates for WhatsApp searchability
+const formatMonthTag = (isoDate = '') => {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || '').trim());
-  if (!match) return { displayDate: isoDate || '—', monthTag: '' };
+  if (!match) return '';
   const year = match[1];
   const monthIdx = Number(match[2]) - 1;
-  const day = match[3];
   const mon = MONTH_ABBR[monthIdx] || match[2];
-  return {
-    displayDate: `${day} ${mon} ${year}`,
-    monthTag: `#${mon}${year}`,
-  };
+  return `#${mon}${year}`;
 };
 
 /**
- * Builds a 100% laptop-searchable WhatsApp Desktop/Web caption:
+ * Builds a concise, 100% laptop-searchable WhatsApp Desktop/Web caption:
+ * - Code-only Hub, Meter, Partner, and ISO Date lines for clean mobile/desktop scanning
  * - No commas in numeric readings (WhatsApp prefix search breaks on commas)
- * - Space-separated tokens for Meter Number, Reading, Partner Code, Hub Code, Month
+ * - Space-separated hashtags for Hub Code, Meter Number, Partner Code/Tag, and Month
  */
 export const buildWhatsappCaptureCaption = ({
   hubCode = '',
   hubName = '',
   meterNumber = '',
   meterCode = '',
-  meterLabel = '',
   partnerCode = '',
   partnerName = '',
   partnerTag = '',
@@ -195,41 +197,40 @@ export const buildWhatsappCaptureCaption = ({
   notes = '',
 } = {}) => {
   const cleanHubCode = String(hubCode || '').trim().toUpperCase();
+  const cleanHubName = String(hubName || '').trim();
   const cleanMeterNumber = String(meterNumber || meterCode || '').trim();
-  const cleanMeterCode = String(meterCode || '').trim();
   const cleanPartnerCode = String(partnerCode || '').trim().toUpperCase();
-  const { displayDate, monthTag } = formatDisplayDateAndMonthTag(readingDate);
+  const cleanPartnerName = String(partnerName || '').trim();
+  const cleanReadingDate = String(readingDate || '').trim();
+  const unitLabel = String(unit || '').trim() || 'kWh';
+  const monthTag = formatMonthTag(cleanReadingDate);
 
-  const hubLine = hubName && cleanHubCode ? `${hubName} ${cleanHubCode}` : (cleanHubCode || hubName || '—');
-  const meterParts = [cleanMeterNumber];
-  if (cleanMeterCode && cleanMeterCode.toUpperCase() !== cleanMeterNumber.toUpperCase()) {
-    meterParts.push(`Key ${cleanMeterCode}`);
-  }
-  if (meterLabel) meterParts.push(meterLabel);
-
-  const partnerLine = partnerName && cleanPartnerCode
-    ? `${partnerName} ${cleanPartnerCode}`
-    : (cleanPartnerCode || partnerName || 'Unassigned');
+  // Prefer short codes for compact WhatsApp lines; fall back to full names when code is missing
+  const hubLine = cleanHubCode || cleanHubName || '—';
+  const meterLine = cleanMeterNumber || '—';
+  const partnerLine = cleanPartnerCode || cleanPartnerName || 'Unassigned';
 
   let readingLine = 'Unable to read / Faulty';
-  if (entryType !== 'unable_to_read' && readingValue !== null && readingValue !== undefined && readingValue !== '') {
-    readingLine = `${Number(readingValue)} ${unit || 'kWh'}`;
+  if (entryType !== 'unable_to_read' && isFiniteNumeric(readingValue)) {
+    readingLine = `${Number(readingValue)} ${unitLabel}`;
   }
 
   const lines = [
     entryType === 'unlisted_meter_flag' ? 'METER READING (UNLISTED)' : 'METER READING',
     `Hub: ${hubLine}`,
-    `Meter: ${meterParts.filter(Boolean).join(' | ') || '—'}`,
+    `Meter: ${meterLine}`,
     `Partner: ${partnerLine}`,
-    `Date: ${displayDate} ${readingDate || ''}`.trim(),
+    `Date: ${cleanReadingDate || '—'}`,
     `Reading: ${readingLine}`,
   ];
 
-  if (entryType === 'standard' && previousReading !== null && previousReading !== undefined) {
-    const unitsStr = unitsConsumed !== null && unitsConsumed !== undefined ? String(unitsConsumed) : '—';
-    lines.push(`Prev: ${Number(previousReading)} | Units: ${unitsStr}${isMeterReset ? ' (Reset)' : ''}`);
+  // Emit Prev Reading and Incremental Units on separate lines with explicit units for clarity
+  if (entryType === 'standard' && isFiniteNumeric(previousReading)) {
+    const unitsStr = isFiniteNumeric(unitsConsumed) ? `${Number(unitsConsumed)} ${unitLabel}` : '—';
+    lines.push(`Prev Reading : ${Number(previousReading)} ${unitLabel}`);
+    lines.push(`Incremental Units: ${unitsStr}${isMeterReset ? ' (Reset)' : ''}`);
   }
-  if (operatorName) {
+  if (operatorName && String(operatorName).trim()) {
     lines.push(`By: ${String(operatorName).trim()}`);
   }
   if (notes && String(notes).trim()) {
@@ -324,9 +325,14 @@ const isShareCancelError = (err) => {
   return msg.includes('cancel');
 };
 
-const openWhatsappDeepLink = (caption) => {
+const openWhatsappDeepLink = (caption, { preferNativeScheme = false } = {}) => {
   if (!caption || typeof window === 'undefined') return false;
-  const url = `https://wa.me/?text=${encodeURIComponent(caption)}`;
+  // On native Android APKs without @capacitor/share, whatsapp://send launches the
+  // installed WhatsApp/WhatsApp Business app directly instead of opening the
+  // api.whatsapp.com "Download WhatsApp" web page inside Chrome.
+  const url = preferNativeScheme
+    ? `whatsapp://send?text=${encodeURIComponent(caption)}`
+    : `https://wa.me/?text=${encodeURIComponent(caption)}`;
   try {
     const popup = window.open(url, '_blank', 'noopener,noreferrer');
     if (!popup) {
@@ -336,6 +342,30 @@ const openWhatsappDeepLink = (caption) => {
   } catch {
     return false;
   }
+};
+
+/**
+ * Best-effort runtime diagnostics for remote troubleshooting in Supabase
+ * (lets admins see the operator's real APK binary version vs OTA web version).
+ */
+const collectShareDiagnostics = async () => {
+  const diag = { web_version: APP_VERSION };
+  try {
+    const { Capacitor } = await import('@capacitor/core');
+    const isNative = Boolean(Capacitor?.isNativePlatform?.());
+    diag.is_native = isNative;
+    if (isNative) {
+      if (typeof Capacitor?.isPluginAvailable === 'function') {
+        diag.has_share_plugin = Boolean(Capacitor.isPluginAvailable('Share'));
+      }
+      const nativeInfo = await otaUpdateService.getNativeAppInfo();
+      if (nativeInfo?.version) diag.native_apk_version = nativeInfo.version;
+      if (nativeInfo?.build) diag.native_apk_build = nativeInfo.build;
+    }
+  } catch {
+    // Non-fatal diagnostics — never block event logging
+  }
+  return diag;
 };
 
 /**
@@ -408,13 +438,14 @@ export const shareCaptureToWhatsapp = async ({ caption = '', photoFile = null } 
       if (isShareCancelError(nativeErr)) {
         return { shared: false, method: 'cancelled', clipboardCopied };
       }
-      // Older APK updated via OTA without @capacitor/share compiled in -> fall back to wa.me
-      console.warn('[billingMeterCaptureService] Native share unavailable; falling back to wa.me:', nativeErr?.message || nativeErr);
-      const opened = openWhatsappDeepLink(caption);
+      // Older APK updated via OTA without @capacitor/share compiled in -> fall back to native whatsapp:// scheme
+      console.warn('[billingMeterCaptureService] Native share unavailable; falling back to whatsapp://:', nativeErr?.message || nativeErr);
+      const opened = openWhatsappDeepLink(caption, { preferNativeScheme: true });
       return {
         shared: opened,
         method: opened ? 'whatsapp_deeplink' : 'clipboard_only',
         clipboardCopied,
+        apkUpdateNeeded: true,
       };
     }
   }
@@ -893,7 +924,6 @@ export const billingMeterCaptureService = {
       hubName: hub.name || '',
       meterNumber: meterNumberForDisplay,
       meterCode: isUnlisted ? cleanUnlistedNumber : (meter?.meter_code || ''),
-      meterLabel: isUnlisted ? '' : (meter?.meter_label || ''),
       partnerCode: partner?.partner_code || '',
       partnerName: partner?.partner_name || '',
       partnerTag: partner?.whatsapp_tag || '',
@@ -966,6 +996,8 @@ export const billingMeterCaptureService = {
   async recordWhatsappShared({ readingId, actorId = null, method = 'native' } = {}) {
     if (!readingId) return;
     const nowIso = new Date().toISOString();
+    const diagnostics = await collectShareDiagnostics();
+    const extraData = { method, ...diagnostics };
 
     if (isOfflineBypassEnv()) {
       setOfflineReadingsRaw(
@@ -980,7 +1012,7 @@ export const billingMeterCaptureService = {
         to_status: null,
         actor_id: actorId,
         reason: null,
-        extra_data: { method },
+        extra_data: extraData,
       });
       return;
     }
@@ -991,7 +1023,7 @@ export const billingMeterCaptureService = {
         reading_id: readingId,
         action: 'whatsapp_shared',
         actor_id: actorId,
-        extra_data: { method },
+        extra_data: extraData,
       });
     if (evErr) {
       console.warn('[billingMeterCaptureService] WhatsApp share event log failed:', evErr.message);

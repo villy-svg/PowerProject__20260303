@@ -21,10 +21,12 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { otaUpdateService } from '../services/core/otaUpdateService';
-import { OTA_CONFIG } from '../constants/appVersion';
+import { APP_VERSION, MIN_NATIVE_APK_VERSION, OTA_CONFIG } from '../constants/appVersion';
 
 const LAST_CHECK_KEY = 'ota_last_check_timestamp';
 const OTA_JITTER_KEY = 'ota_device_rollout_jitter_ms';
+const APK_DISMISSED_KEY_PREFIX = 'ota_apk_prompt_dismissed_';
+const APK_PROMPT_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 const MANUAL_STATUS_RESET_MS = 3500;
 // Spread automatic OTA checks across a 0-45 min per-device window so a new
 // release never triggers a synchronized thundering-herd reload storm on Supabase.
@@ -66,9 +68,19 @@ export function useOTAUpdate() {
   const [showRestartModal, setShowRestartModal] = useState(false);
   // manualCheckStatus: feedback for manual "Update App" taps ('idle' | 'up_to_date' | 'error')
   const [manualCheckStatus, setManualCheckStatus] = useState('idle');
+  // Native APK binary state (only populated on Capacitor native builds)
+  const [nativeApkVersion, setNativeApkVersion] = useState(null);
+  const [nativeApkBuild, setNativeApkBuild] = useState(null);
+  const [apkUpdateRequired, setApkUpdateRequired] = useState(false);
+  const [apkTargetVersion, setApkTargetVersion] = useState(APP_VERSION);
+  const [apkDownloadUrl, setApkDownloadUrl] = useState(null);
+  const [apkReleaseUrl, setApkReleaseUrl] = useState(null);
+  const [showApkUpdateModal, setShowApkUpdateModal] = useState(false);
+  const [isOpeningApkDownload, setIsOpeningApkDownload] = useState(false);
 
   // Refs prevent stale closures & race conditions if user taps rapidly
   const inFlightRef = useRef(false);
+  const apkDownloadInFlightRef = useRef(false);
   const statusTimerRef = useRef(null);
 
   // Clear feedback timer on unmount
@@ -80,10 +92,11 @@ export function useOTAUpdate() {
     };
   }, []);
 
-  // Notify plugin on mount that the current bundle is working.
-  // If a bad bundle was applied last time, this confirms the rollback succeeded.
+  // Notify plugin on mount that the current bundle is working and check native APK binary version.
+  // If a bad bundle was applied last time, notifyAppReady confirms rollback safety.
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
+    let cancelled = false;
 
     const init = async () => {
       try {
@@ -91,9 +104,47 @@ export function useOTAUpdate() {
       } catch (error) {
         console.error('[useOTAUpdate] notifyAppReady failed:', error);
       }
+
+      try {
+        const nativeInfo = await otaUpdateService.getNativeAppInfo();
+        if (cancelled || !nativeInfo?.version) return;
+
+        setNativeApkVersion(nativeInfo.version);
+        setNativeApkBuild(nativeInfo.build);
+
+        if (otaUpdateService.isNativeApkOutdated(nativeInfo.version, MIN_NATIVE_APK_VERSION)) {
+          setApkUpdateRequired(true);
+
+          // Respect 24h dismissal cooldown so tapping "Later" does not nag on every launch
+          let withinCooldown = false;
+          try {
+            const dismissedAt = localStorage.getItem(`${APK_DISMISSED_KEY_PREFIX}${MIN_NATIVE_APK_VERSION}`);
+            if (dismissedAt) {
+              const elapsed = Date.now() - parseInt(dismissedAt, 10);
+              withinCooldown = !Number.isNaN(elapsed) && elapsed < APK_PROMPT_COOLDOWN_MS;
+            }
+          } catch {
+            withinCooldown = false;
+          }
+          if (!withinCooldown) {
+            setShowApkUpdateModal(true);
+          }
+
+          // Pre-warm the direct .apk asset URL in the background so user tap opens immediately
+          const latestApk = await otaUpdateService.getLatestApkRelease();
+          if (!cancelled && latestApk) {
+            if (latestApk.version) setApkTargetVersion(latestApk.version);
+            if (latestApk.apkDownloadUrl) setApkDownloadUrl(latestApk.apkDownloadUrl);
+            if (latestApk.releaseUrl) setApkReleaseUrl(latestApk.releaseUrl);
+          }
+        }
+      } catch (error) {
+        console.warn('[useOTAUpdate] Native APK version check failed:', error);
+      }
     };
 
     init();
+    return () => { cancelled = true; };
   }, []);
 
   // Check for updates (throttled by OTA_CONFIG.checkIntervalMs unless force: true is passed)
@@ -131,6 +182,16 @@ export function useOTAUpdate() {
 
     try {
       const result = await otaUpdateService.checkForUpdate({ allowWebCheck: isForced });
+
+      if (result.latestVersion) {
+        setApkTargetVersion(result.latestVersion);
+      }
+      if (result.apkDownloadUrl) {
+        setApkDownloadUrl(result.apkDownloadUrl);
+      }
+      if (result.releaseUrl) {
+        setApkReleaseUrl(result.releaseUrl);
+      }
 
       if (result.hasUpdate) {
         if (!Capacitor.isNativePlatform()) {
@@ -215,6 +276,42 @@ export function useOTAUpdate() {
     setShowRestartModal(false);
   }, []);
 
+  /** Dismiss the native APK update modal for 24h (Profile button remains highlighted) */
+  const dismissApkUpdateModal = useCallback(() => {
+    setShowApkUpdateModal(false);
+    try {
+      localStorage.setItem(`${APK_DISMISSED_KEY_PREFIX}${MIN_NATIVE_APK_VERSION}`, Date.now().toString());
+    } catch {
+      // Ignore storage failures in private/restricted webviews
+    }
+  }, []);
+
+  /** Opens the signed .apk download URL (or release page fallback) in Android's browser */
+  const downloadApkUpdate = useCallback(async () => {
+    if (apkDownloadInFlightRef.current) return false;
+    apkDownloadInFlightRef.current = true;
+    setIsOpeningApkDownload(true);
+    try {
+      let targetUrl = apkDownloadUrl;
+      if (!targetUrl) {
+        const latestApk = await otaUpdateService.getLatestApkRelease();
+        if (latestApk?.version) setApkTargetVersion(latestApk.version);
+        if (latestApk?.apkDownloadUrl) setApkDownloadUrl(latestApk.apkDownloadUrl);
+        if (latestApk?.releaseUrl) setApkReleaseUrl(latestApk.releaseUrl);
+        targetUrl = latestApk?.apkDownloadUrl || latestApk?.releaseUrl || apkReleaseUrl;
+      }
+      const opened = otaUpdateService.openApkDownload(targetUrl);
+      setShowApkUpdateModal(false);
+      return opened;
+    } catch (error) {
+      console.error('[useOTAUpdate] APK download open failed:', error);
+      return otaUpdateService.openApkDownload(apkReleaseUrl);
+    } finally {
+      setIsOpeningApkDownload(false);
+      apkDownloadInFlightRef.current = false;
+    }
+  }, [apkDownloadUrl, apkReleaseUrl]);
+
   return {
     updateAvailable,
     updateDetected,
@@ -224,8 +321,17 @@ export function useOTAUpdate() {
     downloadComplete,
     showRestartModal,
     manualCheckStatus,
+    nativeApkVersion,
+    nativeApkBuild,
+    apkUpdateRequired,
+    apkTargetVersion,
+    apkDownloadUrl,
+    showApkUpdateModal,
+    isOpeningApkDownload,
     checkForUpdate,
     dismissUpdateToast,
     dismissRestartModal,
+    dismissApkUpdateModal,
+    downloadApkUpdate,
   };
 }

@@ -1,18 +1,15 @@
 /**
  * OTARestartModal.jsx
  *
- * Modal shown after the OTA bundle has been fully downloaded and applied.
- * The user can restart the app immediately to activate the new version,
- * or dismiss and let it apply on the next natural restart.
- *
- * Props:
- *  - currentVersion  {string}   — Installed version e.g. "2.3.2"
- *  - newVersion      {string}   — Downloaded version e.g. "2.3.5"
- *  - onRestartNow    {function} — Calls CapacitorUpdater.reload()
- *  - onRestartLater  {function} — Dismisses the modal
+ * Unified app-update confirmation modal supporting two modes:
+ *  - mode="ota" (default): Shown after an OTA bundle finishes downloading so
+ *    the user can restart immediately or apply on next launch.
+ *  - mode="apk": Shown on native Android when the installed APK binary is older
+ *    than MIN_NATIVE_APK_VERSION and requires installing the latest signed APK.
  *
  * Skill compliance:
- * - UI Design System: squircle radius, halo-button, CSS variables only
+ * - UI Design System: squircle radius, halo-button, CSS variables only (via ConfirmDialog)
+ * - Safe Code Modification (§1D): component union — shares ConfirmDialog + version chips
  * - Runtime Stability: all props safely accessed
  * - Hybrid Mobile: caller is responsible for platform guard
  */
@@ -22,32 +19,63 @@ import ConfirmDialog from '../ui/ConfirmDialog';
 import { IconRefresh } from '../ui/Icons';
 import './OTARestartModal.css';
 
-const OTARestartModal = ({ currentVersion, newVersion, onRestartNow, onRestartLater }) => {
-  // Prevent double-taps from triggering two reloads at once
-  const [isRestarting, setIsRestarting] = useState(false);
+const OTARestartModal = ({
+  mode = 'ota',
+  currentVersion,
+  newVersion,
+  onRestartNow,
+  onRestartLater,
+  onDownloadApk,
+  onDismiss,
+}) => {
+  const isApkMode = mode === 'apk';
+  // Prevent double-taps from triggering duplicate reloads or browser downloads
+  const [isWorking, setIsWorking] = useState(false);
 
-  const handleRestartNow = () => {
-    if (isRestarting) return;
-    setIsRestarting(true);
-    onRestartNow?.();
+  const handleConfirm = async () => {
+    if (isWorking) return;
+    setIsWorking(true);
+    try {
+      if (isApkMode) {
+        await (onDownloadApk || onRestartNow)?.();
+        setIsWorking(false);
+      } else {
+        onRestartNow?.();
+      }
+    } catch {
+      setIsWorking(false);
+    }
   };
+
+  const handleClose = () => {
+    (isApkMode ? (onDismiss || onRestartLater) : onRestartLater)?.();
+  };
+
+  const title = isApkMode ? 'APK Update Required' : 'Update Ready';
+  const message = isApkMode
+    ? 'This release includes new Android capabilities (such as direct photo sharing to WhatsApp) that require installing the latest APK. Tap below to download, then tap Update.'
+    : 'The new version has been downloaded and is ready to install. Restart now to activate it, or continue and it will apply automatically on next launch.';
+  const confirmLabel = isApkMode
+    ? (isWorking ? 'Opening Download…' : 'Download APK')
+    : (isWorking ? 'Restarting…' : 'Restart Now');
+  const cancelLabel = isApkMode ? 'Later' : 'Restart Later';
 
   return (
     <ConfirmDialog
       isOpen
-      onClose={onRestartLater}
-      onConfirm={handleRestartNow}
+      onClose={handleClose}
+      onConfirm={handleConfirm}
       icon={<IconRefresh size={24} />}
-      title="Update Ready"
-      message="The new version has been downloaded and is ready to install. Restart now to activate it, or continue and it will apply automatically on next launch."
-      confirmLabel={isRestarting ? 'Restarting…' : 'Restart Now'}
-      cancelLabel="Restart Later"
-      loading={isRestarting}
+      title={title}
+      message={message}
+      confirmLabel={confirmLabel}
+      cancelLabel={cancelLabel}
+      loading={isWorking}
     >
       <div className="ota-modal__version-row">
         {currentVersion && (
           <span className="ota-modal__version-chip ota-modal__version-chip--old">
-            v{currentVersion}
+            {isApkMode ? `APK v${currentVersion}` : `v${currentVersion}`}
           </span>
         )}
         <span className="ota-modal__arrow" aria-hidden="true">→</span>

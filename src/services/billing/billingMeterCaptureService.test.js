@@ -141,30 +141,96 @@ describe('billingMeterCaptureService', () => {
     expect(spike.anomalyFlags).toContain('backdated_entry');
   });
 
-  it('builds a WhatsApp laptop-searchable caption with meter number, reading (no commas), partner code, and hub code', () => {
+  it('builds the concise WhatsApp searchable caption with code-only lines, ISO date, Prev Reading, Incremental Units, and hashtags', () => {
     const caption = buildWhatsappCaptureCaption({
       hubCode: 'HDI',
-      hubName: 'Hoodi Charging Hub',
-      meterNumber: '24086908',
+      hubName: 'Hoodi',
+      meterNumber: 'ZERG003',
       meterCode: '4',
-      meterLabel: 'SM QIS 4',
-      partnerCode: 'SUNMOBILITY',
-      partnerName: 'Sun Mobility',
-      partnerTag: '#SunMobility',
-      readingDate: '2027-01-01',
-      readingValue: 347750.9,
+      meterLabel: 'ZGZ_03',
+      partnerCode: 'ZGZ',
+      partnerName: 'Zenergize',
+      partnerTag: '#Zenergize',
+      readingDate: '2026-12-28',
+      readingValue: 183246.1,
       unit: 'kWh',
-      previousReading: 340000,
-      unitsConsumed: 7750.9,
-      operatorName: 'Rahul',
+      previousReading: 172489.3,
+      unitsConsumed: 10756.8,
+      operatorName: 'Anbarasan RJ',
     });
 
-    expect(caption).toContain('Hub: Hoodi Charging Hub HDI');
-    expect(caption).toContain('Meter: 24086908 | Key 4 | SM QIS 4');
-    expect(caption).toContain('Partner: Sun Mobility SUNMOBILITY');
-    expect(caption).toContain('Reading: 347750.9 kWh');
-    expect(caption).not.toContain('347,750.9');
-    expect(caption).toContain('#meter #HDI #24086908 #SUNMOBILITY #Jan2027');
+    expect(caption).toBe(
+      [
+        'METER READING',
+        'Hub: HDI',
+        'Meter: ZERG003',
+        'Partner: ZGZ',
+        'Date: 2026-12-28',
+        'Reading: 183246.1 kWh',
+        'Prev Reading : 172489.3 kWh',
+        'Incremental Units: 10756.8 kWh',
+        'By: Anbarasan RJ',
+        '#meter #HDI #ZERG003 #ZGZ #Zenergize #Dec2026',
+      ].join('\n')
+    );
+    expect(caption).not.toContain('183,246.1');
+    expect(caption).not.toContain('ZGZ_03');
+  });
+
+  it('handles meter reset, fallback labels, unable_to_read, and unlisted captions cleanly', () => {
+    const resetCaption = buildWhatsappCaptureCaption({
+      hubName: 'Hoodi Hub',
+      meterCode: 'MTR-01',
+      partnerName: 'Sun Mobility',
+      readingDate: '2027-01-01',
+      readingValue: 0,
+      unit: 'kVAh',
+      previousReading: 500,
+      unitsConsumed: null,
+      isMeterReset: true,
+      notes: 'Swapped meter',
+    });
+
+    expect(resetCaption).toBe(
+      [
+        'METER READING',
+        'Hub: Hoodi Hub',
+        'Meter: MTR-01',
+        'Partner: Sun Mobility',
+        'Date: 2027-01-01',
+        'Reading: 0 kVAh',
+        'Prev Reading : 500 kVAh',
+        'Incremental Units: — (Reset)',
+        'Note: Swapped meter',
+        '#meter #MTR01 #Jan2027',
+      ].join('\n')
+    );
+
+    const faultyCaption = buildWhatsappCaptureCaption({
+      hubCode: 'ECT',
+      meterNumber: 'SN-10',
+      entryType: 'unable_to_read',
+      readingDate: '2027-01-02',
+      previousReading: 100,
+      unitsConsumed: 5,
+    });
+    expect(faultyCaption).toContain('Partner: Unassigned');
+    expect(faultyCaption).toContain('Reading: Unable to read / Faulty');
+    expect(faultyCaption).not.toContain('Prev Reading');
+    expect(faultyCaption).not.toContain('Incremental Units');
+
+    const unlistedCaption = buildWhatsappCaptureCaption({
+      hubCode: 'HDI',
+      meterNumber: 'NEW-999',
+      partnerCode: 'ZGZ',
+      entryType: 'unlisted_meter_flag',
+      readingDate: '2026-12-28',
+      readingValue: 420,
+    });
+    expect(unlistedCaption).toContain('METER READING (UNLISTED)');
+    expect(unlistedCaption).toContain('Meter: NEW-999');
+    expect(unlistedCaption).toContain('Reading: 420 kWh');
+    expect(unlistedCaption).not.toContain('Prev Reading');
   });
 
   it('copies caption to clipboard and uses navigator.share when available', async () => {
@@ -214,7 +280,7 @@ describe('billingMeterCaptureService', () => {
     expect(res).toEqual({ shared: true, method: 'native_files', clipboardCopied: true });
   });
 
-  it('falls back to wa.me deep link on older APKs when @capacitor/share is unimplemented', async () => {
+  it('falls back to whatsapp:// deep link and flags apkUpdateNeeded on older APKs when @capacitor/share is unimplemented', async () => {
     mockIsNative = true;
     const writeText = vi.fn(async () => {});
     const openSpy = vi.spyOn(window, 'open').mockReturnValue({});
@@ -226,11 +292,16 @@ describe('billingMeterCaptureService', () => {
     const res = await shareCaptureToWhatsapp({ caption: 'METER READING #OLD', photoFile });
 
     expect(openSpy).toHaveBeenCalledWith(
-      'https://wa.me/?text=METER%20READING%20%23OLD',
+      'whatsapp://send?text=METER%20READING%20%23OLD',
       '_blank',
       'noopener,noreferrer'
     );
-    expect(res).toEqual({ shared: true, method: 'whatsapp_deeplink', clipboardCopied: true });
+    expect(res).toEqual({
+      shared: true,
+      method: 'whatsapp_deeplink',
+      clipboardCopied: true,
+      apkUpdateNeeded: true,
+    });
     openSpy.mockRestore();
   });
 
