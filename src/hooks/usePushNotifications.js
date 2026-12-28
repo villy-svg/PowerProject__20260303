@@ -6,25 +6,28 @@
  *   2. On successful registration, persists the FCM token to Supabase.
  *   3. Listens for foreground notifications (app is open) → shows in-app toast.
  *   4. Listens for notification action (user tapped notification in tray).
- *   5. Subscribes to Supabase Realtime for in-app bell updates.
+ *   5. Refreshes the in-app notification bell on mount and foreground return.
  *   6. Exposes notification state for the bell UI component.
  *   7. On logout, removes the FCM token from the database.
  *
  * CRITICAL: All Capacitor plugin calls are wrapped in Capacitor.isNativePlatform()
- * guards per the Hybrid Mobile Deployment skill. This hook is a complete no-op on web.
- * The Supabase Realtime subscription DOES run on web (enabling the in-app bell on desktop).
+ * guards per the Hybrid Mobile Deployment skill. Native push registration is a
+ * no-op on web, while the in-app bell feed runs on both web and native via REST
+ * (no Supabase Realtime WebSocket, avoiding idle Realtime Postgres backends).
  *
  * Skill compliance:
  *   - Hybrid Mobile: Platform guard on ALL native API calls.
  *   - Runtime Stability: Every async block wrapped in try/catch. No silent failures.
  *   - Dev Best Practices: Business logic isolated in hook. Zero raw DB calls (via service).
- *   - Dev Best Practices: useCallback for stable references, useEffect cleanup for channels.
+ *   - Dev Best Practices: useCallback for stable references, useEffect cleanup for listeners.
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { pushNotificationService } from '../services/core/pushNotificationService';
+
+const NOTIFICATION_REFRESH_COOLDOWN_MS = 60000;
 
 export function usePushNotifications({
   user,
@@ -43,9 +46,11 @@ export function usePushNotifications({
   const currentTokenRef = useRef(null);
   const latestUserIdRef = useRef(user?.id ?? null);
   latestUserIdRef.current = user?.id ?? null;
+  const lastFeedRefreshRef = useRef(0);
 
-  // ── Fetch in-app notifications (called on mount and after realtime push) ──
+  // ── Fetch in-app notifications (called on mount, foreground return, and manual refresh) ──
   const loadNotifications = useCallback(async () => {
+    lastFeedRefreshRef.current = Date.now();
     setIsLoading(true);
     try {
       const [notifs, count] = await Promise.all([
@@ -207,8 +212,10 @@ export function usePushNotifications({
       });
   }, [enableNativeRegistration, user?.id]);
 
-  // ── Supabase Realtime subscription (runs on both native AND web) ──────────
-  // This allows the in-app bell to update in real-time on desktop browser too.
+  // ── In-app notification feed (runs on both native AND web) ────────────────
+  // Uses mount load + visibilitychange refresh (60s cooldown) instead of a
+  // Supabase Realtime channel: public.notifications is not in supabase_realtime,
+  // and eliminating WebSocket channels frees ~7 idle Realtime Postgres backends.
   useEffect(() => {
     if (!enableInAppFeed) return;
     if (!user?.id) return;
@@ -216,22 +223,15 @@ export function usePushNotifications({
     // Load initial notifications
     loadNotifications();
 
-    // Subscribe to real-time inserts
-    const channel = pushNotificationService.subscribeToNotifications(
-      user.id,
-      (newNotification) => {
-        // Prepend the new notification and bump unread count
-        setNotifications((prev) => [newNotification, ...prev]);
-        setUnreadCount((prev) => prev + 1);
-      }
-    );
+    const handleVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastFeedRefreshRef.current < NOTIFICATION_REFRESH_COOLDOWN_MS) return;
+      loadNotifications();
+    };
 
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
-      try {
-        channel.unsubscribe();
-      } catch (e) {
-        console.warn('[usePushNotifications] Channel cleanup error:', e);
-      }
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [enableInAppFeed, user?.id, loadNotifications]);
 

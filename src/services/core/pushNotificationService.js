@@ -6,7 +6,6 @@
  *   - FCM token removal (on logout)
  *   - Fetching in-app notifications for the bell UI
  *   - Marking notifications as read
- *   - Subscribing to real-time notification inserts
  *
  * CRITICAL: This service does NOT handle FCM token generation.
  * Token generation is the responsibility of the native Capacitor plugin
@@ -248,34 +247,6 @@ async function markAllAsRead() {
   }
 }
 
-/**
- * Subscribes to real-time inserts on the notifications table for the current user.
- * Returns a Supabase Realtime channel that the caller must remove on unmount.
- *
- * @param {string} userId - The authenticated user's UUID.
- * @param {function} onNewNotification - Callback invoked with the new notification payload.
- * @returns {object} - The Supabase realtime channel (call .unsubscribe() on cleanup).
- */
-function subscribeToNotifications(userId, onNewNotification) {
-  const channel = supabase
-    .channel(`notifications:${userId}`)
-    .on(
-      'postgres_changes',
-      {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'notifications',
-        filter: `user_id=eq.${userId}`,
-      },
-      (payload) => {
-        onNewNotification(payload.new);
-      }
-    )
-    .subscribe();
-
-  return channel;
-}
-
 // ── Exported Service Object ───────────────────────────────────────────────────
 export const pushNotificationService = {
   // FCM token management
@@ -287,6 +258,4 @@ export const pushNotificationService = {
   fetchUnreadCount,
   markAsRead,
   markAllAsRead,
-  // Realtime subscription
-  subscribeToNotifications,
 };

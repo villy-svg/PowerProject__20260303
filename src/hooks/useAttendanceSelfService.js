@@ -396,12 +396,15 @@ export function useAttendanceSelfService(userId) {
   }, [loadTodayRecord]);
 
   // ---------------------------------------------------------------------------
-  // Auto-Update 1: Refresh when app comes to foreground
-  // Handles stale data, shift boundary crossover (6 AM / 6 PM IST), and
-  // overnight previous-day Week-Off prompt checks if left open in background.
+  // Auto-Update: Refresh when app comes to foreground
+  // Handles stale data, external manager/cron edits, shift boundary crossover
+  // (6 AM / 6 PM IST), and overnight previous-day Week-Off prompt checks.
   // Uses visibilitychange only (no duplicate window focus listener) with a 60s
   // cooldown, bypassed immediately if the IST shift boundary crossed.
-  // Real-time manager/cron edits still arrive instantly via the Realtime channel below.
+  //
+  // NOTE: Intentionally uses foreground refresh instead of Supabase Realtime —
+  // daily_attendances is not in supabase_realtime, and avoiding WebSocket
+  // channels frees ~7 idle Realtime Postgres backends on Micro compute.
   // ---------------------------------------------------------------------------
   useEffect(() => {
     const handleVisibilityChange = () => {
@@ -426,49 +429,6 @@ export function useAttendanceSelfService(userId) {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [loadTodayRecord, loadPreviousShiftWeekOffPrompt]);
-
-  // ---------------------------------------------------------------------------
-  // Auto-Update 2: Realtime database subscription
-  // Refreshes instantly if a manager or cron job checks the user out externally
-  //
-  // NOTE: We use a channelRef so the cleanup returned to React can correctly
-  // call removeChannel. A dynamic import(.then()) makes the cleanup invisible
-  // to React — this static approach fixes that silent memory leak.
-  // ---------------------------------------------------------------------------
-  const realtimeChannelRef = useRef(null);
-
-  useEffect(() => {
-    if (!todayRecord?.employee_id) return;
-
-    // Tear down any previously subscribed channel before creating a new one
-    if (realtimeChannelRef.current) {
-      supabase.removeChannel(realtimeChannelRef.current);
-    }
-
-    realtimeChannelRef.current = supabase
-      .channel(`daily_attendances:self_service:${todayRecord.employee_id}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'daily_attendances',
-          filter: `employee_id=eq.${todayRecord.employee_id}`,
-        },
-        (payload) => {
-          console.log('[useAttendanceSelfService] Realtime update received:', payload);
-          loadTodayRecord();
-        }
-      )
-      .subscribe();
-
-    return () => {
-      if (realtimeChannelRef.current) {
-        supabase.removeChannel(realtimeChannelRef.current);
-        realtimeChannelRef.current = null;
-      }
-    };
-  }, [todayRecord?.employee_id, loadTodayRecord]);
 
   // ---------------------------------------------------------------------------
   // On mount: if there is already an active session (from a prior check-in),

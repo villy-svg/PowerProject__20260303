@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, act } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const {
   mockIsNativePlatform,
@@ -11,7 +11,6 @@ const {
   mockSaveFCMToken,
   mockFetchNotifications,
   mockFetchUnreadCount,
-  mockSubscribeToNotifications,
   listeners,
 } = vi.hoisted(() => {
   const listeners = {};
@@ -28,7 +27,6 @@ const {
     mockSaveFCMToken: vi.fn(),
     mockFetchNotifications: vi.fn(),
     mockFetchUnreadCount: vi.fn(),
-    mockSubscribeToNotifications: vi.fn(),
   };
 });
 
@@ -53,7 +51,6 @@ vi.mock('../services/core/pushNotificationService', () => ({
     fetchUnreadCount: mockFetchUnreadCount,
     markAsRead: vi.fn(),
     markAllAsRead: vi.fn(),
-    subscribeToNotifications: mockSubscribeToNotifications,
   },
 }));
 
@@ -64,8 +61,10 @@ function HookHarness(props) {
   return null;
 }
 
-describe('usePushNotifications listener separation', () => {
+describe('usePushNotifications listener separation & foreground refresh', () => {
   beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-28T09:00:00.000Z'));
     vi.clearAllMocks();
     Object.keys(listeners).forEach((k) => delete listeners[k]);
     mockIsNativePlatform.mockReturnValue(true);
@@ -74,7 +73,14 @@ describe('usePushNotifications listener separation', () => {
     mockSaveFCMToken.mockResolvedValue(true);
     mockFetchNotifications.mockResolvedValue([]);
     mockFetchUnreadCount.mockResolvedValue(0);
-    mockSubscribeToNotifications.mockReturnValue({ unsubscribe: vi.fn() });
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('skips native PushNotifications registration when enableNativeRegistration is false (NotificationBell mode)', async () => {
@@ -91,10 +97,39 @@ describe('usePushNotifications listener separation', () => {
     expect(mockRegister).not.toHaveBeenCalled();
     expect(mockAddListener).not.toHaveBeenCalled();
     expect(mockFetchNotifications).toHaveBeenCalledTimes(1);
-    expect(mockSubscribeToNotifications).toHaveBeenCalledTimes(1);
+    expect(mockFetchUnreadCount).toHaveBeenCalledTimes(1);
   });
 
-  it('skips notification fetches & realtime channel when enableInAppFeed is false (App root mode)', async () => {
+  it('refreshes in-app notifications on visibilitychange only after the 60s cooldown', async () => {
+    await act(async () => {
+      render(
+        <HookHarness
+          user={{ id: 'user-1' }}
+          enableNativeRegistration={false}
+          enableInAppFeed={true}
+        />
+      );
+    });
+
+    expect(mockFetchNotifications).toHaveBeenCalledTimes(1);
+
+    // Within 60s cooldown -> throttled
+    vi.advanceTimersByTime(30000);
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(mockFetchNotifications).toHaveBeenCalledTimes(1);
+
+    // After 60s cooldown -> refreshes feed without any Realtime channel
+    vi.advanceTimersByTime(31000);
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(mockFetchNotifications).toHaveBeenCalledTimes(2);
+    expect(mockFetchUnreadCount).toHaveBeenCalledTimes(2);
+  });
+
+  it('skips notification fetches & visibility refresh when enableInAppFeed is false (App root mode)', async () => {
     await act(async () => {
       render(
         <HookHarness
@@ -107,7 +142,12 @@ describe('usePushNotifications listener separation', () => {
 
     expect(mockRegister).toHaveBeenCalledTimes(1);
     expect(mockFetchNotifications).not.toHaveBeenCalled();
-    expect(mockSubscribeToNotifications).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(65000);
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(mockFetchNotifications).not.toHaveBeenCalled();
   });
 
   it('syncs cached FCM token once user logs in after a logged-out cold start', async () => {
