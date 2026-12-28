@@ -244,6 +244,7 @@ const EmployeeAttendanceBoard = ({
       {c.showRosterModal && c.canManageRoster && (
         <RosterManagerModal
           employees={c.baseEmployees}
+          hubMap={c.hubMap}
           canDownload={c.canDownloadRoster}
           canUpload={c.canUploadRoster}
           isTeamScoped={c.isRosterTeamScoped}

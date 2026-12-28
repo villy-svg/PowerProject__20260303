@@ -36,6 +36,7 @@ import {
   formatCopyHeaderDate,
 } from './utils/unmarkedAttendanceCopyUtils';
 import { resolveNonNativeShiftHub } from './utils/attendanceHubUtils';
+import { extractShiftTimingLabel } from './utils/rosterWorkbookUtils';
 import './AttendanceGrid.css';
 
 // ---------------------------------------------------------------------------
@@ -47,8 +48,9 @@ function formatDateHeader(dateStr) {
 }
 
 function formatHoverTooltip(record, status, shiftType, shiftHubBadge) {
+  const timing = record?.is_planned_shift ? extractShiftTimingLabel(record?.shift_meta) : '';
   const parts = record?.is_planned_shift
-    ? [`Planned: ${shiftType === 'night' ? 'Night' : 'Day'} Shift (Roster — Not Checked In)`]
+    ? [`Planned: ${shiftType === 'night' ? 'Night' : 'Day'} Shift${timing ? ` (${timing})` : ''} (Roster — Not Checked In)`]
     : [formatAttendanceStatusLabel(status, shiftType)];
   if (shiftHubBadge?.tooltip) {
     parts.push(shiftHubBadge.tooltip);
@@ -162,6 +164,7 @@ const AttendanceCell = React.memo(({ record, employeeId, date, onCellClick, isTo
          prev.record?.hub_id === next.record?.hub_id &&
          prev.record?.has_pending_edit === next.record?.has_pending_edit &&
          prev.record?.is_planned_shift === next.record?.is_planned_shift &&
+         prev.record?.shift_meta?.slot === next.record?.shift_meta?.slot &&
          prev.record?.is_scheduled_only === next.record?.is_scheduled_only &&
          prev.record?.is_draft === next.record?.is_draft;
 });

@@ -101,8 +101,34 @@ function resolveCityMultiCode(resolvedHubs, hubMap) {
 export function resolveNonNativeShiftHub(record, employee, hubMap, options = {}) {
   const { preferCityMulti = true } = options;
 
-  // Planned-only roster shifts have not been worked yet — never display "Worked at" hub badges
-  if (!record || record.attendance_status !== 'present' || record.is_planned_shift) return null;
+  if (!record || record.attendance_status !== 'present') return null;
+
+  // Planned-only roster shifts: show cross-hub badge ONLY when planned hub_id differs
+  // from the employee's native hub (native planned shifts stay clean without a badge).
+  if (record.is_planned_shift) {
+    const plannedHubId = record.hub_id ? String(record.hub_id) : null;
+    if (!plannedHubId) return null;
+
+    const nativeHubId = employee?.hub_id
+      ? String(employee.hub_id)
+      : (employee?.hubs?.id ? String(employee.hubs.id) : null);
+    if (nativeHubId && plannedHubId === nativeHubId) return null;
+
+    const hub = hubMap?.get(plannedHubId);
+    const hubCode = hub?.hub_code ? String(hub.hub_code).trim() : '';
+    const upperCode = hubCode.toUpperCase();
+    if (!hubCode || upperCode === 'ALL' || upperCode === 'MULTI' || upperCode.startsWith('MULTI-')) {
+      return null;
+    }
+
+    return {
+      code: hubCode,
+      isMulti: false,
+      isPlanned: true,
+      hubCodes: [hubCode],
+      tooltip: `Planned at ${hubCode}${hub.name ? ` (${hub.name})` : ''} (Non-native hub)`,
+    };
+  }
 
   const workedHubIds = extractWorkedHubIds(record);
   if (workedHubIds.length === 0) return null;

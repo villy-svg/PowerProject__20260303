@@ -139,7 +139,7 @@ export async function fetchAttendanceGeoForDateRange(startDate, endDate, employe
 export async function fetchAllHubsLookup() {
   const { data, error } = await supabase
     .from('hubs')
-    .select('id, name, hub_code, city, lat, lng');
+    .select('id, name, hub_code, city, lat, lng, status');
 
   if (error) return fail('fetchAllHubsLookup', error);
   return { data: data || [], error: null };

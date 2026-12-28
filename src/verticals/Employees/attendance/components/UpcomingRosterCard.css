@@ -147,6 +147,41 @@
   opacity: 0.45;
 }
 
+.upcoming-roster__timing {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.54rem;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.2px;
+  color: var(--text-color);
+  opacity: 0.82;
+  white-space: nowrap;
+}
+
+.upcoming-roster__hub {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.52rem;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: 0.2px;
+  text-transform: uppercase;
+  background: var(--status-info, var(--brand-green));
+  color: var(--bg-color);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upcoming-roster__day--cross-hub {
+  border-color: color-mix(in srgb, var(--status-info, var(--brand-green)), transparent 35%);
+}
+
 .upcoming-roster__legend {
   display: flex;
   flex-wrap: wrap;
@@ -198,5 +233,9 @@
 
   .upcoming-roster__day-num {
     font-size: 0.76rem;
+  }
+
+  .upcoming-roster__timing {
+    font-size: 0.5rem;
   }
 }

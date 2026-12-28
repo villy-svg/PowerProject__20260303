@@ -122,6 +122,7 @@ export function resolveBoardCellData({
       attendance_status: 'present',
       shift_type: scheduled.shift_type || 'day',
       hub_id: scheduled.hub_id || null,
+      shift_meta: scheduled.shift_meta || null,
       is_scheduled_only: true,
       is_planned_shift: true,
       has_pending_edit: hasPendingFromQueue,

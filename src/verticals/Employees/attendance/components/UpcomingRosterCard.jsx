@@ -8,6 +8,7 @@ import {
   DEFAULT_UPCOMING_ROSTER_DAYS,
   fetchMyUpcomingRoster,
 } from '../../../../services/employees/rosterService';
+import { extractShiftTimingLabel, isVirtualHub } from '../utils/rosterWorkbookUtils';
 import './UpcomingRosterCard.css';
 
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -37,21 +38,49 @@ function formatCompactDayParts(dateStr, index) {
 
 function resolveDisplayMeta(entry) {
   if (!entry) {
-    return { tone: 'unassigned', code: '—', label: 'Not Set', shortLabel: 'Not Set', icon: null };
+    return { tone: 'unassigned', code: '—', label: 'Not Set', shortLabel: 'Not Set', timing: '', crossHubCode: '', icon: null };
   }
   if (entry.attendance_status === 'week-off') {
-    return { tone: 'week-off', code: 'WO', label: 'Week-Off', shortLabel: 'WO', icon: IconCoffee };
+    return { tone: 'week-off', code: 'WO', label: 'Week-Off', shortLabel: 'WO', timing: '', crossHubCode: '', icon: IconCoffee };
   }
   if (entry.attendance_status === 'leave') {
-    return { tone: 'leave', code: 'L', label: 'Leave', shortLabel: 'Leave', icon: IconFile };
-  }
-  if (entry.attendance_status === 'present' && entry.shift_type === 'night') {
-    return { tone: 'night', code: 'N', label: 'Night Shift', shortLabel: 'Night', icon: IconMoon };
+    return { tone: 'leave', code: 'L', label: 'Leave', shortLabel: 'Leave', timing: '', crossHubCode: '', icon: IconFile };
   }
   if (entry.attendance_status === 'present') {
-    return { tone: 'day', code: 'D', label: 'Day Shift', shortLabel: 'Day', icon: IconSun };
+    const timing = extractShiftTimingLabel(entry.shift_meta);
+    const rawHubCode = entry.hub_code ? String(entry.hub_code).trim() : '';
+    const isCrossHub = Boolean(
+      rawHubCode &&
+      !isVirtualHub(rawHubCode, '') &&
+      entry.hub_id &&
+      (!entry.home_hub_id || String(entry.hub_id) !== String(entry.home_hub_id))
+    );
+    const crossHubCode = isCrossHub ? rawHubCode : '';
+    const hubSuffix = crossHubCode ? ` at ${crossHubCode}` : '';
+    const shortHubSuffix = crossHubCode ? ` · ${crossHubCode}` : '';
+
+    if (entry.shift_type === 'night') {
+      return {
+        tone: 'night',
+        code: 'N',
+        label: `Night Shift${timing ? ` (${timing})` : ''}${hubSuffix}`,
+        shortLabel: `${timing ? `N ${timing}` : 'Night'}${shortHubSuffix}`,
+        timing,
+        crossHubCode,
+        icon: IconMoon,
+      };
+    }
+    return {
+      tone: 'day',
+      code: 'D',
+      label: `Day Shift${timing ? ` (${timing})` : ''}${hubSuffix}`,
+      shortLabel: `${timing ? `D ${timing}` : 'Day'}${shortHubSuffix}`,
+      timing,
+      crossHubCode,
+      icon: IconSun,
+    };
   }
-  return { tone: 'unassigned', code: '—', label: 'Not Set', shortLabel: 'Not Set', icon: null };
+  return { tone: 'unassigned', code: '—', label: 'Not Set', shortLabel: 'Not Set', timing: '', crossHubCode: '', icon: null };
 }
 
 const UpcomingRosterCard = ({ userId }) => {
@@ -130,7 +159,7 @@ const UpcomingRosterCard = ({ userId }) => {
             <div
               key={dateStr}
               role="listitem"
-              className={`upcoming-roster__day upcoming-roster__day--${meta.tone}`}
+              className={`upcoming-roster__day upcoming-roster__day--${meta.tone}${!isLoading && meta.crossHubCode ? ' upcoming-roster__day--cross-hub' : ''}`}
               title={tileTitle}
               aria-label={tileTitle}
             >
@@ -147,6 +176,12 @@ const UpcomingRosterCard = ({ userId }) => {
               >
                 {isLoading ? '…' : meta.code}
               </span>
+              {!isLoading && meta.timing && (
+                <span className="upcoming-roster__timing">{meta.timing}</span>
+              )}
+              {!isLoading && meta.crossHubCode && (
+                <span className="upcoming-roster__hub">{meta.crossHubCode}</span>
+              )}
             </div>
           );
         })}

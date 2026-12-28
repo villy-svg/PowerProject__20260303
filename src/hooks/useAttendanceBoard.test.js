@@ -112,11 +112,18 @@ describe('resolveBoardCellData (faded today/future planned shifts + normal WO/L 
       date: '2026-12-29',
       todayStr: '2026-12-28',
       live: null,
-      scheduled: { attendance_status: 'present', shift_type: 'day', hub_id: 'h1' },
+      scheduled: {
+        attendance_status: 'present',
+        shift_type: 'day',
+        hub_id: 'h2',
+        shift_meta: { slot: 'D 10-20', start: '10:00', end: '20:00' },
+      },
     });
     expect(futureCell).toMatchObject({
       attendance_status: 'present',
       shift_type: 'day',
+      hub_id: 'h2',
+      shift_meta: { slot: 'D 10-20', start: '10:00', end: '20:00' },
       is_scheduled_only: true,
       is_planned_shift: true,
     });

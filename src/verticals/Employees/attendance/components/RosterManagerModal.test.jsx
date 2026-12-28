@@ -105,10 +105,13 @@ describe('RosterManagerModal', () => {
       dateTo: '2026-12-30',
       dates: ['2026-12-29', '2026-12-30'],
       entries: [
-        { employee_id: 'e-1', shift_date: '2026-12-29', attendance_status: 'present', shift_type: 'day', hub_id: 'h-1', code: 'D' },
-        { employee_id: 'e-2', shift_date: '2026-12-30', attendance_status: 'week-off', shift_type: null, hub_id: 'h-2', code: 'WO' },
+        { employee_id: 'e-1', shift_date: '2026-12-29', attendance_status: 'present', shift_type: 'day', hub_id: 'h-2', shift_meta: { slot: 'D 10-20', start: '10:00', end: '20:00' }, code: 'D 10-20' },
+        { employee_id: 'e-2', shift_date: '2026-12-30', attendance_status: 'week-off', shift_type: null, hub_id: 'h-2', shift_meta: {}, code: 'WO' },
       ],
-      counts: { total: 2, day: 1, night: 0, weekOff: 1, leave: 0, employeesCovered: 2, hubsCovered: 2 },
+      crossHubShifts: [
+        { employeeId: 'e-1', employeeName: 'Rahul Sharma', date: '2026-12-29', slot: 'D 10-20', fromHubCode: 'BLR-01', toHubCode: 'HYD-01' },
+      ],
+      counts: { total: 2, day: 1, night: 0, weekOff: 1, leave: 0, crossHub: 1, employeesCovered: 2, hubsCovered: 2 },
       errors: [],
       warnings: [],
     });
@@ -119,8 +122,13 @@ describe('RosterManagerModal', () => {
       premarked_count: 1,
     });
 
+    const hubMap = new Map([
+      ['h-1', { id: 'h-1', hub_code: 'BLR-01', name: 'Indiranagar' }],
+      ['h-2', { id: 'h-2', hub_code: 'HYD-01', name: 'Madhapur' }],
+    ]);
+
     render(
-      <RosterManagerModal employees={EMPLOYEES} onClose={vi.fn()} onPublishComplete={onPublishComplete} />
+      <RosterManagerModal employees={EMPLOYEES} hubMap={hubMap} onClose={vi.fn()} onPublishComplete={onPublishComplete} />
     );
 
     fireEvent.click(screen.getByRole('tab', { name: 'Upload Roster' }));
@@ -134,6 +142,9 @@ describe('RosterManagerModal', () => {
     fireEvent.change(fileInput, { target: { files: [fakeFile] } });
 
     await waitFor(() => {
+      expect(mockParseRosterWorkbook).toHaveBeenCalledWith(expect.objectContaining({ hubMap }));
+      expect(screen.getByText(/1 cross-hub shift detected/i)).toBeInTheDocument();
+      expect(screen.getByText(/Rahul Sharma \(BLR-01 → HYD-01\)/i)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Publish Roster \(2\)/i })).toBeEnabled();
     });
 

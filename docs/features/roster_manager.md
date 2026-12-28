@@ -158,3 +158,20 @@ From `supabase/migrations/20260626000000_attendance_enum_and_weekoff_planner.sql
 - **RBAC Sync:** Update `src/constants/rbacCatalog.js` (`Attendance Board` & `Current Attendance`) in lockstep.
 
 **Approved:** Approved & Implemented (2026-12-28) — Locked choices: **1A** (compact 7-col phone strip), **2A** (today + future faded planned Day/Night; normal solid WO/L; past stays `NULL`), and **Desktop Download Template for Contributors / Editors / Vertical Admins / Master roles** (team-scoped for Vertical Contributors) with **Upload Roster frontend-locked to Master Admin** while backend RPCs remain `'editor'`/`'admin'` ready.
+
+---
+
+## Amendment: 2026-12-28 — Cross-Hub Shifts (2 Thin Cols/Date) & 10-Hour Shift Timings
+**Type:** Major
+**Requested Change:**
+1. Support per-day cross-hub shift assignments (e.g. an HDI employee covering a shift at KB) across all employees including JM2/JM3 using **2 thin columns per date (`Hub` | `Shift`)** in the `.xlsx` Roster Template, with `Hub` pre-populated as each employee's home hub.
+2. Replace generic `D`/`N` dropdown choices with 10-hour shift timing slots: `D 8-18`, `D 9-19`, `D 10-20`, `D 11-21`, `D 12-22`, `N 19-5M`, `N 20-6M`, `N 21-7M`, `N 22-8M`, `N 23-9M` (plus `WO` and `L`), where all `D *` map to `shift_type = 'day'` and all `N *` map to `shift_type = 'night'`.
+3. Add a live `COUNTIFS` **Effective Hub Coverage (Day / Night)** footer at the bottom of the Excel template.
+4. Keep Desktop Attendance Board cells symbol-only (`☀` / `☾`, no timing clutter in cell) with the compact non-native hub badge (`KB`) and full timing + hub in hover tooltip.
+5. Show shift timing + non-native hub badge on the employee 7-day phone card (`UpcomingRosterCard`), without auto-preselecting check-in hub on `Current Attendance`.
+
+**Backend Migration:**
+- `20261228103000_roster_manager_schedule_enhancements.sql` is already deployed on Staging & Production.
+- Added iterative migration `supabase/migrations/20261228210000_roster_shift_meta_and_cross_hub.sql` (local, awaiting Staging → Production push approval): adds single extensible `shift_meta jsonb NOT NULL DEFAULT '{}'::jsonb` on `employee_schedule_plan_entries`, exposes `shift_meta` in `vw_latest_approved_schedules` & `rpc_publish_roster_plan`, and returns `shift_meta`, `hub_code`, and `home_hub_id` from `rpc_get_my_upcoming_roster`. `daily_attendances` stays untouched.
+
+**Approved:** Approved by user (2026-12-28) — `D 8-18` format, Effective Hub Coverage footer enabled, symbol-only Board cells with cross-hub badge, no check-in auto-preselect.

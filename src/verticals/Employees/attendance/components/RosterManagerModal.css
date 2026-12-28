@@ -133,6 +133,7 @@
 .roster-modal__alert--danger { --alert-tone: var(--status-danger); }
 .roster-modal__alert--warning { --alert-tone: var(--status-warning); }
 .roster-modal__alert--success { --alert-tone: var(--status-success); }
+.roster-modal__alert--info { --alert-tone: var(--brand-green); }
 
 .roster-modal__alert-title { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
 

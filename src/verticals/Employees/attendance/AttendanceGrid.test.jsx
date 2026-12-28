@@ -192,4 +192,57 @@ describe('AttendanceGrid Copy Unmarked Button (Desktop)', () => {
     expect(html).toContain('attendance-cell--week-off');
     expect(html).toContain('attendance-cell--present');
   });
+
+  it('shows non-native hub badge and timing tooltip on cross-hub planned shifts while keeping cell symbol-only', () => {
+    const hubMap = new Map([
+      ['h1', { id: 'h1', hub_code: 'HDI', name: 'Hoodi' }],
+      ['h2', { id: 'h2', hub_code: 'KB', name: 'Kanakapura' }],
+    ]);
+    const hdiEmployee = {
+      id: 'emp-hdi',
+      full_name: 'Ravi Shankar',
+      emp_code: 'EMP101',
+      hub_id: 'h1',
+      hubs: { id: 'h1', name: 'Hoodi', hub_code: 'HDI' },
+    };
+    const crossHubGetCellData = (_empId, date) => {
+      if (date === '2026-12-01') {
+        return {
+          attendance_status: 'present',
+          shift_type: 'day',
+          hub_id: 'h2',
+          shift_meta: { slot: 'D 10-20', start: '10:00', end: '20:00' },
+          is_planned_shift: true,
+          is_scheduled_only: true,
+        };
+      }
+      return {
+        attendance_status: 'present',
+        shift_type: 'night',
+        hub_id: 'h1',
+        shift_meta: { slot: 'N 21-7M', start: '21:00', end: '07:00' },
+        is_planned_shift: true,
+        is_scheduled_only: true,
+      };
+    };
+
+    const html = renderToStaticMarkup(
+      <AttendanceGrid
+        employees={[hdiEmployee]}
+        dateRange={['2026-12-01', '2026-12-02']}
+        getCellData={crossHubGetCellData}
+        hubMap={hubMap}
+        isLoading={false}
+        onCellClick={vi.fn()}
+      />
+    );
+
+    // Cross-hub planned cell shows KB badge + timing in tooltip, NOT timing inside cell text
+    expect(html).toContain('attendance-cell__hub-badge');
+    expect(html).toContain('>KB<');
+    expect(html).toContain('Planned: Day Shift (10-20) (Roster — Not Checked In) • Planned at KB (Kanakapura) (Non-native hub)');
+    expect(html).not.toContain('>10-20<');
+    // Native-hub planned cell shows NO hub badge (only 1 hub badge rendered total)
+    expect((html.match(/attendance-cell__hub-badge /g) || []).length).toBe(1);
+  });
 });

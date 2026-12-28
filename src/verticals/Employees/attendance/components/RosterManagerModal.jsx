@@ -42,7 +42,7 @@ const PREVIEW_TILES = [
 ];
 
 const ModalAlert = ({ tone, title, items = [], children }) => {
-  const Icon = tone === 'success' ? IconCheckCircle : IconWarning;
+  const Icon = (tone === 'success' || tone === 'info') ? IconCheckCircle : IconWarning;
   return (
     <div className={`roster-modal__alert roster-modal__alert--${tone}`} role={tone === 'danger' ? 'alert' : 'status'}>
       <span className="roster-modal__alert-title">
@@ -61,6 +61,7 @@ const ModalAlert = ({ tone, title, items = [], children }) => {
 
 const RosterManagerModal = ({
   employees = [],
+  hubMap = null,
   canDownload = true,
   canUpload = true,
   isTeamScoped = false,
@@ -152,6 +153,7 @@ const RosterManagerModal = ({
       const existingRosterMap = await fetchApprovedRosterMap(tplStartDate, tplEndDate);
       const res = await downloadRosterTemplate({
         employees,
+        hubMap,
         startDate: tplStartDate,
         endDate: tplEndDate,
         existingRosterMap,
@@ -174,7 +176,7 @@ const RosterManagerModal = ({
     setPreview(null);
     setIsParsing(true);
     try {
-      const parsed = await parseRosterWorkbook({ arrayBuffer: await file.arrayBuffer(), employees, todayStr });
+      const parsed = await parseRosterWorkbook({ arrayBuffer: await file.arrayBuffer(), employees, hubMap, todayStr });
       setPreview(parsed);
     } catch (err) {
       setUploadError(err?.message || 'Unable to read this .xlsx file. Please use the downloaded template.');
@@ -322,7 +324,7 @@ const RosterManagerModal = ({
           {downloadFeedback && <ModalAlert tone="success" title={downloadFeedback} />}
 
           <p className="roster-modal__note">
-            Includes physical hubs grouped by hub (with subtle JM1 highlight and separate senior section), native Excel/Sheets dropdowns (D, N, WO, L), and existing published entries pre-filled.
+            Includes paired Hub | Shift columns per date (home hub pre-filled, including JM2/JM3), 10-hr shift dropdowns (D 8-18..12-22, N 19-5M..23-9M, WO, L), live Effective Hub Coverage totals, and existing published entries pre-filled.
           </p>
         </div>
       ) : (
@@ -341,7 +343,7 @@ const RosterManagerModal = ({
               {isParsing ? 'Reading spreadsheet…' : selectedFileName ? `Selected: ${selectedFileName} (click to replace)` : 'Choose filled Roster Excel file (.xlsx)'}
             </span>
             <span className="roster-modal__dropzone-hint">
-              Max {MAX_ROSTER_DAYS} days · Supports D, N, WO, L across hub sections
+              Max {MAX_ROSTER_DAYS} days · Supports Hub | Shift columns (D 8-18..12-22, N 19-5M..23-9M, WO, L)
             </span>
           </label>
 
@@ -374,6 +376,16 @@ const RosterManagerModal = ({
                   </div>
                 ))}
               </div>
+
+              {preview.crossHubShifts?.length > 0 && (
+                <ModalAlert
+                  tone="info"
+                  title={`${preview.crossHubShifts.length} cross-hub ${preview.crossHubShifts.length === 1 ? 'shift' : 'shifts'} detected`}
+                  items={preview.crossHubShifts.slice(0, 15).map((ch) => ({
+                    reason: `${ch.employeeName} (${ch.fromHubCode} → ${ch.toHubCode}) · ${formatReadableDate(ch.date)} · ${ch.slot}`,
+                  }))}
+                />
+              )}
 
               {preview.errors.length > 0 && (
                 <ModalAlert

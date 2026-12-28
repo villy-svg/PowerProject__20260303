@@ -91,7 +91,15 @@ describe('rosterService', () => {
       dateTo: '2026-12-30',
       reviewNote: 'Week 1',
       entries: [
-        { employee_id: 'e-1', shift_date: '2026-12-29', attendance_status: 'present', shift_type: 'day', hub_id: 'h-1', code: 'D' },
+        {
+          employee_id: 'e-1',
+          shift_date: '2026-12-29',
+          attendance_status: 'present',
+          shift_type: 'day',
+          hub_id: 'h-2',
+          shift_meta: { slot: 'D 10-20', start: '10:00', end: '20:00' },
+          code: 'D 10-20',
+        },
         { employee_id: 'e-1', shift_date: '2026-12-30', attendance_status: 'week-off', shift_type: null, hub_id: 'h-1', code: 'WO' },
       ],
     });
@@ -102,8 +110,15 @@ describe('rosterService', () => {
       p_date_to: '2026-12-30',
       p_review_note: 'Week 1',
       p_entries: [
-        { employee_id: 'e-1', shift_date: '2026-12-29', attendance_status: 'present', shift_type: 'day', hub_id: 'h-1' },
-        { employee_id: 'e-1', shift_date: '2026-12-30', attendance_status: 'week-off', shift_type: null, hub_id: 'h-1' },
+        {
+          employee_id: 'e-1',
+          shift_date: '2026-12-29',
+          attendance_status: 'present',
+          shift_type: 'day',
+          hub_id: 'h-2',
+          shift_meta: { slot: 'D 10-20', start: '10:00', end: '20:00' },
+        },
+        { employee_id: 'e-1', shift_date: '2026-12-30', attendance_status: 'week-off', shift_type: null, hub_id: 'h-1', shift_meta: {} },
       ],
     });
     expect(readCachedUpcomingRoster('u-1')).toBeNull();
@@ -122,13 +137,15 @@ describe('rosterService', () => {
     expect(fallback.size).toBe(0);
   });
 
-  it('clearCachedUpcomingRoster removes both v2 and legacy v1 keys without touching unrelated storage', () => {
+  it('clearCachedUpcomingRoster removes v3 and legacy v1/v2 keys without touching unrelated storage', () => {
     localStorage.setItem('unrelated_key', 'keep');
     localStorage.setItem('power_project_cache_upcoming_roster_v1_u-1', JSON.stringify({ data: [] }));
+    localStorage.setItem('power_project_cache_upcoming_roster_v2_u-1_7', JSON.stringify({ data: [] }));
     writeCachedUpcomingRoster('u-1', []);
     clearCachedUpcomingRoster();
     expect(localStorage.getItem('unrelated_key')).toBe('keep');
     expect(localStorage.getItem('power_project_cache_upcoming_roster_v1_u-1')).toBeNull();
+    expect(localStorage.getItem('power_project_cache_upcoming_roster_v2_u-1_7')).toBeNull();
     expect(readCachedUpcomingRoster('u-1')).toBeNull();
   });
 });

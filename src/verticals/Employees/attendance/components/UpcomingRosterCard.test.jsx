@@ -22,9 +22,9 @@ describe('UpcomingRosterCard', () => {
     const dates = [1, 2, 3, 4, 5, 6, 7].map((offset) => shiftDateString(today, offset));
 
     mockFetchMyUpcomingRoster.mockResolvedValueOnce([
-      { shift_date: today, attendance_status: 'present', shift_type: 'day' },
-      { shift_date: dates[0], attendance_status: 'present', shift_type: 'day' },
-      { shift_date: dates[1], attendance_status: 'present', shift_type: 'night' },
+      { shift_date: today, attendance_status: 'present', shift_type: 'day', hub_id: 'h-kb', home_hub_id: 'h-hdi', hub_code: 'KB', shift_meta: { slot: 'D 10-20' } },
+      { shift_date: dates[0], attendance_status: 'present', shift_type: 'day', hub_id: 'h-hdi', home_hub_id: 'h-hdi', hub_code: 'HDI', shift_meta: { slot: 'D 8-18' } },
+      { shift_date: dates[1], attendance_status: 'present', shift_type: 'night', hub_id: 'h-kb', home_hub_id: 'h-hdi', hub_code: 'KB', shift_meta: { slot: 'N 21-7M' } },
       { shift_date: dates[2], attendance_status: 'week-off', shift_type: null },
       { shift_date: dates[3], attendance_status: 'leave', shift_type: null },
       { shift_date: dates[4], attendance_status: 'present', shift_type: 'day' },
@@ -35,12 +35,16 @@ describe('UpcomingRosterCard', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Next 7 Days')).toBeInTheDocument();
-      expect(screen.getByText(/Today: Day/i)).toBeInTheDocument();
+      expect(screen.getByText(/Today: D 10-20 · KB/i)).toBeInTheDocument();
       const items = screen.getAllByRole('listitem');
       expect(items).toHaveLength(7);
       expect(items[0]).toHaveAttribute('aria-label', expect.stringContaining('Tomorrow'));
-      expect(items[0]).toHaveAttribute('aria-label', expect.stringContaining('Day Shift'));
-      expect(items[1]).toHaveAttribute('aria-label', expect.stringContaining('Night Shift'));
+      expect(items[0]).toHaveAttribute('aria-label', expect.stringContaining('Day Shift (8-18)'));
+      expect(items[0].textContent).toContain('8-18');
+      expect(items[0].textContent).not.toContain('HDI'); // native hub not shown as cross-hub badge
+      expect(items[1]).toHaveAttribute('aria-label', expect.stringContaining('Night Shift (21-7M) at KB'));
+      expect(items[1].textContent).toContain('21-7M');
+      expect(items[1].textContent).toContain('KB');
       expect(items[2]).toHaveAttribute('aria-label', expect.stringContaining('Week-Off'));
       expect(items[3]).toHaveAttribute('aria-label', expect.stringContaining('Leave'));
       expect(items[6]).toHaveAttribute('aria-label', expect.stringContaining('Not Set'));

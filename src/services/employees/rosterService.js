@@ -4,8 +4,11 @@
 import { supabase } from '../core/supabaseClient';
 import { getTodayISTString } from '../../verticals/Employees/attendance/utils/attendanceDateUtils';
 
-const LEGACY_UPCOMING_ROSTER_CACHE_PREFIX = 'power_project_cache_upcoming_roster_v1_';
-const UPCOMING_ROSTER_CACHE_PREFIX = 'power_project_cache_upcoming_roster_v2_';
+const LEGACY_UPCOMING_ROSTER_CACHE_PREFIXES = [
+  'power_project_cache_upcoming_roster_v1_',
+  'power_project_cache_upcoming_roster_v2_',
+];
+const UPCOMING_ROSTER_CACHE_PREFIX = 'power_project_cache_upcoming_roster_v3_';
 export const DEFAULT_UPCOMING_ROSTER_DAYS = 7;
 export const UPCOMING_ROSTER_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 
@@ -64,13 +67,15 @@ export function clearCachedUpcomingRoster(userId) {
       if (userId) {
         if (
           k.startsWith(`${UPCOMING_ROSTER_CACHE_PREFIX}${userId}_`) ||
-          k === `${LEGACY_UPCOMING_ROSTER_CACHE_PREFIX}${userId}`
+          LEGACY_UPCOMING_ROSTER_CACHE_PREFIXES.some(
+            (p) => k === `${p}${userId}` || k.startsWith(`${p}${userId}_`)
+          )
         ) {
           localStorage.removeItem(k);
         }
       } else if (
         k.startsWith(UPCOMING_ROSTER_CACHE_PREFIX) ||
-        k.startsWith(LEGACY_UPCOMING_ROSTER_CACHE_PREFIX)
+        LEGACY_UPCOMING_ROSTER_CACHE_PREFIXES.some((p) => k.startsWith(p))
       ) {
         localStorage.removeItem(k);
       }
@@ -92,7 +97,7 @@ export async function fetchApprovedRosterMap(startDate, endDate) {
   try {
     const { data, error } = await supabase
       .from('vw_latest_approved_schedules')
-      .select('employee_id, shift_date, attendance_status, shift_type, hub_id')
+      .select('employee_id, shift_date, attendance_status, shift_type, hub_id, shift_meta')
       .gte('shift_date', startDate)
       .lte('shift_date', endDate);
 
@@ -128,6 +133,7 @@ export async function publishRosterPlan({ dateFrom, dateTo, entries = [], review
     attendance_status: entry.attendance_status,
     shift_type: entry.shift_type || null,
     hub_id: entry.hub_id || null,
+    shift_meta: entry.shift_meta && typeof entry.shift_meta === 'object' ? entry.shift_meta : {},
   }));
 
   const { data, error } = await supabase.rpc('rpc_publish_roster_plan', {

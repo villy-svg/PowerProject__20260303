@@ -12,6 +12,7 @@ import {
   formatJoiningDateLabel,
 } from './utils/attendanceDateUtils';
 import { resolveNonNativeShiftHub } from './utils/attendanceHubUtils';
+import { extractShiftTimingLabel } from './utils/rosterWorkbookUtils';
 
 function formatFullDate(dateStr) {
   const date = new Date(dateStr + 'T00:00:00');
@@ -252,6 +253,7 @@ const AttendanceMobileList = ({
     const meta = ATTENDANCE_STATUS_META[status] || ATTENDANCE_STATUS_META['null'];
     const shiftType = record?.shift_type;
     const isPlannedShift = Boolean(record?.is_planned_shift);
+    const plannedTiming = isPlannedShift ? extractShiftTimingLabel(record?.shift_meta) : '';
     const isUnmarked = !status || status === 'null';
     const isOutOfWindow = isPreJoin || isPostExit;
     const readableLabel = isOutOfWindow && (isUnmarked || isPlannedShift)
@@ -290,7 +292,7 @@ const AttendanceMobileList = ({
         role={isRowLocked ? undefined : 'button'}
         tabIndex={isRowLocked ? undefined : 0}
         aria-disabled={isRowLocked ? 'true' : undefined}
-        title={isOutOfWindow ? outOfWindowTooltip : (isPlannedShift ? `Planned: ${shiftType === 'night' ? 'Night' : 'Day'} Shift (Roster — Not Checked In)` : undefined)}
+        title={isOutOfWindow ? outOfWindowTooltip : (isPlannedShift ? `Planned: ${shiftType === 'night' ? 'Night' : 'Day'} Shift${plannedTiming ? ` (${plannedTiming})` : ''} (Roster — Not Checked In)` : undefined)}
       >
         <div className="attendance-list-item__emp-col">{leftContent}</div>
         <div className="attendance-list-item__right">
