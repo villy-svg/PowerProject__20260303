@@ -31,7 +31,7 @@ export const formatReadingTimestamp = (iso) => {
   });
 };
 
-const DELTA_ANOMALY_FLAGS = new Set(['lower_than_previous', 'zero_consumption']);
+const DELTA_ANOMALY_FLAGS = new Set(['lower_than_previous', 'zero_consumption', 'meter_reset']);
 
 // Flags a checker already accepted for a reading (accepted_anomaly_flags) are never re-raised.
 export const computeDeltaFlags = (
@@ -45,8 +45,11 @@ export const computeDeltaFlags = (
   const preserved = (Array.isArray(existingFlags) ? existingFlags : []).filter(
     (f) => !DELTA_ANOMALY_FLAGS.has(f) && !accepted.has(f)
   );
+  if (isMeterReset) {
+    return accepted.has('meter_reset') ? preserved : [...preserved, 'meter_reset'];
+  }
   if (prevVal === null || prevVal === undefined) return preserved;
-  if (effectiveVal < prevVal && !isMeterReset) {
+  if (effectiveVal < prevVal) {
     return accepted.has('lower_than_previous') ? preserved : [...preserved, 'lower_than_previous'];
   }
   if (effectiveVal === prevVal) {

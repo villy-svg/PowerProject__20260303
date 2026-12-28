@@ -21,6 +21,14 @@ const renderSubMeterBadge = (parentId, parentMeter) =>
     </span>
   ) : null;
 
+const isRowReviewable = (reading, canReview) =>
+  Boolean(
+    canReview &&
+      reading &&
+      (reading.status === 'pending_approval' ||
+        (reading.status === 'approved' && hasAnomalies(reading)))
+  );
+
 /**
  * Unified mobile card list and desktop table view for MeterReadingsNavigator.
  * Supports both:
@@ -92,7 +100,7 @@ const ReadingsTableView = ({
           const hubAnomalyTitle = isUnclosedMidMonth
             ? `Last captured on ${reading?.reading_date} — no closing reading on ${periodToDate}`
             : 'Reading has active anomaly flags';
-          const canReviewRow = !isHubMode && canReview && reading?.status === 'pending_approval';
+          const canReviewRow = !isHubMode && isRowReviewable(reading, canReview);
           const canOpenHistory = Boolean(meterTarget);
 
           return (
@@ -402,13 +410,13 @@ const ReadingsTableView = ({
                   )}
                 </td>
                 <td className="meter-nav-col-action">
-                  {!isHubMode && canReview && reading?.status === 'pending_approval' ? (
+                  {!isHubMode && isRowReviewable(reading, canReview) ? (
                     <button
                       type="button"
                       className="sys-icon-btn sys-icon-btn--borderless sys-icon-btn--accent"
                       onClick={() => onReviewReading?.(reading)}
                       aria-label="Review"
-                      title="Review reading"
+                      title={reading.status === 'approved' ? 'Review anomaly' : 'Review reading'}
                     >
                       <IconEye size={15} strokeWidth={1.8} />
                     </button>

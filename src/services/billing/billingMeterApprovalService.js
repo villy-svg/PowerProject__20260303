@@ -305,11 +305,15 @@ const offlineReviewReading = ({
 
   const cleanedAcceptedFlags = splitAnomalyFlags(row.accepted_anomaly_flags).dataAnomalies;
   const preservedDataFlags = splitAnomalyFlags(row.anomaly_flags).dataAnomalies.filter(
-    (f) => f !== 'lower_than_previous' && f !== 'zero_consumption'
+    (f) => f !== 'lower_than_previous' && f !== 'zero_consumption' && f !== 'meter_reset'
   );
   const nextFlags = [...preservedDataFlags];
-  if (prevVal !== null) {
-    if (finalReading < prevVal && !effectiveReset && !cleanedAcceptedFlags.includes('lower_than_previous')) {
+  if (effectiveReset) {
+    if (!cleanedAcceptedFlags.includes('meter_reset')) {
+      nextFlags.push('meter_reset');
+    }
+  } else if (prevVal !== null) {
+    if (finalReading < prevVal && !cleanedAcceptedFlags.includes('lower_than_previous')) {
       nextFlags.push('lower_than_previous');
     } else if (finalReading === prevVal && !cleanedAcceptedFlags.includes('zero_consumption')) {
       nextFlags.push('zero_consumption');

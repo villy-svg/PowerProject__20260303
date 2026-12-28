@@ -564,7 +564,7 @@ const MeterReadingsNavigator = ({
           user={user}
           onClose={() => nav.setReviewingReading(null)}
           onSelectReading={nav.setReviewingReading}
-          onReviewed={nav.loadData}
+          onReviewed={nav.handleReadingReviewed}
         />
       )}
 

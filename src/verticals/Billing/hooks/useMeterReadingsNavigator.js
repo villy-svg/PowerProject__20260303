@@ -244,6 +244,27 @@ export function useMeterReadingsNavigator({ user = null, canReview = false, defa
     applyNavigatorResults(results);
   }, [fetchNavigatorData, applyNavigatorResults]);
 
+  const handleReadingReviewed = useCallback(
+    async (updated, action) => {
+      if (updated && (action === 'reopened' || action === 'anomalies_accepted')) {
+        setReviewingReading((prev) =>
+          prev && prev.id === updated.id
+            ? {
+                ...prev,
+                ...updated,
+                hub: updated.hub || prev.hub,
+                meter: updated.meter || prev.meter,
+                tentative_partner: updated.tentative_partner || prev.tentative_partner,
+                approved_partner: updated.approved_partner || prev.approved_partner,
+              }
+            : prev
+        );
+      }
+      await loadData();
+    },
+    [loadData]
+  );
+
   useEffect(() => {
     let cancelled = false;
     fetchNavigatorData().then((results) => {
@@ -657,6 +678,7 @@ export function useMeterReadingsNavigator({ user = null, canReview = false, defa
     updateFilter,
     handleLensChange,
     loadData,
+    handleReadingReviewed,
     isRowBulkApprovable,
     toggleSelectRow,
     toggleSelectAllInRows,

@@ -543,6 +543,14 @@
   color: var(--text-secondary);
 }
 
+/* @stable — MeterHistoryModal footer inherits button contract from systemButtons.css (.sys-action-bar) */
+.modal-footer.meter-history-footer {
+  justify-content: flex-end;
+  gap: 8px;
+  --action-bar-btn-min-width: 172px;
+  --action-bar-btn-padding: 0 16px;
+}
+
 /* Bulk Historical Readings Import Modal & Undo Banner */
 .meter-undo-banner {
   flex-wrap: wrap;
@@ -764,5 +772,14 @@
   .meter-nav-status-filter {
     flex: 1 1 140px;
     width: auto;
+  }
+}
+
+@media screen and (max-width: 480px) {
+  .modal-footer.meter-history-footer {
+    justify-content: stretch;
+    --action-bar-btn-flex: 1 1 0;
+    --action-bar-btn-min-width: 0;
+    --action-bar-btn-padding: 0 10px;
   }
 }

@@ -394,4 +394,81 @@ describe('billingMeterApprovalService — offline reopen & chain refresh', () =>
     expect(updated.accepted_anomaly_flags).toEqual(['backdated_entry']);
     expect(updated.anomaly_flags).toEqual(['unlisted_meter_flag']);
   });
+
+  it('clears stale meter_reset flag when reviewer disables isMeterReset on approval and adds it when enabled', async () => {
+    setOfflineReadingsRaw([
+      {
+        id: 'rdg-prev',
+        hub_id: 'offline-hub-ect',
+        meter_id: 'offline-meter-1',
+        tentative_partner_id: 'offline-partner-inf',
+        reading_date: '2026-12-01',
+        submitted_reading: 13.8,
+        approved_reading: 13.8,
+        previous_reading: 0,
+        units_consumed: 13.8,
+        is_meter_reset: false,
+        anomaly_flags: [],
+        accepted_anomaly_flags: [],
+        status: 'approved',
+        submitted_at: '2026-12-01T10:00:00Z',
+      },
+      {
+        id: 'rdg-reset-off',
+        hub_id: 'offline-hub-ect',
+        meter_id: 'offline-meter-1',
+        tentative_partner_id: 'offline-partner-inf',
+        reading_date: '2026-12-28',
+        submitted_reading: 165,
+        previous_reading: 13.8,
+        units_consumed: null,
+        is_meter_reset: true,
+        anomaly_flags: ['meter_reset'],
+        accepted_anomaly_flags: [],
+        status: 'pending_approval',
+        submitted_by: 'op-1',
+        submitted_at: '2026-12-28T07:13:00Z',
+      },
+      {
+        id: 'rdg-reset-on',
+        hub_id: 'offline-hub-ect',
+        meter_id: 'offline-meter-1',
+        tentative_partner_id: 'offline-partner-inf',
+        reading_date: '2026-12-29',
+        submitted_reading: 10,
+        previous_reading: 165,
+        units_consumed: -155,
+        is_meter_reset: false,
+        anomaly_flags: ['lower_than_previous'],
+        accepted_anomaly_flags: [],
+        status: 'pending_approval',
+        submitted_by: 'op-1',
+        submitted_at: '2026-12-29T07:13:00Z',
+      },
+    ]);
+
+    const approvedNormal = await billingMeterApprovalService.reviewReading({
+      readingId: 'rdg-reset-off',
+      decision: 'approved',
+      approvedReading: 165,
+      isMeterReset: false,
+      actorUser: { id: 'ed-1', roleId: 'editor' },
+    });
+
+    expect(approvedNormal.is_meter_reset).toBe(false);
+    expect(approvedNormal.anomaly_flags).toEqual([]);
+    expect(approvedNormal.units_consumed).toBeGreaterThan(0);
+
+    const approvedReset = await billingMeterApprovalService.reviewReading({
+      readingId: 'rdg-reset-on',
+      decision: 'approved',
+      approvedReading: 10,
+      isMeterReset: true,
+      actorUser: { id: 'ed-1', roleId: 'editor' },
+    });
+
+    expect(approvedReset.is_meter_reset).toBe(true);
+    expect(approvedReset.units_consumed).toBeNull();
+    expect(approvedReset.anomaly_flags).toEqual(['meter_reset']);
+  });
 });

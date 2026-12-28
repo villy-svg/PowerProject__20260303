@@ -1,3 +1,4 @@
+// @stable
 import React, { useState, useEffect } from 'react';
 import TaskModal from '../../components/modals/TaskModal';
 import StatusMsg from '../../components/ui/StatusMsg';
@@ -8,6 +9,7 @@ import {
   billingMeterReadingsService,
   formatReadingTimestamp,
   getEffectivePartner,
+  hasAnomalies,
 } from '../../services/billing/billingMeterReadingsService';
 
 /**
@@ -225,7 +227,9 @@ const MeterHistoryModal = ({
                         </td>
                         {(canReview || isMasterAdmin) && onReviewReading && (
                           <td>
-                            {canReview && row.status === 'pending_approval' ? (
+                            {canReview &&
+                            (row.status === 'pending_approval' ||
+                              (row.status === 'approved' && hasAnomalies(row))) ? (
                               <button
                                 type="button"
                                 className="halo-button billing-dir-row-btn"
@@ -281,7 +285,11 @@ const MeterHistoryModal = ({
           )}
         </div>
 
-        <div className="modal-footer">
+        {/* @stable — Locked borderless equal-size compact ALL CAPS footer; max 1 .halo-button primary CTA */}
+        <div className="modal-footer meter-history-footer sys-action-bar">
+          <button type="button" className="sys-btn-ghost" onClick={onClose}>
+            Close
+          </button>
           {isMasterAdmin && history.length > 0 && (
             <button
               type="button"
@@ -292,9 +300,6 @@ const MeterHistoryModal = ({
               {recalculating ? 'Recalculating...' : 'Recalculate Units'}
             </button>
           )}
-          <button type="button" className="sys-btn-ghost" onClick={onClose}>
-            Close
-          </button>
         </div>
       </div>
     </TaskModal>

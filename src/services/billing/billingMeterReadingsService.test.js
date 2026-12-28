@@ -657,4 +657,11 @@ describe('bulk historical readings parser, import & batch undo', () => {
     expect(updatedIds).toHaveLength(27);
     expect(maxInFlight).toBeLessThanOrEqual(25);
   });
+
+  it('syncs meter_reset in computeDeltaFlags with isMeterReset and respects acceptedFlags', () => {
+    expect(computeDeltaFlags(['meter_reset'], 165, 13.8, false, [])).toEqual([]);
+    expect(computeDeltaFlags(['lower_than_previous'], 10, 165, true, [])).toEqual(['meter_reset']);
+    expect(computeDeltaFlags([], 10, 10, true, [])).toEqual(['meter_reset']);
+    expect(computeDeltaFlags(['meter_reset'], 10, 165, true, ['meter_reset'])).toEqual([]);
+  });
 });

@@ -308,4 +308,34 @@ describe('MeterReadingsNavigator (Sub-Runbook 1E)', () => {
       expect(screen.getByText('MTR02')).toBeInTheDocument();
     });
   });
+
+  it('shows Review action for approved readings with active anomalies so reviewers can accept them', async () => {
+    mockListReadings.mockResolvedValue([
+      {
+        ...READINGS[0],
+        id: 'r-approved-anom',
+        meter_id: 'm1',
+        meter: METERS[0],
+        status: 'approved',
+        anomaly_flags: ['meter_reset'],
+        accepted_anomaly_flags: [],
+        submitted_by: 'op-1',
+      },
+    ]);
+
+    render(
+      <MeterReadingsNavigator
+        user={{ id: 'checker-1', roleId: 'vertical_editor' }}
+        canReview={true}
+        defaultLens="ledger"
+      />
+    );
+
+    const reviewBtn = await screen.findByRole('button', { name: 'Review' });
+    expect(reviewBtn).toHaveAttribute('title', 'Review anomaly');
+    fireEvent.click(reviewBtn);
+
+    const drawer = await screen.findByRole('dialog', { name: 'Meter Reading Review Workbench' });
+    expect(within(drawer).getByRole('button', { name: /Accept anomaly/i })).toBeInTheDocument();
+  });
 });

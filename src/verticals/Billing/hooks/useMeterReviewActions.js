@@ -53,9 +53,16 @@ export function useMeterReviewActions({
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
-  // Reset form state whenever the active reading changes
+  const prevReadingIdRef = useRef(null);
+
+  // Reset form state whenever the active reading changes (preserve feedback toast on in-place updates)
   useEffect(() => {
-    if (!reading) return;
+    if (!reading) {
+      prevReadingIdRef.current = null;
+      return;
+    }
+    const isDifferentReading = prevReadingIdRef.current !== reading.id;
+    prevReadingIdRef.current = reading.id;
     setLinkedMeterId('');
     setApprovedReadingInput(
       reading.approved_reading !== null && reading.approved_reading !== undefined
@@ -73,8 +80,10 @@ export function useMeterReviewActions({
     setAcceptedOverride(null);
     setActionMode(null);
     setActionReason('');
-    setErrorMsg('');
-    setSuccessMsg('');
+    if (isDifferentReading) {
+      setErrorMsg('');
+      setSuccessMsg('');
+    }
   }, [reading]);
 
   const isUnlinkedMeter = Boolean(reading && !reading.meter_id);
