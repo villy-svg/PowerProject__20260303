@@ -134,13 +134,22 @@ describe('rosterWorkbookUtils', () => {
     expect(workbook.getWorksheet(ROSTER_SHEET_NAME)).toBeTruthy();
     expect(workbook.getWorksheet(LEGEND_SHEET_NAME)).toBeTruthy();
 
-    // Verify emp-2 has '—' on 2026-12-29 (before hire_date 2026-12-30) and dropdown on 2026-12-30
+    // Verify visual layout matches online Roster View: SL NO | Name | Hub | Dates... | Work Days | hidden Emp Code
     const ws = workbook.getWorksheet(ROSTER_SHEET_NAME);
+    const headerRow = ws.getRow(3);
+    expect(headerRow.getCell(1).value).toBe('SL NO');
+    expect(headerRow.getCell(2).value).toBe('Name');
+    expect(headerRow.getCell(3).value).toBe('Hub');
+    expect(ws.getColumn(8).hidden).toBe(true); // Hidden Emp Code column
+
+    // Verify emp-2 has SL NO = 1 in its hub, '—' on 2026-12-29 (before hire_date 2026-12-30), and dropdown on 2026-12-30
     let emp2Row = null;
     ws.eachRow((row) => {
-      if (row.getCell(1).value === 'PP-102') emp2Row = row;
+      if (row.getCell(2).value === 'Anil Verma') emp2Row = row;
     });
     expect(emp2Row).toBeTruthy();
+    expect(emp2Row.getCell(1).value).toBe(1);
+    expect(emp2Row.getCell(8).value).toBe('PP-102');
     expect(emp2Row.getCell(4).value).toBe('—');
     expect(emp2Row.getCell(5).dataValidation).toMatchObject({
       type: 'list',
@@ -207,12 +216,13 @@ describe('rosterWorkbookUtils', () => {
 
     const ws = workbook.getWorksheet(ROSTER_SHEET_NAME);
     ws.eachRow((row) => {
-      if (row.getCell(1).value === 'PP-101') {
+      if (row.getCell(2).value === 'Rahul Sharma') {
         row.getCell(4).value = 'D';
         row.getCell(5).value = 'INVALID_CODE';
       }
     });
-    ws.addRow(['PP-999', 'Ghost Person', 'BLR-01', 'D', 'WO']);
+    // Row 3 has 2 dates -> Col 6 = Work Days, Col 7 = Emp Code
+    ws.addRow([2, 'Ghost Person', 'BLR-01', 'D', 'WO', null, 'PP-999']);
 
     const buffer = await workbook.xlsx.writeBuffer();
     const parsed = await parseRosterWorkbook({

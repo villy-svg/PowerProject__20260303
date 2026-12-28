@@ -1,9 +1,17 @@
 // One-go read-only hub-wise Roster Matrix for browsing the latest published roster.
-// Shows actual physical hubs only (excludes MULTI, MULTI-BLR, ALL, Unassigned),
-// lightly highlights JM1 rows, and places JM2/JM3 in a separate unlabeled section.
+// Uses the exact calm AttendanceGrid visual language (IconSun/IconMoon/IconCoffee/IconFile,
+// neutral hub badges, soft --brand-green / --brand-blue cell tints), actual hubs only,
+// subtle JM1 row highlight, and a separate unlabeled section for JM2/JM3.
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { IconArrowLeft, IconArrowRight } from '../../../../components/ui/Icons';
+import {
+  IconArrowLeft,
+  IconArrowRight,
+  IconSun,
+  IconMoon,
+  IconCoffee,
+  IconFile,
+} from '../../../../components/ui/Icons';
 import {
   buildDateRange,
   formatReadableDate,
@@ -17,13 +25,19 @@ import {
 import { fetchApprovedRosterMap } from '../../../../services/employees/rosterService';
 
 const DAY_LABELS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
-const HUB_TONE_COUNT = 6;
-const CODE_TONE = { D: 'day', N: 'night', WO: 'wo', L: 'leave' };
+
+const CODE_DISPLAY = {
+  D:  { tone: 'present', label: 'Day Shift', Icon: IconSun },
+  N:  { tone: 'present', label: 'Night Shift', Icon: IconMoon },
+  WO: { tone: 'off',     label: 'Week-Off', Icon: IconCoffee },
+  L:  { tone: 'off',     label: 'Leave', Icon: IconFile },
+};
+
 const LEGEND_ITEMS = [
-  { code: 'D', label: 'Day', tone: 'day' },
-  { code: 'N', label: 'Night', tone: 'night' },
-  { code: 'WO', label: 'Week-Off', tone: 'wo' },
-  { code: 'L', label: 'Leave', tone: 'leave' },
+  { code: 'D',  label: 'Day',      tone: 'present', Icon: IconSun },
+  { code: 'N',  label: 'Night',    tone: 'present', Icon: IconMoon },
+  { code: 'WO', label: 'Week-Off', tone: 'off',     Icon: IconCoffee },
+  { code: 'L',  label: 'Leave',    tone: 'off',     Icon: IconFile },
 ];
 
 function formatColumnHeader(isoDate) {
@@ -35,26 +49,31 @@ function formatColumnHeader(isoDate) {
   };
 }
 
-const RosterMatrixRow = ({ emp, index, hubCode, toneClass, dates, rosterMap }) => (
-  <tr className={`roster-matrix__row ${toneClass}${emp._isJm1 ? ' roster-matrix__row--jm1' : ''}`}>
+const RosterMatrixRow = ({ emp, index, hubCode, dates, rosterMap }) => (
+  <tr className={`roster-matrix__row${emp._isJm1 ? ' roster-matrix__row--jm1' : ''}`}>
     <td className="roster-matrix__td roster-matrix__td--sl">{index + 1}</td>
     <td className="roster-matrix__td roster-matrix__td--name">
       {emp.full_name || emp.name || emp.emp_code}
     </td>
     <td className="roster-matrix__td roster-matrix__td--hub">
       {hubCode ? (
-        <span className="roster-matrix__hub-badge">{hubCode}</span>
+        <span className="badge-base roster-matrix__hub-badge">{hubCode}</span>
       ) : (
         <span className="roster-matrix__dash">—</span>
       )}
     </td>
     {dates.map((d) => {
       const code = mapRosterRecordToCode(rosterMap.get(`${emp.id}_${d}`));
+      const meta = CODE_DISPLAY[code];
+      const CellIcon = meta?.Icon;
       return (
-        <td key={d} className="roster-matrix__td roster-matrix__td--day">
-          <span className={`roster-matrix__cell roster-matrix__cell--${CODE_TONE[code] || 'empty'}`}>
-            {code || '—'}
-          </span>
+        <td
+          key={d}
+          className={`roster-matrix__td roster-matrix__td--day roster-matrix__cell--${meta ? meta.tone : 'empty'}`}
+          title={meta ? meta.label : 'Not set'}
+          aria-label={meta ? meta.label : 'Not set'}
+        >
+          {CellIcon ? <CellIcon size={14} /> : <span className="roster-matrix__dash">—</span>}
         </td>
       );
     })}
@@ -152,10 +171,12 @@ const RosterMatrixView = ({
       </div>
 
       <div className="roster-matrix__legend">
-        {LEGEND_ITEMS.map((item) => (
-          <span key={item.code} className="roster-matrix__legend-item">
-            <span className={`roster-matrix__pill roster-matrix__pill--${item.tone}`}>{item.code}</span>
-            {item.label}
+        {LEGEND_ITEMS.map(({ code, label, tone, Icon }) => (
+          <span key={code} className="roster-matrix__legend-item">
+            <span className={`roster-matrix__legend-icon roster-matrix__cell--${tone}`}>
+              <Icon size={12} />
+            </span>
+            {label}
           </span>
         ))}
         <span className="roster-matrix__legend-item roster-matrix__legend-item--muted">
@@ -173,7 +194,7 @@ const RosterMatrixView = ({
             <thead>
               <tr>
                 <th className="roster-matrix__th roster-matrix__th--sl">#</th>
-                <th className="roster-matrix__th roster-matrix__th--name">Name</th>
+                <th className="roster-matrix__th roster-matrix__th--name">Employee</th>
                 <th className="roster-matrix__th roster-matrix__th--hub">Hub</th>
                 {dates.map((d) => {
                   const { weekday, dayNum } = formatColumnHeader(d);
@@ -200,7 +221,6 @@ const RosterMatrixView = ({
                       emp={emp}
                       index={eIdx}
                       hubCode={section.hubCode}
-                      toneClass={`roster-matrix__row--tone-${sIdx % HUB_TONE_COUNT}`}
                       dates={dates}
                       rosterMap={rosterMap}
                     />
@@ -221,7 +241,6 @@ const RosterMatrixView = ({
                       emp={emp}
                       index={idx}
                       hubCode={emp._hubCode}
-                      toneClass="roster-matrix__row--senior"
                       dates={dates}
                       rosterMap={rosterMap}
                     />

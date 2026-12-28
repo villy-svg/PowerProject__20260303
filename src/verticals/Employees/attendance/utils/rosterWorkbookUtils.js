@@ -23,9 +23,21 @@ const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const ROSTER_CODE_SPECS = [
   { key: 'day', code: 'D', attendance_status: 'present', shift_type: 'day', label: 'Day Shift', short: 'Day (D)', bg: 'FFFEF3C7', fg: 'FF92400E' },
   { key: 'night', code: 'N', attendance_status: 'present', shift_type: 'night', label: 'Night Shift', short: 'Night (N)', bg: 'FFDBEAFE', fg: 'FF1E40AF' },
-  { key: 'wo', code: 'WO', attendance_status: 'week-off', shift_type: null, label: 'Week-Off', short: 'Week-Off (WO)', bg: 'FFE2E8F0', fg: 'FF334155' },
-  { key: 'leave', code: 'L', attendance_status: 'leave', shift_type: null, label: 'Leave', short: 'Leave (L)', bg: 'FFFFEDD5', fg: 'FF9A3412' },
+  { key: 'wo', code: 'WO', attendance_status: 'week-off', shift_type: null, label: 'Week-Off', short: 'Week-Off (WO)', bg: 'FF0F172A', fg: 'FFFFFFFF' },
+  { key: 'leave', code: 'L', attendance_status: 'leave', shift_type: null, label: 'Leave', short: 'Leave (L)', bg: 'FFDC2626', fg: 'FFFFFFFF' },
 ];
+
+// Distinct soft pastel hub tints for Excel rows (mirrors hub-grouped one-go roster view)
+const EXCEL_HUB_PALETTE = [
+  { bg: 'FFFEF08A', fg: 'FF0F172A' }, // Soft yellow
+  { bg: 'FFA5F3FC', fg: 'FF0F172A' }, // Soft cyan
+  { bg: 'FFBBF7D0', fg: 'FF0F172A' }, // Soft green
+  { bg: 'FFFED7AA', fg: 'FF0F172A' }, // Soft peach
+  { bg: 'FFDDD6FE', fg: 'FF0F172A' }, // Soft lavender
+  { bg: 'FFCCFBF1', fg: 'FF0F172A' }, // Soft mint
+];
+const EXCEL_SENIOR_TONE = { bg: 'FFE2E8F0', fg: 'FF0F172A' };
+const EXCEL_JM1_HIGHLIGHT = { bg: 'FFD1FAE5', fg: 'FF0F766E' };
 
 export const ROSTER_CODE_DEFS = Object.fromEntries(ROSTER_CODE_SPECS.map((s) => [s.code, s]));
 
@@ -37,7 +49,7 @@ const CODE_ALIAS_MAP = {
 };
 
 const SKIP_ROW_PREFIXES = [
-  'POWERPROJECT', 'ONLY FILL', 'EMP CODE', 'HUB:', 'HUB DAY', 'HUB NIGHT',
+  'SL NO', 'POWERPROJECT', 'ONLY FILL', 'EMP CODE', 'HUB:', 'HUB DAY', 'HUB NIGHT',
   'HUB WEEK-OFF', 'HUB LEAVE', 'ALL HUBS', 'GRAND TOTAL', '—', META_ROW_MARKER,
 ];
 
@@ -210,16 +222,9 @@ function addMergedBanner(ws, text, lastColLetter, { bg, fg, size = 10.5, bold = 
   return row;
 }
 
-function styleSummaryRow(row, totalCols, spec, fontSize = 9.5) {
-  row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
-    if (colNumber > totalCols) return;
-    cell.font = { bold: true, size: fontSize, color: { argb: spec.fg } };
-    cell.fill = solidFill(spec.bg);
-  });
-}
-
 function appendEmployeeRosterRow({
-  ws, emp, hubLabel, dates, existingRosterMap, firstDateCol, firstDateLetter, lastDateLetter, totalCols,
+  ws, slNo, emp, hubLabel, hubTone, dates, existingRosterMap,
+  firstDateCol, firstDateLetter, lastDateLetter, workDaysCol, empCodeCol,
 }) {
   const joiningDate = getEmployeeJoiningDate(emp);
   const exitDate = getEmployeeExitDate(emp);
@@ -231,46 +236,84 @@ function appendEmployeeRosterRow({
   );
 
   const empRow = ws.addRow([
-    sanitizeSpreadsheetCell(emp.emp_code || ''),
+    slNo,
     sanitizeSpreadsheetCell(emp.full_name || emp.name || ''),
     sanitizeSpreadsheetCell(hubLabel),
     ...dateVals,
     null,
+    sanitizeSpreadsheetCell(emp.emp_code || ''),
   ]);
+  empRow.height = 20;
   const rNum = empRow.number;
 
-  for (let c = 1; c <= 3; c += 1) {
-    const cell = empRow.getCell(c);
-    cell.fill = solidFill('FFF8FAFC');
-    cell.font = { size: 10, bold: c === 1, color: { argb: 'FF1E293B' } };
-    cell.alignment = { vertical: 'middle', horizontal: c === 3 ? 'center' : 'left' };
-    cell.border = boxBorder('hair');
-  }
+  // Col 1: SL NO (light JM1 accent bar if JM1)
+  const slCell = empRow.getCell(1);
+  slCell.alignment = { vertical: 'middle', horizontal: 'center' };
+  slCell.font = { size: 9.5, bold: Boolean(emp._isJm1), color: { argb: emp._isJm1 ? EXCEL_JM1_HIGHLIGHT.fg : 'FF334155' } };
+  slCell.fill = solidFill(emp._isJm1 ? EXCEL_JM1_HIGHLIGHT.bg : 'FFFFFFFF');
+  slCell.border = {
+    ...boxBorder('thin', 'FFCBD5E1'),
+    ...(emp._isJm1 ? { left: { style: 'medium', color: { argb: 'FF0D9488' } } } : {}),
+  };
 
+  // Cols 2–3: Name & Hub (hub pastel tint, or subtle JM1 highlight tint on Name)
+  const nameCell = empRow.getCell(2);
+  nameCell.fill = solidFill(emp._isJm1 ? EXCEL_JM1_HIGHLIGHT.bg : hubTone.bg);
+  nameCell.font = { size: 10, bold: true, color: { argb: emp._isJm1 ? EXCEL_JM1_HIGHLIGHT.fg : hubTone.fg } };
+  nameCell.alignment = { vertical: 'middle', horizontal: 'left' };
+  nameCell.border = boxBorder('thin', 'FFCBD5E1');
+
+  const hubCell = empRow.getCell(3);
+  hubCell.fill = solidFill(hubTone.bg);
+  hubCell.font = { size: 9.5, bold: true, color: { argb: hubTone.fg } };
+  hubCell.alignment = { vertical: 'middle', horizontal: 'center' };
+  hubCell.border = boxBorder('thin', 'FFCBD5E1');
+
+  // Date cells: direct static tint for offline/print fidelity + native Excel dropdown
   dates.forEach((_d, idx) => {
     const cell = empRow.getCell(firstDateCol + idx);
+    const val = dateVals[idx];
     cell.alignment = { vertical: 'middle', horizontal: 'center' };
-    cell.border = boxBorder('thin');
+    cell.border = boxBorder('thin', 'FFCBD5E1');
     if (outFlags[idx]) {
       cell.fill = solidFill('FFF1F5F9');
       cell.font = { size: 9.5, color: { argb: 'FF94A3B8' } };
     } else {
-      cell.font = { size: 10, bold: true, color: { argb: 'FF0F172A' } };
+      const spec = ROSTER_CODE_DEFS[val];
+      if (spec) {
+        cell.fill = solidFill(spec.bg);
+        cell.font = { size: 10, bold: true, color: { argb: spec.fg } };
+      } else {
+        cell.fill = solidFill(emp._isJm1 ? 'FFF0FDFA' : 'FFFFFFFF');
+        cell.font = { size: 10, bold: true, color: { argb: 'FF0F172A' } };
+      }
       cell.dataValidation = DROPDOWN_VALIDATION;
     }
   });
 
-  const workCell = empRow.getCell(totalCols);
+  // Work Days formula
+  const workCell = empRow.getCell(workDaysCol);
   workCell.value = {
     formula: `COUNTIF(${firstDateLetter}${rNum}:${lastDateLetter}${rNum},"D")+COUNTIF(${firstDateLetter}${rNum}:${lastDateLetter}${rNum},"N")`,
   };
   workCell.alignment = { vertical: 'middle', horizontal: 'center' };
   workCell.font = { bold: true, size: 10, color: { argb: 'FF0F766E' } };
   workCell.fill = solidFill('FFF0FDFA');
+  workCell.border = boxBorder('thin', 'FFCBD5E1');
+
+  // Hidden Emp Code cell for unambiguous round-trip upload matching
+  empRow.getCell(empCodeCol).font = { size: 9, color: { argb: 'FF64748B' } };
   return empRow;
 }
 
-/** Generates the all-hubs sectioned `.xlsx` template with dropdowns, summaries & Legend tab. */
+/**
+ * Generates the Hub-Wise Roster `.xlsx` workbook in the exact same one-go visual format
+ * as the online Roster View:
+ *  - Actual physical hubs only (excludes MULTI, MULTI-BLR, ALL, Unassigned)
+ *  - SL NO | Name | Hub | Date columns | Work Days (+ hidden Emp Code for upload round-trip)
+ *  - Distinct pastel hub colors, light JM1 row highlight, separate unlabeled JM2/JM3 section
+ *  - Static cell fills + native Excel D/N/WO/L dropdowns + conditional formatting
+ */
 export async function buildRosterTemplateWorkbook({
   employees = [], startDate, endDate, existingRosterMap = null,
 }) {
@@ -292,110 +335,78 @@ export async function buildRosterTemplateWorkbook({
 
   const ws = wb.addWorksheet(ROSTER_SHEET_NAME);
   const firstDateCol = 4;
-  const totalCols = 3 + dates.length + 1;
-  const lastColLetter = columnNumberToLetter(totalCols);
+  const workDaysCol = 3 + dates.length + 1;
+  const empCodeCol = workDaysCol + 1;
+  const lastVisibleLetter = columnNumberToLetter(workDaysCol);
   const firstDateLetter = columnNumberToLetter(firstDateCol);
   const lastDateLetter = columnNumberToLetter(3 + dates.length);
 
-  // Top banners + hidden ISO date row + visible column headers
-  addMergedBanner(
+  // Row 1: Clean centered date range banner (matches screenshot / online Roster View)
+  const titleRow = addMergedBanner(
     ws,
-    `PowerProject — Hub-Wise Roster Template (All Hubs · ${sections.length} ${sections.length === 1 ? 'Hub' : 'Hubs'}) | ${formatReadableDate(startDate)} to ${formatReadableDate(endDate)}`,
-    lastColLetter,
-    { bg: 'FF0F766E', fg: 'FFFFFFFF', size: 12, height: 26 }
+    `${formatReadableDate(startDate).toUpperCase()} TO ${formatReadableDate(endDate).toUpperCase()}`,
+    lastVisibleLetter,
+    { bg: 'FFFEF9C3', fg: 'FF0F172A', size: 11, height: 24 }
   );
-  addMergedBanner(
-    ws,
-    'Only fill date cells using the dropdown: D = Day Shift, N = Night Shift, WO = Week-Off, L = Leave (blank = unscheduled). Do not edit Columns A–C or summary rows.',
-    lastColLetter,
-    { bg: 'FFF1F5F9', fg: 'FF334155', size: 9.5, bold: false, italic: true, height: 20 }
-  );
-  ws.addRow([META_ROW_MARKER, '', '', ...dates, '']).hidden = true;
+  ws.getCell(`A${titleRow.number}`).alignment = { vertical: 'middle', horizontal: 'center' };
 
-  const headerRow = ws.addRow(['Emp Code', 'Employee Name', 'Hub', ...dates.map(formatMatrixDateHeader), 'Work Days']);
+  // Row 2 (hidden): ISO date metadata row for deterministic parser detection
+  ws.addRow([META_ROW_MARKER, '', '', ...dates, '', 'EMP_CODE']).hidden = true;
+
+  // Row 3: Crisp dark table header (matches screenshot)
+  const headerRow = ws.addRow([
+    'SL NO', 'Name', 'Hub', ...dates.map(formatMatrixDateHeader), 'Work Days', 'Emp Code',
+  ]);
   headerRow.height = 24;
   headerRow.eachCell((cell, col) => {
-    cell.font = { bold: true, size: 10, color: { argb: 'FF0F172A' } };
-    cell.fill = solidFill('FFE2E8F0');
-    cell.alignment = { vertical: 'middle', horizontal: col <= 2 ? 'left' : 'center' };
-    cell.border = { ...boxBorder('thin', 'FFCBD5E1'), bottom: { style: 'medium', color: { argb: 'FF94A3B8' } } };
+    cell.font = { bold: true, size: 10, color: { argb: 'FFFFFFFF' } };
+    cell.fill = solidFill('FF0F172A');
+    cell.alignment = { vertical: 'middle', horizontal: col === 2 ? 'left' : 'center' };
+    cell.border = boxBorder('thin', 'FF334155');
   });
 
-  const hubSummaryRows = { day: [], night: [], wo: [], leave: [] };
   const employeeRowRanges = [];
 
-  sections.forEach((section) => {
-    const empCount = section.employees.length;
-    const banner = addMergedBanner(
-      ws,
-      `HUB: ${section.hubHeaderLabel} (${empCount} ${empCount === 1 ? 'employee' : 'employees'})`,
-      lastColLetter,
-      { bg: 'FFCCFBF1', fg: 'FF0F766E' }
-    );
-    const firstEmpRow = banner.number + 1;
+  // Physical hub blocks separated by a single clean spacer row
+  sections.forEach((section, sIdx) => {
+    if (sIdx > 0) {
+      const spacer = ws.addRow([]);
+      spacer.height = 10;
+    }
+    const hubTone = EXCEL_HUB_PALETTE[sIdx % EXCEL_HUB_PALETTE.length];
+    const firstEmpRow = ws.rowCount + 1;
 
-    section.employees.forEach((emp) => {
+    section.employees.forEach((emp, eIdx) => {
       appendEmployeeRosterRow({
-        ws, emp, hubLabel: section.hubCode, dates, existingRosterMap,
-        firstDateCol, firstDateLetter, lastDateLetter, totalCols,
+        ws, slNo: eIdx + 1, emp, hubLabel: section.hubCode, hubTone, dates, existingRosterMap,
+        firstDateCol, firstDateLetter, lastDateLetter, workDaysCol, empCodeCol,
       });
     });
 
-    const lastEmpRow = firstEmpRow + empCount - 1;
-    employeeRowRanges.push({ start: firstEmpRow, end: lastEmpRow });
-
-    // Per-Hub COUNTIF staffing summary rows
-    ROSTER_CODE_SPECS.forEach((spec) => {
-      const sRow = ws.addRow([`Hub ${spec.short} — ${section.hubCode}`, '', section.hubCode]);
-      hubSummaryRows[spec.key].push(sRow.number);
-      dates.forEach((_d, idx) => {
-        const colLetter = columnNumberToLetter(firstDateCol + idx);
-        const cell = sRow.getCell(firstDateCol + idx);
-        cell.value = { formula: `COUNTIF(${colLetter}${firstEmpRow}:${colLetter}${lastEmpRow},"${spec.code}")` };
-        cell.alignment = { vertical: 'middle', horizontal: 'center' };
-      });
-      const sumCell = sRow.getCell(totalCols);
-      sumCell.value = { formula: `SUM(${firstDateLetter}${sRow.number}:${lastDateLetter}${sRow.number})` };
-      sumCell.alignment = { vertical: 'middle', horizontal: 'center' };
-      styleSummaryRow(sRow, totalCols, spec);
-    });
-
-    ws.addRow([]); // Spacer between hubs
+    employeeRowRanges.push({ start: firstEmpRow, end: firstEmpRow + section.employees.length - 1 });
   });
 
   // Separate unlabeled section for JM2 / JM3 employees (if any)
   if (seniorEmployees.length > 0) {
-    addMergedBanner(ws, '—', lastColLetter, { bg: 'FFE2E8F0', fg: 'FF475569', size: 9.5, height: 18 });
+    if (sections.length > 0) {
+      const divider = ws.addRow([]);
+      divider.height = 12;
+      for (let c = 1; c <= workDaysCol; c += 1) {
+        divider.getCell(c).fill = solidFill('FFE2E8F0');
+        divider.getCell(c).border = { top: { style: 'medium', color: { argb: 'FF94A3B8' } } };
+      }
+    }
     const firstSeniorRow = ws.rowCount + 1;
-    seniorEmployees.forEach((emp) => {
+    seniorEmployees.forEach((emp, idx) => {
       appendEmployeeRosterRow({
-        ws, emp, hubLabel: emp._hubCode || '', dates, existingRosterMap,
-        firstDateCol, firstDateLetter, lastDateLetter, totalCols,
+        ws, slNo: idx + 1, emp, hubLabel: emp._hubCode || '', hubTone: EXCEL_SENIOR_TONE, dates,
+        existingRosterMap, firstDateCol, firstDateLetter, lastDateLetter, workDaysCol, empCodeCol,
       });
     });
     employeeRowRanges.push({ start: firstSeniorRow, end: firstSeniorRow + seniorEmployees.length - 1 });
-    ws.addRow([]);
   }
 
-  // Grand Total across all hubs
-  addMergedBanner(ws, `ALL HUBS — OVERALL STAFFING SUMMARY (${sections.length} Hubs)`, lastColLetter, {
-    bg: 'FF0F172A', fg: 'FFFFFFFF',
-  });
-  ROSTER_CODE_SPECS.forEach((spec) => {
-    const gRow = ws.addRow([`ALL HUBS — ${spec.short}`, '', 'ALL']);
-    dates.forEach((_d, idx) => {
-      const colLetter = columnNumberToLetter(firstDateCol + idx);
-      const cell = gRow.getCell(firstDateCol + idx);
-      cell.value = { formula: hubSummaryRows[spec.key].map((sr) => `${colLetter}${sr}`).join('+') || '0' };
-      cell.alignment = { vertical: 'middle', horizontal: 'center' };
-    });
-    const rightCell = gRow.getCell(totalCols);
-    rightCell.value = { formula: `SUM(${firstDateLetter}${gRow.number}:${lastDateLetter}${gRow.number})` };
-    rightCell.alignment = { vertical: 'middle', horizontal: 'center' };
-    styleSummaryRow(gRow, totalCols, spec, 10);
-  });
-
-  // Data-driven conditional formatting across employee rows
+  // Data-driven conditional formatting across employee rows (re-colors cells live on edit)
   const cfRules = ROSTER_CODE_SPECS.map((s) => ({
     type: 'cellIs',
     operator: 'equal',
@@ -409,8 +420,10 @@ export async function buildRosterTemplateWorkbook({
     ws.addConditionalFormatting({ ref: `${firstDateLetter}${start}:${lastDateLetter}${end}`, rules: cfRules });
   });
 
-  ws.views = [{ state: 'frozen', xSplit: 3, ySplit: 4 }];
-  [14, 24, 14, ...dates.map(() => 14), 12].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+  ws.views = [{ state: 'frozen', xSplit: 3, ySplit: 3 }];
+  [7, 24, 12, ...dates.map(() => 13), 11, 14].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+  // Hide Emp Code column so exported sheet mirrors the clean visual Roster View
+  ws.getColumn(empCodeCol).hidden = true;
 
   // Sheet 2: Legend
   const legendWs = wb.addWorksheet(LEGEND_SHEET_NAME);
@@ -468,6 +481,25 @@ const emptyPreview = (reason) => ({
   errors: [{ rowNumber: 0, reason }],
 });
 
+function detectIdentityColumns(ws, headerRowNum) {
+  let empCodeCol = 1;
+  let nameCol = 2;
+  if (headerRowNum > 0 && headerRowNum <= ws.rowCount) {
+    const hRow = ws.getRow(headerRowNum);
+    let foundCode = 0;
+    let foundName = 0;
+    hRow.eachCell({ includeEmpty: false }, (cell, colNumber) => {
+      const text = unwrapExcelCellValue(cell.value).toUpperCase();
+      if (text === 'EMP CODE') foundCode = colNumber;
+      else if (text === 'NAME' || text === 'EMPLOYEE NAME') foundName = colNumber;
+    });
+    if (foundCode) empCodeCol = foundCode;
+    else if (unwrapExcelCellValue(hRow.getCell(1).value).toUpperCase() === 'SL NO') empCodeCol = 0;
+    if (foundName) nameCol = foundName;
+  }
+  return { empCodeCol, nameCol };
+}
+
 /** Parses & validates an uploaded `.xlsx` file into a dry-run preview before DB publish. */
 export async function parseRosterWorkbook({ arrayBuffer, employees = [], todayStr = getTodayISTString() }) {
   const ExcelJSModule = await import('exceljs');
@@ -482,6 +514,7 @@ export async function parseRosterWorkbook({ arrayBuffer, employees = [], todaySt
   if (dateCols.length === 0) {
     return emptyPreview('Could not detect date columns. Please upload a file generated by Download Roster Template.');
   }
+  const { empCodeCol, nameCol } = detectIdentityColumns(ws, headerEndRow);
 
   const dates = [...new Set(dateCols.map((c) => c.date))].sort();
   const [dateFrom, dateTo] = [dates[0], dates[dates.length - 1]];
@@ -520,12 +553,13 @@ export async function parseRosterWorkbook({ arrayBuffer, employees = [], todaySt
     const firstDateRaw = row.getCell(dateCols[0].colNumber).value;
     if (firstDateRaw && typeof firstDateRaw === 'object' && typeof firstDateRaw.formula === 'string') continue;
 
-    const empCodeText = unwrapExcelCellValue(row.getCell(1).value);
-    const empNameText = unwrapExcelCellValue(row.getCell(2).value);
-    const upperCol1 = empCodeText.toUpperCase();
+    const col1Text = unwrapExcelCellValue(row.getCell(1).value);
+    const empCodeText = empCodeCol ? unwrapExcelCellValue(row.getCell(empCodeCol).value) : '';
+    const empNameText = unwrapExcelCellValue(row.getCell(nameCol).value);
+    const upperCol1 = col1Text.toUpperCase();
     if ((!empCodeText && !empNameText) || SKIP_ROW_PREFIXES.some((p) => upperCol1.startsWith(p))) continue;
 
-    let matchedEmp = empCodeText ? byCode.get(upperCol1) : null;
+    let matchedEmp = empCodeText ? byCode.get(empCodeText.toUpperCase()) : null;
     if (!matchedEmp && empNameText && byNameCount.get(empNameText.toUpperCase()) === 1) {
       matchedEmp = byName.get(empNameText.toUpperCase());
     }

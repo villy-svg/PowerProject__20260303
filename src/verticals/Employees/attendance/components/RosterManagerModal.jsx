@@ -316,7 +316,7 @@ const RosterManagerModal = ({
           {downloadFeedback && <ModalAlert tone="success" title={downloadFeedback} />}
 
           <p className="roster-modal__note">
-            Each hub gets its own section with native Excel/Sheets dropdowns (D, N, WO, L), per-hub staffing counts, and any existing roster entries pre-filled.
+            Matches the online Hub Roster layout (actual hubs only, color-coded hub groups, subtle JM1 highlight, separate senior section) with native Excel/Sheets dropdowns (D, N, WO, L) and existing entries pre-filled.
           </p>
         </div>
       ) : (
