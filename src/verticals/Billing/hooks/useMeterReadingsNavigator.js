@@ -7,9 +7,13 @@ import {
   BILLING_PERIOD_MODES,
   getDefaultBillingMonthIST,
   getPeriodDateBounds,
+  getPeriodFetchBounds,
+  filterReadingsForPeriod,
   getEffectivePartner,
+  isLiveNavigatorReading,
   hasAnomalies,
   isEditedByChecker,
+  summarizeReadingsByMeter,
   computeNavigatorMetrics,
   groupMetersByHub,
   groupReadingsByPartner,
@@ -41,7 +45,6 @@ export const STATUS_FILTER_OPTIONS = [
   { value: 'pending_approval', label: 'Pending' },
   { value: 'approved', label: 'Approved' },
   { value: 'revision_requested', label: 'Revision Needed' },
-  { value: 'rejected', label: 'Rejected' },
 ];
 
 export const CYCLE_MODE_OPTIONS = [
@@ -132,6 +135,11 @@ export function useMeterReadingsNavigator({ user = null, canReview = false, defa
     [periodMode, billingMonth, cycleMode]
   );
 
+  const activeFetchBounds = useMemo(
+    () => getPeriodFetchBounds({ periodMode, billingMonth, cycleMode }),
+    [periodMode, billingMonth, cycleMode]
+  );
+
   const activePeriodText = periodMode === 'month' ? billingMonth : activeDateBounds.label;
 
   const compactPeriodLabel = useMemo(
@@ -211,7 +219,7 @@ export function useMeterReadingsNavigator({ user = null, canReview = false, defa
   );
 
   const fetchNavigatorData = useCallback(async () => {
-    const { fromDate, toDate } = activeDateBounds;
+    const { fromDate, toDate } = activeFetchBounds;
     return Promise.allSettled([
       billingMeterReadingsService.listAllActiveMeters(),
       billingPartnerService.listPartners({ includeInactive: true }),
@@ -224,7 +232,7 @@ export function useMeterReadingsNavigator({ user = null, canReview = false, defa
         limit: periodMode === 'month' ? 500 : 2000,
       }),
     ]);
-  }, [activeDateBounds, hubFilter, partnerFilter, includeSuperseded, periodMode]);
+  }, [activeFetchBounds, hubFilter, partnerFilter, includeSuperseded, periodMode]);
 
   const applyNavigatorResults = useCallback(([metersRes, partnersRes, readingsRes]) => {
     if (metersRes.status === 'fulfilled') setActiveMeters(metersRes.value);
@@ -275,6 +283,17 @@ export function useMeterReadingsNavigator({ user = null, canReview = false, defa
     };
   }, [fetchNavigatorData, applyNavigatorResults]);
 
+  // Resolve 1st-to-3rd grace-window billing month boundaries & exclude rejected readings
+  // (rejected readings remain visible inside MeterHistoryModal).
+  const periodReadings = useMemo(
+    () =>
+      filterReadingsForPeriod(
+        readings.filter((r) => r && r.status !== 'rejected'),
+        { periodMode, billingMonth, cycleMode }
+      ),
+    [readings, periodMode, billingMonth, cycleMode]
+  );
+
   // Scoped active meters when a Hub or Partner filter is active
   const scopedActiveMeters = useMemo(
     () =>
@@ -287,15 +306,15 @@ export function useMeterReadingsNavigator({ user = null, canReview = false, defa
   );
 
   const metrics = useMemo(
-    () => computeNavigatorMetrics({ activeMeters: scopedActiveMeters, readings }),
-    [scopedActiveMeters, readings]
+    () => computeNavigatorMetrics({ activeMeters: scopedActiveMeters, readings: periodReadings }),
+    [scopedActiveMeters, periodReadings]
   );
 
-  // Filtered readings for All Readings Ledger & CSV export
+  // Filtered readings for Pending/Anomaly queues, audit filters & CSV export
   const filteredReadings = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return readings.filter((r) => {
-      if (!includeSuperseded && r.status === 'superseded') return false;
+    return periodReadings.filter((r) => {
+      if (!includeSuperseded && !isLiveNavigatorReading(r)) return false;
       if (statusFilter !== 'all' && r.status !== statusFilter) return false;
       if (anomaliesOnly && !hasAnomalies(r)) return false;
       if (editedOnly && !isEditedByChecker(r)) return false;
@@ -317,7 +336,17 @@ export function useMeterReadingsNavigator({ user = null, canReview = false, defa
         q
       );
     });
-  }, [readings, includeSuperseded, statusFilter, anomaliesOnly, editedOnly, notSharedOnly, search]);
+  }, [periodReadings, includeSuperseded, statusFilter, anomaliesOnly, editedOnly, notSharedOnly, search]);
+
+  // Collapse default All Readings view to 1 meter-wise row (deep mid-month history lives in MeterHistoryModal).
+  // Keep individual actionable rows when a queue or audit filter is active so nothing is hidden from reviewers.
+  const isActionableQueueMode =
+    statusFilter !== 'all' || anomaliesOnly || editedOnly || notSharedOnly || includeSuperseded;
+
+  const ledgerReadings = useMemo(
+    () => (isActionableQueueMode ? filteredReadings : summarizeReadingsByMeter(filteredReadings)),
+    [isActionableQueueMode, filteredReadings]
+  );
 
   const pendingQueue = useMemo(
     () => filteredReadings.filter((r) => r.status === 'pending_approval'),
@@ -387,20 +416,21 @@ export function useMeterReadingsNavigator({ user = null, canReview = false, defa
       const failedMessages = [];
 
       for (const row of targetRows) {
+        const target = row.actionableReading || row;
         try {
           await billingMeterApprovalService.reviewReading({
-            readingId: row.id,
+            readingId: target.id,
             decision: 'approved',
-            approvedReading: row.submitted_reading,
-            approvedPartnerId: row.approved_tentative_partner_id || row.tentative_partner_id || null,
-            isMeterReset: Boolean(row.is_meter_reset),
+            approvedReading: target.submitted_reading,
+            approvedPartnerId: target.approved_tentative_partner_id || target.tentative_partner_id || null,
+            isMeterReset: Boolean(target.is_meter_reset),
             allowSelfOverride: isMasterAdmin && bulkAllowSelfOverride,
             actorUser: user,
           });
           approvedCount += 1;
-          approvedIds.add(row.id);
+          approvedIds.add(target.id);
         } catch (err) {
-          failedMessages.push(`${row.meter?.meter_code || row.id}: ${err.message || 'failed'}`);
+          failedMessages.push(`${target.meter?.meter_code || target.id}: ${err.message || 'failed'}`);
         }
       }
 
@@ -430,7 +460,7 @@ export function useMeterReadingsNavigator({ user = null, canReview = false, defa
     const q = search.trim().toLowerCase();
     const groups = groupMetersByHub({
       activeMeters: scopedActiveMeters,
-      readings,
+      readings: periodReadings,
       periodToDate: periodMode === 'month' ? activeDateBounds.toDate : null,
       todayDate: getTodayDateIST(),
     });
@@ -454,7 +484,7 @@ export function useMeterReadingsNavigator({ user = null, canReview = false, defa
         return matchingMeters.length > 0 ? { ...g, meters: matchingMeters } : null;
       })
       .filter(Boolean);
-  }, [scopedActiveMeters, readings, periodMode, activeDateBounds.toDate, search]);
+  }, [scopedActiveMeters, periodReadings, periodMode, activeDateBounds.toDate, search]);
 
   const partnerGroups = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -463,18 +493,18 @@ export function useMeterReadingsNavigator({ user = null, canReview = false, defa
       : partners;
     const groups = groupReadingsByPartner({
       activeMeters: scopedActiveMeters,
-      readings,
+      readings: periodReadings,
       partners: scopedPartners,
     });
     if (!q) return groups;
     return groups.filter((g) =>
       matchesQuery([g.partnerName, g.partnerCode, g.whatsappTag], q)
     );
-  }, [scopedActiveMeters, readings, partners, partnerFilter, search]);
+  }, [scopedActiveMeters, periodReadings, partners, partnerFilter, search]);
 
   const monthGroups = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const groups = groupReadingsByMonth({ readings, cycleMode });
+    const groups = groupReadingsByMonth({ readings: periodReadings, cycleMode });
     if (!q) return groups;
     return groups
       .map((g) => {
@@ -496,7 +526,7 @@ export function useMeterReadingsNavigator({ user = null, canReview = false, defa
         return matchingReadings.length > 0 ? { ...g, readings: matchingReadings } : null;
       })
       .filter(Boolean);
-  }, [readings, cycleMode, search]);
+  }, [periodReadings, cycleMode, search]);
 
   const hubFilterOptions = useMemo(() => {
     const seen = new Map();
@@ -666,6 +696,7 @@ export function useMeterReadingsNavigator({ user = null, canReview = false, defa
     activeFilterCount,
     metrics,
     filteredReadings,
+    ledgerReadings,
     pendingQueue,
     hubGroups,
     partnerGroups,

@@ -71,10 +71,10 @@ const ReadingsTableView = ({
         meterTarget: meter,
       }))
     : rows.map((r) => ({
-        key: r.id,
+        key: r.meter_id ? `${r.meter_id}:${r.id}` : r.id,
         meter: r.meter || null,
         reading: r,
-        periodApprovedUnits: null,
+        periodApprovedUnits: r.periodApprovedUnits ?? null,
         isUnclosedMidMonth: false,
         periodToDate: null,
         hub: r.hub || null,
@@ -82,23 +82,29 @@ const ReadingsTableView = ({
         meterTarget: r.meter ? { ...r.meter, hub: r.hub } : null,
       }));
 
+  // Resolve display values using period rollup metadata when present (opening -> latest & summed units)
+  const getDisplaySummary = (reading, periodApprovedUnits, meter) => {
+    const displayUnits = periodApprovedUnits ?? reading?.periodApprovedUnits ?? reading?.units_consumed;
+    const displayPrev =
+      reading?.periodOpeningReading !== undefined ? reading.periodOpeningReading : reading?.previous_reading;
+    const displayVal =
+      reading?.periodLatestReading !== undefined ? reading.periodLatestReading : getEffectiveReadingValue(reading);
+    const displayDate = reading?.periodLatestDate || reading?.reading_date;
+    const unitsText =
+      displayUnits != null ? `${formatMeterNumber(displayUnits)} ${meter?.unit || 'kWh'}` : '—';
+    return { displayPrev, displayVal, displayDate, unitsText };
+  };
+
   if (isMobile) {
     return (
       <div className="billing-mobile-list">
         {entries.map(({ key, meter, reading, periodApprovedUnits, isUnclosedMidMonth, periodToDate, hub, partner, meterTarget }) => {
-          const effVal = getEffectiveReadingValue(reading);
+          const { displayPrev, displayVal, displayDate, unitsText } = getDisplaySummary(reading, periodApprovedUnits, meter);
           const parentId = getParentMeterId(meter);
           const parentMeter = parentId ? meterById?.get(parentId) : null;
-          const displayUnits = isHubMode && periodApprovedUnits != null
-            ? periodApprovedUnits
-            : reading?.units_consumed;
-          const unitsText =
-            displayUnits != null
-              ? `${formatMeterNumber(displayUnits)} ${meter?.unit || 'kWh'}`
-              : '—';
           const showHubAnomaly = isHubMode && (isUnclosedMidMonth || hasAnomalies(reading));
           const hubAnomalyTitle = isUnclosedMidMonth
-            ? `Last captured on ${reading?.reading_date} — no closing reading on ${periodToDate}`
+            ? `Last captured on ${displayDate} — no closing reading on ${periodToDate}`
             : 'Reading has active anomaly flags';
           const canReviewRow = !isHubMode && isRowReviewable(reading, canReview);
           const canOpenHistory = Boolean(meterTarget);
@@ -113,7 +119,7 @@ const ReadingsTableView = ({
               }`.trim()}
               onClick={() => {
                 if (canReviewRow) {
-                  onReviewReading?.(reading);
+                  onReviewReading?.(reading.actionableReading || reading);
                 } else if (canOpenHistory) {
                   onSelectMeter?.(meterTarget);
                 }
@@ -144,17 +150,17 @@ const ReadingsTableView = ({
                   reading && (
                     <>
                       <span>·</span>
-                      <span className="billing-dir-mono">{reading.reading_date}</span>
+                      <span className="billing-dir-mono">{displayDate}</span>
                       <span>·</span>
                       <span className="billing-dir-mono">
-                        {reading.previous_reading ?? '—'} → {effVal ?? '—'}
+                        {displayPrev ?? '—'} → {displayVal ?? '—'}
                       </span>
                     </>
                   )
                 ) : (
                   <>
                     {showPartner && <span>·</span>}
-                    <span className="billing-dir-mono">{reading?.reading_date}</span>
+                    <span className="billing-dir-mono">{displayDate}</span>
                   </>
                 )}
               </div>
@@ -179,7 +185,7 @@ const ReadingsTableView = ({
                 ) : (
                   <>
                     <span className="billing-dir-mono">
-                      {reading?.previous_reading ?? '—'} → {effVal ?? '—'}
+                      {displayPrev ?? '—'} → {displayVal ?? '—'}
                     </span>
                     <div className="meter-nav-reading-card__badges">
                       <ReadingStatusBadge status={reading?.status} />
@@ -269,19 +275,12 @@ const ReadingsTableView = ({
         </thead>
         <tbody>
           {entries.map(({ key, meter, reading, periodApprovedUnits, isUnclosedMidMonth, periodToDate, hub, partner, meterTarget }) => {
-            const effVal = getEffectiveReadingValue(reading);
+            const { displayPrev, displayVal, displayDate, unitsText } = getDisplaySummary(reading, periodApprovedUnits, meter);
             const parentId = getParentMeterId(meter);
             const parentMeter = parentId ? meterById?.get(parentId) : null;
-            const displayUnits = isHubMode && periodApprovedUnits != null
-              ? periodApprovedUnits
-              : reading?.units_consumed;
-            const unitsText =
-              displayUnits != null
-                ? `${formatMeterNumber(displayUnits)} ${meter?.unit || 'kWh'}`
-                : '—';
             const showHubAnomaly = isHubMode && (isUnclosedMidMonth || hasAnomalies(reading));
             const hubAnomalyTitle = isUnclosedMidMonth
-              ? `Last captured on ${reading?.reading_date} — no closing reading on ${periodToDate}`
+              ? `Last captured on ${displayDate} — no closing reading on ${periodToDate}`
               : 'Reading has active anomaly flags';
             const canSelectRow = showBulkSelect && isRowBulkApprovable(reading);
 
@@ -310,15 +309,15 @@ const ReadingsTableView = ({
                           <span className="meter-nav-code">{meter?.meter_code}</span>
                           {renderSubMeterBadge(parentId, parentMeter)}
                         </div>
-                        {(meter?.meter_label || reading?.reading_date) && (
+                        {(meter?.meter_label || displayDate) && (
                           <span className="meter-nav-cell-sub">
                             {meter?.meter_label && <span>{meter.meter_label}</span>}
-                            {meter?.meter_label && reading?.reading_date && (
+                            {meter?.meter_label && displayDate && (
                               <span aria-hidden="true">·</span>
                             )}
-                            {reading?.reading_date && (
+                            {displayDate && (
                               <span className="billing-dir-mono" title="Last captured date">
-                                Last: {reading.reading_date}
+                                Last: {displayDate}
                               </span>
                             )}
                           </span>
@@ -347,7 +346,7 @@ const ReadingsTableView = ({
                         <span className="meter-nav-cell-sub">
                           <span>{hub?.hub_code || hub?.name || '—'}</span>
                           <span aria-hidden="true">·</span>
-                          <span className="billing-dir-mono">{reading?.reading_date}</span>
+                          <span className="billing-dir-mono">{displayDate}</span>
                         </span>
                       </>
                     )}
@@ -366,7 +365,7 @@ const ReadingsTableView = ({
                     </span>
                     {(!isHubMode || reading) && (
                       <span className="meter-nav-cell-sub billing-dir-mono">
-                        {reading?.previous_reading ?? '—'} → {effVal ?? '—'}
+                        {displayPrev ?? '—'} → {displayVal ?? '—'}
                       </span>
                     )}
                   </div>
@@ -414,7 +413,7 @@ const ReadingsTableView = ({
                     <button
                       type="button"
                       className="sys-icon-btn sys-icon-btn--borderless sys-icon-btn--accent"
-                      onClick={() => onReviewReading?.(reading)}
+                      onClick={() => onReviewReading?.(reading.actionableReading || reading)}
                       aria-label="Review"
                       title={reading.status === 'approved' ? 'Review anomaly' : 'Review reading'}
                     >

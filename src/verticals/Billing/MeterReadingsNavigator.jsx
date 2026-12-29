@@ -528,14 +528,14 @@ const MeterReadingsNavigator = ({
               ))}
             </div>
           )
-        ) : nav.filteredReadings.length === 0 ? (
+        ) : nav.ledgerReadings.length === 0 ? (
           <p className="billing-dir-empty">
             No meter readings match the current filters for {nav.activePeriodText}.
           </p>
         ) : (
           <div className="billing-dir-table-wrap">
             <ReadingsTableView
-              rows={nav.filteredReadings}
+              rows={nav.ledgerReadings}
               showPartner={true}
               {...sharedReadingsTableProps}
             />

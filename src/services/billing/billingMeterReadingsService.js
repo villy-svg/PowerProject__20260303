@@ -34,6 +34,9 @@ export {
   getReadingBillingMonth,
   getMonthDateBounds,
   getPeriodDateBounds,
+  getPeriodFetchBounds,
+  assignReadingBillingMonths,
+  filterReadingsForPeriod,
 } from './billingCycleUtils';
 
 export {
@@ -45,8 +48,10 @@ export {
   getEffectivePartner,
   getParentMeterId,
   isSubMeter,
+  isLiveNavigatorReading,
   hasAnomalies,
   isEditedByChecker,
+  summarizeReadingsByMeter,
   computeNavigatorMetrics,
   groupMetersByHub,
   groupReadingsByPartner,

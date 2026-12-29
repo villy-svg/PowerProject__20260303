@@ -1,6 +1,10 @@
 import { getMappedMachines, getParentMeterId, isSubMeter } from './billingMeterService';
 import { round3 } from './billingUtils';
-import { formatBillingMonthLabel, getReadingBillingMonth } from './billingCycleUtils';
+import {
+  formatBillingMonthLabel,
+  compareReadingsChronological,
+  assignReadingBillingMonths,
+} from './billingCycleUtils';
 
 export { getParentMeterId, isSubMeter };
 
@@ -74,11 +78,14 @@ export const getEffectivePartner = (row) =>
 
 const INACTIVE_ANOMALY_STATUSES = new Set(['rejected', 'superseded']);
 
+// Navigator views exclude rejected & superseded readings (preserved in MeterHistoryModal).
+export const isLiveNavigatorReading = (row) =>
+  Boolean(row) && !INACTIVE_ANOMALY_STATUSES.has(row.status);
+
 // Rejected and superseded readings retain anomaly_flags for audit history,
 // but do not count as active anomalies in KPIs, queues, or row badges.
 export const hasAnomalies = (row) =>
-  Boolean(row) &&
-  !INACTIVE_ANOMALY_STATUSES.has(row.status) &&
+  isLiveNavigatorReading(row) &&
   Array.isArray(row.anomaly_flags) &&
   row.anomaly_flags.length > 0;
 
@@ -98,17 +105,95 @@ export const isEditedByChecker = (row) => {
 };
 
 /**
+ * Collapses live readings into 1 meter-wise summary row per meter (unlisted readings
+ * with null meter_id stay individual rows). Sums approved `units_consumed` (reset- &
+ * multiplier-safe, equalling `latest - opening` on continuous chains) and attaches
+ * `periodOpeningReading`, `periodApprovedUnits`, `periodReadingCount`, and an
+ * actionable representative reading when a pending/anomalous entry exists.
+ */
+export const summarizeReadingsByMeter = (readings = []) => {
+  const byKey = new Map();
+  readings.filter(isLiveNavigatorReading).forEach((r) => {
+    const key = r.meter_id || `unlisted:${r.id}`;
+    if (!byKey.has(key)) byKey.set(key, []);
+    byKey.get(key).push(r);
+  });
+
+  const summaries = [];
+  byKey.forEach((rows) => {
+    const sorted = [...rows].sort(compareReadingsChronological);
+    const earliest = sorted[0];
+    const latest = sorted[sorted.length - 1];
+
+    // If the meter had a pending or anomalous reading earlier in the period while latest is
+    // already approved/clean, surface the latest actionable row so reviewers never miss it.
+    let representative = latest;
+    if (latest.status !== 'pending_approval' && !hasAnomalies(latest)) {
+      for (let i = sorted.length - 2; i >= 0; i -= 1) {
+        if (sorted[i].status === 'pending_approval' || hasAnomalies(sorted[i])) {
+          representative = sorted[i];
+          break;
+        }
+      }
+    }
+
+    let approvedSum = 0;
+    let hasApproved = false;
+    let periodHasPending = false;
+    let periodHasAnomaly = false;
+    sorted.forEach((r) => {
+      if (r.status === 'pending_approval') periodHasPending = true;
+      if (hasAnomalies(r)) periodHasAnomaly = true;
+      if (r.status === 'approved' && r.units_consumed !== null && r.units_consumed !== undefined) {
+        hasApproved = true;
+        approvedSum += Number(r.units_consumed) || 0;
+      }
+    });
+
+    const periodOpeningReading =
+      earliest.previous_reading !== null && earliest.previous_reading !== undefined
+        ? earliest.previous_reading
+        : sorted.length > 1
+          ? getEffectiveReadingValue(earliest)
+          : null;
+
+    // Preserve representative reading fields untouched so review/approval RPCs never receive mutated values;
+    // attach period-level display values under explicit `period*` metadata fields.
+    summaries.push({
+      ...representative,
+      actionableReading: representative,
+      latestReading: latest,
+      periodOpeningReading,
+      periodLatestReading: getEffectiveReadingValue(latest),
+      periodLatestDate: latest.reading_date || representative.reading_date,
+      periodApprovedUnits: hasApproved ? round3(approvedSum) : null,
+      periodReadingCount: sorted.length,
+      periodHasPending,
+      periodHasAnomaly,
+    });
+  });
+
+  return summaries.sort(
+    (a, b) =>
+      String(b.periodLatestDate || b.reading_date || '').localeCompare(
+        String(a.periodLatestDate || a.reading_date || '')
+      ) ||
+      String(a.meter?.meter_code || '').localeCompare(String(b.meter?.meter_code || ''))
+  );
+};
+
+/**
  * Computes top-layer KPI metrics for the All-Hubs Navigator.
  */
 export const computeNavigatorMetrics = ({ activeMeters = [], readings = [] } = {}) => {
-  const liveReadings = readings.filter((r) => r.status !== 'superseded');
+  const liveReadings = readings.filter(isLiveNavigatorReading);
   const capturedMeterIds = new Set();
   let pendingCount = 0;
   let anomalyCount = 0;
   let totalApprovedUnits = 0;
 
   liveReadings.forEach((r) => {
-    if (r.meter_id && r.status !== 'rejected') {
+    if (r.meter_id) {
       capturedMeterIds.add(r.meter_id);
     }
     if (r.status === 'pending_approval') pendingCount += 1;
@@ -145,12 +230,10 @@ export const computeNavigatorMetrics = ({ activeMeters = [], readings = [] } = {
 };
 
 /**
- * Lens 1: Groups active meters and their latest period reading by Hub.
- * Sums all approved readings per non-sub-meter in the period so mid-month +
- * closing readings match Top KPI / By Partner / By Month totals.
- * When periodToDate is reached/passed (todayDate >= periodToDate), any meter
- * whose latest reading is earlier than periodToDate is flagged as an unclosed
- * mid-month anomaly so ops can capture the closing reading.
+ * Lens 1: Groups active meters and their meter-wise period summary by Hub.
+ * Excludes rejected & superseded readings so a rejected duplicate never shadows
+ * a valid capture, shows opening -> latest across the period, and flags unclosed
+ * mid-month meters once period close is reached.
  */
 export const groupMetersByHub = ({
   activeMeters = [],
@@ -158,31 +241,10 @@ export const groupMetersByHub = ({
   periodToDate = null,
   todayDate = null,
 } = {}) => {
-  const latestReadingByMeter = new Map();
-  const approvedUnitsByMeter = new Map();
-  const hasApprovedByMeter = new Set();
-
-  readings
-    .filter((r) => r.status !== 'superseded')
-    .forEach((r) => {
-      if (!r.meter_id) return;
-      const existing = latestReadingByMeter.get(r.meter_id);
-      if (
-        !existing ||
-        String(r.reading_date || '') > String(existing.reading_date || '') ||
-        (r.reading_date === existing.reading_date &&
-          String(r.submitted_at || '') > String(existing.submitted_at || ''))
-      ) {
-        latestReadingByMeter.set(r.meter_id, r);
-      }
-      if (r.status === 'approved' && r.units_consumed != null) {
-        hasApprovedByMeter.add(r.meter_id);
-        approvedUnitsByMeter.set(
-          r.meter_id,
-          (approvedUnitsByMeter.get(r.meter_id) || 0) + (Number(r.units_consumed) || 0)
-        );
-      }
-    });
+  const summaryByMeter = new Map();
+  summarizeReadingsByMeter(readings).forEach((summary) => {
+    if (summary.meter_id) summaryByMeter.set(summary.meter_id, summary);
+  });
 
   const periodCloseReached =
     Boolean(periodToDate) && Boolean(todayDate) && String(todayDate) >= String(periodToDate);
@@ -204,29 +266,30 @@ export const groupMetersByHub = ({
       });
     }
     const group = hubMap.get(hubId);
-    const latest = latestReadingByMeter.get(meter.id) || null;
-    const periodApprovedUnits = hasApprovedByMeter.has(meter.id)
-      ? round3(approvedUnitsByMeter.get(meter.id))
-      : null;
+    const summary = summaryByMeter.get(meter.id) || null;
+    const periodApprovedUnits = summary ? summary.periodApprovedUnits : null;
+    const latestDate = summary?.periodLatestDate || summary?.reading_date;
     const isUnclosedMidMonth = Boolean(
       periodCloseReached &&
-        latest &&
-        latest.status !== 'rejected' &&
-        latest.reading_date &&
-        String(latest.reading_date) < String(periodToDate)
+        summary &&
+        latestDate &&
+        String(latestDate) < String(periodToDate)
     );
 
     group.totalMeters += 1;
-    if (latest && latest.status !== 'rejected') group.capturedCount += 1;
-    if (latest?.status === 'pending_approval') group.pendingCount += 1;
-    if ((latest && hasAnomalies(latest)) || isUnclosedMidMonth) group.anomalyCount += 1;
+    if (summary) group.capturedCount += 1;
+    if (summary?.periodHasPending || summary?.status === 'pending_approval') group.pendingCount += 1;
+    if (summary?.periodHasAnomaly || (summary && hasAnomalies(summary)) || isUnclosedMidMonth) {
+      group.anomalyCount += 1;
+    }
     if (periodApprovedUnits !== null && !isSubMeter(meter)) {
       group.approvedUnits += periodApprovedUnits;
     }
     group.meters.push({
       meter,
-      latestReading: latest,
+      latestReading: summary,
       periodApprovedUnits,
+      periodOpeningReading: summary?.periodOpeningReading ?? null,
       isUnclosedMidMonth,
       periodToDate: isUnclosedMidMonth ? periodToDate : null,
     });
@@ -242,7 +305,8 @@ export const groupMetersByHub = ({
 };
 
 /**
- * Lens 2: Groups readings & default-assigned meters across all hubs by Tentative Partner.
+ * Lens 2: Groups live readings & default-assigned meters across all hubs by Tentative Partner.
+ * Collapses readings to 1 meter-wise row per meter (full mid-month & rejected history lives in MeterHistoryModal).
  */
 export const groupReadingsByPartner = ({ activeMeters = [], readings = [], partners = [] } = {}) => {
   const partnerMap = new Map();
@@ -262,7 +326,7 @@ export const groupReadingsByPartner = ({ activeMeters = [], readings = [], partn
         approvedUnits: 0,
         pendingCount: 0,
         anomalyCount: 0,
-        readings: [],
+        rawReadings: [],
       });
     }
     return partnerMap.get(id);
@@ -280,25 +344,25 @@ export const groupReadingsByPartner = ({ activeMeters = [], readings = [], partn
   });
 
   readings
-    .filter((r) => r.status !== 'superseded')
+    .filter(isLiveNavigatorReading)
     .forEach((r) => {
       const partner = getEffectivePartner(r);
       const entry = ensurePartner(partner);
       if (r.hub_id) entry.hubIds.add(r.hub_id);
       if (r.meter_id) {
         entry.meterIds.add(r.meter_id);
-        if (r.status !== 'rejected') entry.capturedMeterIds.add(r.meter_id);
+        entry.capturedMeterIds.add(r.meter_id);
       }
       if (r.status === 'pending_approval') entry.pendingCount += 1;
       if (hasAnomalies(r)) entry.anomalyCount += 1;
       if (r.status === 'approved' && r.units_consumed != null && !isSubMeter(r.meter)) {
         entry.approvedUnits += Number(r.units_consumed) || 0;
       }
-      entry.readings.push(r);
+      entry.rawReadings.push(r);
     });
 
   return Array.from(partnerMap.values())
-    .filter((p) => p.meterIds.size > 0 || p.readings.length > 0)
+    .filter((p) => p.meterIds.size > 0 || p.rawReadings.length > 0)
     .map((p) => ({
       partnerId: p.partnerId,
       partnerName: p.partnerName,
@@ -312,44 +376,44 @@ export const groupReadingsByPartner = ({ activeMeters = [], readings = [], partn
       approvedUnits: round3(p.approvedUnits),
       pendingCount: p.pendingCount,
       anomalyCount: p.anomalyCount,
-      readings: p.readings,
+      readings: summarizeReadingsByMeter(p.rawReadings),
     }))
     .sort((a, b) => b.approvedUnits - a.approvedUnits || a.partnerName.localeCompare(b.partnerName));
 };
 
 /**
- * Group By Month: Buckets live readings by their logical billing month (respecting 1st-to-1st
- * vs Calendar cycle) so admins can inspect Partner or Hub consumption trends across months.
+ * Group By Month: Buckets live readings by logical billing month (using the 1st-to-3rd
+ * grace anchor in `first_to_first` mode) and collapses each month to 1 row per meter.
  */
 export const groupReadingsByMonth = ({ readings = [], cycleMode = 'first_to_first' } = {}) => {
+  const liveReadings = readings.filter(isLiveNavigatorReading);
+  const monthByKey = assignReadingBillingMonths(liveReadings, cycleMode);
   const monthMap = new Map();
 
-  readings
-    .filter((r) => r.status !== 'superseded')
-    .forEach((r) => {
-      const monthKey = getReadingBillingMonth(r.reading_date, cycleMode);
-      if (!monthMap.has(monthKey)) {
-        monthMap.set(monthKey, {
-          monthKey,
-          monthLabel: formatBillingMonthLabel(monthKey),
-          meterIds: new Set(),
-          hubIds: new Set(),
-          approvedUnits: 0,
-          pendingCount: 0,
-          anomalyCount: 0,
-          readings: [],
-        });
-      }
-      const entry = monthMap.get(monthKey);
-      if (r.meter_id) entry.meterIds.add(r.meter_id);
-      if (r.hub_id) entry.hubIds.add(r.hub_id);
-      if (r.status === 'pending_approval') entry.pendingCount += 1;
-      if (hasAnomalies(r)) entry.anomalyCount += 1;
-      if (r.status === 'approved' && r.units_consumed != null && !isSubMeter(r.meter)) {
-        entry.approvedUnits += Number(r.units_consumed) || 0;
-      }
-      entry.readings.push(r);
-    });
+  liveReadings.forEach((r) => {
+    const monthKey = monthByKey.get(r.id ?? r) || 'unknown';
+    if (!monthMap.has(monthKey)) {
+      monthMap.set(monthKey, {
+        monthKey,
+        monthLabel: formatBillingMonthLabel(monthKey),
+        meterIds: new Set(),
+        hubIds: new Set(),
+        approvedUnits: 0,
+        pendingCount: 0,
+        anomalyCount: 0,
+        rawReadings: [],
+      });
+    }
+    const entry = monthMap.get(monthKey);
+    if (r.meter_id) entry.meterIds.add(r.meter_id);
+    if (r.hub_id) entry.hubIds.add(r.hub_id);
+    if (r.status === 'pending_approval') entry.pendingCount += 1;
+    if (hasAnomalies(r)) entry.anomalyCount += 1;
+    if (r.status === 'approved' && r.units_consumed != null && !isSubMeter(r.meter)) {
+      entry.approvedUnits += Number(r.units_consumed) || 0;
+    }
+    entry.rawReadings.push(r);
+  });
 
   return Array.from(monthMap.values())
     .map((m) => ({
@@ -360,11 +424,7 @@ export const groupReadingsByMonth = ({ readings = [], cycleMode = 'first_to_firs
       approvedUnits: round3(m.approvedUnits),
       pendingCount: m.pendingCount,
       anomalyCount: m.anomalyCount,
-      readings: m.readings.sort(
-        (a, b) =>
-          String(b.reading_date || '').localeCompare(String(a.reading_date || '')) ||
-          String(a.meter?.meter_code || '').localeCompare(String(b.meter?.meter_code || ''))
-      ),
+      readings: summarizeReadingsByMeter(m.rawReadings),
     }))
     .sort((a, b) => b.monthKey.localeCompare(a.monthKey));
 };

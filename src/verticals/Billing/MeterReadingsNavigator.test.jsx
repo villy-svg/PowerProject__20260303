@@ -181,10 +181,11 @@ describe('MeterReadingsNavigator (Sub-Runbook 1E)', () => {
     fireEvent.change(monthInput, { target: { value: '2026-11' } });
 
     await waitFor(() => {
+      // Fetches buffered window (-1 day / +2 days) to resolve 1st-to-3rd grace anchors cleanly
       expect(mockListReadings).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          fromDate: '2026-11-02',
-          toDate: '2026-12-01',
+          fromDate: '2026-11-01',
+          toDate: '2026-12-03',
         })
       );
       expect(screen.getByText('2026-11-02 → 2026-12-01')).toBeInTheDocument();
@@ -337,5 +338,55 @@ describe('MeterReadingsNavigator (Sub-Runbook 1E)', () => {
 
     const drawer = await screen.findByRole('dialog', { name: 'Meter Reading Review Workbench' });
     expect(within(drawer).getByRole('button', { name: /Accept anomaly/i })).toBeInTheDocument();
+  });
+
+  it('hides rejected readings in Navigator and collapses multiple mid-month readings into 1 meter-wise row with opening -> latest', async () => {
+    mockListReadings.mockResolvedValue([
+      {
+        ...READINGS[0],
+        id: 'r-dec10',
+        reading_date: '2026-12-10',
+        previous_reading: 1000,
+        submitted_reading: 1150,
+        approved_reading: 1150,
+        units_consumed: 150,
+        status: 'approved',
+      },
+      {
+        ...READINGS[0],
+        id: 'r-dec20',
+        reading_date: '2026-12-20',
+        previous_reading: 1150,
+        submitted_reading: 1300,
+        approved_reading: 1300,
+        units_consumed: 150,
+        status: 'approved',
+      },
+      {
+        ...READINGS[0],
+        id: 'r-dec25-rej',
+        meter_id: 'm2',
+        meter: METERS[1],
+        reading_date: '2026-12-25',
+        previous_reading: 500,
+        submitted_reading: 9999,
+        approved_reading: null,
+        units_consumed: null,
+        status: 'rejected',
+      },
+    ]);
+
+    render(<MeterReadingsNavigator defaultLens="ledger" />);
+
+    // Rejected reading on MTR02 is completely excluded from Navigator
+    await waitFor(() => {
+      expect(screen.getByText('MTR01')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('MTR02')).not.toBeInTheDocument();
+
+    // Multiple readings for MTR01 collapse to 1 row showing total units (300 kWh) & opening -> latest (1000 -> 1300)
+    expect(screen.getAllByText('MTR01')).toHaveLength(1);
+    expect(screen.getByText('1000 → 1300')).toBeInTheDocument();
+    expect(screen.getAllByText('300 kWh')).toHaveLength(2); // KPI + row
   });
 });

@@ -2,7 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   getMonthDateBounds,
   getPeriodDateBounds,
+  getPeriodFetchBounds,
   getReadingBillingMonth,
+  assignReadingBillingMonths,
+  filterReadingsForPeriod,
+  summarizeReadingsByMeter,
   computeNavigatorMetrics,
   computeDeltaFlags,
   groupMetersByHub,
@@ -345,6 +349,97 @@ describe('billingMeterReadingsService pure analytics & CSV helpers', () => {
     expect(onClose[0].anomalyCount).toBe(1);
     expect(onClose[0].meters.find((m) => m.meter.id === 'm-closed').isUnclosedMidMonth).toBe(false);
     expect(onClose[0].meters.find((m) => m.meter.id === 'm-mid').isUnclosedMidMonth).toBe(true);
+  });
+
+  it('absorbs earliest 2nd/3rd reading into previous month ONLY when 1st is missing, conserving units across adjacent months', () => {
+    // Buffered fetch bounds widen first_to_first by -1 day / +2 days for clean boundary resolution
+    expect(getPeriodFetchBounds({ periodMode: 'month', billingMonth: '2026-11', cycleMode: 'first_to_first' })).toEqual(
+      expect.objectContaining({ fromDate: '2026-11-01', toDate: '2026-12-03' })
+    );
+
+    const m1Readings = [
+      // Nov mid-month: 9000 -> 9500 (+500)
+      { id: 'n-mid', meter_id: 'm1', hub_id: 'h1', reading_date: '2026-11-15', previous_reading: 9000, approved_reading: 9500, units_consumed: 500, status: 'approved', meter: ACTIVE_METERS[0], hub: HUB_A, tentative_partner: PARTNER_1 },
+      // Dec 1 rejected (must NOT block Dec 2 absorption!)
+      { id: 'd-rej', meter_id: 'm1', hub_id: 'h1', reading_date: '2026-12-01', previous_reading: 9500, submitted_reading: 9999, units_consumed: null, status: 'rejected', meter: ACTIVE_METERS[0], hub: HUB_A, tentative_partner: PARTNER_1 },
+      // Dec 2 valid -> absorbed into Nov (9500 -> 10050, +550)
+      { id: 'd-02', meter_id: 'm1', hub_id: 'h1', reading_date: '2026-12-02', previous_reading: 9500, approved_reading: 10050, units_consumed: 550, status: 'approved', meter: ACTIVE_METERS[0], hub: HUB_A, tentative_partner: PARTNER_1 },
+      // Dec 3 second reading -> stays in Dec (10050 -> 10100, +50)
+      { id: 'd-03', meter_id: 'm1', hub_id: 'h1', reading_date: '2026-12-03', previous_reading: 10050, approved_reading: 10100, units_consumed: 50, status: 'approved', meter: ACTIVE_METERS[0], hub: HUB_A, tentative_partner: PARTNER_1 },
+      // Dec 28 latest -> stays in Dec (10100 -> 10900, +800)
+      { id: 'd-28', meter_id: 'm1', hub_id: 'h1', reading_date: '2026-12-28', previous_reading: 10100, approved_reading: 10900, units_consumed: 800, status: 'approved', meter: ACTIVE_METERS[0], hub: HUB_A, tentative_partner: PARTNER_1 },
+    ];
+
+    const monthMap = assignReadingBillingMonths(m1Readings, 'first_to_first');
+    expect(monthMap.get('n-mid')).toBe('2026-11');
+    expect(monthMap.get('d-02')).toBe('2026-11'); // absorbed because live Dec 1 is missing
+    expect(monthMap.get('d-03')).toBe('2026-12'); // second reading in grace window stays in Dec
+    expect(monthMap.get('d-28')).toBe('2026-12');
+
+    // Consecutive months conservation: Nov (500+550=1050) + Dec (50+800=850) = 1900 = 10900 - 9000
+    const novLive = filterReadingsForPeriod(m1Readings.filter((r) => r.status !== 'rejected'), { periodMode: 'month', billingMonth: '2026-11', cycleMode: 'first_to_first' });
+    const decLive = filterReadingsForPeriod(m1Readings.filter((r) => r.status !== 'rejected'), { periodMode: 'month', billingMonth: '2026-12', cycleMode: 'first_to_first' });
+    const novSummary = summarizeReadingsByMeter(novLive);
+    const decSummary = summarizeReadingsByMeter(decLive);
+
+    expect(novSummary).toHaveLength(1);
+    expect(novSummary[0].periodOpeningReading).toBe(9000);
+    expect(novSummary[0].periodLatestReading).toBe(10050);
+    expect(novSummary[0].periodApprovedUnits).toBe(1050);
+
+    expect(decSummary).toHaveLength(1);
+    expect(decSummary[0].periodOpeningReading).toBe(10050);
+    expect(decSummary[0].periodLatestReading).toBe(10900);
+    expect(decSummary[0].periodApprovedUnits).toBe(850);
+
+    // When a live 1st DOES exist, 2nd is NOT absorbed into previous month
+    const withFirst = [
+      { id: 'c-01', meter_id: 'm2', reading_date: '2026-12-01', previous_reading: 100, approved_reading: 200, units_consumed: 100, status: 'approved' },
+      { id: 'c-02', meter_id: 'm2', reading_date: '2026-12-02', previous_reading: 200, approved_reading: 240, units_consumed: 40, status: 'approved' },
+    ];
+    const mapWithFirst = assignReadingBillingMonths(withFirst, 'first_to_first');
+    expect(mapWithFirst.get('c-01')).toBe('2026-11');
+    expect(mapWithFirst.get('c-02')).toBe('2026-12');
+
+    // Brand-new meter baseline on Dec 2 (previous_reading: null) must NOT create a ghost Nov entry
+    const brandNew = [
+      { id: 'new-02', meter_id: 'm3', reading_date: '2026-12-02', entry_type: 'baseline', previous_reading: null, approved_reading: 500, units_consumed: null, status: 'approved' },
+      { id: 'new-28', meter_id: 'm3', reading_date: '2026-12-28', previous_reading: 500, approved_reading: 900, units_consumed: 400, status: 'approved' },
+    ];
+    const mapNew = assignReadingBillingMonths(brandNew, 'first_to_first');
+    expect(mapNew.get('new-02')).toBe('2026-12');
+    expect(mapNew.get('new-28')).toBe('2026-12');
+    const newSummary = summarizeReadingsByMeter(brandNew);
+    expect(newSummary[0].periodOpeningReading).toBe(500);
+    expect(newSummary[0].periodLatestReading).toBe(900);
+    expect(newSummary[0].periodApprovedUnits).toBe(400);
+  });
+
+  it('excludes rejected readings from By Hub, By Partner, and By Month and collapses each view to 1 meter-wise row', () => {
+    const rows = [
+      { ...READINGS[0], id: 'r-dec10', reading_date: '2026-12-10', previous_reading: 1000, approved_reading: 1150, units_consumed: 150, status: 'approved' },
+      { ...READINGS[0], id: 'r-dec20', reading_date: '2026-12-20', previous_reading: 1150, approved_reading: 1300, units_consumed: 150, status: 'approved' },
+      // Later rejected duplicate must NOT shadow Dec 20 in By Hub or appear in Partner/Month
+      { ...READINGS[0], id: 'r-dec25-rej', reading_date: '2026-12-25', previous_reading: 1300, submitted_reading: 9999, approved_reading: null, units_consumed: null, status: 'rejected' },
+    ];
+
+    const byHub = groupMetersByHub({ activeMeters: ACTIVE_METERS, readings: rows });
+    const m1Entry = byHub.find((h) => h.hubId === 'h1').meters.find((m) => m.meter.id === 'm1');
+    expect(m1Entry.latestReading.status).toBe('approved');
+    expect(m1Entry.latestReading.periodLatestDate).toBe('2026-12-20');
+    expect(m1Entry.periodOpeningReading).toBe(1000);
+    expect(m1Entry.periodApprovedUnits).toBe(300);
+
+    const byPartner = groupReadingsByPartner({ activeMeters: ACTIVE_METERS, readings: rows, partners: [PARTNER_1] });
+    expect(byPartner[0].readings).toHaveLength(1);
+    expect(byPartner[0].readings[0].periodOpeningReading).toBe(1000);
+    expect(byPartner[0].readings[0].periodLatestReading).toBe(1300);
+    expect(byPartner[0].readings[0].periodApprovedUnits).toBe(300);
+
+    const byMonth = groupReadingsByMonth({ readings: rows, cycleMode: 'first_to_first' });
+    expect(byMonth).toHaveLength(1);
+    expect(byMonth[0].readings).toHaveLength(1);
+    expect(byMonth[0].readings[0].periodApprovedUnits).toBe(300);
   });
 });
 
