@@ -45,14 +45,14 @@
   flex-shrink: 0;
 }
 
+/* Neutral Sentence-case modal header (unified with TaskModal & ModalShell) */
 .modal-header h2 {
   margin: 0;
-  font-size: 1.2rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  color: var(--brand-mint);
-  text-shadow: 0 0 10px var(--halo-glow);
+  font-size: var(--font-base);
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text-color);
 }
 
 .close-modal {
@@ -104,12 +104,12 @@
 }
 
 .form-group label {
-  font-size: 0.65rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.8px;
-  color: var(--text-color);
-  opacity: 0.5;
+  font-size: var(--font-xs);
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text-secondary);
+  opacity: 1;
   padding-left: 0;
   margin-bottom: 0;
 }
@@ -142,9 +142,9 @@
   background-color: transparent;
   box-shadow: none;
   transform: none;
-  font-size: 0.95rem;
+  font-size: var(--font-sm);
   font-weight: 600;
-  color: var(--brand-green);
+  color: var(--text-color);
   width: 100%;
   outline: none;
   min-height: unset;
@@ -191,12 +191,13 @@ select:-webkit-autofill:focus {
 .modal-footer {
   margin-top: 0;
   display: flex;
-  justify-content: center;
-  gap: 12px;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
   width: 100%;
-  padding: 16px 24px;
+  padding: 8px 16px;
   background: var(--surface-card);
-  border-top: 1px solid var(--border-color);
+  border-top: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
   flex-shrink: 0;
   z-index: 10;
 }
@@ -205,7 +206,6 @@ select:-webkit-autofill:focus {
 .modal-footer.sticky {
   position: sticky;
   bottom: 0;
-  backdrop-filter: blur(10px);
 }
 
 .modal-content-area {
@@ -218,13 +218,6 @@ select:-webkit-autofill:focus {
   padding: 24px 32px;
   position: relative;
   z-index: 10; /* Keep content (and dropdowns) above prediction box */
-}
-
-.form-footer .halo-button,
-.modal-footer .halo-button {
-  flex: 1;
-  padding: 14px;
-  font-size: 1rem;
 }
 
 /* Mobile & Tablet Adaptations (<= 768px) */
@@ -240,21 +233,6 @@ select:-webkit-autofill:focus {
   .form-footer,
   .modal-footer {
     padding: 12px 16px max(12px, calc(10px + env(safe-area-inset-bottom, 0px)));
-  }
-
-  /* 16px floor across all mobile editable form controls prevents iOS WebKit auto-zoom */
-  .form-input-container input,
-  .form-input-container textarea,
-  .form-input-container select,
-  .form-input-container .master-dropdown,
-  .form-input-container .custom-select-search-input,
-  .vertical-task-form input,
-  .vertical-task-form select,
-  .vertical-task-form textarea,
-  .hub-modal input,
-  .hub-modal select,
-  .hub-modal textarea {
-    font-size: max(1rem, 1em);
   }
 }
 
@@ -290,6 +268,10 @@ select:-webkit-autofill:focus {
     padding: 10px 16px;
   }
 
+  .modal-header h2 {
+    font-size: var(--font-sm);
+  }
+
   .form-row-grid {
     grid-template-columns: 1fr;
     gap: 10px;
@@ -311,9 +293,9 @@ select:-webkit-autofill:focus {
 
   .form-group label {
     font-size: var(--font-xs);
-    letter-spacing: 0.2px;
+    letter-spacing: 0;
     margin-bottom: 0;
-    opacity: 0.85;
+    opacity: 1;
   }
 
   .form-input-container {
@@ -327,27 +309,7 @@ select:-webkit-autofill:focus {
 
   .form-footer,
   .modal-footer {
-    padding: 10px 16px max(12px, calc(10px + env(safe-area-inset-bottom, 0px)));
-  }
-
-  .form-footer .halo-button,
-  .modal-footer .halo-button {
-    padding: 10px;
-    font-size: var(--font-sm);
-  }
-}
-
-@media screen and (max-width: 380px) {
-  .form-group label {
-    font-size: 0.72rem;
-    letter-spacing: 0.1px;
-  }
-}
-
-@media screen and (max-width: 320px) {
-  .form-group label {
-    font-size: 0.70rem;
-    letter-spacing: 0px;
+    padding: 8px 12px max(10px, env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -355,9 +317,9 @@ select:-webkit-autofill:focus {
 .status-message {
   padding: 0.6rem 0.9rem;
   border-radius: 8px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  font-family: 'Inter', system-ui, sans-serif;
+  font-size: var(--font-sm);
+  font-weight: 500;
+  font-family: var(--font-main);
   border: 1px solid var(--border-color);
   background: color-mix(in srgb, var(--text-color), transparent 95%);
 }
@@ -440,7 +402,7 @@ select:-webkit-autofill:focus {
 }
 
 .form-upload-zone .upload-text {
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   color: var(--text-color);
   opacity: 0.8;
 }
@@ -460,7 +422,7 @@ select:-webkit-autofill:focus {
   border-radius: 6px;
   padding: 4px 8px;
   gap: 8px;
-  font-size: 0.78rem;
+  font-size: var(--font-xs);
   max-width: 200px;
 }
 
@@ -483,7 +445,7 @@ select:-webkit-autofill:focus {
   border: none;
   color: var(--priority-urgent); /* §8: use semantic token, not raw hex */
   cursor: pointer;
-  font-size: 1.1rem;
+  font-size: var(--font-lg);
   padding: 0 2px;
   display: flex;
   align-items: center;
@@ -513,7 +475,7 @@ select:-webkit-autofill:focus {
 }
 
 .wizard-tabs .step {
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   font-weight: 600;
   opacity: 0.5;
   transition: all 0.3s ease;

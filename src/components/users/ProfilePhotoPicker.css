@@ -49,7 +49,7 @@
 /* .profile-photo-picker__img lives canonically in systemCards.css (.sys-cover-img) */
 
 .profile-photo-picker__initials {
-  font-size: 1.25rem;
+  font-size: var(--font-lg);
   font-weight: 800;
   letter-spacing: 0.04em;
 }
@@ -80,7 +80,7 @@
 
 .profile-photo-picker__label {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 0.68rem;
+  font-size: var(--font-xs);
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -89,7 +89,7 @@
 
 .profile-photo-picker__hint {
   margin: 0;
-  font-size: 0.75rem;
+  font-size: var(--font-xs);
   line-height: 1.35;
   color: color-mix(in srgb, var(--text-color), transparent 42%);
 }
@@ -110,7 +110,7 @@
 .profile-photo-picker__cancel-btn {
   padding: 0.38rem 0.7rem;
   border-radius: var(--radius-button, 12px);
-  font-size: 0.74rem;
+  font-size: var(--font-xs);
   font-weight: 700;
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease;
@@ -134,7 +134,7 @@
 
 .profile-photo-picker__submit-btn {
   padding: 0.38rem 0.75rem;
-  font-size: 0.72rem;
+  font-size: var(--font-xs);
 }
 
 .profile-photo-picker__cancel-btn {
@@ -152,7 +152,7 @@
 .profile-photo-picker__msg {
   padding: 0.45rem 0.65rem;
   border-radius: var(--radius-button, 12px);
-  font-size: 0.74rem;
+  font-size: var(--font-xs);
   font-weight: 600;
   line-height: 1.35;
 }

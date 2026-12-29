@@ -33,4 +33,5 @@ All status, priority, and attendance indicators must strictly use:
 ## 7. Visual Cleanliness Limits
 - **No Duplicate Copy**: Never repeat helper/disclaimer text in both the body and sticky footer.
 - **No Idle Animations**: Never use infinite/pulsing animations on resting badges or status elements.
-- **Phone Footer Budget (`<= 480px`)**: Single-row `>= 44px` actions, `>= 16px` inputs, no sticky footer disclaimers, and omit redundant `Cancel` buttons when a modal header `×` already exists.
+- **Phone Footer Budget (`<= 480px`)**: Single-row `>= 44px` actions, `>= 16px` inputs, no sticky footer disclaimers, and omit redundant `Cancel` buttons (`.sys-footer-cancel`) when a modal header `×` already exists.
+- **Canonical Modal Footers (§16)**: Use `.sys-modal-footer` (symmetrical equal-width `flex: 1 1 0` columns by default across 1, 2, or 3 buttons — centered, 50/50, or 33/33/33). Patterns 1–4 (Review, Form, View-only, Maintenance) use borderless, no-background Sentence-case (`0.875rem`, `600`) buttons differentiated by color (`var(--brand-green)`, `var(--text-secondary)`, `var(--status-danger)`). View-only modals render **no footer** (`0px`). Rare/maintenance actions use quiet inline `.sys-inline-action` links in the modal body. Only headerless high-impact `ConfirmDialog` (`.sys-confirm-actions`, Pattern 5) uses a tinted `1px` hairline CTA button.

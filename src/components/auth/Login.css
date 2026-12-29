@@ -24,7 +24,7 @@
   gap: 24px;
 }
 .login-label-hint {
-  font-size: 0.75rem;
+  font-size: var(--font-xs);
   opacity: 0.6;
 }
 @media screen and (max-width: 480px) {
@@ -45,12 +45,12 @@
 }
 .login-form h2 {
   margin: 0 0 8px 0;
-  font-size: 24px;
+  font-size: var(--font-lg);
   font-weight: 600;
 }
 .login-subtitle {
   margin: 0 0 16px 0;
-  font-size: 14px;
+  font-size: var(--font-sm);
   color: var(--text-color);
   opacity: 0.7;
 }
@@ -68,7 +68,7 @@
   border: none;
   background: transparent;
   color: var(--text-color);
-  font-size: 14px;
+  font-size: var(--font-sm);
   font-weight: 600;
   cursor: pointer;
   border-radius: 6px;
@@ -95,7 +95,7 @@
   gap: 8px;
 }
 .login-card .form-group label {
-  font-size: 14px;
+  font-size: var(--font-sm);
   font-weight: 500;
 }
 .login-card .form-group input {
@@ -104,7 +104,7 @@
   border-radius: 8px;
   background-color: var(--bg-color);
   color: var(--text-color);
-  font-size: 16px;
+  font-size: var(--font-sm);
   outline: none;
   transition: border-color 0.2s ease;
 }
@@ -118,7 +118,7 @@
   color: var(--text-color);
   border: none;
   border-radius: 8px;
-  font-size: 16px;
+  font-size: var(--font-sm);
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.2s ease, opacity 0.2s ease;
@@ -138,7 +138,7 @@
   color: var(--text-color);
   border: 1px solid var(--border-color);
   border-radius: 8px;
-  font-size: 14px;
+  font-size: var(--font-sm);
   cursor: pointer;
   transition: background-color 0.2s ease;
 }
@@ -148,7 +148,7 @@
 .login-message {
   padding: 12px;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: var(--font-sm);
   text-align: center;
 }
 .login-message.error {

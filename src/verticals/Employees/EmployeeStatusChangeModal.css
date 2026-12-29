@@ -15,14 +15,14 @@
 
 .emp-status-modal-title {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--font-lg);
   font-weight: 700;
   color: var(--text-color);
 }
 
 .emp-status-modal-subtitle {
   margin: 4px 0 0;
-  font-size: 0.875rem;
+  font-size: var(--font-sm);
   color: var(--text-color);
   opacity: 0.7;
 }
@@ -98,14 +98,14 @@
 
 .emp-status-option-desc {
   margin: 8px 0 0;
-  font-size: 0.82rem;
+  font-size: var(--font-sm);
   line-height: 1.45;
   color: var(--text-color);
   opacity: 0.78;
 }
 
 .emp-status-effects-title {
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   font-weight: 700;
   color: var(--text-color);
   margin-bottom: 6px;
@@ -117,7 +117,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   color: var(--text-color);
   opacity: 0.82;
 }
@@ -136,7 +136,7 @@
 
 .emp-status-reason-input {
   padding: 10px 12px;
-  font-size: 0.875rem;
+  font-size: var(--font-sm);
   resize: vertical;
 }
 
@@ -160,13 +160,13 @@
 .emp-status-date-input {
   min-height: 40px;
   padding: 8px 12px;
-  font-size: 0.9rem;
+  font-size: var(--font-sm);
 }
 
 .emp-status-date-hint,
 .emp-status-date-error {
   margin: 0;
-  font-size: 0.78rem;
+  font-size: var(--font-xs);
 }
 .emp-status-date-hint  { color: var(--text-color); opacity: 0.72; }
 .emp-status-date-error { font-weight: 600; color: var(--status-danger); }
@@ -176,25 +176,9 @@
   border-radius: 8px;
   border: 1px solid color-mix(in srgb, var(--status-warning), transparent 60%);
   background: color-mix(in srgb, var(--status-warning), transparent 90%);
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   color: var(--text-color);
   line-height: 1.4;
-}
-
-/* @stable — Locked 3-equal / 2-equal footer grid; button visuals inherit canonically from .sys-action-bar in systemButtons.css */
-.emp-status-modal-footer {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: center;
-  gap: 8px;
-  padding: clamp(0.875rem, 2vw, 1.25rem) clamp(1rem, 2.5vw, 1.5rem);
-  border-top: 1px solid var(--border-color);
-  flex-shrink: 0;
-  --action-bar-btn-width: 100%;
-}
-
-.emp-status-modal-footer--triple {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 @media screen and (max-width: 768px) {
@@ -204,26 +188,6 @@
 
   .emp-status-reason-input,
   .emp-status-date-input {
-    font-size: max(1rem, 1em);
-  }
-
-  .emp-status-modal-footer {
-    padding-bottom: max(0.875rem, calc(0.75rem + env(safe-area-inset-bottom, 0px)));
-  }
-}
-
-@media screen and (max-width: 480px) {
-  /* Phone layout: primary CTA full-width on top, equal 50/50 secondary row below */
-  .emp-status-modal-footer {
-    --action-bar-btn-padding: 0 10px;
-  }
-
-  .emp-status-modal-footer--triple {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .emp-status-modal-footer--triple .halo-button {
-    grid-column: 1 / -1;
-    order: -1;
+    font-size: var(--font-sm);
   }
 }

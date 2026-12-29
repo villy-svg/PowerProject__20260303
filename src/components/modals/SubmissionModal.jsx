@@ -428,42 +428,37 @@ const SubmissionModal = ({ isOpen, onClose, task, user, onSubmitSuccess }) => {
           )}
         </div>
 
-        {/* Sticky Actions */}
-        <div className="master-modal-footer">
-          <div className="submission-actions-group">
+        {/* Sticky Actions — omitted in locked/read-only mode (header × closes) */}
+        {!isLocked && (
+          <div className="sys-modal-footer sys-modal-footer--equal">
             <button
               type="button"
-              className={`submission-cancel-btn ${isLocked ? 'is-locked-close' : ''}`}
+              className="sys-btn-ghost sys-footer-cancel"
               onClick={onClose}
               disabled={submitting}
             >
-              {isLocked ? 'Close' : 'Cancel'}
+              Cancel
             </button>
-
-            {!isLocked && (
-              <>
-                <button
-                  type="button"
-                  className="submission-secondary-btn"
-                  onClick={() => handleSubmit(false)}
-                  disabled={!canSubmit}
-                  title="Save proof without moving task stage"
-                >
-                  {submitting ? 'Uploading...' : 'Upload Only'}
-                </button>
-                <button
-                  type="button"
-                  className="halo-button submission-primary-btn"
-                  onClick={() => handleSubmit(true)}
-                  disabled={!canSubmit}
-                  title="Save proof and move task to Review"
-                >
-                  {submitting ? 'Submitting...' : 'Submit for Review'}
-                </button>
-              </>
-            )}
+            <button
+              type="button"
+              className="sys-btn-ghost"
+              onClick={() => handleSubmit(false)}
+              disabled={!canSubmit}
+              title="Save proof without moving task stage"
+            >
+              {submitting ? 'Uploading...' : 'Upload Only'}
+            </button>
+            <button
+              type="button"
+              className="halo-button"
+              onClick={() => handleSubmit(true)}
+              disabled={!canSubmit}
+              title="Save proof and move task to Review"
+            >
+              {submitting ? 'Submitting...' : 'Submit for Review'}
+            </button>
           </div>
-        </div>
+        )}
       </div>
     </TaskModal>
   );

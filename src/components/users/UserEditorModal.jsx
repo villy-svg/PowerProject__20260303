@@ -315,11 +315,11 @@ const UserEditorModal = (props) => {
             <p className="selection-warning">⚠️ {demotionBlockReason}</p>
           )}
 
-          <div className="modal-actions">
-            <button type="button" className="halo-button cancel-btn" onClick={onClose}>Cancel</button>
+          <div className="sys-modal-footer">
+            <button type="button" className="sys-btn-ghost sys-footer-cancel" onClick={onClose}>Cancel</button>
             <button
               type="submit"
-              className="halo-button save-btn"
+              className="halo-button"
               disabled={loading || wouldDemoteProtectedMaster}
               title={wouldDemoteProtectedMaster ? demotionBlockReason : ''}
             >

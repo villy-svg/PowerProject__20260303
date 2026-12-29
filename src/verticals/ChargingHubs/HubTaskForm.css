@@ -3,11 +3,12 @@
 /* Component-specific overrides or additions for HubTaskForm */
 .vertical-task-form .form-group label,
 .vertical-task-form .form-group label.anon-toggle-label {
-  font-size: 1.05rem;
-  font-weight: 600;
+  font-size: var(--font-xs);
+  font-weight: 500;
   text-transform: none;
-  letter-spacing: normal;
-  opacity: 0.8;
+  letter-spacing: 0;
+  color: var(--text-secondary);
+  opacity: 1;
 }
 
 .vertical-task-form select option {
@@ -38,7 +39,7 @@
   margin-right: 12px;
   height: 28px;
   padding: 0 10px;
-  font-size: 0.7rem;
+  font-size: var(--font-xs);
   gap: 4px;
   opacity: 0.8;
 }
@@ -49,7 +50,7 @@
 
 .task-form-tab {
   padding: 12px 24px;
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -121,12 +122,12 @@
 
 .prediction-content p {
   margin: 4px 0;
-  font-size: 0.88rem;
+  font-size: var(--font-sm);
   line-height: 1.4;
 }
 
 .prediction-disclaimer {
-  font-size: 0.75rem;
+  font-size: var(--font-xs);
   opacity: 0.6;
   font-style: italic;
   margin-top: 8px;
@@ -151,12 +152,12 @@
 .orchestration-header h3 {
   margin: 0;
   color: var(--brand-green);
-  font-size: 1.1rem;
+  font-size: var(--font-lg);
 }
 
 .orchestration-header p {
   margin: 4px 0 0;
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   opacity: 0.6;
 }
 
@@ -181,7 +182,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -209,11 +210,6 @@
 
 /* Mobile Overrides for HubTaskForm (consolidated at end so cascade wins cleanly) */
 @media screen and (max-width: 480px) {
-  .vertical-task-form .form-group label,
-  .vertical-task-form .form-group label.anon-toggle-label {
-    font-size: 0.85rem;
-  }
-
   .proof-btn-inline span {
     display: none;
   }
@@ -237,7 +233,7 @@
 
   .task-form-tab {
     padding: 8px 12px;
-    font-size: 0.72rem;
+    font-size: var(--font-xs);
     gap: 4px;
   }
 
@@ -260,11 +256,11 @@
   }
 
   .prediction-content p {
-    font-size: 0.75rem;
+    font-size: var(--font-xs);
   }
 
   .prediction-disclaimer {
-    font-size: 0.7rem;
+    font-size: var(--font-xs);
   }
 
   .orchestration-page .orchestration-list .form-group {
@@ -293,19 +289,5 @@
   .hub-task-form .form-footer.sticky .sys-btn-ghost,
   .hub-task-form .form-footer.sticky .halo-button {
     margin: 0;
-  }
-}
-
-@media screen and (max-width: 380px) {
-  .vertical-task-form .form-group label,
-  .vertical-task-form .form-group label.anon-toggle-label {
-    font-size: 0.82rem;
-  }
-}
-
-@media screen and (max-width: 320px) {
-  .vertical-task-form .form-group label,
-  .vertical-task-form .form-group label.anon-toggle-label {
-    font-size: 0.78rem;
   }
 }

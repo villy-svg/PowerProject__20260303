@@ -47,7 +47,7 @@
   gap: 0.35rem;
   padding: 0.75rem 0.9rem;
   border-radius: 8px;
-  font-size: 0.82rem;
+  font-size: var(--font-sm);
   line-height: 1.4;
 }
 
@@ -60,7 +60,7 @@
   margin-top: 0.45rem;
   padding: 0.45rem 0.65rem;
   border-radius: 6px;
-  font-size: 0.76rem;
+  font-size: var(--font-xs);
   font-weight: 600;
   line-height: 1.35;
 }
@@ -79,7 +79,7 @@
 
 .attendance-task-panel__title {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: var(--font-sm);
   font-weight: 800;
   color: var(--text-color);
 }
@@ -133,7 +133,7 @@
 }
 
 .attendance-task-panel__meta-value {
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   font-weight: 600;
   color: var(--text-color);
 }
@@ -145,7 +145,7 @@
   background: color-mix(in srgb, var(--status-danger), transparent 90%);
   border: 1px solid color-mix(in srgb, var(--status-danger), transparent 68%);
   color: var(--status-danger);
-  font-size: 0.82rem;
+  font-size: var(--font-sm);
   line-height: 1.4;
 }
 
@@ -159,7 +159,7 @@
 }
 
 .attendance-task-panel__label {
-  font-size: 0.72rem;
+  font-size: var(--font-xs);
   opacity: 0.7;
 }
 
@@ -172,7 +172,7 @@
   background: var(--bg-color);
   color: var(--text-color);
   font-family: inherit;
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   resize: vertical;
   box-sizing: border-box;
 }
@@ -183,13 +183,13 @@
   border-radius: 8px;
   border: 1px solid color-mix(in srgb, var(--brand-green), transparent 72%);
   background: color-mix(in srgb, var(--brand-green), transparent 94%);
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   line-height: 1.45;
 }
 
 .attendance-task-panel__status-badge {
   padding: 1px 8px;
-  font-size: 0.72rem;
+  font-size: var(--font-xs);
   background: color-mix(in srgb, var(--brand-green), transparent 85%);
   color: var(--brand-green);
 }
@@ -216,7 +216,7 @@
   border-radius: 8px;
   border: 1px solid color-mix(in srgb, var(--status-success), transparent 70%);
   background: color-mix(in srgb, var(--status-success), transparent 93%);
-  font-size: 0.84rem;
+  font-size: var(--font-sm);
 }
 
 .attendance-task-panel__completed-line {
@@ -227,11 +227,11 @@
 /* Mobile viewport guard (ui-design-system §14B: >=16px input font prevents iOS Safari auto-zoom) */
 @media screen and (max-width: 768px) {
   .attendance-task-panel__textarea {
-    font-size: 16px;
+    font-size: var(--font-sm);
   }
 
   .attendance-task-panel__actions {
-    --action-bar-btn-font-size: 0.72rem;
+    --action-bar-btn-font-size: var(--font-xs);
     --action-bar-btn-letter-spacing: 0.04em;
   }
 }

@@ -71,7 +71,7 @@
 
 .notification-header h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--font-base);
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -80,7 +80,7 @@
   background: transparent;
   border: none;
   color: var(--brand-blue, var(--status-neutral));
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   font-weight: 500;
   cursor: pointer;
 }
@@ -123,13 +123,13 @@
 
 .notification-title {
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: var(--font-sm);
   color: var(--text-primary);
   margin: 0;
 }
 
 .notification-body {
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   color: var(--text-secondary);
   margin: 0;
   line-height: 1.4;
@@ -140,7 +140,7 @@
 }
 
 .notification-time {
-  font-size: 0.7rem;
+  font-size: var(--font-xs);
   color: var(--text-muted);
   margin-top: 4px;
 }
@@ -149,5 +149,5 @@
   padding: 32px 16px;
   text-align: center;
   color: var(--text-muted);
-  font-size: 0.9rem;
+  font-size: var(--font-sm);
 }

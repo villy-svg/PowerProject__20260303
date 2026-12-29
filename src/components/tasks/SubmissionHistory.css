@@ -15,7 +15,7 @@
 
 .submission-history-title {
   font-weight: 800;
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   text-transform: uppercase;
   letter-spacing: 0.5px;
   color: var(--brand-mint);
@@ -55,7 +55,7 @@
   background: transparent;
   color: var(--text-secondary);
   font-family: inherit;
-  font-size: 0.68rem;
+  font-size: var(--font-xs);
   font-weight: 700;
   letter-spacing: 0.25px;
   cursor: pointer;
@@ -204,7 +204,7 @@
   background: transparent;
   color: var(--text-color);
   font-family: inherit;
-  font-size: 0.78rem;
+  font-size: var(--font-xs);
   line-height: 1.4;
   text-align: left;
 }
@@ -233,13 +233,13 @@
 }
 
 .history-actor {
-  font-size: 0.75rem;
+  font-size: var(--font-xs);
   font-weight: 700;
   color: var(--text-color);
 }
 
 .history-summary {
-  font-size: 0.78rem;
+  font-size: var(--font-xs);
   color: var(--text-secondary);
   overflow-wrap: anywhere;
 }
@@ -278,13 +278,13 @@
   display: grid;
   grid-template-columns: minmax(90px, 130px) minmax(0, 1fr);
   gap: 0.25rem 0.75rem;
-  font-size: 0.75rem;
+  font-size: var(--font-xs);
   line-height: 1.45;
   align-items: baseline;
 }
 
 .history-diff-field {
-  font-size: 0.68rem;
+  font-size: var(--font-xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.4px;
@@ -401,7 +401,7 @@
 }
 
 .submission-submitter {
-  font-size: 0.75rem;
+  font-size: var(--font-xs);
   font-weight: 700;
   color: var(--text-color);
 }
@@ -415,7 +415,7 @@
 
 /* ─── Submission Comment & Attachments ──────────────────────────────────── */
 .submission-comment-text {
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   line-height: 1.6;
   color: var(--text-color);
   opacity: 0.85;
@@ -455,7 +455,7 @@
   background: color-mix(in srgb, var(--text-color), transparent 95%);
   border: 1px solid var(--border-color);
   border-radius: 8px;
-  font-size: 0.7rem;
+  font-size: var(--font-xs);
   font-weight: 600;
   color: var(--brand-mint);
   text-decoration: none;
@@ -484,7 +484,7 @@
   border: 1px solid color-mix(in srgb, var(--btn-tone), transparent 60%);
   padding: 4px 12px;
   border-radius: var(--radius-button);
-  font-size: 0.7rem;
+  font-size: var(--font-xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -523,7 +523,7 @@
 .submission-empty-state {
   text-align: center;
   padding: 1.5rem;
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   opacity: 0.55;
   font-weight: 600;
 }
@@ -531,7 +531,7 @@
 .submission-loading {
   text-align: center;
   padding: 1rem;
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   opacity: 0.6;
   color: var(--brand-mint);
 }
@@ -561,14 +561,14 @@
 /* ─── Employee Approval Review Cards (Bank Update & Deactivation) ───────── */
 .employee-request-review-title {
   margin: 0 0 8px 0;
-  font-size: 0.95rem;
+  font-size: var(--font-sm);
   font-weight: 700;
   color: var(--text-color);
 }
 
 .employee-request-review-subtitle {
   margin: 0 0 14px 0;
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   color: var(--text-color);
   opacity: 0.8;
   line-height: 1.5;
@@ -594,7 +594,7 @@
 }
 
 .employee-request-details-header {
-  font-size: 0.7rem;
+  font-size: var(--font-xs);
   text-transform: uppercase;
   letter-spacing: 0.5px;
   color: var(--text-color);
@@ -609,7 +609,7 @@
 }
 
 .employee-request-details-list {
-  font-size: 0.82rem;
+  font-size: var(--font-sm);
   line-height: 1.5;
   color: var(--text-color);
   overflow-wrap: anywhere;
@@ -649,7 +649,7 @@
 /* .employee-photo-compare-img lives canonically in systemCards.css (.sys-cover-img) */
 
 .employee-photo-compare-empty {
-  font-size: 0.72rem;
+  font-size: var(--font-xs);
   font-weight: 600;
   text-align: center;
   padding: 0.5rem;

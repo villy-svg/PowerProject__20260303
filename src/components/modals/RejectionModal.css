@@ -16,14 +16,14 @@
   gap: 0.5rem;
 }
 .rejection-form label {
-  font-size: 0.75rem;
+  font-size: var(--font-xs);
   font-weight: 800;
   text-transform: uppercase;
   color: var(--brand-mint);
   letter-spacing: 0.5px;
 }
 .rejection-feedback-hint {
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   opacity: 0.7;
   margin: 4px 0 12px;
   line-height: 1.5;
@@ -38,7 +38,7 @@
   padding: 14px;
   color: var(--text-color);
   font-family: var(--font-main);
-  font-size: 0.95rem;
+  font-size: var(--font-sm);
   outline: none;
   transition: all 0.3s ease;
 }
@@ -49,6 +49,6 @@
 }
 @media screen and (max-width: 768px) {
   .rejection-textarea {
-    font-size: max(1rem, 1em);
+    font-size: var(--font-sm);
   }
 }

@@ -430,16 +430,16 @@ const MeterReadingsBulkImportModal = ({
           )}
         </div>
 
-        <div className="modal-footer">
-          <button
-            type="button"
-            className="sys-btn-ghost"
-            onClick={onClose}
-            disabled={submitting || Boolean(undoingBatchId)}
-          >
-            {activeTab === 'batches' ? 'Close' : 'Cancel'}
-          </button>
-          {activeTab === 'import' && (
+        {activeTab === 'import' && (
+          <div className="sys-modal-footer">
+            <button
+              type="button"
+              className="sys-btn-ghost sys-footer-cancel"
+              onClick={onClose}
+              disabled={submitting || Boolean(undoingBatchId)}
+            >
+              Cancel
+            </button>
             <button
               type="button"
               className="halo-button"
@@ -450,8 +450,8 @@ const MeterReadingsBulkImportModal = ({
                 ? 'Importing...'
                 : `Import ${parsed.validRows.length} Reading${parsed.validRows.length === 1 ? '' : 's'}`}
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </TaskModal>
   );

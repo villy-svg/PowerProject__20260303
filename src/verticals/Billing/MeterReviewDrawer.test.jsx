@@ -91,14 +91,14 @@ describe('MeterReviewDrawer', () => {
     fireEvent.change(readingInput, { target: { value: '14675' } });
     expect(screen.getByLabelText(/Correction Reason/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Approve Reading/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Approve$/i }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(mockReviewReading).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByLabelText(/Correction Reason/i), {
       target: { value: 'Photo reads 14675' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Approve Reading/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Approve$/i }));
 
     await waitFor(() => {
       expect(mockReviewReading).toHaveBeenCalledWith(
@@ -125,7 +125,7 @@ describe('MeterReviewDrawer', () => {
     );
 
     expect(await screen.findByText(/Another Editor or Admin must approve it/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Approve Reading/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Approve$/i })).toBeDisabled();
   });
 
   it('allows Master Admin audited self-approval override when explicitly ticked', async () => {
@@ -141,7 +141,7 @@ describe('MeterReviewDrawer', () => {
       />
     );
 
-    const approveBtn = await screen.findByRole('button', { name: /Approve Reading/i });
+    const approveBtn = await screen.findByRole('button', { name: /^Approve$/i });
     expect(approveBtn).toBeDisabled();
 
     fireEvent.click(screen.getByLabelText(/Approve anyway/i));
@@ -172,7 +172,7 @@ describe('MeterReviewDrawer', () => {
       />
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: /Request Revision/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Revise$/i }));
     fireEvent.change(screen.getByLabelText(/Revision Note/i), {
       target: { value: 'Glare on last 2 digits' },
     });
@@ -236,7 +236,7 @@ describe('MeterReviewDrawer', () => {
       expect(billingMeterReadingsService.resolvePhotoUrl).toHaveBeenCalledTimes(1);
     });
     // Confirm the workbench renders cleanly without hanging or re-requesting the photo
-    expect(screen.getByRole('button', { name: /Approve Reading/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Approve$/i })).toBeInTheDocument();
     expect(billingMeterReadingsService.resolvePhotoUrl).toHaveBeenCalledTimes(1);
   });
 
@@ -372,16 +372,17 @@ describe('MeterReviewDrawer', () => {
       />
     );
 
-    const approveBtn = await screen.findByRole('button', { name: /^Approve Reading$/i });
+    const approveBtn = await screen.findByRole('button', { name: /^Approve$/i });
     const rejectBtn = screen.getByRole('button', { name: /^Reject$/i });
-    const revisionBtn = screen.getByRole('button', { name: /^Request Revision$/i });
+    const revisionBtn = screen.getByRole('button', { name: /^Revise$/i });
 
-    expect(approveBtn).toHaveClass('halo-button', 'meter-review-primary-btn');
+    expect(approveBtn).toHaveClass('halo-button');
     expect(rejectBtn).toHaveClass('sys-btn-ghost', 'sys-btn-ghost--danger');
     expect(revisionBtn).toHaveClass('sys-btn-ghost');
 
-    const footer = approveBtn.closest('.meter-review-footer');
+    const footer = approveBtn.closest('.sys-modal-footer');
     expect(footer).toBeInTheDocument();
+    expect(footer).toHaveClass('sys-modal-footer--equal', 'sys-action-bar');
     expect(footer.querySelectorAll('.halo-button')).toHaveLength(1);
   });
 
@@ -447,7 +448,7 @@ describe('MeterReviewDrawer', () => {
     expect(screen.queryByRole('button', { name: /Accept anomaly/i })).not.toBeInTheDocument();
 
     const readingInput = await screen.findByLabelText(/Verified reading/i);
-    const approveBtn = screen.getByRole('button', { name: /Approve Reading/i });
+    const approveBtn = screen.getByRole('button', { name: /^Approve$/i });
     expect(readingInput).toBeDisabled();
     expect(approveBtn).toBeDisabled();
 
@@ -498,7 +499,7 @@ describe('MeterReviewDrawer', () => {
 
     fireEvent.change(screen.getByLabelText(/Verified reading/i), { target: { value: '14700' } });
     fireEvent.change(screen.getByLabelText(/Correction reason/i), { target: { value: 'Digits readable on zoom' } });
-    fireEvent.click(screen.getByRole('button', { name: /Approve Reading/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Approve$/i }));
 
     await waitFor(() => {
       expect(mockReviewReading).toHaveBeenCalledWith(
@@ -531,20 +532,28 @@ describe('MeterReviewDrawer', () => {
     const verifyCard = await screen.findByLabelText(/Primary reading verification/i);
     const readingInput = screen.getByLabelText(/Verified reading/i);
     const meterLabel = screen.getByText(/^Meter #$/i);
+    const operatorLabel = screen.getByText(/^Operator$/i);
     const readingLabel = screen.getByText(/Verified reading \(kWh\)/i);
     const meterValue = verifyCard.querySelector('strong');
-    expect(meterLabel).toHaveClass('meter-review-field-label');
-    expect(readingLabel).toHaveClass('meter-review-field-label');
+    expect(meterLabel).toHaveClass('sys-field-label');
+    expect(operatorLabel).toHaveClass('sys-field-label');
+    expect(readingLabel).toHaveClass('sys-field-label');
     expect(meterValue).toHaveTextContent('MTR-01');
-    expect(meterValue).toHaveClass('meter-review-hero-value', 'billing-dir-mono');
-    expect(readingInput).toHaveClass('meter-review-hero-value', 'billing-dir-mono');
+    expect(meterValue).toHaveClass('sys-field-value');
+    expect(readingInput).toHaveClass('sys-chip-input');
     expect(verifyCard.contains(readingInput)).toBe(true);
     expect(readingInput).toHaveAttribute('inputmode', 'decimal');
     expect(readingInput).toHaveAttribute('enterkeyhint', 'done');
 
-    // Operator name renders concisely without "Submitted by" prefix or duplicate date
-    const submitter = document.querySelector('.meter-review-submitter');
-    expect(submitter).toHaveTextContent(/^Riya Operator$/);
+    // Operator name renders once inside the top 2-col chip without "Submitted by" prefix
+    const submitters = document.querySelectorAll('.meter-review-submitter');
+    expect(submitters).toHaveLength(1);
+    expect(submitters[0]).toHaveTextContent(/^Riya Operator$/);
+    expect(submitters[0]).toHaveClass('sys-field-value');
+
+    // Units used & Tentative partner render as flat hairline rows aligned to the same rail
+    const summaryRow = screen.getByLabelText(/Reading calculation summary/i);
+    expect(summaryRow).toHaveClass('sys-flat-row');
 
     // Status + anomaly tags appear in top context strip; Accept anomaly button lives in neutral row below
     const metaStrip = document.querySelector('.meter-review-meta-strip');
@@ -558,9 +567,9 @@ describe('MeterReviewDrawer', () => {
     fireEvent.change(readingInput, { target: { value: '14680' } });
     const reasonInput = screen.getByLabelText(/Correction reason/i);
     expect(reasonInput).toHaveAttribute('enterkeyhint', 'done');
-    const groups = Array.from(verifyCard.querySelectorAll('.form-group'));
-    expect(groups[0].contains(readingInput)).toBe(true);
-    expect(groups[1].contains(reasonInput)).toBe(true);
+    const editableChips = Array.from(verifyCard.querySelectorAll('.sys-chip--editable'));
+    expect(editableChips[0].contains(readingInput)).toBe(true);
+    expect(editableChips[1].contains(reasonInput)).toBe(true);
   });
 
   it('opens meter photo fullscreen on tap and closes cleanly via close button or Escape', async () => {

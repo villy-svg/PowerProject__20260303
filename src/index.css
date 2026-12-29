@@ -18,7 +18,8 @@ body {
   background-color: var(--bg-color);
   color: var(--text-color);
   font-family: var(--font-main);
-  font-size: clamp(14px, 1vw + 10px, 16px);
+  /* 15px mobile root floor keeps --font-sm close to iOS 16px inputs without harsh size jumps */
+  font-size: clamp(15px, 1vw + 11px, 16px);
   transition: background-color 0.3s ease;
   overflow: hidden;
   line-height: 1.6;
@@ -78,19 +79,8 @@ button {
   font-family: inherit;
 }
 
-/* Prevent iOS WebKit (Safari & Chrome on iPhone) from auto-zooming on input focus
-   by enforcing a minimum 16px font-size across all form controls and dropdown triggers on mobile viewports. */
-@media screen and (max-width: 768px) {
-  input,
-  select,
-  textarea,
-  [contenteditable="true"],
-  .custom-select-trigger,
-  .bd-trigger,
-  .custom-select-search-input {
-    font-size: 16px !important;
-  }
-}
+/* Note: index.html viewport sets maximum-scale=1.0 to suppress iOS focus auto-zoom,
+   so native inputs share the exact same var(--font-sm) scale as dropdown triggers. */
 
 /* ==========================================================================
    DESKTOP HEADER TOOLTIP STYLES
@@ -135,7 +125,7 @@ button {
   padding: 12px 16px;
   box-shadow: var(--shadow-premium);
   color: var(--text-color);
-  font-size: 0.8rem;
+  font-size: var(--font-xs);
   font-weight: 500;
   line-height: 1.4;
   white-space: pre-line;

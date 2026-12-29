@@ -256,11 +256,11 @@ const SingleEmployeeBulkUpdateModal = ({
           </div>
           <button
             type="button"
-            className="halo-button modal-close-btn"
+            className="sys-modal-close"
             onClick={onClose}
             aria-label="Close modal"
           >
-            ✕
+            &times;
           </button>
         </div>
 
@@ -279,10 +279,10 @@ const SingleEmployeeBulkUpdateModal = ({
                 </div>
               )}
             </div>
-            <div className="modal-footer">
+            <div className="sys-modal-footer sys-modal-footer--equal">
               <button
                 type="button"
-                className="halo-button suggest-edit-modal__cancel-btn"
+                className="sys-btn-ghost"
                 onClick={() => setDuplicateDatesConfirm([])}
                 disabled={isSubmitting}
               >
@@ -290,7 +290,7 @@ const SingleEmployeeBulkUpdateModal = ({
               </button>
               <button
                 type="button"
-                className="halo-button suggest-edit-modal__submit-btn"
+                className="halo-button"
                 onClick={() => executeBatchSubmit(true)}
                 disabled={isSubmitting}
               >
@@ -475,10 +475,10 @@ const SingleEmployeeBulkUpdateModal = ({
             )}
           </div>
 
-          <div className="modal-footer">
+          <div className="sys-modal-footer">
             <button
               type="button"
-              className="halo-button suggest-edit-modal__cancel-btn"
+              className="sys-btn-ghost sys-footer-cancel"
               onClick={onClose}
               disabled={isSubmitting}
             >
@@ -486,7 +486,7 @@ const SingleEmployeeBulkUpdateModal = ({
             </button>
             <button
               type="submit"
-              className="halo-button suggest-edit-modal__submit-btn"
+              className="halo-button"
               disabled={isSubmitting || selectedDates.length === 0}
             >
               {isSubmitting

@@ -9,9 +9,9 @@
 }
 
 .form-section-header {
-  font-size: 1.1rem;
+  font-size: var(--font-base);
   font-weight: 700;
-  color: var(--brand-green);
+  color: var(--text-color);
   margin-bottom: 1.25rem;
   padding-bottom: 0.5rem;
   border-bottom: 1px solid color-mix(in srgb, var(--text-color), transparent 90%);
@@ -37,32 +37,33 @@
   gap: 0.5rem;
 }
 .employee-form .form-group label {
-  font-weight: 600;
-  font-size: 0.9rem;
-  opacity: 0.8;
+  font-weight: 500;
+  font-size: var(--font-xs);
+  color: var(--text-secondary);
+  opacity: 1;
 }
 .employee-form .form-group label .optional {
-  font-size: 0.75rem;
-  opacity: 0.6;
+  font-size: var(--font-xs);
+  color: var(--text-secondary);
+  opacity: 0.75;
   font-weight: 400;
-  margin-left: 0.5rem;
+  margin-left: 0.35rem;
 }
-.employee-form .form-group input,
-.employee-form .form-group select {
+/* Direct-child fallback only — inputs inside .form-input-container inherit its single border (no box-in-a-box) */
+.employee-form .form-group > input,
+.employee-form .form-group > select {
   background: var(--halo-bg);
   border: 1px solid var(--border-color);
   padding: 0.75rem;
-  border-radius: 8px;
+  border-radius: var(--radius-button);
   color: var(--text-color);
   outline: none;
   transition: all 0.2s ease;
 }
-/* No local select overrides needed, uses .master-dropdown */
-.employee-form .form-group input:focus,
-.employee-form .form-group select:focus {
+.employee-form .form-group > input:focus,
+.employee-form .form-group > select:focus {
   border-color: var(--brand-green);
   background: var(--border-color);
-  box-shadow: 0 0 0 2px var(--halo-glow);
 }
 /* Scroll container base rules live canonically in ManagementForms.css */
 .employee-form .modal-content-area {
@@ -106,12 +107,17 @@
   margin-left: auto;
 }
 /* View-Only Mode (Wizard tabs/steps & .form-page.fade-in are canonically styled in ManagementForms.css) */
-.employee-form.view-only-mode .form-group input,
-.employee-form.view-only-mode .form-group select {
+.employee-form.view-only-mode .form-input-container,
+.employee-form.view-only-mode .form-group > input,
+.employee-form.view-only-mode .form-group > select {
   cursor: not-allowed;
   background: color-mix(in srgb, var(--text-color), transparent 98%);
   border-color: color-mix(in srgb, var(--text-color), transparent 95%);
-  color: color-mix(in srgb, var(--text-color), transparent 40%);
+}
+.employee-form.view-only-mode .form-group input,
+.employee-form.view-only-mode .form-group select {
+  cursor: not-allowed;
+  color: var(--text-secondary);
 }
 .view-only-mode .optional {
   display: none;
@@ -126,7 +132,7 @@
 /* Responsive Overrides */
 @media screen and (max-width: 768px) {
   .employee-form .wizard-tabs .step {
-    font-size: 0.75rem;
+    font-size: var(--font-xs);
   }
 
   .form-grid {
@@ -184,13 +190,13 @@
 
 .upload-text {
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: var(--font-sm);
   color: var(--text-color);
 }
 
 .upload-subtext {
-  font-size: 0.75rem;
-  opacity: 0.5;
+  font-size: var(--font-xs);
+  color: var(--text-secondary);
 }
 
 /* Upload Progress */
@@ -205,7 +211,7 @@
 }
 
 .progress-label-text {
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   font-weight: 600;
   color: var(--brand-green);
   margin: 0;
@@ -303,7 +309,7 @@
 
 .doc-name {
   font-weight: 600;
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -311,12 +317,12 @@
 }
 
 .doc-meta {
-  font-size: 0.72rem;
-  opacity: 0.5;
+  font-size: var(--font-xs);
+  color: var(--text-secondary);
 }
 
 .doc-uploader {
-  font-size: 0.72rem;
+  font-size: var(--font-xs);
   color: var(--brand-green);
   opacity: 0.8;
 }
@@ -328,10 +334,10 @@
 .view-doc-btn {
   width: 100%;
   padding: 0.5rem;
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   text-align: center;
   text-decoration: none;
-  font-weight: 700;
+  font-weight: 600;
   display: block;
 }
 
@@ -364,8 +370,8 @@
 .doc-status-banner {
   padding: 0.75rem 1rem;
   border-radius: var(--radius-button, 12px);
-  font-size: 0.85rem;
-  font-weight: 700;
+  font-size: var(--font-sm);
+  font-weight: 600;
   color: var(--banner-tone);
   background: color-mix(in srgb, var(--banner-tone), transparent 90%);
   border: 1px solid color-mix(in srgb, var(--banner-tone), transparent 70%);
@@ -405,10 +411,9 @@
 
 .emp-exempt-help {
   margin: 4px 0 0;
-  font-size: 0.78rem;
+  font-size: var(--font-xs);
   line-height: 1.4;
-  color: var(--text-color);
-  opacity: 0.68;
+  color: var(--text-secondary);
 }
 
 .emp-exempt-switch {
@@ -454,7 +459,7 @@
 
 .emp-exempt-error {
   margin: 8px 0 0;
-  font-size: 0.78rem;
+  font-size: var(--font-xs);
   font-weight: 600;
   color: var(--status-danger);
 }
@@ -505,7 +510,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   color: var(--text-color);
 }
 
@@ -514,7 +519,7 @@
   border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 4px 10px;
-  font-size: 0.75rem;
+  font-size: var(--font-xs);
   color: var(--text-color);
   cursor: pointer;
 }
@@ -544,20 +549,19 @@
 }
 
 .emp-rejoiner-name {
-  font-size: 0.88rem;
-  font-weight: 700;
+  font-size: var(--font-sm);
+  font-weight: 600;
   color: var(--text-color);
 }
 
 .emp-rejoiner-meta {
-  font-size: 0.76rem;
-  color: var(--text-color);
-  opacity: 0.78;
+  font-size: var(--font-xs);
+  color: var(--text-secondary);
 }
 
 .emp-rejoiner-action {
   padding: 6px 12px;
-  font-size: 0.78rem;
+  font-size: var(--font-xs);
 }
 
 /* Lifecycle hint banners — token-driven; fixes undefined --status-info -> --status-neutral */
@@ -565,7 +569,7 @@
   margin: 6px 0 0;
   padding: 6px 10px;
   border-radius: 8px;
-  font-size: 0.78rem;
+  font-size: var(--font-xs);
   line-height: 1.4;
   color: var(--text-color);
   border: 1px solid color-mix(in srgb, var(--banner-tone), transparent 55%);
@@ -580,7 +584,7 @@
   }
 
   .employee-form .form-group label {
-    font-size: clamp(0.62rem, 2.2vw, 0.78rem);
+    font-size: var(--font-xs);
   }
 
   .employee-form .form-page {
@@ -593,7 +597,7 @@
 
   .form-section-header {
     margin-bottom: 0.75rem;
-    font-size: 0.98rem;
+    font-size: var(--font-sm);
   }
 
   .form-content-area {
@@ -622,8 +626,8 @@
     flex: 1 1 0;
     min-width: 0;
     padding: 0 10px;
-    font-size: 0.7rem;
-    letter-spacing: 0.03em;
+    font-size: var(--font-sm);
+    letter-spacing: 0;
   }
 
   .employee-form .form-footer.sticky.page-controls > .save-btn,

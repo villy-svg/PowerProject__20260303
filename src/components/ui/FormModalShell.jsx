@@ -45,7 +45,7 @@ const FormModalShell = ({
         {footerExtra}
         <button
           type="button"
-          className="sys-btn-ghost"
+          className="sys-btn-ghost sys-footer-cancel"
           onClick={onClose}
           disabled={saving}
         >

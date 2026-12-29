@@ -35,13 +35,13 @@
 .user-name {
   color: var(--text-color);
   font-weight: 600;
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   white-space: nowrap;
 }
 
 .user-role {
   color: color-mix(in srgb, var(--text-color), transparent 50%);
-  font-size: 0.7rem;
+  font-size: var(--font-xs);
   font-weight: 500;
   margin-top: 2px;
   white-space: nowrap;
@@ -56,7 +56,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   font-weight: 700;
   flex-shrink: 0;
   border: none;
@@ -99,17 +99,17 @@
 .dropdown-user-name {
   color: var(--text-color);
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: var(--font-sm);
 }
 
 .dropdown-user-role {
   color: color-mix(in srgb, var(--text-color), transparent 50%);
-  font-size: 0.75rem;
+  font-size: var(--font-xs);
 }
 
 .dropdown-user-employee-role {
   color: var(--brand-green, var(--status-success));
-  font-size: 0.7rem;
+  font-size: var(--font-xs);
   font-weight: 600;
   margin-top: 2px;
 }
@@ -131,7 +131,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 0.7rem;
+  font-size: var(--font-xs);
   font-weight: 600;
   color: color-mix(in srgb, var(--text-color), transparent 60%);
   text-transform: uppercase;
@@ -142,7 +142,7 @@
   background: none;
   border: none;
   color: var(--text-color);
-  font-size: 0.7rem;
+  font-size: var(--font-xs);
   font-weight: 500;
   cursor: pointer;
   padding: 2px 6px;
@@ -155,7 +155,7 @@
 }
 
 .dropdown-static-content {
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   color: color-mix(in srgb, var(--text-color), transparent 20%);
 }
 
@@ -168,18 +168,18 @@
 
 .bank-label {
   color: color-mix(in srgb, var(--text-color), transparent 60%);
-  font-size: 0.75rem;
+  font-size: var(--font-xs);
 }
 
 .bank-value {
   color: var(--text-color);
-  font-size: 0.75rem;
+  font-size: var(--font-xs);
   font-family: monospace;
 }
 
 .text-muted {
   color: color-mix(in srgb, var(--text-color), transparent 60%);
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
 }
 
 .dropdown-item {
@@ -191,7 +191,7 @@
   background: transparent;
   border: none;
   color: var(--text-color);
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   font-weight: 500;
   border-radius: 6px;
   cursor: pointer;
@@ -268,7 +268,7 @@
   background: none;
   border: none;
   color: color-mix(in srgb, var(--text-color), transparent 40%);
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   cursor: pointer;
   padding: 4px 8px;
   border-radius: 6px;
@@ -281,7 +281,7 @@
 }
 
 .dropdown-header-nav .title {
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   font-weight: 600;
   color: var(--text-color);
 }
@@ -297,7 +297,7 @@
   border-radius: 6px;
   padding: 8px 10px;
   color: var(--text-color);
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   outline: none;
 }
 
@@ -332,13 +332,13 @@
 }
 
 .user-select-info .user-name {
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   font-weight: 500;
   color: var(--text-color);
 }
 
 .user-select-info .user-role-sub {
-  font-size: 0.7rem;
+  font-size: var(--font-xs);
   color: color-mix(in srgb, var(--text-color), transparent 60%);
 }
 
@@ -346,7 +346,7 @@
   padding: 16px;
   text-align: center;
   color: color-mix(in srgb, var(--text-color), transparent 60%);
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
 }
 
 /* Tooltips — combined selector avoids !important while beating .user-avatar border-color */
@@ -390,14 +390,14 @@
 }
 
 .bank-details-hint-dialog .hint-text-en {
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   font-weight: 700;
   color: var(--text-color);
   margin-bottom: 4px;
 }
 
 .bank-details-hint-dialog .hint-text-kn {
-  font-size: 0.75rem;
+  font-size: var(--font-xs);
   font-weight: 400;
   color: var(--brand-green, var(--status-success));
 }
@@ -413,7 +413,7 @@
 
 /* Bank pending status line — shown inline below bank account fields */
 .bank-pending-status {
-  font-size: 0.72rem;
+  font-size: var(--font-xs);
   color: var(--status-warning);
   font-weight: 600;
   margin-top: 6px;

@@ -87,7 +87,7 @@
 }
 
 .role-tooltip-headline {
-  font-size: 0.78rem;
+  font-size: var(--font-xs);
   font-weight: 700;
   color: var(--text-color);
   line-height: 1.2;
@@ -95,7 +95,7 @@
 
 /* --- Context line --- */
 .role-tooltip-context {
-  font-size: 0.7rem;
+  font-size: var(--font-xs);
   color: color-mix(in srgb, var(--text-color), transparent 40%);
   margin: 0 0 10px;
   line-height: 1.4;
@@ -127,7 +127,7 @@
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  font-size: 0.68rem;
+  font-size: var(--font-xs);
   line-height: 1.35;
   color: color-mix(in srgb, var(--text-color), transparent 20%);
 }

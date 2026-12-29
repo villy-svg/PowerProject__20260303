@@ -490,49 +490,35 @@ const EmployeeForm = ({ onSubmit, onCancel, loading, initialData = {}, isViewOnl
         </div>
       </div>
 
-      {/* @stable — Locked borderless compact ALL CAPS footer (.sys-action-bar in systemButtons.css); max 1 .halo-button primary CTA */}
-      <div className="form-footer sticky page-controls sys-action-bar">
-        {currentPage > 1 && (
-          <button type="button" className="sys-btn-ghost back-btn" onClick={handleBack} disabled={loading}>
-            Back
-          </button>
-        )}
-        
-        {currentPage < TOTAL_STEPS ? (
-          <div className="button-group">
-            {!isViewOnly && initialData.id && (
-              isDirty ? (
+      {/* Canonical borderless equidistant footer (§16) — omitted on final page when view-only/clean (header × closes) */}
+      {(currentPage > 1 || currentPage < TOTAL_STEPS || (!isViewOnly && isDirty)) && (
+        <div className="sys-modal-footer sys-modal-footer--equal sys-action-bar">
+          {currentPage > 1 && (
+            <button type="button" className="sys-btn-ghost back-btn" onClick={handleBack} disabled={loading}>
+              Back
+            </button>
+          )}
+
+          {currentPage < TOTAL_STEPS ? (
+            <>
+              {!isViewOnly && initialData.id && isDirty && (
                 <button type="button" className="sys-btn-ghost save-btn" onClick={handleSaveAndExit} disabled={loading}>
                   {loading ? 'Processing...' : 'Save Changes'}
                 </button>
-              ) : (
-                <button type="button" className="sys-btn-ghost close-btn emp-footer-close-btn" onClick={onCancel}>
-                  Close
-                </button>
-              )
-            )}
-            <button type="submit" className="halo-button next-btn">
-              {isViewOnly ? 'Next Step ➔' : 'Continue ➔'}
-            </button>
-          </div>
-        ) : (
-          !isViewOnly ? (
-            isDirty ? (
+              )}
+              <button type="submit" className="halo-button next-btn">
+                {isViewOnly ? 'Next Step' : 'Continue'}
+              </button>
+            </>
+          ) : (
+            !isViewOnly && isDirty && (
               <button type="submit" className="halo-button save-btn" disabled={loading}>
                 {loading ? 'Processing...' : (initialData.id ? 'Save Changes' : 'Create Record')}
               </button>
-            ) : (
-              <button type="button" className="sys-btn-ghost close-btn" onClick={onCancel}>
-                Close
-              </button>
             )
-          ) : (
-            <button type="button" className="halo-button close-btn" onClick={onCancel}>
-              Done
-            </button>
-          )
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </form>
   );
 };

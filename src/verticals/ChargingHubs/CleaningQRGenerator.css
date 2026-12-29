@@ -41,7 +41,7 @@
 }
 
 .cqr-title {
-  font-size: 1.1rem;
+  font-size: var(--font-lg);
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -51,7 +51,7 @@
 }
 
 .cqr-subtitle {
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   color: var(--text-color);
   opacity: 0.55;
   margin: 0;
@@ -132,7 +132,7 @@
   outline: none;
   color: var(--brand-mint);
   font-family: 'Inter', system-ui, sans-serif;
-  font-size: 0.95rem;
+  font-size: var(--font-sm);
   font-weight: 600;
   padding: 10px 12px;
   min-height: 44px;
@@ -180,7 +180,7 @@
 }
 
 .cqr-placeholder-text {
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   font-weight: 600;
   margin: 0;
 }
@@ -236,7 +236,7 @@
   align-items: center;
   gap: 0.5rem;
   padding: 8px 0;
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   color: var(--text-color);
   opacity: 0.5;
 }

@@ -167,7 +167,7 @@ const QuickMarkAttendance = ({ task, className = '', onActionComplete = null }) 
                   />
                 </div>
 
-                <div className="modal-footer sticky">
+                <div className="sys-modal-footer">
                   <button
                     type="submit"
                     className="halo-button quick-mark-submit"

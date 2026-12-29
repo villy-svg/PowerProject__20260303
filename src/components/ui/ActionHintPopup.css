@@ -74,14 +74,14 @@
 }
 
 .action-hint-popup__text {
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   font-weight: 700;
   line-height: 1.25;
   color: var(--text-color);
 }
 
 .action-hint-popup__subtext {
-  font-size: 0.75rem;
+  font-size: var(--font-xs);
   font-weight: 500;
   line-height: 1.25;
   color: var(--brand-green, var(--status-success));

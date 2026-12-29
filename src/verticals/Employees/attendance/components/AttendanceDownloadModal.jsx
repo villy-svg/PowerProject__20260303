@@ -51,7 +51,7 @@ const AttendanceDownloadModal = ({
       bodyClassName="attendance-download-modal__body"
       footer={
         <>
-          <button type="button" className="sys-btn-ghost" onClick={onClose}>
+          <button type="button" className="sys-btn-ghost sys-footer-cancel" onClick={onClose}>
             Cancel
           </button>
           <button type="button" className="halo-button" onClick={onConfirm} disabled={isExportRunning}>

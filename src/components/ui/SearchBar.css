@@ -115,7 +115,7 @@
   outline: none;
   color: var(--text-color);
   font-family: 'Inter', system-ui, sans-serif;
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   font-weight: 500;
   line-height: 1;
 }
@@ -129,7 +129,7 @@
 /* Prevent iOS zoom — must be at least 16px on mobile */
 @media screen and (max-width: 768px) {
   .search-input {
-    font-size: 16px;
+    font-size: var(--font-sm);
   }
 }
 
@@ -212,7 +212,7 @@
 .result-text {
   flex: 1;
   min-width: 0;
-  font-size: 0.875rem;
+  font-size: var(--font-sm);
   font-weight: 500;
   color: var(--text-color);
   line-height: 1.3;
@@ -228,7 +228,7 @@
 }
 
 .result-sub {
-  font-size: 0.72rem;
+  font-size: var(--font-xs);
   color: var(--text-color);
   opacity: 0.45;
   font-family: 'JetBrains Mono', monospace;
@@ -288,7 +288,7 @@
 .search-no-results {
   padding: 1rem 0.875rem;
   text-align: center;
-  font-size: 0.82rem;
+  font-size: var(--font-sm);
   color: var(--text-color);
   opacity: 0.4;
   font-style: italic;

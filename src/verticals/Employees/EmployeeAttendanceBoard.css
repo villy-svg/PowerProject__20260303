@@ -354,7 +354,7 @@
 }
 
 .attendance-board__search-filter-label {
-  font-size: 0.75rem;
+  font-size: var(--font-xs);
   font-weight: 600;
   color: var(--text-color);
   opacity: 0.65;
@@ -364,7 +364,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   font-weight: 700;
   color: var(--brand-green);
 }
@@ -385,7 +385,7 @@
   display: flex;
   align-items: center;
   gap: 1rem;
-  font-size: 0.875rem;
+  font-size: var(--font-sm);
   background: color-mix(in srgb, var(--status-danger), transparent 85%);
   border: 1px solid color-mix(in srgb, var(--status-danger), transparent 50%);
   color: var(--status-danger);
@@ -396,7 +396,7 @@
   align-items: center;
   justify-content: center;
   height: 100%;
-  font-size: 0.9rem;
+  font-size: var(--font-sm);
   opacity: 0.7;
 }
 
@@ -413,7 +413,7 @@
   padding: 0;
   flex-shrink: 0;
   border-radius: var(--radius-button, 12px);
-  font-size: 0.95rem;
+  font-size: var(--font-sm);
   color: var(--text-color);
   opacity: 0.8;
 }
@@ -638,15 +638,16 @@
 
   .attendance-date-sheet__title {
     margin: 0;
-    font-size: 1rem;
+    font-size: var(--font-base);
     font-weight: 700;
     line-height: 1.25;
     color: var(--text-color);
   }
 
   .attendance-date-sheet__subtitle {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 0.7rem;
+    font-family: var(--font-main);
+  font-variant-numeric: tabular-nums;
+    font-size: var(--font-xs);
     font-weight: 500;
     color: var(--text-secondary);
     opacity: 0.75;
@@ -699,7 +700,7 @@
     background: color-mix(in srgb, var(--text-color), transparent 95%);
     color: var(--text-secondary);
     font-family: inherit;
-    font-size: 0.72rem;
+    font-size: var(--font-xs);
     font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
@@ -761,7 +762,7 @@
     flex-direction: column;
     gap: 5px;
     min-width: 0;
-    font-size: 0.7rem;
+    font-size: var(--font-xs);
     font-weight: 600;
     color: var(--text-secondary);
   }
@@ -776,7 +777,7 @@
     color: var(--text-color);
     color-scheme: dark;
     font-family: inherit;
-    font-size: 16px; /* Prevents iOS Safari auto-zoom (§14.B) */
+    font-size: var(--font-sm); /* Prevents iOS Safari auto-zoom (§14.B) */
     font-weight: 500;
     box-sizing: border-box;
     outline: none;
@@ -795,7 +796,7 @@
     width: 100%;
     min-height: 44px;
     height: 44px;
-    font-size: 0.78rem;
+    font-size: var(--font-xs);
   }
 
   /* Quieter resting tone when custom dates haven't changed yet */
@@ -821,30 +822,6 @@
     padding-bottom: 0; /* .modal-footer already applies safe-area bottom padding */
   }
 
-  .suggest-edit-modal .halo-button.modal-close-btn,
-  .bulk-update-modal .halo-button.modal-close-btn {
-    width: 44px;
-    height: 44px;
-    min-width: 44px;
-    min-height: 44px;
-  }
-
-  .suggest-edit-modal .modal-footer,
-  .bulk-update-modal .modal-footer {
-    gap: 10px;
-  }
-
-  .suggest-edit-modal .modal-footer .halo-button,
-  .bulk-update-modal .modal-footer .halo-button {
-    flex: 1 1 0;
-    min-width: 0;
-    min-height: 44px;
-    padding: 10px 12px;
-    font-size: 0.78rem;
-    white-space: nowrap;
-    border-radius: var(--radius-button, 10px);
-  }
-
   .suggest-edit-chips {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
@@ -859,7 +836,7 @@
     border: 1px solid var(--border-color);
     background: var(--halo-bg);
     color: var(--text-color);
-    font-size: 0.78rem;
+    font-size: var(--font-xs);
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.5px;

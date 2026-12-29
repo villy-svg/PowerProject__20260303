@@ -16,11 +16,6 @@ const MassSyncProgressModal = ({ status, onClose }) => (
     overlayClassName="mass-sync-modal__overlay"
     cardClassName="mass-sync-modal__content"
     bodyClassName="modal-content-area mass-sync-modal__body"
-    footer={
-      status.isComplete ? (
-        <button type="button" className="halo-button" onClick={onClose}>Close</button>
-      ) : null
-    }
   >
     {!status.isComplete && (
       <div className="status-message mass-sync-modal__in-progress-notice">

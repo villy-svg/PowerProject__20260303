@@ -212,21 +212,19 @@ const RosterManagerModal = ({
 
   const footer = activeTab === TAB_DOWNLOAD ? (
     <>
-      <button type="button" className="sys-btn-ghost" onClick={onClose}>Close</button>
+      <button type="button" className="sys-btn-ghost sys-footer-cancel" onClick={onClose}>Cancel</button>
       <button type="button" className="halo-button" onClick={handleDownloadTemplate} disabled={Boolean(templateRangeError) || isDownloading}>
         <IconDownload size={15} strokeWidth={2} />
         <span>{isDownloading ? 'Generating…' : 'Download Template (.xlsx)'}</span>
       </button>
     </>
-  ) : (
+  ) : publishResult ? null : (
     <>
-      <button type="button" className="sys-btn-ghost" onClick={onClose}>{publishResult ? 'Done' : 'Cancel'}</button>
-      {!publishResult && (
-        <button type="button" className="halo-button" onClick={handleConfirmPublish} disabled={!canPublish}>
-          <IconUpload size={15} strokeWidth={2} />
-          <span>{isPublishing ? 'Publishing…' : preview?.counts?.total ? `Publish Roster (${preview.counts.total})` : 'Publish Roster'}</span>
-        </button>
-      )}
+      <button type="button" className="sys-btn-ghost sys-footer-cancel" onClick={onClose}>Cancel</button>
+      <button type="button" className="halo-button" onClick={handleConfirmPublish} disabled={!canPublish}>
+        <IconUpload size={15} strokeWidth={2} />
+        <span>{isPublishing ? 'Publishing…' : preview?.counts?.total ? `Publish Roster (${preview.counts.total})` : 'Publish Roster'}</span>
+      </button>
     </>
   );
 

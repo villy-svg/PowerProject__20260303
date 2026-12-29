@@ -162,8 +162,6 @@ const ReviewPhotoPane = ({ reading }) => {
         </div>
       )}
 
-      <p className="meter-review-submitter">{reading.submitted_by_name || 'Field Operator'}</p>
-
       {lightboxOpen && activePhotoUrl && ReactDOM.createPortal(
         <div
           className="meter-review-lightbox"

@@ -57,7 +57,7 @@
 
 .slideshow-flow-title {
   margin: 2px 0 0 0;
-  font-size: 1.02rem;
+  font-size: var(--font-base);
   font-weight: 800;
   color: var(--text-color);
 }
@@ -188,7 +188,7 @@
 }
 
 .thought-bubble-text {
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   line-height: 1.45;
   color: var(--text-color);
   font-weight: 500;
@@ -284,7 +284,7 @@
 
 .slideshow-caption-text {
   margin: 0;
-  font-size: 0.84rem;
+  font-size: var(--font-sm);
   line-height: 1.45;
   color: var(--text-color);
   width: 100%;
@@ -298,7 +298,7 @@
 }
 
 .halo-button.slideshow-control-btn {
-  font-size: 0.7rem;
+  font-size: var(--font-xs);
   font-weight: 700;
   padding: 6px 12px;
   height: auto;
@@ -421,7 +421,7 @@
 }
 
 .onboarding-skip-btn {
-  font-size: 0.9rem;
+  font-size: var(--font-sm);
   font-weight: 600;
 }
 
@@ -463,7 +463,7 @@
 }
 
 .onboarding-title {
-  font-size: 1.35rem;
+  font-size: var(--font-lg);
   font-weight: 800;
   color: var(--text-color);
   margin: 0 0 8px 0;
@@ -474,7 +474,7 @@
 /* Body text spans full width so u-text-left / u-text-center / u-text-right align cleanly inside flex-centered parent */
 .onboarding-text {
   width: 100%;
-  font-size: 0.88rem;
+  font-size: var(--font-sm);
   line-height: 1.5;
   color: var(--text-color);
   opacity: 0.72;
@@ -508,7 +508,7 @@
 .halo-button.onboarding-next-btn {
   width: 100%;
   padding: 12px;
-  font-size: 1rem;
+  font-size: var(--font-base);
   box-shadow: 0 8px 24px var(--halo-glow);
 }
 
@@ -519,11 +519,11 @@
     margin-bottom: 8px;
   }
   .onboarding-title {
-    font-size: 1.2rem;
+    font-size: var(--font-lg);
     margin-bottom: 6px;
   }
   .onboarding-text {
-    font-size: 0.84rem;
+    font-size: var(--font-sm);
   }
   .onboarding-footer {
     gap: 10px;
@@ -581,31 +581,31 @@
 }
 
 .slideshow-editor__input {
-  font-size: 1.1rem;
+  font-size: var(--font-lg);
   font-weight: 700;
 }
 
 .slideshow-editor__textarea {
-  font-size: 0.9rem;
+  font-size: var(--font-sm);
   line-height: 1.5;
   resize: vertical;
 }
 
 /* Smaller editor variants used in the modal footer */
 .slideshow-editor__input--sm {
-  font-size: 0.95rem;
+  font-size: var(--font-sm);
   padding: 0.4rem;
 }
 
 .slideshow-editor__textarea--sm {
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   padding: 0.4rem;
 }
 
 /* Caption title label (replaces h4 inline style in footer) */
 .slideshow-editor__label {
   margin: 0 0 4px 0;
-  font-size: 0.95rem;
+  font-size: var(--font-sm);
   color: var(--text-color);
 }
 
@@ -630,14 +630,14 @@
     padding: 10px 16px;
   }
   .slideshow-flow-title {
-    font-size: 0.9rem;
+    font-size: var(--font-sm);
   }
   .slideshow-modal-footer {
     padding: 4px 12px 2px 12px;
     gap: 4px;
   }
   .slideshow-caption-text {
-    font-size: 0.74rem;
+    font-size: var(--font-xs);
   }
   .tutorial-screenshot-img {
     max-height: 82vh;
@@ -647,7 +647,7 @@
     padding: 8px 12px;
   }
   .thought-bubble-text {
-    font-size: 0.72rem;
+    font-size: var(--font-xs);
   }
   /* Mobile touch target compliance (Design System §14B: >=44px touch targets, zero desktop impact) */
   .slideshow-close-btn,
@@ -658,7 +658,7 @@
   }
   .slideshow-editor__input,
   .slideshow-editor__textarea {
-    font-size: 16px; /* Prevents iOS Safari auto-zoom (§14B) */
+    font-size: var(--font-sm); /* Prevents iOS Safari auto-zoom (§14B) */
   }
 }
 

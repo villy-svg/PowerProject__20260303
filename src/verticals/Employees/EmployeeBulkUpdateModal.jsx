@@ -175,8 +175,8 @@ const EmployeeBulkUpdateModal = ({ selectedCount, onUpdate, loading }) => {
         </div>
       </div>
 
-      <div className="form-footer">
-        <button type="submit" className="halo-button save-btn u-w-full" disabled={loading}>
+      <div className="sys-modal-footer">
+        <button type="submit" className="halo-button" disabled={loading}>
           {loading ? 'Processing Bulk Update...' : `Apply Changes to ${selectedCount} Employees`}
         </button>
       </div>

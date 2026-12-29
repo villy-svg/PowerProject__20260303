@@ -93,14 +93,12 @@ const TaskActionModals = ({
                 ))}
               </select>
             </div>
-            {(((editingTask && editingTask.id) && permissions.canUpdate) || (!(editingTask && editingTask.id) && permissions.canCreate)) ? (
-              <button type="submit" className="halo-button u-mt-4 u-w-full u-fw-600" disabled={saving}>
-                {saving ? 'Saving...' : ((editingTask && editingTask.id) ? 'Update Task' : 'Create Task')}
-              </button>
-            ) : (
-              <button type="button" className="halo-button close-read-only-btn u-mt-4 u-w-full u-fw-600 u-opacity-60" onClick={handleClose}>
-                Close (Read Only)
-              </button>
+            {(((editingTask && editingTask.id) && permissions.canUpdate) || (!(editingTask && editingTask.id) && permissions.canCreate)) && (
+              <div className="sys-modal-footer">
+                <button type="submit" className="halo-button" disabled={saving}>
+                  {saving ? 'Saving...' : ((editingTask && editingTask.id) ? 'Update Task' : 'Create Task')}
+                </button>
+              </div>
             )}
           </form>
         )}

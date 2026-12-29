@@ -172,7 +172,7 @@
   overflow: visible;
 }
 .lock-icon {
-  font-size: 12px;
+  font-size: var(--font-xs);
   opacity: 0.5;
 }
 .v-actions-wrapper {
@@ -262,7 +262,7 @@
 }
 
 .tray-section-title {
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   text-transform: uppercase;
   letter-spacing: 0.5px;
   color: var(--text-secondary); /* §8: use token, not raw hex */
@@ -337,7 +337,7 @@
 }
 
 .tray-card span {
-  font-size: 0.7rem;
+  font-size: var(--font-xs);
   font-weight: 500;
   line-height: 1.2;
   word-wrap: break-word;
@@ -354,7 +354,7 @@
   position: absolute;
   top: -6px;
   right: -6px;
-  font-size: 12px;
+  font-size: var(--font-xs);
   background: var(--bg-color);
   border-radius: 50%;
   padding: 2px;

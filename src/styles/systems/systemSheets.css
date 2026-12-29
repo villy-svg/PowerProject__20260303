@@ -1,0 +1,299 @@
+/* systemSheets.css — Canonical Typography, Chip & Flat-Row Primitives for Drawers, Forms & Mobile Sheets
+ * Single font family (Inter + tabular-nums), Sentence-case labels, neutral resting data,
+ * and one uniform 12px inner alignment rail across top chips and bottom hairline rows.
+ */
+
+/* ── 1. Unified Field Typography ── */
+.sys-field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-main);
+  font-size: var(--font-xs);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-secondary);
+  line-height: 1.25;
+}
+
+.sys-field-value {
+  font-family: var(--font-main);
+  font-size: var(--font-sm);
+  font-weight: 600;
+  color: var(--text-color);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+.sys-field-value--warning {
+  color: var(--status-warning);
+}
+
+.sys-field-value--danger {
+  color: var(--status-danger);
+}
+
+.sys-field-sub {
+  font-family: var(--font-main);
+  font-size: var(--font-xs);
+  font-weight: 400;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+/* ── 2. Uniform Top Summary & Editable Chips (12px inner rail) ── */
+.sys-chip-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sys-chip {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-height: 52px;
+  padding: 10px 12px;
+  border-radius: var(--radius-button);
+  border: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
+  background: color-mix(in srgb, var(--text-color), transparent 97%);
+  text-align: left;
+  min-width: 0;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.sys-chip--editable {
+  border-color: color-mix(in srgb, var(--text-color), transparent 78%);
+  background: var(--surface-card);
+}
+
+.sys-chip--editable:focus-within {
+  border-color: var(--brand-green);
+}
+
+.sys-chip--filled {
+  border-color: color-mix(in srgb, var(--brand-green), transparent 55%);
+  background: var(--halo-bg);
+}
+
+.sys-chip--full {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+/* Native text/number input nested cleanly inside .sys-chip--editable (box itself signifies input) */
+.sys-chip-input {
+  width: 100%;
+  min-height: 22px;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-color);
+  font-family: var(--font-main);
+  font-size: var(--font-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+.sys-chip-input::placeholder {
+  color: var(--text-secondary);
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+.sys-chip-input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Unified dropdown trigger inside any .sys-chip (overrides DropdownSystem 0,2,0 cleanly without !important) */
+.sys-chip .custom-select-container .bd-trigger,
+.sys-chip .custom-select-container .custom-select-trigger,
+.sys-chip .bd-trigger .selected-label,
+.sys-chip .custom-select-trigger .selected-label {
+  font-family: var(--font-main);
+  font-size: var(--font-sm);
+  font-weight: 600;
+  color: var(--text-color);
+  opacity: 0.85;
+  line-height: 1.3;
+}
+
+.sys-chip .bd-trigger,
+.sys-chip .custom-select-trigger {
+  min-height: 22px;
+  gap: 4px;
+}
+
+.sys-chip--filled .custom-select-container .bd-trigger,
+.sys-chip--filled .custom-select-container .custom-select-trigger,
+.sys-chip--filled .bd-trigger .selected-label,
+.sys-chip--filled .custom-select-trigger .selected-label {
+  color: var(--brand-green);
+  opacity: 1;
+}
+
+/* ── 3. Flat Hairline Rows (Option 2 bottom details — exact same 12px inner rail) ── */
+.sys-flat-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.sys-flat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 11px 12px;
+  border-top: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
+}
+
+.sys-flat-row--first {
+  border-top: none;
+  padding-top: 8px;
+}
+
+.sys-flat-row--bare {
+  padding: 4px 0 0;
+  border-top: none;
+}
+
+.sys-flat-row--stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+}
+
+.sys-flat-row--clickable {
+  cursor: pointer;
+}
+
+.sys-flat-row__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sys-flat-row__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* Right-aligned borderless dropdown trigger inside a flat hairline row */
+.sys-flat-row__control {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 64%;
+}
+
+.sys-flat-row__control .custom-select-container {
+  width: auto;
+}
+
+.sys-flat-row__control .custom-select-container .bd-trigger,
+.sys-flat-row__control .custom-select-container .custom-select-trigger,
+.sys-flat-row__control .bd-trigger .selected-label,
+.sys-flat-row__control .custom-select-trigger .selected-label {
+  justify-content: flex-end;
+  gap: 6px;
+  font-family: var(--font-main);
+  font-size: var(--font-sm);
+  font-weight: 600;
+  color: var(--text-color);
+  line-height: 1.35;
+}
+
+.sys-flat-row__control .custom-select-container .bd-trigger {
+  min-height: 32px;
+  padding: 0;
+}
+
+/* ── 4. Canonical Toggle Switch ── */
+.sys-switch {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  box-sizing: border-box;
+  flex: 0 0 40px;
+  width: 40px;
+  min-width: 40px;
+  height: 24px;
+  min-height: 24px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-color), transparent 82%);
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.sys-switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--bg-color);
+  transition: transform 0.2s ease;
+}
+
+.sys-switch:checked {
+  background: var(--brand-green);
+}
+
+.sys-switch--warn:checked {
+  background: var(--status-warning);
+}
+
+.sys-switch:checked::after {
+  transform: translateX(16px);
+}
+
+.sys-switch:focus-visible {
+  outline: 2px solid var(--brand-green);
+  outline-offset: 2px;
+}
+
+.sys-switch:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media screen and (max-width: 768px) {
+  .sys-flat-row {
+    min-height: 48px;
+  }
+
+  .sys-flat-row__control .custom-select-container .bd-trigger {
+    min-height: 44px;
+  }
+
+  .sys-switch {
+    flex-basis: 44px;
+    width: 44px;
+    min-width: 44px;
+    height: 26px;
+    min-height: 26px;
+  }
+
+  .sys-switch::after {
+    width: 20px;
+    height: 20px;
+  }
+
+  .sys-switch:checked::after {
+    transform: translateX(18px);
+  }
+}

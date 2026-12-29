@@ -64,7 +64,7 @@
   top: clamp(30px, 4.2vh, 45px); /* Perfectly centered vertically in the header */
   transform: translate(-50%, -50%);
   margin: 0;
-  font-size: clamp(1.2rem, 3vw, 1.8rem);
+  font-size: var(--font-lg);
   font-weight: 800;
   background: linear-gradient(135deg, var(--brand-mint), var(--brand-blue));
   -webkit-background-clip: text;
@@ -98,7 +98,7 @@
 .app-header .header-sandbox-btn,
 .header-tutorial-btn {
   margin-right: 12px;
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   padding: 0 12px;
   min-height: 36px;
   display: inline-flex;
@@ -139,7 +139,7 @@
   
   /* Centering adjustment in tablet layout */
   .desktop-layout .app-header .brand-title-centered {
-    font-size: 1.3rem;
+    font-size: var(--font-lg);
   }
 }
 @media screen and (max-width: 1024px) {
@@ -150,7 +150,7 @@
     left: 1rem;
   }
   .brand-title-centered {
-    font-size: 1.2rem;
+    font-size: var(--font-lg);
     top: calc(35px + var(--safe-top, 0px));
   }
 }
@@ -179,7 +179,7 @@
     display: none !important;
   }
   .brand-title-centered {
-    font-size: 1rem;
+    font-size: var(--font-base);
     max-width: 140px;
     overflow: hidden;
     text-overflow: ellipsis;

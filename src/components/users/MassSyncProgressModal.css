@@ -38,7 +38,7 @@
 }
 
 .mass-sync-modal__result-icon {
-  font-size: 1.2rem;
+  font-size: var(--font-lg);
 }
 .mass-sync-modal__result-icon--success {
   color: var(--status-success);
@@ -57,7 +57,7 @@
 }
 
 .mass-sync-modal__result-msg {
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
 }
 .mass-sync-modal__result-msg--success {
   color: var(--text-secondary);

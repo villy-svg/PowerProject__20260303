@@ -270,9 +270,9 @@ const TutorialFormModal = ({ isOpen, onClose, editingItem, user, onSave }) => {
             <StatusMsg msg={status} />
           </div>
 
-          <div className="modal-footer">
-            <button type="button" className="halo-button cancel-btn" onClick={onClose}>Cancel</button>
-            <button type="submit" className="halo-button save-btn" disabled={saving}>
+          <div className="sys-modal-footer">
+            <button type="button" className="sys-btn-ghost sys-footer-cancel" onClick={onClose}>Cancel</button>
+            <button type="submit" className="halo-button" disabled={saving}>
               {saving ? 'Saving...' : (isEditing ? 'Save Changes' : 'Create Tutorial')}
             </button>
           </div>

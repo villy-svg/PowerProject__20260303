@@ -351,13 +351,6 @@ const UserIdCardModal = ({ user, onClose, initialData = null, onPhotoRequestSubm
             />
           </div>
         </div>
-
-        {/* Footer Action */}
-        <div className="id-card-footer">
-          <button type="button" className="halo-button id-card-done-btn" onClick={onClose}>
-            Close
-          </button>
-        </div>
       </div>
     </div>
   );

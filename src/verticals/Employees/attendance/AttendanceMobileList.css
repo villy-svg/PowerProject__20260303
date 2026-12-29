@@ -35,7 +35,7 @@ body[data-keyboard="open"] .attendance-mobile-list {
   background: transparent;
   color: var(--text-secondary);
   font-family: inherit;
-  font-size: 0.875rem;
+  font-size: var(--font-sm);
   font-weight: 600;
   cursor: pointer;
   outline: none;
@@ -87,7 +87,7 @@ body[data-keyboard="open"] .attendance-mobile-list {
 }
 
 .attendance-day-pill__weekday {
-  font-size: 0.68rem;
+  font-size: var(--font-xs);
   font-weight: 600;
   text-transform: uppercase;
   opacity: 0.65;
@@ -98,7 +98,7 @@ body[data-keyboard="open"] .attendance-mobile-list {
 }
 
 .attendance-day-pill__day {
-  font-size: 0.95rem;
+  font-size: var(--font-sm);
   font-weight: 700;
   line-height: 1.15;
 }
@@ -129,7 +129,7 @@ body[data-keyboard="open"] .attendance-mobile-list {
 .attendance-mobile-list__selector .custom-select-container .custom-select-trigger {
   min-height: 44px;
   color: var(--text-color);
-  font-size: 0.94rem;
+  font-size: var(--font-sm);
   font-weight: 600;
 }
 
@@ -146,8 +146,8 @@ body[data-keyboard="open"] .attendance-mobile-list {
 }
 
 .attendance-emp-stat {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.84rem;
+  font-family: var(--font-main);
+  font-size: var(--font-sm);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--stat-tone, var(--text-secondary));
@@ -185,7 +185,7 @@ body[data-keyboard="open"] .attendance-mobile-list {
   border: none;
   color: var(--text-secondary);
   font-family: inherit;
-  font-size: 0.84rem;
+  font-size: var(--font-sm);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -289,15 +289,16 @@ body[data-keyboard="open"] .attendance-mobile-list {
 /* Truncation for __emp-name & __meta-line lives canonically in systemCards.css (.sys-truncate) */
 .attendance-list-item__emp-name {
   font-weight: 600;
-  font-size: 0.94rem;
+  font-size: var(--font-sm);
   line-height: 1.25;
   color: var(--text-color);
 }
 
 /* Quiet dot-separated identity metadata (code · hub) — recedes calmly behind employee name */
 .attendance-list-item__meta-line {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.72rem;
+  font-family: var(--font-main);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--font-xs);
   font-weight: 500;
   line-height: 1.25;
   color: var(--text-secondary);
@@ -309,7 +310,7 @@ body[data-keyboard="open"] .attendance-mobile-list {
   align-items: center;
   gap: 6px;
   font-weight: 600;
-  font-size: 0.94rem;
+  font-size: var(--font-sm);
   line-height: 1.25;
   color: var(--text-color);
 }
@@ -359,7 +360,7 @@ body[data-keyboard="open"] .attendance-mobile-list {
 
 .attendance-list-item__status-label {
   font-weight: 700;
-  font-size: 0.9rem;
+  font-size: var(--font-sm);
   line-height: 1.2;
   letter-spacing: 0.1px;
   white-space: nowrap;
@@ -390,8 +391,8 @@ body[data-keyboard="open"] .attendance-mobile-list {
 }
 
 .attendance-list-item__time-range {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.72rem;
+  font-family: var(--font-main);
+  font-size: var(--font-xs);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;

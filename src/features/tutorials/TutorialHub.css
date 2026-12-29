@@ -31,7 +31,7 @@
 }
 
 .category-section-title {
-  font-size: 1.05rem;
+  font-size: var(--font-base);
   font-weight: 700;
   color: var(--text-color);
   margin: 0;
@@ -47,7 +47,7 @@
   background: var(--halo-bg);
   color: var(--brand-green);
   font-family: var(--font-main);
-  font-size: 0.78rem;
+  font-size: var(--font-xs);
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -118,7 +118,7 @@
 }
 
 .flow-card-title {
-  font-size: 1rem;
+  font-size: var(--font-base);
   font-weight: 600;
   color: var(--text-color);
   margin: 0;
@@ -172,7 +172,7 @@
 }
 
 .flow-card-description {
-  font-size: 0.84rem;
+  font-size: var(--font-sm);
   line-height: 1.5;
   color: var(--tutorial-muted);
   margin: 0;
@@ -197,7 +197,7 @@
 }
 
 .flow-card-startup-label {
-  font-size: 0.72rem;
+  font-size: var(--font-xs);
   font-weight: 500;
   color: var(--tutorial-muted);
   white-space: nowrap;
@@ -220,7 +220,7 @@
   background: transparent;
   color: var(--tutorial-muted);
   font-family: var(--font-main);
-  font-size: 0.7rem;
+  font-size: var(--font-xs);
   font-weight: 600;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
@@ -259,7 +259,7 @@
 }
 
 .flow-card-meta {
-  font-size: 0.74rem;
+  font-size: var(--font-xs);
   font-weight: 500;
   color: var(--tutorial-muted);
 }

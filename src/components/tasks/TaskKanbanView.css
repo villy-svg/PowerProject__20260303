@@ -149,7 +149,7 @@
     border: 1px dashed var(--border-color);
     border-radius: var(--radius-button);
     opacity: 0.4;
-    font-size: 0.75rem;
+    font-size: var(--font-xs);
   }
 
   /* Sub-Option 1: Hide bulk-selection checkbox on mobile cards to match Track Requests */
@@ -178,7 +178,7 @@
     color: var(--brand-green);
     border-radius: var(--radius-pill, 40px);
     padding: 6px 14px;
-    font-size: 0.75rem;
+    font-size: var(--font-xs);
     font-weight: 600;
     cursor: pointer;
     max-width: 100%;
@@ -253,7 +253,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   color: var(--text-secondary);
 }
 

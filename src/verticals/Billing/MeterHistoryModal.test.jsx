@@ -7,8 +7,10 @@ const mockGetHistory = vi.fn();
 const mockGetEvents = vi.fn();
 const mockRecalculate = vi.fn();
 
+const mockUseLayoutShell = vi.fn(() => ({ isMobile: false }));
+
 vi.mock('../../app/shells/useLayoutShell', () => ({
-  useLayoutShell: () => ({ isMobile: false }),
+  useLayoutShell: () => mockUseLayoutShell(),
 }));
 
 vi.mock('./hooks/useSignedMeterPhoto', () => ({
@@ -51,12 +53,13 @@ const SAMPLE_READING = {
 describe('MeterHistoryModal footer actions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUseLayoutShell.mockReturnValue({ isMobile: false });
     mockGetHistory.mockResolvedValue([SAMPLE_READING]);
     mockGetEvents.mockResolvedValue([]);
     mockRecalculate.mockResolvedValue({ updated_count: 1 });
   });
 
-  it('renders Close (ghost) and Recalculate Units (single halo primary) in locked meter-history-footer for Master Admin', async () => {
+  it('renders quiet Recalculate units action below Audit Trail for Master Admin with top-row close button and no bottom footer', async () => {
     const onClose = vi.fn();
     render(
       <MeterHistoryModal
@@ -66,21 +69,17 @@ describe('MeterHistoryModal footer actions', () => {
       />
     );
 
-    const recalcBtn = await screen.findByRole('button', { name: /^Recalculate Units$/i });
-    const closeBtn = screen.getByRole('button', { name: /^Close$/i });
+    const recalcBtn = await screen.findByRole('button', { name: /^Recalculate units$/i });
+    const closeBtn = screen.getByRole('button', { name: /^Close Meter History$/i });
 
-    expect(closeBtn).toHaveClass('sys-btn-ghost');
-    expect(recalcBtn).toHaveClass('halo-button');
-
-    const footer = closeBtn.closest('.modal-footer.meter-history-footer.sys-action-bar');
-    expect(footer).toBeInTheDocument();
-    expect(footer.querySelectorAll('.halo-button')).toHaveLength(1);
+    expect(recalcBtn).toHaveClass('billing-dir-text-btn');
+    expect(document.querySelector('.meter-history-footer')).not.toBeInTheDocument();
 
     fireEvent.click(closeBtn);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('hides Recalculate Units for non-Master Admin and keeps Close as ghost', async () => {
+  it('hides Recalculate units for non-Master Admin and keeps top-row close button', async () => {
     render(
       <MeterHistoryModal
         meter={SAMPLE_METER}
@@ -90,9 +89,8 @@ describe('MeterHistoryModal footer actions', () => {
     );
 
     await waitFor(() => expect(mockGetHistory).toHaveBeenCalledTimes(1));
-    const closeBtn = screen.getByRole('button', { name: /^Close$/i });
-    expect(closeBtn).toHaveClass('sys-btn-ghost');
-    expect(screen.queryByRole('button', { name: /Recalculate Units/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Close Meter History$/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Recalculate units/i })).not.toBeInTheDocument();
   });
 
   it('shows Review action for non-Master-Admin reviewers on approved readings with active anomalies', async () => {
@@ -119,5 +117,74 @@ describe('MeterHistoryModal footer actions', () => {
     expect(onReviewReading).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'r-anom', meter: SAMPLE_METER })
     );
+  });
+
+  it('renders compact 4-col mobile table immediately without blocking on audit events, collapses rejected rows (1st tap expand, 2nd tap detail card), and collapses Audit Trail', async () => {
+    mockUseLayoutShell.mockReturnValue({ isMobile: true });
+    let resolveEvents;
+    mockGetEvents.mockReturnValue(new Promise((res) => { resolveEvents = res; }));
+    mockGetHistory.mockResolvedValue([
+      {
+        ...SAMPLE_READING,
+        id: 'r-ok',
+        reading_date: '2026-12-27',
+        previous_reading: 14250,
+        approved_reading: 14671,
+        units_consumed: 421,
+        status: 'approved',
+      },
+      {
+        ...SAMPLE_READING,
+        id: 'r-rej',
+        reading_date: '2026-12-20',
+        previous_reading: 13800,
+        submitted_reading: 99999,
+        approved_reading: null,
+        units_consumed: null,
+        status: 'rejected',
+        rejection_reason: 'Blurry photo',
+      },
+    ]);
+
+    render(
+      <MeterHistoryModal
+        meter={SAMPLE_METER}
+        isMasterAdmin={false}
+        onClose={vi.fn()}
+      />
+    );
+
+    // Compact 4-column table renders immediately even while audit events are pending
+    const table = await screen.findByRole('table', { name: /Meter reading timeline/i });
+    expect(table).toBeInTheDocument();
+    expect(screen.getByText('14,671')).toBeInTheDocument();
+    expect(screen.getByText('14,250')).toBeInTheDocument();
+    expect(screen.getByText('421')).toBeInTheDocument();
+
+    // Rejected row starts thin & collapsed (prev hidden): 1st tap expands, 2nd tap opens detail card
+    const rejRow = screen.getByText('99,999').closest('tr');
+    expect(rejRow).toHaveAttribute('data-collapsed', 'true');
+    expect(screen.queryByText('13,800')).not.toBeInTheDocument();
+
+    fireEvent.click(rejRow);
+    expect(rejRow).toHaveAttribute('data-collapsed', 'false');
+    expect(screen.getByText('13,800')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: /Reading detail card/i })).not.toBeInTheDocument();
+
+    fireEvent.click(rejRow);
+    const detailCard = screen.getByRole('region', { name: /Reading detail card/i });
+    expect(detailCard).toHaveTextContent('Blurry photo');
+
+    // Once audit events resolve, Audit Trail starts collapsed behind a toggle button
+    resolveEvents([
+      { id: 'ev1', action: 'whatsapp_shared', created_at: '2026-12-28T05:00:00Z' },
+    ]);
+    const toggleBtn = await screen.findByRole('button', { name: /Audit Trail \(1\)/i });
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('whatsapp_shared')).not.toBeInTheDocument();
+
+    fireEvent.click(toggleBtn);
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('whatsapp_shared')).toBeInTheDocument();
   });
 });

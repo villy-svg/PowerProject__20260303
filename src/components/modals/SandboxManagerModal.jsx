@@ -428,34 +428,34 @@ const SandboxManagerModal = ({ isOpen, onClose }) => {
 
           {/* Status Message */}
           <StatusMsg type={status.type} text={status.message} />
-        </main>
-        <footer className="sandbox-modal-footer">
-          <div className="footer-right-actions">
+
+          {/* Quiet inline maintenance actions (§16 Pattern 4) */}
+          <div className="sandbox-inline-actions">
             <button
               type="button"
-              className="halo-button import-btn"
+              className="sys-inline-action"
               onClick={() => handleSyncLiveSnapshot()}
               disabled={isSyncingSnapshot}
             >
-              {isSyncingSnapshot ? '⏳ SYNCING...' : '🔄 SYNC LIVE SNAPSHOT'}
+              {isSyncingSnapshot ? 'Syncing...' : 'Sync live snapshot'}
             </button>
             <button
               type="button"
-              className="halo-button clear-cache-btn"
+              className="sys-inline-action sys-inline-action--danger"
               onClick={handleClearCache}
               disabled={isSyncingSnapshot}
             >
-              🧹 RESET MOCKS
+              Reset mocks
             </button>
           </div>
-          <div className="footer-right-actions">
-            <button type="button" className="halo-button cancel-btn" onClick={onClose} disabled={isSyncingSnapshot}>
-              Cancel
-            </button>
-            <button type="button" className="halo-button import-btn" onClick={handleImport} disabled={isSyncingSnapshot}>
-              ✨ ANONYMIZE & IMPORT
-            </button>
-          </div>
+        </main>
+        <footer className="sys-modal-footer">
+          <button type="button" className="sys-btn-ghost sys-footer-cancel" onClick={onClose} disabled={isSyncingSnapshot}>
+            Cancel
+          </button>
+          <button type="button" className="halo-button" onClick={handleImport} disabled={isSyncingSnapshot}>
+            Anonymize &amp; Import
+          </button>
         </footer>
       </div>
     </div>

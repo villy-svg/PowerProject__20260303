@@ -59,16 +59,17 @@
   padding-bottom: 12px;
 }
 
+/* Neutral Sentence-case modal header across desktop & mobile */
 .task-modal-header h2 {
   margin: 0;
-  font-size: 1.2rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  color: var(--brand-green);
+  font-size: var(--font-base);
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text-color);
   white-space: normal;
   /* allow wrapping instead of overflowing */
-  line-height: 1.2;
+  line-height: 1.3;
 }
 
 .close-modal-btn {
@@ -139,11 +140,11 @@
 
   .task-modal-header h2 {
     font-size: var(--font-sm);
-    letter-spacing: 0.5px;
+    letter-spacing: 0;
   }
 
   .close-modal-btn {
-    font-size: 1.5rem;
+    font-size: var(--font-lg);
     width: 44px;
     height: 44px;
     min-width: 44px;

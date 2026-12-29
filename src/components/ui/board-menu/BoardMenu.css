@@ -447,7 +447,7 @@
   padding: 10px 16px;
   border-top: 1px solid var(--border-color);
   color: color-mix(in srgb, var(--status-danger), transparent 20%);
-  font-size: 0.7rem;
+  font-size: var(--font-xs);
   font-weight: 700;
   letter-spacing: 0.5px;
 }

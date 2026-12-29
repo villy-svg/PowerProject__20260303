@@ -4,7 +4,7 @@
 .conflict-intro {
   margin-bottom: 24px;
   opacity: 0.8;
-  font-size: 0.95rem;
+  font-size: var(--font-sm);
   line-height: 1.5;
 }
 
@@ -23,7 +23,7 @@
   font-weight: 700;
   cursor: pointer;
   padding: 8px 0;
-  font-size: 0.9rem;
+  font-size: var(--font-sm);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -40,7 +40,7 @@
   padding-right: 4px;
 }
 .comparison-legend {
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   opacity: 0.5;
   margin-bottom: 16px;
   text-align: center;
@@ -60,11 +60,11 @@
   padding: 16px 20px;
   text-align: left;
   border-bottom: 1px solid var(--border-color);
-  font-size: 0.95rem;
+  font-size: var(--font-sm);
 }
 .comparison-table th {
   background: color-mix(in srgb, var(--text-color), transparent 95%);
-  font-size: 0.75rem;
+  font-size: var(--font-xs);
   text-transform: uppercase;
   letter-spacing: 1.5px;
   color: var(--brand-green);
@@ -110,7 +110,7 @@
 }
 .option-box h4 {
   margin: 0 0 12px 0;
-  font-size: 1.1rem;
+  font-size: var(--font-lg);
   color: var(--brand-green);
   font-weight: 700;
 }
@@ -154,7 +154,7 @@
   color: var(--text-color);
   padding: 8px 16px;
   border-radius: 10px;
-  font-size: 0.75rem;
+  font-size: var(--font-xs);
   font-weight: 800;
   cursor: pointer;
   transition: all 0.2s;

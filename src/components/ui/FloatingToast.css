@@ -48,7 +48,7 @@
 }
 
 .sys-toast__title {
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   font-weight: 700;
   color: var(--text-color);
   display: flex;
@@ -71,7 +71,7 @@
 }
 
 .sys-toast__subtitle {
-  font-size: 0.72rem;
+  font-size: var(--font-xs);
   color: var(--text-color);
   opacity: 0.65;
   line-height: 1.3;
@@ -84,7 +84,7 @@
   border: 1px solid color-mix(in srgb, var(--toast-tone, var(--brand-green)), transparent 55%);
   background: transparent;
   color: var(--toast-tone, var(--brand-green));
-  font-size: 0.72rem;
+  font-size: var(--font-xs);
   font-weight: 700;
   cursor: pointer;
   transition: background 0.15s ease;

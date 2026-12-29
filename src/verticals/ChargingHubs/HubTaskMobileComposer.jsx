@@ -90,7 +90,7 @@ const HubTaskMobileComposer = ({
       {/* 2. 1-Tap Priority Segmented Control (non-escalation tasks) */}
       {!isEscalation && (
         <div className="mobile-composer__section">
-          <span className="mobile-composer__micro-label">Priority</span>
+          <span className="sys-field-label mobile-composer__rail-label">Priority</span>
           <div className="mobile-composer__priority-bar" role="radiogroup" aria-label="Priority">
             {PRIORITY_OPTIONS.map((opt) => {
               const isActive = formData.priority === opt.value;
@@ -113,10 +113,10 @@ const HubTaskMobileComposer = ({
         </div>
       )}
 
-      {/* 3. Compact 2x2 Property Chips (City removed — auto-deduced from Hub) */}
-      <div className="mobile-composer__chips-grid">
-        <div className={`mobile-composer__chip ${hasHubs ? 'is-filled' : ''}`}>
-          <span className="mobile-composer__chip-kicker">Hub</span>
+      {/* 3. Compact 2x2 Property Chips (reuses global .sys-chip-grid / .sys-chip / .sys-field-label) */}
+      <div className="sys-chip-grid mobile-composer__chips-grid">
+        <div className={`sys-chip ${hasHubs ? 'sys-chip--filled' : ''}`}>
+          <span className="sys-field-label">Hub</span>
           <HubSelector
             id="hub-selector"
             hubs={allHubs}
@@ -129,8 +129,8 @@ const HubTaskMobileComposer = ({
           />
         </div>
 
-        <div className={`mobile-composer__chip ${hasAssignees ? 'is-filled' : ''}`}>
-          <span className="mobile-composer__chip-kicker">
+        <div className={`sys-chip ${hasAssignees ? 'sys-chip--filled' : ''}`}>
+          <span className="sys-field-label">
             {isEscalation ? 'Manager' : 'Assignee'}
           </span>
           <AssigneeSelector
@@ -146,8 +146,8 @@ const HubTaskMobileComposer = ({
         </div>
 
         {!isEscalation && (
-          <div className={`mobile-composer__chip ${hasFunction ? 'is-filled' : ''}`}>
-            <span className="mobile-composer__chip-kicker">Function</span>
+          <div className={`sys-chip ${hasFunction ? 'sys-chip--filled' : ''}`}>
+            <span className="sys-field-label">Function</span>
             <CustomSelect
               id="function-select"
               value={formData.function}
@@ -168,11 +168,11 @@ const HubTaskMobileComposer = ({
         {!initialData?.id && (
           <button
             type="button"
-            className={`mobile-composer__chip mobile-composer__chip--photo ${isEscalation ? 'mobile-composer__chip--full' : ''} ${files.length > 0 ? 'is-filled' : ''}`}
+            className={`sys-chip mobile-composer__chip--photo ${isEscalation ? 'sys-chip--full mobile-composer__chip--full' : ''} ${files.length > 0 ? 'sys-chip--filled' : ''}`}
             onClick={() => fileInputRef?.current?.click()}
           >
-            <span className="mobile-composer__chip-kicker">Photos</span>
-            <span className="mobile-composer__photo-value">
+            <span className="sys-field-label">Photos</span>
+            <span className="sys-field-value mobile-composer__photo-value">
               {files.length > 0 ? `${files.length} attached` : '+ Attach photos'}
             </span>
           </button>
@@ -249,8 +249,8 @@ const HubTaskMobileComposer = ({
           {showMore && (
             <div className="mobile-composer__more-body">
               {!isEscalation && (
-                <div className={`mobile-composer__chip mobile-composer__chip--full ${formData.parentTask ? 'is-filled' : ''}`}>
-                  <span className="mobile-composer__chip-kicker">Parent Task</span>
+                <div className={`sys-chip sys-chip--full ${formData.parentTask ? 'sys-chip--filled' : ''}`}>
+                  <span className="sys-field-label">Parent task</span>
                   <TaskHierarchySelector
                     id="parent-task-selector"
                     value={formData.parentTask}
@@ -262,8 +262,8 @@ const HubTaskMobileComposer = ({
               )}
 
               {initialData?.id && (
-                <div className="mobile-composer__chip mobile-composer__chip--full is-filled">
-                  <span className="mobile-composer__chip-kicker">Board</span>
+                <div className="sys-chip sys-chip--full sys-chip--filled">
+                  <span className="sys-field-label">Board</span>
                   <CustomSelect
                     id="task-board-select"
                     value={formData.task_board?.[0] || 'Hubs'}

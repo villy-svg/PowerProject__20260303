@@ -48,7 +48,7 @@
   border-radius: 6px;
   color: var(--text-color);
   opacity: 0.72;
-  font-size: 0.78rem;
+  font-size: var(--font-xs);
   font-weight: 700;
   cursor: pointer;
   transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
@@ -80,7 +80,7 @@
 .slide-text-toolbar__btn--preview {
   margin-left: auto;
   padding: 0 10px;
-  font-size: 0.72rem;
+  font-size: var(--font-xs);
   text-transform: uppercase;
   letter-spacing: 0.4px;
 }
@@ -94,7 +94,7 @@
   border: 1px dashed var(--border-color);
   border-radius: 8px;
   color: var(--text-color);
-  font-size: 0.88rem;
+  font-size: var(--font-sm);
   line-height: 1.5;
   white-space: pre-wrap;
   box-sizing: border-box;
@@ -103,7 +103,7 @@
 .slide-text-preview--sm {
   min-height: 54px;
   padding: 0.45rem 0.6rem;
-  font-size: 0.84rem;
+  font-size: var(--font-sm);
 }
 
 /* Inline formatted text semantic spans */

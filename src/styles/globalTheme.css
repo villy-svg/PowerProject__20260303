@@ -4,6 +4,7 @@
 @import "./systems/systemBadges.css";
 @import "./systems/systemButtons.css";
 @import "./systems/systemModals.css";
+@import "./systems/systemSheets.css";
 @import "./DropdownSystem.css";
 @import "./ManagementForms.css";
 @import "../components/ui/board-menu/BoardMenu.css";
@@ -22,12 +23,12 @@
   --border-color: #e4e4e7;
   --panel-bg: var(--color-white);
   --surface-card: #f9f9fb;
-  /* Typography */
+  /* Typography (Strict 4-token scale — single Inter font family across UI) */
   --font-main: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-xs: 0.70rem;   /* 11px - Micro labels */
-  --font-sm: 0.875rem;  /* 14px - Menu items, task chips */
-  --font-base: 1rem;    /* 16px - Body text */
-  --font-lg: 1.125rem;  /* 18px - Subheaders */
+  --font-xs: 0.75rem;   /* 12px desktop / 11.25px mobile - Sentence-case labels, hints */
+  --font-sm: 0.875rem;  /* 14px desktop / 13.1px mobile - Universal controls, values, footers */
+  --font-base: 1rem;    /* 16px desktop / 15px mobile - Body prose, desktop modal titles */
+  --font-lg: 1.125rem;  /* 18px desktop / 16.9px mobile - Hero title input / section title */
   /* Radii & Depth */
   --radius-squircle: 24px;
   --radius-button: 12px;
@@ -37,7 +38,7 @@
   --shadow-halo: 0 0 15px var(--halo-glow);
   /* Board Menu Control Tokens (Single Source of Truth for Row 4 Expanded Menu) */
   --menu-control-height: 36px;
-  --menu-control-font-size: 0.75rem;
+  --menu-control-font-size: var(--font-xs);
   --menu-control-font-weight: 700;
   --menu-control-letter-spacing: 0.5px;
   --menu-control-padding-x: 14px;
@@ -213,7 +214,7 @@ input[type="checkbox"].halo-checkbox:disabled {
 /* Management Action Themes (Halo Glass) - Standardized for Tasks */
 .halo-button.btn-approve, .halo-button.btn-reject {
   padding: 4px 10px;
-  font-size: 0.72rem;
+  font-size: var(--font-xs);
   min-width: unset;
   border-radius: 8px;
 }
@@ -247,7 +248,7 @@ input[type="checkbox"].halo-checkbox:disabled {
   gap: 8px;
   min-width: 100px;
   font-family: inherit;
-  font-size: 0.9rem;
+  font-size: var(--font-sm);
   backdrop-filter: blur(var(--glass-blur));
   box-shadow: 0 0 3px var(--halo-glow); /* Subtle ambient glow as per design system */
 }
@@ -303,7 +304,7 @@ input[type="checkbox"].halo-checkbox:disabled {
 .master-action-btn {
   padding: 8px 16px;
   min-height: 36px;
-  font-size: 0.75rem;
+  font-size: var(--font-xs);
   font-weight: 700;
   letter-spacing: 0.5px;
   line-height: 1;
@@ -322,7 +323,7 @@ input[type="checkbox"].halo-checkbox:disabled {
   opacity: 0.2;
 }
 .empty-state-title {
-  font-size: 1.5rem;
+  font-size: var(--font-lg);
   font-weight: 700;
   opacity: 0.8;
 }
@@ -445,7 +446,7 @@ input[type="checkbox"].halo-checkbox:disabled {
   border-radius: 6px;
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  font-size: 1.1rem;
+  font-size: var(--font-lg);
 }
 
 .action-icon-btn { color: rgba(255, 255, 255, 0.85); }
@@ -486,7 +487,7 @@ input[type="checkbox"].halo-checkbox:disabled {
   justify-content: center;
   cursor: pointer;
   transition: all 0.2s;
-  font-size: 1rem;
+  font-size: var(--font-base);
 }
 .icon-btn:hover:not(:disabled) {
   background: color-mix(in srgb, var(--text-color), transparent 95%);
@@ -531,13 +532,13 @@ input[type="checkbox"].halo-checkbox:disabled {
   /* Scale down halo buttons for touch */
   .halo-button {
     padding: 10px 18px;
-    font-size: 0.85rem;
+    font-size: var(--font-sm);
     min-width: 80px;
     min-height: 44px; /* Touch target minimum */
   }
   .master-action-btn {
     padding: 10px 16px;
-    font-size: 0.7rem;
+    font-size: var(--font-xs);
     min-height: 44px;
   }
   /* Empty states — less padding on mobile */
@@ -548,7 +549,7 @@ input[type="checkbox"].halo-checkbox:disabled {
     font-size: 3rem;
   }
   .empty-state-title {
-    font-size: 1.25rem;
+    font-size: var(--font-lg);
   }
   /* ── Universal Touch Target Enforcement ── */
   button,
@@ -573,7 +574,6 @@ input[type="checkbox"].halo-checkbox:disabled {
   textarea,
   select {
     min-height: 44px;
-    font-size: 16px; /* Prevents iOS zoom on focus */
   }
   .dept-badge,
   .role-badge,
@@ -601,13 +601,13 @@ input[type="checkbox"].halo-checkbox:disabled {
   /* Full-width buttons on phone */
   .halo-button {
     padding: 12px 16px;
-    font-size: 0.82rem;
+    font-size: var(--font-sm);
     width: 100%;
     min-height: 44px;
   }
   .master-action-btn {
     padding: 10px 14px;
-    font-size: 0.65rem;
+    font-size: var(--font-xs);
     width: 100%;
     min-height: 44px;
   }
@@ -619,10 +619,10 @@ input[type="checkbox"].halo-checkbox:disabled {
     font-size: 2.5rem;
   }
   .empty-state-title {
-    font-size: 1.1rem;
+    font-size: var(--font-base);
   }
   .empty-state-text {
-    font-size: 0.85rem;
+    font-size: var(--font-sm);
   }
 }
 
@@ -644,7 +644,8 @@ body[data-keyboard="open"] #root {
    so the Submit/Create button is always visible while fields are focused */
 body[data-keyboard="open"] .form-actions,
 body[data-keyboard="open"] .form-footer,
-body[data-keyboard="open"] .modal-actions {
+body[data-keyboard="open"] .modal-actions,
+body[data-keyboard="open"] .sys-modal-footer {
   position: sticky;
   bottom: 0;
   background: var(--bg-color);
@@ -843,14 +844,14 @@ body[data-keyboard="open"] .modal-actions {
 .u-fw-800 { font-weight: 800; }
 .u-fw-900 { font-weight: 900; }
 
-.u-text-0-7rem  { font-size: 0.7rem; }
-.u-text-xs, .u-text-sm-75 { font-size: 0.75rem; }
-.u-text-0-8rem  { font-size: 0.8rem; }
-.u-text-sm, .u-text-0-85rem { font-size: 0.85rem; }
-.u-text-0-9rem  { font-size: 0.9rem; }
-.u-text-base    { font-size: 1rem; }
-.u-text-lg      { font-size: 1.05rem; }
-.u-text-1-1em   { font-size: 1.1em; }
+.u-text-0-7rem  { font-size: var(--font-xs); }
+.u-text-xs, .u-text-sm-75 { font-size: var(--font-xs); }
+.u-text-0-8rem  { font-size: var(--font-xs); }
+.u-text-sm, .u-text-0-85rem { font-size: var(--font-sm); }
+.u-text-0-9rem  { font-size: var(--font-sm); }
+.u-text-base    { font-size: var(--font-base); }
+.u-text-lg      { font-size: var(--font-lg); }
+.u-text-1-1em   { font-size: var(--font-lg); }
 
 .u-text-center { text-align: center; }
 .u-text-right { text-align: right; }
@@ -894,12 +895,12 @@ body[data-keyboard="open"] .modal-actions {
 .u-rotate-180 { transform: rotate(180deg); }
 
 /* ── Combined Utility Presets & Shared Component Helpers ── */
-.u-label-muted { font-size: 0.8rem; opacity: 0.6; }
+.u-label-muted { font-size: var(--font-xs); opacity: 0.65; }
 
 /* Compact Halo Button Modifiers */
 .halo-button.btn-sm {
   padding: 6px 12px;
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   min-width: unset;
   min-height: unset;
   height: 32px;
@@ -907,7 +908,7 @@ body[data-keyboard="open"] .modal-actions {
 
 .halo-button.btn-xs {
   padding: 4px 10px;
-  font-size: 0.72rem;
+  font-size: var(--font-xs);
   min-width: unset;
   min-height: unset;
 }

@@ -72,7 +72,7 @@ const MeterReviewDrawer = ({
               </>
             )}
             <span className="meter-review-dot" aria-hidden="true" />
-            <span className="billing-dir-mono meter-review-muted">{reading.reading_date}</span>
+            <span className="meter-review-muted">{reading.reading_date}</span>
             <ReadingStatusBadge status={reading.status} />
             {review.anomalies.map((flag) => (
               <span key={flag} className="badge-base badge-status-revision">
@@ -119,8 +119,8 @@ const MeterReviewDrawer = ({
         <div className="meter-review-grid">
           <ReviewPhotoPane reading={reading} />
 
-          {/* RIGHT: primary verification (Meter # + Reading), then secondary context & actions */}
-          <section className="meter-review-form-pane billing-form-reset" aria-label="Reading verification form">
+          {/* RIGHT: primary verification chips (Option 1), then flat hairline rows (Option 2) */}
+          <section className="meter-review-form-pane" aria-label="Reading verification form">
             {review.errorMsg && (
               <div role="alert">
                 <StatusMsg msg={{ type: 'error', text: review.errorMsg }} />
@@ -132,23 +132,31 @@ const MeterReviewDrawer = ({
               </div>
             )}
 
-            {/* Highlighted primary check: validate Meter # and Reading directly against the photo */}
+            {/* Top Part (Option 1): uniform 2-col summary chips + crisp-bordered editable reading chip */}
             <div className="meter-review-verify-card" aria-label="Primary reading verification">
-              <div className="meter-review-verify-meter">
-                <span className="meter-review-field-label">Meter #</span>
-                <strong
-                  className={`billing-dir-mono meter-review-hero-value${
-                    review.isUnlinkedMeter && !review.linkedMeterId ? ' is-warning' : ''
-                  }`}
-                >
-                  {review.effectiveMeter?.meter_code ||
-                    (review.unlistedMeterNumber ? `UNLISTED (#${review.unlistedMeterNumber})` : 'UNLISTED')}
-                </strong>
+              <div className="sys-chip-grid">
+                <div className="sys-chip">
+                  <span className="sys-field-label">Meter #</span>
+                  <strong
+                    className={`sys-field-value${
+                      review.isUnlinkedMeter && !review.linkedMeterId ? ' sys-field-value--warning' : ''
+                    }`}
+                  >
+                    {review.effectiveMeter?.meter_code ||
+                      (review.unlistedMeterNumber ? `UNLISTED (#${review.unlistedMeterNumber})` : 'UNLISTED')}
+                  </strong>
+                </div>
+                <div className="sys-chip">
+                  <span className="sys-field-label">Operator</span>
+                  <span className="sys-field-value meter-review-submitter">
+                    {reading.submitted_by_name || 'Field Operator'}
+                  </span>
+                </div>
               </div>
 
               {review.isPending ? (
-                <div className="form-group">
-                  <label htmlFor="checker-approved-reading" className="meter-review-field-label">
+                <div className="sys-chip sys-chip--editable">
+                  <label htmlFor="checker-approved-reading" className="sys-field-label">
                     Verified reading ({review.meterUnit})
                   </label>
                   <input
@@ -158,16 +166,16 @@ const MeterReviewDrawer = ({
                     enterKeyHint="done"
                     step="any"
                     min="0"
-                    className="meter-review-input meter-review-hero-value billing-dir-mono"
+                    className="sys-chip-input"
                     value={review.approvedReadingInput}
                     onChange={(e) => review.setApprovedReadingInput(e.target.value)}
                     disabled={review.submitting || review.needsMeterLink}
                   />
                 </div>
               ) : (
-                <div className="meter-review-verify-meter">
-                  <span className="meter-review-field-label">Verified reading ({review.meterUnit})</span>
-                  <strong className="billing-dir-mono meter-review-hero-value">
+                <div className="sys-chip">
+                  <span className="sys-field-label">Verified reading ({review.meterUnit})</span>
+                  <strong className="sys-field-value">
                     {review.verifiedNumber !== null ? formatMeterNumber(review.verifiedNumber) : '—'}
                   </strong>
                 </div>
@@ -175,15 +183,15 @@ const MeterReviewDrawer = ({
 
               {/* Kept directly beneath Verified reading so both stay visible above mobile keyboards */}
               {review.isPending && review.wasModified && (
-                <div className="form-group">
-                  <label htmlFor="checker-correction-reason" className="meter-review-field-label">
+                <div className="sys-chip sys-chip--editable">
+                  <label htmlFor="checker-correction-reason" className="sys-field-label">
                     Correction reason <span className="badge-base badge-status-revision">Required</span>
                   </label>
                   <input
                     id="checker-correction-reason"
                     type="text"
                     enterKeyHint="done"
-                    className="meter-review-input"
+                    className="sys-chip-input"
                     placeholder="e.g., Photo clearly reads 14671, typo in submission"
                     value={review.correctionReason}
                     onChange={(e) => review.setCorrectionReason(e.target.value)}
@@ -244,21 +252,19 @@ const MeterReviewDrawer = ({
                 )}
 
                 {review.hubMeterOptions.length > 0 && (
-                  <div className="form-group">
-                    <label htmlFor="checker-link-meter" className="meter-review-field-label">
+                  <div className="sys-chip sys-chip--editable">
+                    <label htmlFor="checker-link-meter" className="sys-field-label">
                       Link to hub meter
                     </label>
-                    <div className="form-input-container">
-                      <BaseDropdown
-                        id="checker-link-meter"
-                        value={review.linkedMeterId}
-                        onChange={review.handleLinkMeter}
-                        options={review.hubMeterOptions}
-                        placeholder="Select active hub meter..."
-                        sheetTitle="Link to Hub Meter"
-                        disabled={review.submitting}
-                      />
-                    </div>
+                    <BaseDropdown
+                      id="checker-link-meter"
+                      value={review.linkedMeterId}
+                      onChange={review.handleLinkMeter}
+                      options={review.hubMeterOptions}
+                      placeholder="Select active hub meter..."
+                      sheetTitle="Link to hub meter"
+                      disabled={review.submitting}
+                    />
                   </div>
                 )}
               </div>
@@ -276,51 +282,67 @@ const MeterReviewDrawer = ({
               </div>
             )}
 
-            {/* Compact secondary calculation summary */}
-            <div className="meter-review-result" aria-label="Reading calculation summary">
-              <div className="meter-review-result-head">
-                <span className="meter-review-field-label">Units used</span>
-                <strong
-                  className={`billing-dir-mono meter-review-result-value${
-                    resultIsWarning ? ' is-warning' : ''
-                  }`}
-                >
-                  {review.isMeterReset ? (
-                    'Meter reset'
-                  ) : review.previewUnits !== null ? (
-                    <>
-                      {review.previewUnits >= 0 ? '+' : ''}
-                      {formatMeterNumber(review.previewUnits)}
-                      <span className="meter-review-unit-suffix">{review.meterUnit}</span>
-                    </>
-                  ) : (
-                    '—'
-                  )}
-                </strong>
-              </div>
-              <div className="meter-review-result-trail">
-                <div className="meter-review-trail-item">
-                  <span className="meter-review-trail-label">Previous approved</span>
-                  <span className="billing-dir-mono meter-review-trail-value">
-                    {formatMeterNumber(review.effectivePrevValue)}
-                  </span>
-                  <span className="meter-review-trail-sub">
-                    {review.priorReading?.reading_date || 'No prior record'}
-                  </span>
+            {/* Bottom Part (Option 2): calm flat hairline rows aligned on the exact same 12px inner rail */}
+            <div className="sys-flat-list">
+              <div
+                className="sys-flat-row sys-flat-row--first sys-flat-row--stack"
+                aria-label="Reading calculation summary"
+              >
+                <div className="sys-flat-row__head">
+                  <span className="sys-field-label">Units used</span>
+                  <strong
+                    className={`sys-field-value${resultIsWarning ? ' sys-field-value--warning' : ''}`}
+                  >
+                    {review.isMeterReset
+                      ? 'Meter reset'
+                      : review.previewUnits !== null
+                        ? `${review.previewUnits >= 0 ? '+' : ''}${formatMeterNumber(review.previewUnits)} ${review.meterUnit}`
+                        : '—'}
+                  </strong>
                 </div>
-                <span className="meter-review-trail-arrow" aria-hidden="true">→</span>
-                <div className="meter-review-trail-item">
-                  <span className="meter-review-trail-label">This reading</span>
-                  <span className="billing-dir-mono meter-review-trail-value">
-                    {review.verifiedNumber !== null ? formatMeterNumber(review.verifiedNumber) : '—'}
-                  </span>
-                  <span className="meter-review-trail-sub">
-                    {review.meterMultiplier !== 1
-                      ? `×${review.meterMultiplier} multiplier`
-                      : reading.reading_date}
-                  </span>
-                </div>
+                <span className="sys-field-sub">
+                  {formatMeterNumber(review.effectivePrevValue)} (
+                  {review.priorReading?.reading_date || 'No prior record'}) →{' '}
+                  {review.verifiedNumber !== null ? formatMeterNumber(review.verifiedNumber) : '—'} (
+                  {review.meterMultiplier !== 1
+                    ? `×${review.meterMultiplier} multiplier`
+                    : reading.reading_date}
+                  )
+                </span>
               </div>
+
+              {review.isPending && review.partnerOptions.length > 0 && (
+                <div className="sys-flat-row">
+                  <span className="sys-field-label">Tentative partner</span>
+                  <div className="sys-flat-row__control">
+                    <BaseDropdown
+                      value={review.approvedPartnerId}
+                      onChange={review.setApprovedPartnerId}
+                      options={review.partnerOptions}
+                      placeholder={review.effectivePartner?.partner_name || 'Select partner'}
+                      sheetTitle="Tentative partner"
+                      disabled={review.submitting}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {review.isPending && (
+                <label className="sys-flat-row sys-flat-row--clickable">
+                  <span className="sys-flat-row__text">
+                    <span className="sys-field-value">Meter replaced / reset</span>
+                    <span className="sys-field-sub">Ignore the previous reading</span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    className="sys-switch"
+                    checked={review.isMeterReset}
+                    onChange={(e) => review.setIsMeterReset(e.target.checked)}
+                    disabled={review.submitting}
+                  />
+                </label>
+              )}
             </div>
 
             {(review.anomalies.length > 0 ||
@@ -387,106 +409,80 @@ const MeterReviewDrawer = ({
 
             {reading.notes && (
               <div className="meter-review-note-box">
-                <span className="meter-review-field-label">Operator note</span>
-                <p>{reading.notes}</p>
+                <span className="sys-field-label">Operator note</span>
+                <p className="sys-field-value">{reading.notes}</p>
               </div>
             )}
 
             {review.isPending ? (
-              <div className="meter-review-fields-group">
-                {review.partnerOptions.length > 0 && (
-                  <div className="form-group">
-                    <label className="meter-review-field-label">Tentative partner</label>
-                    <div className="form-input-container">
-                      <BaseDropdown
-                        value={review.approvedPartnerId}
-                        onChange={review.setApprovedPartnerId}
-                        options={review.partnerOptions}
-                        placeholder={review.effectivePartner?.partner_name || 'Select partner'}
-                        disabled={review.submitting}
-                      />
+              (review.selfSubmitted ||
+                review.actionMode === 'revision_requested' ||
+                review.actionMode === 'rejected') && (
+                <div className="meter-review-fields-group">
+                  {review.selfSubmitted && (
+                    <div className="meter-review-self-banner" role="note">
+                      <IconWarning size={16} />
+                      <div className="meter-review-self-body">
+                        <p className="meter-review-self-copy">
+                          <strong>You submitted this reading.</strong>
+                          {review.isMasterAdmin
+                            ? ' A different reviewer should approve it.'
+                            : ' Another Editor or Admin must approve it.'}
+                        </p>
+                        {review.isMasterAdmin && (
+                          <label className="sys-flat-row sys-flat-row--bare sys-flat-row--clickable">
+                            <span className="sys-flat-row__text">
+                              <span className="sys-field-value">Approve anyway</span>
+                              <span className="sys-field-sub">Recorded in the audit trail</span>
+                            </span>
+                            <input
+                              type="checkbox"
+                              role="switch"
+                              className="sys-switch sys-switch--warn"
+                              checked={review.allowSelfOverride}
+                              onChange={(e) => review.setAllowSelfOverride(e.target.checked)}
+                              disabled={review.submitting}
+                            />
+                          </label>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
 
-                <label className="meter-review-switch-row">
-                  <span className="meter-review-switch-text">
-                    <span className="meter-review-switch-title">Meter replaced / reset</span>
-                    <span className="meter-review-switch-hint">Ignore the previous reading</span>
-                  </span>
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    className="meter-review-switch"
-                    checked={review.isMeterReset}
-                    onChange={(e) => review.setIsMeterReset(e.target.checked)}
-                    disabled={review.submitting}
-                  />
-                </label>
-
-                {review.selfSubmitted && (
-                  <div className="meter-review-self-banner" role="note">
-                    <IconWarning size={16} />
-                    <div className="meter-review-self-body">
-                      <p className="meter-review-self-copy">
-                        <strong>You submitted this reading.</strong>
-                        {review.isMasterAdmin
-                          ? ' A different reviewer should approve it.'
-                          : ' Another Editor or Admin must approve it.'}
-                      </p>
-                      {review.isMasterAdmin && (
-                        <label className="meter-review-switch-row meter-review-switch-row--bare">
-                          <span className="meter-review-switch-text">
-                            <span className="meter-review-switch-title">Approve anyway</span>
-                            <span className="meter-review-switch-hint">Recorded in the audit trail</span>
-                          </span>
-                          <input
-                            type="checkbox"
-                            role="switch"
-                            className="meter-review-switch meter-review-switch--warn"
-                            checked={review.allowSelfOverride}
-                            onChange={(e) => review.setAllowSelfOverride(e.target.checked)}
-                            disabled={review.submitting}
-                          />
-                        </label>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {(review.actionMode === 'revision_requested' || review.actionMode === 'rejected') && (
-                  <ReviewReasonPanel
-                    id="checker-action-reason"
-                    label={
-                      review.actionMode === 'revision_requested'
-                        ? 'Revision note for field operator (required)'
-                        : 'Rejection reason (required)'
-                    }
-                    placeholder={
-                      review.actionMode === 'revision_requested'
-                        ? 'e.g., Glare on last 2 digits — please retake photo'
-                        : 'e.g., Duplicate entry for this date'
-                    }
-                    value={review.actionReason}
-                    onChange={review.setActionReason}
-                    confirmClass={
-                      review.actionMode === 'rejected'
-                        ? 'sys-btn-ghost sys-btn-ghost--danger'
-                        : 'sys-btn-ghost sys-btn-ghost--warn'
-                    }
-                    confirmLabel={
-                      review.actionMode === 'revision_requested'
-                        ? 'Confirm Request Revision'
-                        : 'Confirm Reject'
-                    }
-                    busyLabel="Saving..."
-                    submitting={review.submitting}
-                    onCancel={review.cancelActionMode}
-                    onConfirm={() => review.handleDecision(review.actionMode, { advanceToNext: true })}
-                    panelRef={review.reasonPanelRef}
-                  />
-                )}
-              </div>
+                  {(review.actionMode === 'revision_requested' || review.actionMode === 'rejected') && (
+                    <ReviewReasonPanel
+                      id="checker-action-reason"
+                      label={
+                        review.actionMode === 'revision_requested'
+                          ? 'Revision note for field operator (required)'
+                          : 'Rejection reason (required)'
+                      }
+                      placeholder={
+                        review.actionMode === 'revision_requested'
+                          ? 'e.g., Glare on last 2 digits — please retake photo'
+                          : 'e.g., Duplicate entry for this date'
+                      }
+                      value={review.actionReason}
+                      onChange={review.setActionReason}
+                      confirmClass={
+                        review.actionMode === 'rejected'
+                          ? 'sys-btn-ghost sys-btn-ghost--danger'
+                          : 'sys-btn-ghost sys-btn-ghost--warn'
+                      }
+                      confirmLabel={
+                        review.actionMode === 'revision_requested'
+                          ? 'Confirm Request Revision'
+                          : 'Confirm Reject'
+                      }
+                      busyLabel="Saving..."
+                      submitting={review.submitting}
+                      onCancel={review.cancelActionMode}
+                      onConfirm={() => review.handleDecision(review.actionMode, { advanceToNext: true })}
+                      panelRef={review.reasonPanelRef}
+                    />
+                  )}
+                </div>
+              )
             ) : (
               <div className="meter-review-readonly-summary">
                 <p>
@@ -498,6 +494,16 @@ const MeterReviewDrawer = ({
                 )}
                 {reading.rejection_reason && (
                   <p className="meter-review-muted">Reason: {reading.rejection_reason}</p>
+                )}
+
+                {review.isApproved && review.isMasterAdmin && review.actionMode !== 'reopen' && (
+                  <button
+                    type="button"
+                    className="sys-inline-action"
+                    onClick={() => review.openActionMode('reopen')}
+                  >
+                    Re-open approved reading
+                  </button>
                 )}
 
                 {review.isApproved && review.isMasterAdmin && review.actionMode === 'reopen' && (
@@ -521,70 +527,46 @@ const MeterReviewDrawer = ({
           </section>
         </div>
 
-        {/* @stable — Locked borderless compact ALL CAPS footer (.sys-action-bar in systemButtons.css); max 1 .halo-button primary CTA */}
-        <div className={`meter-review-footer sys-action-bar${review.isPending ? '' : ' meter-review-footer--readonly'}`}>
-          {review.isPending ? (
-            <>
-              <div className="meter-review-footer-secondary">
-                <button
-                  type="button"
-                  className="sys-btn-ghost sys-btn-ghost--danger"
-                  onClick={() => review.openActionMode('rejected')}
-                  disabled={review.submitting}
-                >
-                  Reject
-                </button>
-                <button
-                  type="button"
-                  className="sys-btn-ghost"
-                  onClick={() => review.openActionMode('revision_requested')}
-                  disabled={review.submitting}
-                >
-                  Request Revision
-                </button>
-              </div>
-              <button
-                type="button"
-                className="halo-button meter-review-primary-btn"
-                onClick={() => review.handleDecision('approved', { advanceToNext: true })}
-                disabled={review.submitting || review.selfBlocked || review.needsMeterLink}
-                title={
-                  review.selfBlocked
-                    ? 'Turn on “Approve anyway” to approve your own submission'
-                    : review.needsMeterLink
-                      ? 'Link an active hub meter above to approve'
-                      : 'Approve (Ctrl+Enter)'
-                }
-              >
-                <IconCheck size={16} />
-                {review.submitting
-                  ? 'Approving...'
-                  : review.isUnlinkedMeter && review.linkedMeterId
-                    ? review.hasNext
-                      ? 'Link, Approve & Next'
-                      : 'Link & Approve'
-                    : review.hasNext
-                      ? 'Approve & Next'
-                      : 'Approve Reading'}
-              </button>
-            </>
-          ) : (
-            <div className="meter-review-footer-secondary">
-              {review.isApproved && review.isMasterAdmin && review.actionMode !== 'reopen' && (
-                <button
-                  type="button"
-                  className="sys-btn-ghost"
-                  onClick={() => review.openActionMode('reopen')}
-                >
-                  Re-open Approved Reading
-                </button>
-              )}
-              <button type="button" className="sys-btn-ghost" onClick={onClose}>
-                Close
-              </button>
-            </div>
-          )}
-        </div>
+        {/* Canonical borderless equidistant footer (§16 Pattern 1) — omitted in read-only mode (header × closes) */}
+        {review.isPending && (
+          <div className="sys-modal-footer sys-modal-footer--equal sys-action-bar meter-review-footer">
+            <button
+              type="button"
+              className="sys-btn-ghost sys-btn-ghost--danger"
+              onClick={() => review.openActionMode('rejected')}
+              disabled={review.submitting}
+            >
+              Reject
+            </button>
+            <button
+              type="button"
+              className="sys-btn-ghost"
+              onClick={() => review.openActionMode('revision_requested')}
+              disabled={review.submitting}
+            >
+              Revise
+            </button>
+            <button
+              type="button"
+              className="halo-button"
+              onClick={() => review.handleDecision('approved', { advanceToNext: true })}
+              disabled={review.submitting || review.selfBlocked || review.needsMeterLink}
+              title={
+                review.selfBlocked
+                  ? 'Turn on “Approve anyway” to approve your own submission'
+                  : review.needsMeterLink
+                    ? 'Link an active hub meter above to approve'
+                    : 'Approve (Ctrl+Enter)'
+              }
+            >
+              {review.submitting
+                ? 'Approving...'
+                : review.isUnlinkedMeter && review.linkedMeterId
+                  ? 'Link & Approve'
+                  : 'Approve'}
+            </button>
+          </div>
+        )}
       </div>
     </TaskModal>
   );

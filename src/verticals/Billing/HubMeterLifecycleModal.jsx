@@ -534,26 +534,28 @@ const HubMeterLifecycleModal = ({
               </div>
             </>
           )}
+          {onDuplicate && meter && (
+            <div className="u-mt-2">
+              <button
+                type="button"
+                className="sys-inline-action"
+                onClick={() => onDuplicate(meter)}
+                disabled={submitting}
+              >
+                <IconCopy size={14} /> Duplicate meter
+              </button>
+            </div>
+          )}
         </div>
 
-        <div className="modal-footer">
-          {onDuplicate && meter && (
-            <button
-              type="button"
-              className="sys-btn-ghost hub-meter-duplicate-btn"
-              onClick={() => onDuplicate(meter)}
-              disabled={submitting}
-            >
-              <IconCopy size={14} /> Duplicate
+        {activeMode !== 'history' && (
+          <div className="sys-modal-footer">
+            <button type="button" className="sys-btn-ghost sys-footer-cancel" onClick={onClose} disabled={submitting}>
+              Cancel
             </button>
-          )}
-          <button type="button" className="sys-btn-ghost" onClick={onClose} disabled={submitting}>
-            {activeMode === 'history' ? 'Close' : 'Cancel'}
-          </button>
-          {activeMode !== 'history' && (
             <button
               type="submit"
-              className={`halo-button ${activeMode === 'retire' ? 'billing-dir-danger-btn' : ''}`}
+              className={activeMode === 'retire' ? 'sys-btn-danger' : 'halo-button'}
               disabled={submitting || loadingMeta}
             >
               {submitting
@@ -568,8 +570,8 @@ const HubMeterLifecycleModal = ({
                       ? 'Move to Spare Pool'
                       : 'Permanently Retire Meter'}
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </form>
     </TaskModal>
   );

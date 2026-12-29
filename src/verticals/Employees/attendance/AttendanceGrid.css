@@ -30,7 +30,7 @@
   top: -1px;
   z-index: 2;
   background-color: var(--bg-color);
-  font-size: 0.72rem;
+  font-size: var(--font-xs);
   font-weight: 700;
   letter-spacing: 0.04em;
   line-height: 1.2;
@@ -142,7 +142,7 @@
 .attendance-grid__employee-name {
   display: block;
   font-weight: 600;
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   line-height: 1.25;
   color: var(--text-color);
 }
@@ -161,7 +161,7 @@
 }
 
 .attendance-grid__meta-empty {
-  font-size: 0.72rem;
+  font-size: var(--font-xs);
   color: var(--text-secondary);
   opacity: 0.4;
 }
@@ -178,7 +178,7 @@
 }
 
 .attendance-grid__group-name {
-  font-size: 0.72rem;
+  font-size: var(--font-xs);
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.05em;

@@ -352,3 +352,17 @@ These four values define a strict tonal step-ladder from darkest to lightest. Ap
 - **No idle animations**: Never animate resting badges, counters, or background elements (no infinite pulse/bounce).
 - **Phone footer discipline (`<= 480px`)**: Single-row `>= 44px` actions, no footer disclaimers, and omit redundant `Cancel` when the modal header already has a `×` close button.
 
+---
+
+## 16. Canonical Modal Footer & Action Bar System
+
+All active modal footers, drawer action bars, and confirmation dialogs MUST use the single canonical system defined in `src/styles/systems/systemModals.css` and `src/styles/systems/systemButtons.css`. Never invent bespoke `.foo-footer` or `.foo-cancel-btn` CSS.
+
+| Pattern | Classes | Visual & Behavior Standard |
+|---|---|---|
+| **1. Review / Approval Drawers & Action Bars** | `.sys-modal-footer.sys-modal-footer--equal` or `.sys-action-bar` | **Borderless, no background at rest**, equal width & equidistant (`flex: 1 1 0`), identical Sentence-case typography (`0.875rem`, `font-weight: 600`, `38px` desktop / `44px` mobile). Color-only hierarchy: `var(--status-danger)` Reject, `var(--text-secondary)` Revise/Secondary, `var(--brand-green)` Approve. Keep labels concise (e.g., `Approve`, `Revise`, `Reject` — never `Approve & Next`). |
+| **2. Form / Create / Edit Modals** | `.sys-modal-footer` (+ `.sys-footer-cancel` on Cancel) | Same borderless, no-background Sentence-case buttons (`0.875rem`, `600`), **symmetrically placed** in equal-width columns (`flex: 1 1 0` — 100% centered for 1 action, 50/50 for 2, 33/33/33 for 3). On `<= 480px`, `.sys-footer-cancel` auto-hides whenever the modal header has `×`, keeping the footer a single centered `44px` row. |
+| **3. View-Only / Read-Only Modals** | *(none)* | **Zero footer bar (`0px`).** Dismiss via header `×`, `Escape`, backdrop tap, or Android back button. Never render a sticky `Close` button. |
+| **4. Rare / Maintenance Actions** | `.sys-inline-action` / `.sys-inline-action--danger` | Demote rare actions (`Re-open`, `Sync live snapshot`, `Reset mocks`, `Duplicate`, `Recalculate units`) to quiet borderless inline text links inside the modal body — never full-width footer CTAs. |
+| **5. High-Impact Confirm Dialogs (No `×`)** | `ConfirmDialog` (`.sys-confirm-actions`) | Headerless high-impact prompts keep 2 equal buttons: borderless quiet `Cancel` + tinted `1px` hairline primary/danger CTA (`0.875rem`, `600`, Sentence case) so irreversible actions command clear attention. |
+

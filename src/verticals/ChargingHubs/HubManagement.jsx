@@ -369,9 +369,9 @@ const HubManagement = ({ user = {}, permissions = {}, isSubSidebarOpen, setIsSub
                 )}
               </div>
 
-              <div className="modal-footer sticky">
-                <button type="button" className="halo-button cancel-btn" onClick={ui.closeModal}>Cancel</button>
-                <button type="submit" className="halo-button save-btn" disabled={loading}>
+              <div className="sys-modal-footer">
+                <button type="button" className="sys-btn-ghost sys-footer-cancel" onClick={ui.closeModal}>Cancel</button>
+                <button type="submit" className="halo-button" disabled={loading}>
                   {loading ? 'Saving...' : (ui.editingItem ? 'Update' : 'Create')}
                 </button>
               </div>

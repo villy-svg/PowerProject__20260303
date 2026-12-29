@@ -283,15 +283,11 @@ const EmployeeStatusChangeModal = ({
           )}
         </div>
 
-        {/* @stable — Locked 3-equal / 2-equal borderless compact ALL CAPS footer (.sys-action-bar in systemButtons.css); max 1 .halo-button primary CTA */}
-        <div
-          className={`emp-status-modal-footer sys-action-bar${
-            isMasterAdmin ? ' emp-status-modal-footer--triple' : ''
-          }`}
-        >
+        {/* Canonical borderless equidistant footer (§16); Cancel auto-hides on mobile when header × exists */}
+        <div className="sys-modal-footer sys-modal-footer--equal sys-action-bar">
           <button
             type="button"
-            className="sys-btn-ghost"
+            className="sys-btn-ghost sys-footer-cancel"
             onClick={onClose}
             disabled={submitting}
           >

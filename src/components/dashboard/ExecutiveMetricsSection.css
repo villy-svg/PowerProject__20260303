@@ -7,7 +7,7 @@
   padding-left: 15px;
 }
 .home-summary-view .summary-header h2 {
-  font-size: 1.25rem; /* Matches vertical header on mobile */
+  font-size: var(--font-lg); /* Matches vertical header on mobile */
   font-weight: 800; /* Bold, premium weight */
   letter-spacing: -0.5px; /* Premium tighter tracking */
   text-transform: uppercase; /* Preserve styling convention */
@@ -18,7 +18,7 @@
 
 @media screen and (min-width: 769px) {
   .home-summary-view .summary-header h2 {
-    font-size: 1.4rem; /* Reduced by 20% on desktop (from 1.75rem to 1.4rem) */
+    font-size: var(--font-lg); /* Reduced by 20% on desktop (from 1.75rem to 1.4rem) */
   }
 }
 .summary-grid {
@@ -58,7 +58,7 @@
   line-height: 1;
 }
 .summary-label {
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 1px;
@@ -119,7 +119,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 6px 12px;
-  font-size: 0.75rem;
+  font-size: var(--font-xs);
   border-bottom: 1px solid color-mix(in srgb, var(--text-color), transparent 95%);
 }
 .vertical-mini-row:last-child {
@@ -137,7 +137,7 @@
 .v-mini-count {
   font-weight: 800;
   font-family: monospace;
-  font-size: 0.9rem;
+  font-size: var(--font-sm);
   color: var(--stage-color);
   -webkit-text-stroke: 0.8px var(--stage-color);
 }
@@ -184,7 +184,7 @@
   }
   .summary-label {
     text-align: left;
-    font-size: 0.75rem;
+    font-size: var(--font-xs);
   }
   .summary-column-group.is-mobile {
     gap: 8px;

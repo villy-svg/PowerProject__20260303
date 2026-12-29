@@ -273,8 +273,8 @@ const HubMeterBulkImportModal = ({
           )}
         </div>
 
-        <div className="modal-footer">
-          <button type="button" className="sys-btn-ghost" onClick={onClose} disabled={submitting}>
+        <div className="sys-modal-footer">
+          <button type="button" className="sys-btn-ghost sys-footer-cancel" onClick={onClose} disabled={submitting}>
             Cancel
           </button>
           <button

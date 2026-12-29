@@ -103,7 +103,7 @@ const BankChangeRequestModal = ({ user, isBankUpdatePending, onClose, onSuccess 
       <div className="modal-content">
         <div className="modal-header">
           <h2>Request Bank Details</h2>
-          <button className="close-modal" onClick={onClose}>×</button>
+          <button className="close-modal" onClick={submitted ? onSuccess : onClose}>×</button>
         </div>
 
         {/* ── Success confirmation view ── */}
@@ -115,11 +115,6 @@ const BankChangeRequestModal = ({ user, isBankUpdatePending, onClose, onSuccess 
               Your bank details update has been sent for Master Admin approval.
               You'll see "Submitted for Approval" in your profile until it's reviewed.
             </p>
-            <div className="modal-footer sticky">
-              <button className="halo-button" onClick={onSuccess}>
-                Close
-              </button>
-            </div>
           </div>
         ) : (
           /* ── Request form ── */
@@ -201,8 +196,8 @@ const BankChangeRequestModal = ({ user, isBankUpdatePending, onClose, onSuccess 
               </div>
             </div>
 
-            <div className="modal-footer sticky">
-              <button type="button" className="halo-button secondary" onClick={onClose} disabled={isSubmitting}>
+            <div className="sys-modal-footer">
+              <button type="button" className="sys-btn-ghost sys-footer-cancel" onClick={onClose} disabled={isSubmitting}>
                 Cancel
               </button>
               <button type="submit" className="halo-button" disabled={isSubmitting}>

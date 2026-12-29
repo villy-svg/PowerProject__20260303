@@ -369,11 +369,12 @@ const BoardRBACModal = ({ isOpen, onClose, verticalId, featureId, titleLabel }) 
           )}
         </div>
 
-        <div className="board-rbac-footer">
+        <div className="sys-modal-footer">
           {hasPendingChanges && (
             <span className="board-rbac-pending-note">Unsaved changes</span>
           )}
           <button
+            type="button"
             className="halo-button"
             onClick={handleSyncPermissions}
             disabled={loading || isSyncing || !hasPendingChanges}

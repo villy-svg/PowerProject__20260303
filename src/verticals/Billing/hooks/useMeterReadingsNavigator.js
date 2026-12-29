@@ -218,25 +218,73 @@ export function useMeterReadingsNavigator({ user = null, canReview = false, defa
     [updateFilter]
   );
 
-  const fetchNavigatorData = useCallback(async () => {
-    const { fromDate, toDate } = activeFetchBounds;
-    return Promise.allSettled([
+  // Fetch relatively static meters & partners once on mount (and on manual refresh)
+  // so period/hub/partner filter taps only trigger a single readings query on mobile.
+  const loadStaticMetadata = useCallback(async () => {
+    const [metersRes, partnersRes] = await Promise.allSettled([
       billingMeterReadingsService.listAllActiveMeters(),
       billingPartnerService.listPartners({ includeInactive: true }),
-      billingMeterReadingsService.listReadings({
-        fromDate,
-        toDate,
-        hubId: hubFilter || null,
-        partnerId: partnerFilter || null,
-        includeSuperseded,
-        limit: periodMode === 'month' ? 500 : 2000,
-      }),
     ]);
+    return { metersRes, partnersRes };
+  }, []);
+
+  const fetchReadingsOnly = useCallback(async () => {
+    const { fromDate, toDate } = activeFetchBounds;
+    return billingMeterReadingsService.listReadings({
+      fromDate,
+      toDate,
+      hubId: hubFilter || null,
+      partnerId: partnerFilter || null,
+      includeSuperseded,
+      limit: periodMode === 'month' ? 500 : 2000,
+    });
   }, [activeFetchBounds, hubFilter, partnerFilter, includeSuperseded, periodMode]);
 
-  const applyNavigatorResults = useCallback(([metersRes, partnersRes, readingsRes]) => {
-    if (metersRes.status === 'fulfilled') setActiveMeters(metersRes.value);
-    if (partnersRes.status === 'fulfilled') setPartners(partnersRes.value);
+  useEffect(() => {
+    let cancelled = false;
+    loadStaticMetadata().then(({ metersRes, partnersRes }) => {
+      if (cancelled) return;
+      if (metersRes.status === 'fulfilled') setActiveMeters(metersRes.value);
+      if (partnersRes.status === 'fulfilled') setPartners(partnersRes.value);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [loadStaticMetadata]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchReadingsOnly()
+      .then((rows) => {
+        if (cancelled) return;
+        setReadings(rows);
+        setError('');
+        setLoading(false);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(err?.message || 'Unable to load meter readings');
+        setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchReadingsOnly]);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    const [metaRes, readingsRes] = await Promise.allSettled([
+      loadStaticMetadata(),
+      fetchReadingsOnly(),
+    ]);
+    if (metaRes.status === 'fulfilled') {
+      if (metaRes.value.metersRes.status === 'fulfilled') {
+        setActiveMeters(metaRes.value.metersRes.value);
+      }
+      if (metaRes.value.partnersRes.status === 'fulfilled') {
+        setPartners(metaRes.value.partnersRes.value);
+      }
+    }
     if (readingsRes.status === 'fulfilled') {
       setReadings(readingsRes.value);
       setError('');
@@ -244,13 +292,7 @@ export function useMeterReadingsNavigator({ user = null, canReview = false, defa
       setError(readingsRes.reason?.message || 'Unable to load meter readings');
     }
     setLoading(false);
-  }, []);
-
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    const results = await fetchNavigatorData();
-    applyNavigatorResults(results);
-  }, [fetchNavigatorData, applyNavigatorResults]);
+  }, [loadStaticMetadata, fetchReadingsOnly]);
 
   const handleReadingReviewed = useCallback(
     async (updated, action) => {
@@ -272,16 +314,6 @@ export function useMeterReadingsNavigator({ user = null, canReview = false, defa
     },
     [loadData]
   );
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchNavigatorData().then((results) => {
-      if (!cancelled) applyNavigatorResults(results);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [fetchNavigatorData, applyNavigatorResults]);
 
   // Resolve 1st-to-3rd grace-window billing month boundaries & exclude rejected readings
   // (rejected readings remain visible inside MeterHistoryModal).

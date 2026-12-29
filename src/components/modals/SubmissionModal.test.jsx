@@ -165,7 +165,8 @@ describe('SubmissionModal', () => {
     expect(screen.getByLabelText('Comment')).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Submit for Review' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Upload Only' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Close Modal' })).toBeInTheDocument();
   });
 
   it('submits proof of work and guards close button without crashing while uploading', async () => {

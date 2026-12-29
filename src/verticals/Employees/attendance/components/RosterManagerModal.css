@@ -21,7 +21,7 @@
   border: 1px solid var(--border-color);
   background: transparent;
   color: var(--text-color);
-  font-size: 0.78rem;
+  font-size: var(--font-xs);
   font-weight: 600;
   cursor: pointer;
   transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
@@ -55,7 +55,7 @@
   border: 1px solid var(--border-color);
   background: var(--halo-bg);
   color: var(--text-color);
-  font-size: 0.875rem;
+  font-size: var(--font-sm);
 }
 
 .roster-modal__input:focus { outline: none; border-color: var(--brand-green); }
@@ -70,8 +70,9 @@
 }
 
 .roster-modal__meta > div { display: flex; flex-direction: column; gap: 2px; }
-.roster-modal__value { font-size: 0.85rem; font-weight: 600; color: var(--text-color); }
-.roster-modal__value--mono { font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; word-break: break-all; }
+.roster-modal__value { font-size: var(--font-sm); font-weight: 600; color: var(--text-color); }
+.roster-modal__value--mono { font-family: var(--font-main);
+  font-variant-numeric: tabular-nums; font-size: var(--font-xs); word-break: break-all; }
 
 .roster-modal__dropzone {
   display: flex;
@@ -94,8 +95,8 @@
 }
 
 .roster-modal__file-input { display: none; }
-.roster-modal__dropzone-title { font-size: 0.88rem; font-weight: 600; color: var(--brand-green); }
-.roster-modal__dropzone-hint { font-size: 0.76rem; color: var(--text-color); opacity: 0.7; }
+.roster-modal__dropzone-title { font-size: var(--font-sm); font-weight: 600; color: var(--brand-green); }
+.roster-modal__dropzone-hint { font-size: var(--font-xs); color: var(--text-color); opacity: 0.7; }
 
 .roster-modal__counts-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 
@@ -115,7 +116,8 @@
 .roster-modal__count-tile--wo { --tile-tone: var(--status-neutral); }
 .roster-modal__count-tile--leave { --tile-tone: var(--status-warning); }
 
-.roster-modal__count-num { font-family: 'JetBrains Mono', monospace; font-size: 1.05rem; font-weight: 800; color: var(--tile-tone); }
+.roster-modal__count-num { font-family: var(--font-main);
+  font-variant-numeric: tabular-nums; font-size: var(--font-base); font-weight: 800; color: var(--tile-tone); }
 .roster-modal__count-label { font-family: 'JetBrains Mono', monospace; font-size: 0.62rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; color: var(--text-color); opacity: 0.75; }
 
 .roster-modal__alert {
@@ -127,7 +129,7 @@
   border: 1px solid color-mix(in srgb, var(--alert-tone), transparent 65%);
   background: color-mix(in srgb, var(--alert-tone), transparent 92%);
   color: var(--alert-tone);
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
 }
 
 .roster-modal__alert--danger { --alert-tone: var(--status-danger); }
@@ -147,10 +149,10 @@
   gap: 3px;
   color: var(--text-color);
   opacity: 0.9;
-  font-size: 0.76rem;
+  font-size: var(--font-xs);
 }
 
-.roster-modal__note { margin: 0; font-size: 0.78rem; line-height: 1.45; color: var(--text-color); opacity: 0.75; }
+.roster-modal__note { margin: 0; font-size: var(--font-xs); line-height: 1.45; color: var(--text-color); opacity: 0.75; }
 
 @media screen and (max-width: 768px) {
   .roster-modal__body { padding: 12px 14px 16px; }

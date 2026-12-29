@@ -217,22 +217,22 @@ const RequestCard = ({
                 placeholder="Add a brief note for the requester..."
                 rows={2}
               />
-              <div className="approval-card__reject-actions">
+              <div className="approval-card__reject-actions sys-action-bar">
                 <button
                   type="button"
-                  className="approval-action-btn approval-action-btn--reject"
-                  onClick={handleRejectSubmit}
-                  disabled={isActing}
-                >
-                  {isActing ? 'Rejecting…' : 'Confirm Reject'}
-                </button>
-                <button
-                  type="button"
-                  className="approval-action-btn approval-action-btn--ghost"
+                  className="sys-btn-ghost"
                   onClick={() => setShowRejectNote(false)}
                   disabled={isActing}
                 >
                   Cancel
+                </button>
+                <button
+                  type="button"
+                  className="sys-btn-ghost sys-btn-ghost--danger"
+                  onClick={handleRejectSubmit}
+                  disabled={isActing}
+                >
+                  {isActing ? 'Rejecting…' : 'Confirm Reject'}
                 </button>
               </div>
             </div>

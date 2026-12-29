@@ -26,23 +26,17 @@
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  gap: 12px;
-  padding: 0.75rem clamp(1.5rem, 5vw, 2.5rem); /* Reduced vertical padding */
-  background: color-mix(in srgb, var(--surface-card), transparent 20%);
-  backdrop-filter: blur(12px);
-  border-top: 1px solid var(--border-color);
+  gap: 8px;
+  padding: 8px 16px;
+  background: var(--surface-card);
+  border-top: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
   margin-top: auto;
   flex-shrink: 0;
-  box-shadow: 0 -10px 30px color-mix(in srgb, var(--bg-color), transparent 50%);
-}
-
-.master-modal-footer button {
-  min-width: 100px;
 }
 
 @media screen and (max-width: 768px) {
   .master-modal-footer {
-    padding-bottom: max(0.75rem, calc(0.65rem + env(safe-area-inset-bottom, 0px)));
+    padding-bottom: max(10px, env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -53,17 +47,9 @@
   }
 
   .master-modal-footer {
-    flex-direction: column;
-    align-items: stretch;
-    padding: 10px 16px max(12px, calc(10px + env(safe-area-inset-bottom, 0px)));
+    flex-direction: row;
+    padding: 8px 12px max(10px, env(safe-area-inset-bottom, 0px));
     gap: 8px;
-  }
-
-  .master-modal-footer button.halo-button,
-  .master-modal-footer button {
-    width: 100%;
-    min-width: 0;
-    margin: 0;
   }
 }
 
@@ -119,7 +105,7 @@
 
 .sys-modal-title {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: var(--font-base);
   font-weight: 700;
   color: var(--text-color);
   line-height: 1.3;
@@ -127,7 +113,7 @@
 
 .sys-modal-subtitle {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: var(--font-xs);
   color: var(--text-secondary);
   line-height: 1.4;
 }
@@ -150,7 +136,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.35rem;
+  font-size: var(--font-lg);
   line-height: 1;
   cursor: pointer;
   flex-shrink: 0;
@@ -190,11 +176,11 @@
 .sys-modal-footer {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  padding: 0.85rem 1.5rem;
-  border-top: 1px solid var(--border-color);
-  background: color-mix(in srgb, var(--surface-card), transparent 18%);
+  justify-content: stretch;
+  gap: 8px;
+  padding: 8px 16px;
+  border-top: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
+  background: var(--surface-card);
   flex-shrink: 0;
 }
 
@@ -226,19 +212,20 @@
 
 .sys-confirm-title {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: var(--font-base);
   font-weight: 700;
   color: var(--text-color);
 }
 
 .sys-confirm-message {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--font-sm);
   color: var(--text-secondary);
   line-height: 1.5;
   max-width: 360px;
 }
 
+/* Pattern 5 (§16): High-impact ConfirmDialog uses Option A (quiet borderless Cancel + tinted 1px hairline CTA) */
 .sys-confirm-actions {
   display: flex;
   align-items: center;
@@ -249,8 +236,54 @@
 }
 
 .sys-confirm-actions > button {
-  flex: 1;
-  min-height: 40px;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: var(--radius-button, 10px);
+  font-size: var(--font-sm);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  box-shadow: none;
+  transform: none;
+}
+
+.sys-confirm-actions > .sys-btn-ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.sys-confirm-actions > .sys-btn-ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text-color), transparent 94%);
+  border-color: transparent;
+  color: var(--text-color);
+}
+
+.sys-confirm-actions > .halo-button {
+  background: color-mix(in srgb, var(--brand-green), transparent 86%);
+  border: 1px solid color-mix(in srgb, var(--brand-green), transparent 58%);
+  color: var(--brand-green);
+}
+
+.sys-confirm-actions > .halo-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--brand-green), transparent 78%);
+  border: 1px solid var(--brand-green);
+  box-shadow: none;
+  transform: none;
+}
+
+.sys-confirm-actions > .sys-btn-danger {
+  background: color-mix(in srgb, var(--status-danger), transparent 86%);
+  border: 1px solid color-mix(in srgb, var(--status-danger), transparent 55%);
+  color: var(--status-danger);
+}
+
+.sys-confirm-actions > .sys-btn-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--status-danger), transparent 78%);
+  border-color: var(--status-danger);
+  transform: none;
 }
 
 /* ─── Unified Mobile Bottom Sheet (used by BottomSheet.jsx) ─── */
@@ -314,7 +347,7 @@
 }
 
 .sys-filter-sheet__title {
-  font-size: 0.96rem;
+  font-size: var(--font-sm);
   font-weight: 700;
   color: var(--text-color);
 }
@@ -370,7 +403,7 @@
   border: 1px solid color-mix(in srgb, var(--text-color), transparent 86%);
   background: color-mix(in srgb, var(--text-color), transparent 96%);
   color: var(--text-color);
-  font-size: max(1rem, 1em);
+  font-size: var(--font-sm);
   outline: none;
   box-sizing: border-box;
 }
@@ -405,8 +438,8 @@
   background: color-mix(in srgb, var(--brand-green), transparent 88%);
   color: var(--brand-green);
   font-family: inherit;
-  font-size: 0.86rem;
-  font-weight: 700;
+  font-size: var(--font-sm);
+  font-weight: 600;
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -548,11 +581,23 @@ body[data-keyboard="open"] .sys-sheet {
     padding: 0.9rem 1rem;
   }
 
+  .sys-modal-title {
+    font-size: var(--font-sm);
+  }
+
   .sys-modal-body--padded {
     padding: 1rem;
   }
 
   .sys-modal-footer {
-    padding: 0.75rem 1rem max(0.85rem, env(safe-area-inset-bottom, 0px));
+    padding: 8px 12px max(10px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .sys-footer-cancel {
+    display: none;
+  }
+
+  .sys-confirm-actions > button {
+    min-height: 44px;
   }
 }

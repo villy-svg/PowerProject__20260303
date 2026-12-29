@@ -79,7 +79,7 @@ describe('EmployeeForm footer actions', () => {
       <EmployeeForm onSubmit={vi.fn()} onCancel={vi.fn()} loading={false} />
     );
 
-    const footer = container.querySelector('.form-footer.sticky.page-controls');
+    const footer = container.querySelector('.sys-modal-footer.sys-modal-footer--equal.sys-action-bar');
     expect(footer).toBeInTheDocument();
     expect(footer.querySelectorAll('.halo-button')).toHaveLength(1);
 
@@ -89,30 +89,24 @@ describe('EmployeeForm footer actions', () => {
     expect(screen.queryByRole('button', { name: /^Close$/i })).not.toBeInTheDocument();
   });
 
-  it('uses quiet sys-btn-ghost for Close and Save Changes while keeping only 1 halo-button primary CTA', async () => {
+  it('omits redundant Close when clean and shows quiet sys-btn-ghost Save Changes when dirty', async () => {
     const onSubmit = vi.fn();
-    const onCancel = vi.fn();
     const { container } = render(
       <EmployeeForm
         initialData={EXISTING_EMPLOYEE}
         onSubmit={onSubmit}
-        onCancel={onCancel}
+        onCancel={vi.fn()}
         loading={false}
       />
     );
 
-    const footer = container.querySelector('.form-footer.sticky.page-controls');
+    const footer = container.querySelector('.sys-modal-footer.sys-modal-footer--equal.sys-action-bar');
 
-    // Clean state on Step 1: Close is quiet ghost (and marked for phone suppression), Continue is primary halo
-    const closeBtn = screen.getByRole('button', { name: /^Close$/i });
-    expect(closeBtn).toHaveClass('sys-btn-ghost', 'close-btn', 'emp-footer-close-btn');
-    expect(closeBtn).not.toHaveClass('halo-button');
+    // Clean state on Step 1: no redundant Close footer button (header × closes), only Continue
+    expect(screen.queryByRole('button', { name: /^Close$/i })).not.toBeInTheDocument();
     expect(footer.querySelectorAll('.halo-button')).toHaveLength(1);
 
-    fireEvent.click(closeBtn);
-    expect(onCancel).toHaveBeenCalledTimes(1);
-
-    // Dirty state on Step 1: Save Changes replaces Close as quiet ghost, still max 1 halo-button
+    // Dirty state on Step 1: Save Changes appears as quiet ghost, still max 1 halo-button
     fireEvent.change(screen.getByLabelText(/Full Name/i), { target: { value: 'Asha R. Sharma' } });
     const saveBtn = screen.getByRole('button', { name: /Save Changes/i });
     expect(saveBtn).toHaveClass('sys-btn-ghost', 'save-btn');
@@ -140,7 +134,7 @@ describe('EmployeeForm footer actions', () => {
     fireEvent.click(screen.getByRole('button', { name: /Continue/i }));
     expect(screen.getByTestId('company-section')).toBeInTheDocument();
 
-    const footer = container.querySelector('.form-footer.sticky.page-controls');
+    const footer = container.querySelector('.sys-modal-footer.sys-modal-footer--equal.sys-action-bar');
     const backBtn = screen.getByRole('button', { name: /^Back$/i });
     expect(backBtn).toHaveClass('sys-btn-ghost', 'back-btn');
     expect(backBtn).not.toHaveClass('halo-button');
@@ -150,28 +144,24 @@ describe('EmployeeForm footer actions', () => {
     expect(screen.getByLabelText(/Full Name/i)).toBeInTheDocument();
   });
 
-  it('renders Done as the single primary halo-button on Step 5 in view-only mode', () => {
-    const onCancel = vi.fn();
+  it('shows only quiet Back on Step 5 in view-only mode (no redundant Done/Close button)', () => {
     const { container } = render(
       <EmployeeForm
         initialData={EXISTING_EMPLOYEE}
         initialPage={5}
         isViewOnly={true}
         onSubmit={vi.fn()}
-        onCancel={onCancel}
+        onCancel={vi.fn()}
         loading={false}
       />
     );
 
-    const footer = container.querySelector('.form-footer.sticky.page-controls');
-    expect(footer.querySelectorAll('.halo-button')).toHaveLength(1);
+    const footer = container.querySelector('.sys-modal-footer.sys-modal-footer--equal.sys-action-bar');
+    expect(footer.querySelectorAll('.halo-button')).toHaveLength(0);
 
     const backBtn = screen.getByRole('button', { name: /^Back$/i });
-    const doneBtn = screen.getByRole('button', { name: /^Done$/i });
     expect(backBtn).toHaveClass('sys-btn-ghost');
-    expect(doneBtn).toHaveClass('halo-button', 'close-btn');
-
-    fireEvent.click(doneBtn);
-    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: /^Done$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Close$/i })).not.toBeInTheDocument();
   });
 });

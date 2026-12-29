@@ -52,7 +52,7 @@
   border: 1px solid var(--border-color);
   background: var(--halo-bg);
   color: var(--text-color);
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
 }
 
 .sync-banner-input:focus {
@@ -61,7 +61,7 @@
 }
 
 .sync-banner-feedback {
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   line-height: 1.4;
 }
 
@@ -93,7 +93,7 @@
 
 .sync-banner-text {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: var(--font-sm);
   line-height: 1.4;
   color: var(--text-color);
 }
@@ -109,7 +109,7 @@
 }
 
 .online-sync-banner .dismiss-banner-btn {
-  font-size: 0.75rem;
+  font-size: var(--font-xs);
   color: var(--text-color);
   opacity: 0.6;
   border-color: transparent;
@@ -124,7 +124,7 @@
 
 .online-sync-banner .reconnect-sync-btn,
 .online-sync-banner .reconnect-sync-btn:hover {
-  font-size: 0.75rem;
+  font-size: var(--font-xs);
   color: var(--status-success);
   border-color: transparent;
   background: transparent;
@@ -152,7 +152,7 @@
 
   .sync-banner-input {
     min-height: 44px;
-    font-size: 16px;
+    font-size: var(--font-sm);
   }
 
   .sync-banner-right {

@@ -36,7 +36,7 @@
 
 .stage-header h4 {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   font-weight: 600;
   color: var(--text-color);
   text-transform: uppercase;
@@ -44,7 +44,7 @@
 }
 
 .empty-msg {
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   color: var(--text-color);
   opacity: 0.3;
   text-align: center;
@@ -114,7 +114,7 @@
 }
 
 .merge-summary {
-  font-size: 0.9rem;
+  font-size: var(--font-sm);
   font-weight: 600;
   margin-bottom: 8px;
   color: var(--text-color);
@@ -124,12 +124,12 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 0.75rem;
+  font-size: var(--font-xs);
   opacity: 0.5;
 }
 
 .confirm-message {
-  font-size: 1rem;
+  font-size: var(--font-base);
   color: var(--text-color);
   line-height: 1.6;
   opacity: 0.9;

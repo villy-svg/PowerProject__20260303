@@ -41,8 +41,9 @@
 }
 
 .billing-partner-tag {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.78rem;
+  font-family: var(--font-main);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--font-xs);
   color: var(--brand-green);
 }
 

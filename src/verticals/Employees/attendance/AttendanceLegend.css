@@ -9,7 +9,7 @@
 }
 
 .attendance-legend__item {
-  font-size: 0.7rem;
+  font-size: var(--font-xs);
   font-weight: 600;
   letter-spacing: 0.3px;
   padding: 2px 0;
@@ -61,7 +61,7 @@
 }
 
 .attendance-legend__icon-pending {
-  font-size: 0.72rem;
+  font-size: var(--font-xs);
   font-weight: 800;
 }
 

@@ -40,7 +40,7 @@
 
 .sandbox-modal-header h2 {
   font-family: 'Outfit', 'Inter', sans-serif;
-  font-size: 1.1rem;
+  font-size: var(--font-lg);
   font-weight: 800;
   letter-spacing: 1px;
   color: var(--brand-amber); /* Amber — uses --brand-amber token */
@@ -84,7 +84,7 @@
 
 .notice-title {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   font-weight: 800;
   color: var(--brand-amber);
   margin: 0 0 8px 0;
@@ -92,7 +92,7 @@
 }
 
 .sandbox-safety-notice p {
-  font-size: 0.9rem;
+  font-size: var(--font-sm);
   line-height: 1.5;
   color: var(--text-color);
   opacity: 0.9;
@@ -103,7 +103,7 @@
   background: var(--badge-red-bg);
   border-left: 3px solid var(--brand-red);
   padding: 10px 12px;
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   line-height: 1.4;
   color: color-mix(in srgb, var(--brand-red), white 20%);
   border-radius: 0 6px 6px 0;
@@ -118,14 +118,14 @@
 
 .import-dump-section h3 {
   font-family: 'Outfit', sans-serif;
-  font-size: 0.95rem;
+  font-size: var(--font-sm);
   font-weight: 800;
   letter-spacing: 0.5px;
   margin: 0;
 }
 
 .field-desc {
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   color: var(--text-color);
   opacity: 0.6;
   line-height: 1.4;
@@ -141,7 +141,7 @@
   padding: 12px;
   color: var(--text-color);
   font-family: 'JetBrains Mono', monospace;
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   line-height: 1.4;
   resize: none;
   outline: none;
@@ -155,56 +155,14 @@
 
 /* Status messages unified via shared <StatusMsg /> component */
 
-/* Modal Footer */
-.sandbox-modal-footer {
-  padding: 16px 24px max(16px, calc(12px + env(safe-area-inset-bottom, 0px)));
-  border-top: 1px solid var(--border-color);
+/* Quiet inline maintenance row (§16 Pattern 4) */
+.sandbox-inline-actions {
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
   align-items: center;
-  background: color-mix(in srgb, var(--bg-color), transparent 80%);
-  flex-shrink: 0;
-}
-
-.footer-right-actions {
-  display: flex;
-  gap: 12px;
-}
-
-/* Buttons — scoped to sandbox-modal-footer .halo-button to naturally beat base .halo-button */
-.sandbox-modal-footer .halo-button.clear-cache-btn {
-  color: color-mix(in srgb, var(--brand-red), white 20%);
-  border-color: color-mix(in srgb, var(--brand-red), transparent 70%);
-  background: color-mix(in srgb, var(--brand-red), transparent 95%);
-}
-
-.sandbox-modal-footer .halo-button.clear-cache-btn:hover {
-  border-color: var(--brand-red);
-  background: var(--badge-red-bg);
-  box-shadow: 0 0 12px color-mix(in srgb, var(--brand-red), transparent 80%);
-}
-
-/* Scoped to sandbox footer to avoid .cancel-btn global collision */
-.sandbox-modal-footer .halo-button.cancel-btn {
-  opacity: 0.6;
-  border-color: transparent;
-  background: none;
-}
-
-.sandbox-modal-footer .halo-button.cancel-btn:hover {
-  opacity: 1;
-}
-
-.sandbox-modal-footer .halo-button.import-btn {
-  color: var(--brand-amber);
-  border-color: color-mix(in srgb, var(--brand-amber), transparent 70%);
-  background: color-mix(in srgb, var(--brand-amber), transparent 95%);
-}
-
-.sandbox-modal-footer .halo-button.import-btn:hover {
-  border-color: var(--brand-amber);
-  background: color-mix(in srgb, var(--brand-amber), transparent 90%);
-  box-shadow: 0 0 12px color-mix(in srgb, var(--brand-amber), transparent 80%);
+  gap: 16px;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
 }
 
 /* Reuses canonical opacityFadeIn & slideUp from globalTheme.css */
@@ -220,7 +178,7 @@
 
 .role-simulator-section h3 {
   font-family: 'Outfit', sans-serif;
-  font-size: 0.95rem;
+  font-size: var(--font-sm);
   font-weight: 800;
   letter-spacing: 0.5px;
   margin: 0;
@@ -241,7 +199,7 @@
 
 .field-label {
   font-family: 'Outfit', sans-serif;
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -257,7 +215,7 @@
   padding: 10px 12px;
   color: var(--text-color);
   font-family: 'Inter', sans-serif;
-  font-size: 0.9rem;
+  font-size: var(--font-sm);
   outline: none;
   cursor: pointer;
   transition: border-color 0.2s, background-color 0.2s;
@@ -314,7 +272,7 @@ input.role-select {
 }
 
 .vertical-checkbox-card span {
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   font-weight: 500;
   color: var(--text-color);
 }
@@ -351,17 +309,5 @@ input.role-select {
   .sandbox-modal-body {
     padding: 16px;
     gap: 16px;
-  }
-
-  .sandbox-modal-footer {
-    padding: 12px 16px max(14px, calc(10px + env(safe-area-inset-bottom, 0px)));
-    flex-direction: column;
-    gap: 12px;
-    align-items: stretch;
-  }
-
-  .footer-right-actions {
-    flex-direction: column;
-    gap: 8px;
   }
 }

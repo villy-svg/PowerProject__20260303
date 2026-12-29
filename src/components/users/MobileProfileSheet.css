@@ -88,7 +88,7 @@
   border: 1px solid color-mix(in srgb, var(--brand-green), transparent 60%);
   color: var(--brand-green);
   font-weight: 800;
-  font-size: 0.88rem;
+  font-size: var(--font-sm);
   letter-spacing: 0.5px;
 }
 
@@ -104,13 +104,13 @@
 .mps-name {
   color: var(--text-color);
   font-weight: 700;
-  font-size: 0.95rem;
+  font-size: var(--font-sm);
   line-height: 1.2;
 }
 
 .mps-email {
   color: color-mix(in srgb, var(--text-color), transparent 48%);
-  font-size: 0.72rem;
+  font-size: var(--font-xs);
 }
 
 .mps-badges {
@@ -203,7 +203,7 @@
   border: 1px solid color-mix(in srgb, var(--brand-green), transparent 60%);
   background: var(--halo-bg);
   color: var(--brand-green);
-  font-size: 0.72rem;
+  font-size: var(--font-xs);
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
@@ -227,27 +227,27 @@
 }
 
 .mps-bank-label {
-  font-size: 0.72rem;
+  font-size: var(--font-xs);
   color: color-mix(in srgb, var(--text-color), transparent 52%);
 }
 
 .mps-bank-value {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 0.75rem;
+  font-size: var(--font-xs);
   font-weight: 600;
   color: var(--text-color);
   word-break: break-word;
 }
 
 .mps-pending-note {
-  font-size: 0.72rem;
+  font-size: var(--font-xs);
   font-weight: 600;
   color: var(--status-warning);
 }
 
 .mps-empty-note {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
   color: color-mix(in srgb, var(--text-color), transparent 52%);
 }
 
@@ -272,7 +272,7 @@
   border: none;
   border-bottom: 1px solid color-mix(in srgb, var(--text-color), transparent 93%);
   color: var(--text-color);
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   font-weight: 500;
   text-align: left;
   cursor: pointer;
@@ -340,7 +340,7 @@
   border: 1px solid color-mix(in srgb, var(--status-danger), transparent 76%);
   background: color-mix(in srgb, var(--status-danger), transparent 92%);
   color: var(--status-danger);
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -390,7 +390,7 @@
   border-radius: 10px;
   background: transparent;
   color: var(--brand-green);
-  font-size: 0.88rem;
+  font-size: var(--font-sm);
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -399,7 +399,7 @@
 }
 
 .mps-subview-title {
-  font-size: 0.95rem;
+  font-size: var(--font-sm);
   font-weight: 700;
   color: var(--text-color);
 }
@@ -425,7 +425,7 @@
   border: 1px solid var(--border-color);
   background: color-mix(in srgb, var(--text-color), transparent 95%);
   color: var(--text-color);
-  font-size: max(1rem, 1em); /* 16px floor prevents iOS Safari auto-zoom */
+  font-size: var(--font-sm); /* 16px floor prevents iOS Safari auto-zoom */
   outline: none;
 }
 
@@ -467,21 +467,21 @@
 }
 
 .mps-user-row-name {
-  font-size: 0.9rem;
+  font-size: var(--font-sm);
   font-weight: 600;
   color: var(--text-color);
 }
 
 .mps-user-row-role {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 0.68rem;
+  font-size: var(--font-xs);
   color: color-mix(in srgb, var(--text-color), transparent 52%);
 }
 
 .mps-empty-search {
   padding: 24px 12px;
   text-align: center;
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   color: color-mix(in srgb, var(--text-color), transparent 55%);
 }
 

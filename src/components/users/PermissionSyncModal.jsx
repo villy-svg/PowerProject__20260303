@@ -339,13 +339,13 @@ const PermissionSyncModal = ({ users = [], onClose, onSave, loading }) => {
             </div>
           </div>
 
-          <div className="modal-footer sticky">
-            <button type="button" className="halo-button cancel-btn" onClick={onClose} disabled={loading}>
+          <div className="sys-modal-footer">
+            <button type="button" className="sys-btn-ghost sys-footer-cancel" onClick={onClose} disabled={loading}>
               Cancel
             </button>
             <button
               type="submit"
-              className={`halo-button save-btn ${(!sourceUserId || targetUserIds.length === 0) ? 'disabled' : ''}`}
+              className="halo-button"
               disabled={loading || !sourceUserId || targetUserIds.length === 0}
             >
               {loading ? 'Syncing...' : `Sync to ${targetUserIds.length} User(s)`}

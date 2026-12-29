@@ -15,8 +15,8 @@
   background: transparent;
   color: var(--text-color);
   font-family: inherit;
-  font-size: 0.8rem;
-  font-weight: 700;
+  font-size: var(--font-sm);
+  font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
   transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease;
@@ -40,7 +40,7 @@
 .billing-ghost-btn--sm {
   min-height: 32px;
   padding: 0.25rem 0.65rem;
-  font-size: 0.74rem;
+  font-size: var(--font-xs);
 }
 
 .sys-btn-ghost--icon {
@@ -72,13 +72,13 @@
 .modal-footer .billing-ghost-btn {
   min-height: 44px;
   padding: 0.6rem 1.15rem;
-  font-size: 0.88rem;
+  font-size: var(--font-sm);
 }
 
 .sys-btn-ghost.master-action-btn,
 .billing-ghost-btn.master-action-btn {
   padding: 8px 16px;
-  font-size: 0.75rem;
+  font-size: var(--font-xs);
   letter-spacing: 0.5px;
   line-height: 1;
 }
@@ -96,10 +96,9 @@
   background: color-mix(in srgb, var(--status-danger), transparent 88%);
   color: var(--status-danger);
   font-family: inherit;
-  font-size: 0.8rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.45px;
+  font-size: var(--font-sm);
+  font-weight: 600;
+  letter-spacing: 0;
   cursor: pointer;
   transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
 }
@@ -169,7 +168,7 @@
 .sys-icon-btn--round {
   border-radius: 50%;
   color: var(--text-color);
-  font-size: 1.125rem;
+  font-size: var(--font-lg);
   line-height: 1;
 }
 
@@ -192,78 +191,131 @@
 .sys-icon-btn--reject  { --icon-tone: var(--status-danger); }
 .sys-icon-btn--warn    { --icon-tone: var(--status-warning); }
 
-/* @stable — Canonical borderless, equal-size compact ALL CAPS action bar buttons (UI Design System §2 & §15).
-   Shared across EmployeeApprovalReviewCard, UnmarkedAttendanceActionPanel, EmployeeStatusChangeModal,
-   HubTaskForm, EmployeeForm, and MeterReviewDrawer. Do not override without approval. */
+/* ── Quiet Inline Utility / Maintenance Link (UI Design System §16 Pattern 3 & 4) ── */
+.sys-inline-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 0;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--font-xs);
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.15s ease, opacity 0.15s ease;
+}
+
+.sys-inline-action:hover:not(:disabled) {
+  color: var(--brand-green);
+}
+
+.sys-inline-action--danger {
+  color: var(--status-danger);
+}
+
+.sys-inline-action--danger:hover:not(:disabled) {
+  color: var(--status-danger);
+  opacity: 0.85;
+}
+
+.sys-inline-action:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Canonical borderless, no-background, equal-size symmetrical Sentence-case modal footer & action bar buttons (§16).
+   Shared across all active modals, forms, review drawers, and approval cards. */
 .sys-action-bar.sys-action-bar .sys-btn-ghost,
-.sys-action-bar.sys-action-bar .halo-button {
-  flex: var(--action-bar-btn-flex, 0 0 auto);
+.sys-action-bar.sys-action-bar .halo-button,
+.sys-action-bar.sys-action-bar .sys-btn-danger,
+.sys-modal-footer.sys-modal-footer .sys-btn-ghost,
+.sys-modal-footer.sys-modal-footer .halo-button,
+.sys-modal-footer.sys-modal-footer .sys-btn-danger {
+  flex: var(--action-bar-btn-flex, 1 1 0);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   width: var(--action-bar-btn-width, auto);
   min-width: var(--action-bar-btn-min-width, 0);
-  height: var(--action-bar-btn-height, 40px);
-  min-height: var(--action-bar-btn-height, 40px);
-  padding: var(--action-bar-btn-padding, 0 12px);
+  height: var(--action-bar-btn-height, 38px);
+  min-height: var(--action-bar-btn-height, 38px);
+  padding: var(--action-bar-btn-padding, 0 14px);
   border: none;
-  border-radius: var(--radius-button);
+  border-radius: var(--radius-button, 10px);
+  background: transparent;
+  box-shadow: none;
+  transform: none;
   font-family: inherit;
-  font-size: var(--action-bar-btn-font-size, 0.75rem);
-  font-weight: 800;
-  letter-spacing: var(--action-bar-btn-letter-spacing, 0.05em);
-  text-transform: uppercase;
+  font-size: var(--font-sm);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
   line-height: 1;
   white-space: nowrap;
   opacity: 1;
   box-sizing: border-box;
+  transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
 }
 
 .sys-action-bar.sys-action-bar .sys-btn-ghost:focus-visible,
-.sys-action-bar.sys-action-bar .halo-button:focus-visible {
+.sys-action-bar.sys-action-bar .halo-button:focus-visible,
+.sys-modal-footer.sys-modal-footer .sys-btn-ghost:focus-visible,
+.sys-modal-footer.sys-modal-footer .halo-button:focus-visible {
   outline: 2px solid var(--brand-green);
   outline-offset: 2px;
 }
 
-.sys-action-bar.sys-action-bar .sys-btn-ghost {
+.sys-action-bar.sys-action-bar .sys-btn-ghost,
+.sys-modal-footer.sys-modal-footer .sys-btn-ghost {
+  color: var(--text-secondary);
+}
+
+.sys-action-bar.sys-action-bar .sys-btn-ghost:hover:not(:disabled),
+.sys-modal-footer.sys-modal-footer .sys-btn-ghost:hover:not(:disabled) {
   background: color-mix(in srgb, var(--text-color), transparent 94%);
   color: var(--text-color);
-  box-shadow: none;
 }
 
-.sys-action-bar.sys-action-bar .sys-btn-ghost:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--text-color), transparent 88%);
-  color: var(--text-color);
+.sys-action-bar.sys-action-bar .sys-btn-ghost--danger,
+.sys-action-bar.sys-action-bar .sys-btn-danger,
+.sys-modal-footer.sys-modal-footer .sys-btn-ghost--danger,
+.sys-modal-footer.sys-modal-footer .sys-btn-danger {
+  color: var(--status-danger);
 }
 
-.sys-action-bar.sys-action-bar .sys-btn-ghost--danger {
+.sys-action-bar.sys-action-bar .sys-btn-ghost--danger:hover:not(:disabled),
+.sys-action-bar.sys-action-bar .sys-btn-danger:hover:not(:disabled),
+.sys-modal-footer.sys-modal-footer .sys-btn-ghost--danger:hover:not(:disabled),
+.sys-modal-footer.sys-modal-footer .sys-btn-danger:hover:not(:disabled) {
   background: color-mix(in srgb, var(--status-danger), transparent 90%);
   color: var(--status-danger);
-  box-shadow: none;
 }
 
-.sys-action-bar.sys-action-bar .sys-btn-ghost--danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--status-danger), transparent 82%);
-  color: var(--status-danger);
-}
-
-.sys-action-bar.sys-action-bar .halo-button {
-  background: color-mix(in srgb, var(--action-bar-primary-tone, var(--brand-green)), transparent 88%);
+.sys-action-bar.sys-action-bar .halo-button,
+.sys-modal-footer.sys-modal-footer .halo-button {
   color: var(--action-bar-primary-tone, var(--brand-green));
-  box-shadow: 0 0 3px var(--action-bar-primary-glow, var(--halo-glow));
 }
 
-.sys-action-bar.sys-action-bar .halo-button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--action-bar-primary-tone, var(--brand-green)), transparent 80%);
-  box-shadow: 0 0 18px var(--action-bar-primary-hover-glow, var(--action-bar-primary-glow, var(--halo-glow)));
+.sys-action-bar.sys-action-bar .halo-button:hover:not(:disabled),
+.sys-modal-footer.sys-modal-footer .halo-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--action-bar-primary-tone, var(--brand-green)), transparent 90%);
+  border: none;
+  box-shadow: none;
+  transform: none;
 }
 
 .sys-action-bar.sys-action-bar .sys-btn-ghost:disabled,
-.sys-action-bar.sys-action-bar .halo-button:disabled {
-  opacity: 0.45;
-  box-shadow: none;
-  transform: none;
+.sys-action-bar.sys-action-bar .halo-button:disabled,
+.sys-action-bar.sys-action-bar .sys-btn-danger:disabled,
+.sys-modal-footer.sys-modal-footer .sys-btn-ghost:disabled,
+.sys-modal-footer.sys-modal-footer .halo-button:disabled,
+.sys-modal-footer.sys-modal-footer .sys-btn-danger:disabled {
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
@@ -281,14 +333,8 @@
     min-height: 44px;
   }
 
-  .sys-action-bar.sys-action-bar {
+  .sys-action-bar.sys-action-bar,
+  .sys-modal-footer.sys-modal-footer {
     --action-bar-btn-height: 44px;
-  }
-}
-
-@media screen and (max-width: 480px) {
-  .sys-action-bar.sys-action-bar {
-    --action-bar-btn-font-size: 0.72rem;
-    --action-bar-btn-letter-spacing: 0.04em;
   }
 }

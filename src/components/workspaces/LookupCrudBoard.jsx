@@ -351,15 +351,15 @@ const LookupCrudBoard = ({
                 <StatusMsg msg={statusMsg} />
               </div>
 
-              <div className="modal-footer">
+              <div className="sys-modal-footer">
                 <button
                   type="button"
-                  className="halo-button cancel-btn"
+                  className="sys-btn-ghost sys-footer-cancel"
                   onClick={handleCloseModal}
                 >
                   Cancel
                 </button>
-                <button type="submit" className="halo-button save-btn" disabled={loading}>
+                <button type="submit" className="halo-button" disabled={loading}>
                   {loading ? 'Saving...' : (editingItem ? 'Update' : 'Create')}
                 </button>
               </div>

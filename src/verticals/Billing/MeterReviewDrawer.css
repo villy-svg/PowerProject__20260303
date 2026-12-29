@@ -1,11 +1,13 @@
 /*
  * MeterReviewDrawer — Desktop & mobile review workbench
  *
- * Hierarchy: photo evidence + highlighted Meter # & Verified reading first,
- * followed by secondary units summary, anomaly actions, partner, and switches.
+ * Composes canonical primitives from src/styles/systems/systemSheets.css
+ * (.sys-chip-grid, .sys-chip, .sys-chip-input, .sys-flat-list, .sys-flat-row,
+ * .sys-field-label, .sys-field-value, .sys-field-sub, .sys-switch).
+ * Zero hardcoded font sizes — strictly uses var(--font-xs|sm|base|lg).
  */
 
-/* ───────── Modal frame (the overlay carries .meter-review-modal) ───────── */
+/* ───────── Modal frame (inherits neutral Sentence-case header from TaskModal.css) ───────── */
 .meter-review-modal .task-modal-content {
   width: min(1120px, 96vw);
   max-width: none;
@@ -17,28 +19,16 @@
   padding: 16px 24px;
 }
 
-.meter-review-modal .task-modal-header h2 {
-  font-size: 1.125rem;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-  text-transform: none;
-  color: var(--text-color);
-}
-
 /* Shared flex-column primitives */
 .meter-review-shell,
 .meter-review-photo-pane,
 .meter-review-lightbox,
 .meter-review-form-pane,
 .meter-review-verify-card,
-.meter-review-verify-meter,
 .meter-review-fields-group,
-.meter-review-result,
-.meter-review-trail-item,
 .meter-review-anomaly-block,
 .meter-review-blocker-card,
 .meter-review-note-box,
-.meter-review-switch-text,
 .meter-review-self-body,
 .meter-review-reason-panel,
 .meter-review-readonly-summary {
@@ -48,8 +38,6 @@
 
 .meter-review-meta-strip,
 .meter-review-lightbox-head,
-.meter-review-result-head,
-.meter-review-switch-row,
 .meter-review-footer {
   display: flex;
   align-items: center;
@@ -84,11 +72,12 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  font-size: 0.875rem;
+  font-size: var(--font-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 .meter-review-wa-tag {
-  font-size: 0.8125rem;
+  font-size: var(--font-xs);
   color: var(--status-success);
 }
 
@@ -101,7 +90,7 @@
 .meter-review-queue-pos {
   min-width: 56px;
   text-align: center;
-  font-size: 0.8125rem;
+  font-size: var(--font-xs);
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -185,13 +174,13 @@
 
 .meter-review-lightbox-title {
   color: var(--text-color);
-  font-size: 0.875rem;
+  font-size: var(--font-sm);
 }
 
 .meter-review-lightbox-close {
   width: 44px;
   height: 44px;
-  font-size: 1.5rem;
+  font-size: var(--font-lg);
 }
 
 .meter-review-lightbox-stage {
@@ -252,7 +241,7 @@
 .meter-review-zoom-label {
   min-width: 44px;
   text-align: center;
-  font-size: 0.8125rem;
+  font-size: var(--font-xs);
   font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
 }
@@ -269,16 +258,9 @@
   gap: 8px;
 }
 
-.meter-review-submitter {
-  margin: 0;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--text-secondary);
-}
-
-/* Right: decision (scrolls independently; footer stays visible) */
+/* Right: verification + flat hairline rows (scrolls independently; footer stays visible) */
 .meter-review-form-pane {
-  gap: 20px;
+  gap: 14px;
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
@@ -286,155 +268,40 @@
   border-left: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
 }
 
-.meter-review-fields-group {
-  gap: 16px;
-}
-
-/* Form controls inside review pane (.form-group chrome reset lives in .billing-form-reset) */
-.meter-review-form-pane .form-group {
-  gap: 8px;
-}
-
-.meter-review-form-pane .form-input-container {
-  min-height: 44px;
-  padding: 0 14px;
-  background: var(--surface-card);
-  border: 1px solid color-mix(in srgb, var(--text-color), transparent 86%);
-  border-radius: var(--radius-button);
-}
-
-.meter-review-form-pane .form-input-container .custom-select-trigger {
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: var(--text-color);
-  justify-content: space-between;
-}
-
-/* ───────── Typography primitives (3-step scale: 1.25rem hero · 0.875rem body · 0.8125rem label/meta) ───────── */
-/* Field & section labels: muted sentence case so hero values carry the visual weight (UI Design System §6.D & §9.C) */
-.meter-review-form-pane .form-group label.meter-review-field-label,
-.meter-review-field-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--text-secondary);
-  opacity: 1;
-}
-
-/* ───────── 1. Primary verification pair (flat — no outer card chrome per Single-Border Minimalism §9) ───────── */
 .meter-review-verify-card {
-  gap: 14px;
+  gap: 10px;
 }
 
-.meter-review-verify-meter {
-  gap: 4px;
+.meter-review-fields-group {
+  gap: 12px;
 }
 
-/* Scoped (0,2,0) so both Meter # and Verified reading input stay identical 1.25rem across desktop & mobile */
-.meter-review-verify-card .meter-review-hero-value {
-  font-size: 1.25rem;
-  font-weight: 700;
-  line-height: 1.2;
-  color: var(--text-color);
-  font-variant-numeric: tabular-nums;
-}
-
-.meter-review-verify-card .meter-review-hero-value.is-warning,
-.meter-review-result-value.is-warning {
-  color: var(--status-warning);
-}
-
-/* Shared neutral tonal surface (Units summary, Anomaly bar, Operator note) */
-.meter-review-result,
+/* Shared neutral tonal surface (Anomaly bar, Operator note) */
 .meter-review-anomaly-bar,
 .meter-review-note-box {
   border-radius: var(--radius-button);
   background: color-mix(in srgb, var(--text-color), transparent 96%);
 }
 
-/* ───────── 2. Secondary units summary (compact, below primary check) ───────── */
-.meter-review-result {
-  gap: 6px;
-  padding: 12px 14px;
-}
-
-.meter-review-result-head {
-  gap: 8px;
-}
-
-.meter-review-result-value {
-  font-size: 0.875rem;
-  font-weight: 700;
-  line-height: 1.2;
-  color: var(--brand-green);
-  font-variant-numeric: tabular-nums;
-}
-
-.meter-review-unit-suffix {
-  margin-left: 4px;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--text-secondary);
-}
-
-.meter-review-result-trail {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 2px;
-  padding-top: 8px;
-  border-top: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
-}
-
-.meter-review-trail-item {
-  gap: 2px;
-  min-width: 0;
-}
-
-.meter-review-trail-label,
-.meter-review-trail-sub {
-  font-size: 0.8125rem;
-  color: var(--text-secondary);
-}
-
-.meter-review-trail-value {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--text-color);
-  font-variant-numeric: tabular-nums;
-}
-
-.meter-review-trail-sub {
-  opacity: 0.75;
-}
-
-.meter-review-trail-arrow {
-  color: var(--text-secondary);
-  opacity: 0.6;
-}
-
 .meter-review-anomaly-block {
-  gap: 12px;
+  gap: 10px;
 }
 
 .meter-review-accepted-note {
   margin: 0;
-  font-size: 0.8125rem;
+  padding: 0 12px;
+  font-size: var(--font-xs);
   line-height: 1.4;
   color: var(--text-secondary);
 }
 
-/* Neutral tonal container so the amber warning icon and yellow Accept anomaly button stand out clearly */
+/* Neutral tonal container so the amber warning icon and Accept anomaly button stand out clearly */
 .meter-review-anomaly-bar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 10px 14px;
+  padding: 10px 12px;
   color: var(--text-color);
 }
 
@@ -446,7 +313,7 @@
 .meter-review-anomaly-text {
   flex: 1 1 auto;
   min-width: 0;
-  font-size: 0.8125rem;
+  font-size: var(--font-xs);
   font-weight: 600;
   line-height: 1.35;
 }
@@ -454,8 +321,8 @@
 /* Shared warning notice surface (Unlinked Meter / Unable to Read / Maker-Checker self-submission) */
 .meter-review-blocker-card,
 .meter-review-self-banner {
-  gap: 12px;
-  padding: 14px 16px;
+  gap: 10px;
+  padding: 12px;
   border-radius: var(--radius-button);
   background: color-mix(in srgb, var(--status-warning), transparent 90%);
   color: var(--status-warning);
@@ -485,7 +352,7 @@
 .meter-review-blocker-copy,
 .meter-review-self-copy {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--font-sm);
   line-height: 1.45;
   color: var(--text-color);
 }
@@ -511,8 +378,7 @@
 
 .meter-review-note-box {
   gap: 4px;
-  padding: 12px 16px;
-  font-size: 0.875rem;
+  padding: 10px 12px;
 }
 
 .meter-review-note-box p,
@@ -520,118 +386,29 @@
   margin: 0;
 }
 
-/* ───────── 2. Inputs ───────── */
-.meter-review-input,
+/* Reject / revision / re-open inline panel */
+.meter-review-reason-panel {
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-button);
+  background: var(--halo-bg);
+}
+
 .meter-review-textarea {
   width: 100%;
   box-sizing: border-box;
   min-height: 44px;
-  padding: 10px 14px;
+  padding: 10px 12px;
   border-radius: var(--radius-button);
-  border: 1px solid color-mix(in srgb, var(--text-color), transparent 86%);
+  border: 1px solid color-mix(in srgb, var(--text-color), transparent 80%);
   background: var(--surface-card);
   color: var(--text-color);
-  font-size: 0.875rem;
+  font-size: var(--font-sm);
 }
 
-.meter-review-input.meter-review-hero-value {
-  min-height: 48px;
-}
-
-.meter-review-input:focus,
 .meter-review-textarea:focus {
   outline: none;
   border-color: var(--brand-green);
-}
-
-/* ───────── 3. Switches (single pattern for every on/off option) ───────── */
-.meter-review-switch-row {
-  gap: 16px;
-  padding: 12px 0;
-  border-top: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
-  cursor: pointer;
-}
-
-.meter-review-switch-row--bare {
-  padding: 4px 0 0;
-  border-top: none;
-}
-
-.meter-review-switch-text {
-  gap: 2px;
-  min-width: 0;
-}
-
-.meter-review-switch-title {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--text-color);
-}
-
-.meter-review-switch-hint {
-  font-size: 0.8125rem;
-  color: var(--text-secondary);
-}
-
-.meter-review-switch-row .meter-review-switch {
-  appearance: none;
-  -webkit-appearance: none;
-  position: relative;
-  box-sizing: border-box;
-  flex: 0 0 40px;
-  width: 40px;
-  min-width: 40px;
-  height: 24px;
-  min-height: 24px;
-  margin: 0;
-  padding: 0;
-  border: none;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--text-color), transparent 82%);
-  cursor: pointer;
-  transition: background 0.2s ease;
-}
-
-.meter-review-switch::after {
-  content: '';
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--bg-color);
-  transition: transform 0.2s ease;
-}
-
-.meter-review-switch:checked {
-  background: var(--brand-green);
-}
-
-.meter-review-switch--warn:checked {
-  background: var(--status-warning);
-}
-
-.meter-review-switch:checked::after {
-  transform: translateX(16px);
-}
-
-.meter-review-switch:focus-visible {
-  outline: 2px solid var(--brand-green);
-  outline-offset: 2px;
-}
-
-.meter-review-switch:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* Reject / revision / re-open inline panel */
-.meter-review-reason-panel {
-  gap: 12px;
-  padding: 16px;
-  border-radius: var(--radius-button);
-  background: var(--halo-bg);
 }
 
 .meter-review-reason-actions {
@@ -642,16 +419,16 @@
 
 .meter-review-readonly-summary {
   gap: 8px;
-  font-size: 0.875rem;
+  padding: 0 12px;
+  font-size: var(--font-sm);
 }
 
-/* ───────── Buttons (shared .sys-btn-ghost / .sys-icon-btn live in systemButtons.css) ───────── */
 /* Inline action inside the anomaly bar */
 .meter-review-anomaly-bar .meter-review-accept-btn {
   margin-left: auto;
   min-height: 32px;
   padding: 0 12px;
-  font-size: 0.8125rem;
+  font-size: var(--font-xs);
 }
 
 /* Photo switcher chip */
@@ -663,7 +440,7 @@
   border: 1px solid color-mix(in srgb, var(--text-color), transparent 86%);
   background: transparent;
   color: var(--text-secondary);
-  font-size: 0.8125rem;
+  font-size: var(--font-xs);
   font-weight: 600;
   cursor: pointer;
 }
@@ -674,31 +451,10 @@
   color: var(--brand-green);
 }
 
-/* ───────── Footer ───────── */
-/* @stable — Locked MeterReviewDrawer footer layout; button visuals inherit canonically from .sys-action-bar in systemButtons.css */
-.meter-review-footer {
-  gap: 16px;
-  padding: 16px 24px;
-  border-top: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
-  --action-bar-btn-min-width: 172px;
-  --action-bar-btn-padding: 0 16px;
-}
-
-.meter-review-footer--readonly {
-  justify-content: flex-end;
-}
-
-.meter-review-footer-secondary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 /*
  * ───────── Narrow screens: one linear scroll ─────────
- * Reading order on a phone: status/anomaly tags (meta strip) -> photo (the proof) ->
- * highlighted Meter # + Verified reading -> blockers -> secondary details (Units used, Accept anomaly, partner, switches).
- * .meter-review-form-pane uses display: contents so its children can be ordered around the photo.
+ * Reading order on a phone: meta strip -> photo -> Option 1 chips (Meter #, Operator, Verified reading) ->
+ * blockers -> Option 2 flat hairline rows (Units used, Tentative partner, Meter replaced / reset).
  */
 @media screen and (max-width: 900px) {
   .meter-review-modal .task-modal-content {
@@ -740,12 +496,8 @@
   .meter-review-form-pane > [role="alert"],
   .meter-review-form-pane > [role="status"] { order: 0; }
   .meter-review-photo-pane { order: 1; padding: 0; gap: 8px; }
-  .meter-review-form-pane > .meter-review-verify-card { order: 2; gap: 12px; }
+  .meter-review-form-pane > .meter-review-verify-card { order: 2; gap: 10px; }
   .meter-review-form-pane > .meter-review-blocker-card { order: 3; }
-
-  .meter-review-anomaly-bar {
-    padding: 8px 12px;
-  }
 
   /* Un-float zoom/rotate toolbar below the photo on mobile so 0% of the meter image is covered */
   .meter-review-photo-frame {
@@ -769,32 +521,10 @@
   .meter-review-footer {
     position: sticky;
     bottom: 0;
-    flex-direction: column-reverse;
-    align-items: stretch;
-    gap: 8px;
-    padding: 10px 16px max(10px, env(safe-area-inset-bottom));
-    background: var(--surface-card);
-    --action-bar-btn-min-width: 0;
-    --action-bar-btn-padding: 0 12px;
-  }
-
-  /* Uses canonical systemButtons.css token so Reject & Request Revision split 50/50 cleanly */
-  .meter-review-footer-secondary {
-    gap: 8px;
-    --action-bar-btn-flex: 1 1 0;
-  }
-
-  .meter-review-footer--readonly .meter-review-footer-secondary {
-    flex-wrap: wrap;
-  }
-
-  .meter-review-footer .meter-review-primary-btn {
-    width: 100%;
   }
 }
 
-/* Keyboard-open & short-landscape compaction: unpin the 2-row footer and slim chrome
-   so the meter photo and focused reading/reason inputs stay unobstructed above iOS/Android keyboards */
+/* Keyboard-open & short-landscape compaction */
 body[data-keyboard="open"] .meter-review-modal .task-modal-header {
   padding: 4px 12px;
 }
@@ -830,34 +560,8 @@ body[data-keyboard="open"] .meter-review-modal .meter-review-footer {
     padding-bottom: 10px;
   }
 }
+
 @media screen and (max-width: 768px) {
-  /* Whole row is the 44px+ touch target; the switch keeps a fixed pill size */
-  .meter-review-switch-row {
-    min-height: 48px;
-  }
-
-  .meter-review-switch-row .meter-review-switch {
-    width: 44px;
-    min-width: 44px;
-    flex-basis: 44px;
-    height: 26px;
-    min-height: 26px;
-  }
-
-  .meter-review-switch-row .meter-review-switch::after {
-    width: 20px;
-    height: 20px;
-  }
-
-  .meter-review-switch-row .meter-review-switch:checked::after {
-    transform: translateX(18px);
-  }
-
-  .meter-review-input,
-  .meter-review-textarea {
-    font-size: max(1rem, 1em);
-  }
-
   .meter-review-anomaly-bar .meter-review-accept-btn,
   .meter-review-chip-btn {
     min-height: 44px;

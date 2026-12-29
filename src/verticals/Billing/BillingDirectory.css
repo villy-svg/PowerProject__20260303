@@ -80,7 +80,7 @@
 .billing-dir-quick-form .form-input-container input,
 .billing-dir-quick-form .form-input-container .custom-select-trigger,
 .billing-dir-compact-select .custom-select-trigger {
-  font-size: 0.82rem;
+  font-size: var(--font-sm);
   font-weight: 500;
 }
 
@@ -95,7 +95,7 @@
 .billing-dir-toolbar-btn {
   min-height: 36px;
   padding: 0 12px;
-  font-size: 0.74rem;
+  font-size: var(--font-xs);
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
@@ -109,7 +109,7 @@
 
 /* .billing-dir-table base rules live canonically in systemCards.css (.sys-table) */
 .billing-dir-table {
-  font-size: 0.84rem;
+  font-size: var(--font-sm);
 }
 
 .billing-dir-table th,
@@ -120,7 +120,7 @@
 }
 
 .billing-dir-table th {
-  font-size: 0.69rem;
+  font-size: var(--font-xs);
   letter-spacing: 0.05em;
   color: var(--text-secondary);
   opacity: 1;
@@ -129,7 +129,7 @@
 .billing-dir-table--compact th,
 .billing-dir-table--compact td {
   padding: 0.4rem 0.5rem;
-  font-size: 0.78rem;
+  font-size: var(--font-xs);
 }
 
 .billing-dir-table tr.is-muted td {
@@ -147,13 +147,13 @@
 }
 
 .billing-dir-inline-select .custom-select-trigger {
-  font-size: 0.8rem;
+  font-size: var(--font-sm);
 }
 
 .billing-dir-row-btn {
   min-height: 28px;
   padding: 0 10px;
-  font-size: 0.69rem;
+  font-size: var(--font-xs);
 }
 
 .billing-dir-danger-btn {
@@ -167,21 +167,22 @@
 }
 
 .billing-dir-mono {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.78rem;
+  font-family: var(--font-main);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--font-xs);
   color: var(--text-secondary);
   white-space: nowrap;
 }
 
 .billing-dir-muted {
-  font-size: 0.78rem;
+  font-size: var(--font-xs);
   color: var(--text-secondary);
 }
 
 .billing-dir-empty {
   margin: 0.75rem 0 0.25rem;
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
 }
 
 .billing-hidden-file-input {
@@ -223,7 +224,7 @@
 
 .billing-mobile-card__meta {
   gap: 0.35rem 0.6rem;
-  font-size: 0.76rem;
+  font-size: var(--font-xs);
   color: var(--text-secondary);
 }
 
@@ -279,13 +280,14 @@
 
 /* .billing-dir-group-name truncation lives canonically in systemCards.css (.sys-truncate) */
 .billing-dir-group-name {
-  font-size: 0.94rem;
+  font-size: var(--font-sm);
   font-weight: 700;
 }
 
 .billing-dir-group-count {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.85rem;
+  font-family: var(--font-main);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--font-sm);
   font-weight: 800;
   color: var(--brand-green);
   white-space: nowrap;
@@ -294,7 +296,7 @@
 
 .billing-dir-group-meta {
   gap: 0.35rem;
-  font-size: 0.74rem;
+  font-size: var(--font-xs);
   color: var(--text-secondary);
 }
 
@@ -309,7 +311,7 @@
   border-radius: 6px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 0.72rem;
+  font-size: var(--font-xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -337,6 +339,11 @@
   padding: 16px 20px;
 }
 
+/* Prevent overflow-x:auto table wrappers inside flex-column modals from collapsing to 0px height */
+.billing-modal-body > * {
+  flex-shrink: 0;
+}
+
 .billing-context-strip {
   gap: 0.5rem;
   padding: 0.55rem 0.75rem;
@@ -346,7 +353,7 @@
 
 .billing-context-label {
   font-weight: 600;
-  font-size: 0.88rem;
+  font-size: var(--font-sm);
 }
 
 .billing-history-list {
@@ -365,13 +372,13 @@
 
 .billing-history-route {
   margin: 0;
-  font-size: 0.82rem;
+  font-size: var(--font-sm);
 }
 
 /* Shared Bulk Import Modal Primitives (used by HubMeterBulkImportModal & MeterReadingsBulkImportModal) */
 .billing-bulk-hint {
   margin: 0;
-  font-size: 0.82rem;
+  font-size: var(--font-sm);
   line-height: 1.45;
   color: var(--text-secondary);
 }
@@ -391,12 +398,12 @@
 .billing-bulk-warn-text,
 .billing-bulk-error-text {
   font-weight: 700;
-  font-size: 0.78rem;
+  font-size: var(--font-xs);
 }
 
 .billing-bulk-valid-text { color: var(--status-success); }
 .billing-bulk-warn-text { color: var(--status-warning); }
-.billing-bulk-error-text { color: var(--status-danger); font-size: 0.76rem; }
+.billing-bulk-error-text { color: var(--status-danger); font-size: var(--font-xs); }
 
 @media screen and (max-width: 1024px) {
   .billing-dir-table-wrap {
@@ -419,7 +426,7 @@
 
   .billing-dir-quick-form .form-input-container input,
   .billing-dir-compact-select input {
-    font-size: max(1rem, 1em);
+    font-size: var(--font-sm);
   }
 
   .billing-dir-text-btn {

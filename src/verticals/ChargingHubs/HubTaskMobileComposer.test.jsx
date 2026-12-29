@@ -84,14 +84,16 @@ describe('HubTaskMobileComposer', () => {
     expect(props.handleHubChange).toHaveBeenCalledWith(['h1']);
   });
 
-  it('keeps Parent Task collapsed behind "+ More options" until expanded', () => {
+  it('keeps Parent task collapsed behind "+ More options" until expanded', () => {
     const props = baseProps();
     render(<HubTaskMobileComposer {...props} />);
 
-    expect(screen.queryByText('Parent Task')).not.toBeInTheDocument();
+    expect(screen.queryByText('Parent task')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /\+ More options/i }));
-    expect(screen.getByText('Parent Task')).toBeInTheDocument();
+    const parentLabel = screen.getByText('Parent task');
+    expect(parentLabel).toBeInTheDocument();
+    expect(parentLabel).toHaveClass('sys-field-label');
   });
 
   it('adapts cleanly for escalation tasks (full-width Photos row, AnonToggle at bottom, hides Priority & Function)', () => {

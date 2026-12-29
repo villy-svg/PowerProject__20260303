@@ -245,16 +245,6 @@ const HubTaskForm = ({
     });
   };
 
-  const handleCancelWithConfirm = () => {
-    if (isDirty || files.length > 0) {
-      if (window.confirm('You have unsaved changes. Are you sure you want to close?')) {
-        onCancel();
-      }
-    } else {
-      onCancel();
-    }
-  };
-
   const fanOutInfo = orchestrationService.predictFanOut(formData.hub_ids, formData.assigned_to);
 
   return (
@@ -368,48 +358,43 @@ const HubTaskForm = ({
         </div>
       )}
 
-      {/* @stable — Locked borderless equal-size compact ALL CAPS footer (.sys-action-bar in systemButtons.css); max 1 .halo-button primary CTA */}
-      <div className="form-footer sticky sys-action-bar">
-        {step === 2 ? (
-          <>
-            <button key="back-btn" type="button" className="sys-btn-ghost u-mr-auto" onClick={() => setStep(1)}>
-              ← Back
+      {/* Canonical borderless equidistant footer (§16) — omitted when read-only/clean (header × closes) */}
+      {(step === 2 || isDirty || (activeVertical !== 'escalation_tasks' && (formData.hub_ids.length > 1 || formData.assigned_to.length > 1))) && (
+        <div className="sys-modal-footer sys-modal-footer--equal sys-action-bar">
+          {step === 2 ? (
+            <>
+              <button key="back-btn" type="button" className="sys-btn-ghost" onClick={() => setStep(1)}>
+                ← Back
+              </button>
+              <button key="save-btn" type="submit" className="halo-button save-btn" disabled={loading}>
+                {loading ? 'Saving...' : (initialData?.id ? 'Save Changes' : 'Create Task')}
+              </button>
+            </>
+          ) : activeVertical !== 'escalation_tasks' && (formData.hub_ids.length > 1 || formData.assigned_to.length > 1) ? (
+            <button
+              key="next-btn"
+              type="button"
+              className="halo-button save-btn"
+              onClick={handleNextStep}
+              disabled={!allEmployees || allEmployees.length === 0}
+            >
+              Next: Orchestrate Team
             </button>
-            <button key="close-btn" type="button" className="sys-btn-ghost" onClick={handleCancelWithConfirm}>
-              Close
-            </button>
+          ) : (
             <button key="save-btn" type="submit" className="halo-button save-btn" disabled={loading}>
-              {loading ? 'Saving...' : (initialData?.id ? 'Save Changes' : 'Create Task')}
+              {loading
+                ? 'Saving...'
+                : initialData?.id
+                  ? 'Update Task'
+                  : activeVertical === 'escalation_tasks'
+                    ? 'Submit Request'
+                    : formData.hub_ids.length > 1
+                      ? 'Create Batch'
+                      : 'Create Task'}
             </button>
-          </>
-        ) : activeVertical !== 'escalation_tasks' && (formData.hub_ids.length > 1 || formData.assigned_to.length > 1) ? (
-          <button
-            key="next-btn"
-            type="button"
-            className="halo-button save-btn u-ml-auto"
-            onClick={handleNextStep}
-            disabled={!allEmployees || allEmployees.length === 0}
-          >
-            Next: Orchestrate Team
-          </button>
-        ) : isDirty ? (
-          <button key="save-btn" type="submit" className="halo-button save-btn u-ml-auto" disabled={loading}>
-            {loading
-              ? 'Saving...'
-              : initialData?.id
-                ? 'Update Task'
-                : activeVertical === 'escalation_tasks'
-                  ? 'Submit Request'
-                  : formData.hub_ids.length > 1
-                    ? 'Create Batch'
-                    : 'Create Task'}
-          </button>
-        ) : (
-          <button key="close-btn" type="button" className="sys-btn-ghost u-ml-auto" onClick={handleCancelWithConfirm}>
-            Close
-          </button>
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </form>
   );
 };

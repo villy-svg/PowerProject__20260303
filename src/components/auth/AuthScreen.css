@@ -65,14 +65,14 @@
 
 .pending-activation-content h2,
 .profile-setup-content h2 {
-  font-size: clamp(20px, 4vw, 24px);
+  font-size: var(--font-lg);
   font-weight: 700;
   margin: 0;
 }
 
 .pending-activation-content p,
 .profile-setup-content p {
-  font-size: 15px;
+  font-size: var(--font-sm);
   line-height: 1.6;
   color: var(--text-color);
   margin: 0;

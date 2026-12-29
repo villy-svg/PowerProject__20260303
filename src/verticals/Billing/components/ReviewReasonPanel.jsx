@@ -18,7 +18,7 @@ const ReviewReasonPanel = ({
   panelRef = null,
 }) => (
   <div className="meter-review-reason-panel" ref={panelRef}>
-    <label htmlFor={id} className="meter-review-field-label">
+    <label htmlFor={id} className="sys-field-label">
       {label}
     </label>
     <textarea

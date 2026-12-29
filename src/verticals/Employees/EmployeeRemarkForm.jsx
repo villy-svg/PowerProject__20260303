@@ -247,16 +247,17 @@ const EmployeeRemarkForm = ({
         )}
       </div>
 
-      <div className="form-footer">
-        <button
-          type={canSubmit ? "submit" : "button"}
-          className={`halo-button ${canSubmit ? 'save-btn' : 'close-btn'}`}
-          onClick={canSubmit ? undefined : onCancel}
-          disabled={loading}
-        >
-          {loading ? 'Saving...' : (initialData?.id ? (canSubmit ? 'Update Task' : 'Close') : 'Create Task')}
-        </button>
-      </div>
+      {canSubmit && (
+        <div className="sys-modal-footer">
+          <button
+            type="submit"
+            className="halo-button"
+            disabled={loading}
+          >
+            {loading ? 'Saving...' : (initialData?.id ? 'Update Task' : 'Create Task')}
+          </button>
+        </div>
+      )}
     </form>
   );
 };

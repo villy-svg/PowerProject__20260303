@@ -190,12 +190,12 @@ const AttendanceSuggestEditModal = ({
           </div>
           <button
             type="button"
-            className="halo-button modal-close-btn"
+            className="sys-modal-close"
             onClick={onClose}
             id="suggest-edit-modal-close"
             aria-label="Close modal"
           >
-            ✕
+            &times;
           </button>
         </div>
 
@@ -214,10 +214,10 @@ const AttendanceSuggestEditModal = ({
                 </div>
               )}
             </div>
-            <div className="modal-footer">
+            <div className="sys-modal-footer sys-modal-footer--equal">
               <button
                 type="button"
-                className="halo-button suggest-edit-modal__cancel-btn"
+                className="sys-btn-ghost"
                 onClick={() => setShowResubmitConfirm(false)}
                 disabled={isSubmitting}
               >
@@ -225,7 +225,7 @@ const AttendanceSuggestEditModal = ({
               </button>
               <button
                 type="button"
-                className="halo-button suggest-edit-modal__submit-btn"
+                className="halo-button"
                 onClick={() => executeSubmit(true)}
                 disabled={isSubmitting}
               >
@@ -357,10 +357,10 @@ const AttendanceSuggestEditModal = ({
           </div>
 
           {/* Footer Actions */}
-          <div className="modal-footer">
+          <div className="sys-modal-footer">
             <button
               type="button"
-              className="halo-button suggest-edit-modal__cancel-btn"
+              className="sys-btn-ghost sys-footer-cancel"
               onClick={onClose}
               disabled={isSubmitting}
             >
@@ -368,7 +368,7 @@ const AttendanceSuggestEditModal = ({
             </button>
             <button
               type="submit"
-              className="halo-button suggest-edit-modal__submit-btn"
+              className="halo-button"
               disabled={isSubmitting || isPreJoinDate || isPostExitDate || isOutsideViewerWindow}
               id="suggest-edit-submit"
             >
