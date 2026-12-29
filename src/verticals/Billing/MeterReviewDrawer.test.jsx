@@ -512,7 +512,7 @@ describe('MeterReviewDrawer', () => {
     });
   });
 
-  it('exposes mobile keyboard hints, keeps Correction reason adjacent to Verified reading, and renders anomaly label as text beside yellow Accept button', async () => {
+  it('highlights Meter # + Verified reading in primary verify card, shows anomaly tag on top, and keeps Accept anomaly below', async () => {
     const anomalousReading = {
       ...SAMPLE_PENDING,
       anomaly_flags: ['high_spike'],
@@ -528,24 +528,65 @@ describe('MeterReviewDrawer', () => {
       />
     );
 
-    const readingInput = await screen.findByLabelText(/Verified reading/i);
+    const verifyCard = await screen.findByLabelText(/Primary reading verification/i);
+    const readingInput = screen.getByLabelText(/Verified reading/i);
+    const meterLabel = screen.getByText(/^Meter #$/i);
+    const readingLabel = screen.getByText(/Verified reading \(kWh\)/i);
+    const meterValue = verifyCard.querySelector('strong');
+    expect(meterLabel).toHaveClass('meter-review-field-label');
+    expect(readingLabel).toHaveClass('meter-review-field-label');
+    expect(meterValue).toHaveTextContent('MTR-01');
+    expect(meterValue).toHaveClass('meter-review-hero-value', 'billing-dir-mono');
+    expect(readingInput).toHaveClass('meter-review-hero-value', 'billing-dir-mono');
+    expect(verifyCard.contains(readingInput)).toBe(true);
     expect(readingInput).toHaveAttribute('inputmode', 'decimal');
     expect(readingInput).toHaveAttribute('enterkeyhint', 'done');
 
-    // Anomaly label renders as clean text (not a nested badge box) beside the yellow warning button
-    const anomalyText = screen.getByText(/High spike/i);
-    expect(anomalyText).toHaveClass('meter-review-anomaly-text');
-    expect(anomalyText).not.toHaveClass('badge-base');
+    // Operator name renders concisely without "Submitted by" prefix or duplicate date
+    const submitter = document.querySelector('.meter-review-submitter');
+    expect(submitter).toHaveTextContent(/^Riya Operator$/);
+
+    // Status + anomaly tags appear in top context strip; Accept anomaly button lives in neutral row below
+    const metaStrip = document.querySelector('.meter-review-meta-strip');
+    expect(metaStrip).toHaveTextContent(/High spike/i);
     const acceptBtn = screen.getByRole('button', { name: /Accept anomaly/i });
     expect(acceptBtn).toHaveClass('sys-btn-ghost', 'sys-btn-ghost--warn');
+    const anomalyRow = acceptBtn.closest('.meter-review-anomaly-bar');
+    expect(anomalyRow.querySelector('.meter-review-anomaly-text')).toHaveTextContent(/High spike/i);
 
-    // Modifying reading surfaces Correction reason directly after Verified reading (before Tentative partner)
+    // Modifying reading surfaces Correction reason inside the same primary verify card directly after Verified reading
     fireEvent.change(readingInput, { target: { value: '14680' } });
     const reasonInput = screen.getByLabelText(/Correction reason/i);
     expect(reasonInput).toHaveAttribute('enterkeyhint', 'done');
-    const fieldsGroup = readingInput.closest('.meter-review-fields-group');
-    const groups = Array.from(fieldsGroup.querySelectorAll('.form-group'));
+    const groups = Array.from(verifyCard.querySelectorAll('.form-group'));
     expect(groups[0].contains(readingInput)).toBe(true);
     expect(groups[1].contains(reasonInput)).toBe(true);
+  });
+
+  it('opens meter photo fullscreen on tap and closes cleanly via close button or Escape', async () => {
+    render(
+      <MeterReviewDrawer
+        reading={SAMPLE_PENDING}
+        queue={[SAMPLE_PENDING]}
+        partners={PARTNERS}
+        user={{ id: 'editor-1', roleId: 'editor' }}
+        onClose={vi.fn()}
+      />
+    );
+
+    const photoTrigger = await screen.findByRole('button', { name: /Open meter photo fullscreen/i });
+    fireEvent.click(photoTrigger);
+
+    const lightbox = screen.getByRole('dialog', { name: /Fullscreen meter photo/i });
+    expect(lightbox).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Close fullscreen photo/i }));
+    expect(screen.queryByRole('dialog', { name: /Fullscreen meter photo/i })).not.toBeInTheDocument();
+
+    // Re-open and close with Escape
+    fireEvent.click(photoTrigger);
+    expect(screen.getByRole('dialog', { name: /Fullscreen meter photo/i })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: /Fullscreen meter photo/i })).not.toBeInTheDocument();
   });
 });

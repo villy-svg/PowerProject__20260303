@@ -49,7 +49,6 @@ const MeterReviewDrawer = ({
 
   if (!reading) return null;
 
-  const resultIsText = review.isMeterReset || review.previewUnits === null;
   const resultIsWarning =
     review.isMeterReset || (review.previewUnits !== null && review.previewUnits < 0);
 
@@ -62,15 +61,10 @@ const MeterReviewDrawer = ({
       className="meter-review-modal"
     >
       <div className="meter-review-shell">
-        {/* Context bar: where this reading comes from + queue position */}
+        {/* Context bar: hub, date, status & anomaly tags + queue position */}
         <div className="meter-review-meta-strip">
           <div className="meter-review-meta-text">
             <strong>{reading.hub?.hub_code || reading.hub?.name || 'Hub'}</strong>
-            <span className="meter-review-dot" aria-hidden="true" />
-            <span className="billing-dir-mono">
-              {review.effectiveMeter?.meter_code ||
-                (review.unlistedMeterNumber ? `UNLISTED (#${review.unlistedMeterNumber})` : 'UNLISTED')}
-            </span>
             {review.effectiveMeter?.meter_label && (
               <>
                 <span className="meter-review-dot" aria-hidden="true" />
@@ -80,6 +74,11 @@ const MeterReviewDrawer = ({
             <span className="meter-review-dot" aria-hidden="true" />
             <span className="billing-dir-mono meter-review-muted">{reading.reading_date}</span>
             <ReadingStatusBadge status={reading.status} />
+            {review.anomalies.map((flag) => (
+              <span key={flag} className="badge-base badge-status-revision">
+                {ANOMALY_FLAG_LABELS[flag] || flag}
+              </span>
+            ))}
             {reading.shared_to_whatsapp_at && (
               <span className="meter-review-wa-tag">Shared on WhatsApp</span>
             )}
@@ -120,7 +119,7 @@ const MeterReviewDrawer = ({
         <div className="meter-review-grid">
           <ReviewPhotoPane reading={reading} />
 
-          {/* RIGHT: the decision (numbers, then inputs) */}
+          {/* RIGHT: primary verification (Meter # + Reading), then secondary context & actions */}
           <section className="meter-review-form-pane billing-form-reset" aria-label="Reading verification form">
             {review.errorMsg && (
               <div role="alert">
@@ -132,6 +131,67 @@ const MeterReviewDrawer = ({
                 <StatusMsg msg={{ type: 'success', text: review.successMsg }} />
               </div>
             )}
+
+            {/* Highlighted primary check: validate Meter # and Reading directly against the photo */}
+            <div className="meter-review-verify-card" aria-label="Primary reading verification">
+              <div className="meter-review-verify-meter">
+                <span className="meter-review-field-label">Meter #</span>
+                <strong
+                  className={`billing-dir-mono meter-review-hero-value${
+                    review.isUnlinkedMeter && !review.linkedMeterId ? ' is-warning' : ''
+                  }`}
+                >
+                  {review.effectiveMeter?.meter_code ||
+                    (review.unlistedMeterNumber ? `UNLISTED (#${review.unlistedMeterNumber})` : 'UNLISTED')}
+                </strong>
+              </div>
+
+              {review.isPending ? (
+                <div className="form-group">
+                  <label htmlFor="checker-approved-reading" className="meter-review-field-label">
+                    Verified reading ({review.meterUnit})
+                  </label>
+                  <input
+                    id="checker-approved-reading"
+                    type="number"
+                    inputMode="decimal"
+                    enterKeyHint="done"
+                    step="any"
+                    min="0"
+                    className="meter-review-input meter-review-hero-value billing-dir-mono"
+                    value={review.approvedReadingInput}
+                    onChange={(e) => review.setApprovedReadingInput(e.target.value)}
+                    disabled={review.submitting || review.needsMeterLink}
+                  />
+                </div>
+              ) : (
+                <div className="meter-review-verify-meter">
+                  <span className="meter-review-field-label">Verified reading ({review.meterUnit})</span>
+                  <strong className="billing-dir-mono meter-review-hero-value">
+                    {review.verifiedNumber !== null ? formatMeterNumber(review.verifiedNumber) : '—'}
+                  </strong>
+                </div>
+              )}
+
+              {/* Kept directly beneath Verified reading so both stay visible above mobile keyboards */}
+              {review.isPending && review.wasModified && (
+                <div className="form-group">
+                  <label htmlFor="checker-correction-reason" className="meter-review-field-label">
+                    Correction reason <span className="badge-base badge-status-revision">Required</span>
+                  </label>
+                  <input
+                    id="checker-correction-reason"
+                    type="text"
+                    enterKeyHint="done"
+                    className="meter-review-input"
+                    placeholder="e.g., Photo clearly reads 14671, typo in submission"
+                    value={review.correctionReason}
+                    onChange={(e) => review.setCorrectionReason(e.target.value)}
+                    disabled={review.submitting}
+                  />
+                </div>
+              )}
+            </div>
 
             {review.isPending && review.isUnlinkedMeter && (
               <div
@@ -210,11 +270,58 @@ const MeterReviewDrawer = ({
                   <IconWarning size={15} />
                   <p className="meter-review-blocker-copy">
                     <strong>Marked Unable to Read by operator.</strong> Enter the verified reading from
-                    the photo below to approve, or request revision / reject.
+                    the photo above to approve, or request revision / reject.
                   </p>
                 </div>
               </div>
             )}
+
+            {/* Compact secondary calculation summary */}
+            <div className="meter-review-result" aria-label="Reading calculation summary">
+              <div className="meter-review-result-head">
+                <span className="meter-review-field-label">Units used</span>
+                <strong
+                  className={`billing-dir-mono meter-review-result-value${
+                    resultIsWarning ? ' is-warning' : ''
+                  }`}
+                >
+                  {review.isMeterReset ? (
+                    'Meter reset'
+                  ) : review.previewUnits !== null ? (
+                    <>
+                      {review.previewUnits >= 0 ? '+' : ''}
+                      {formatMeterNumber(review.previewUnits)}
+                      <span className="meter-review-unit-suffix">{review.meterUnit}</span>
+                    </>
+                  ) : (
+                    '—'
+                  )}
+                </strong>
+              </div>
+              <div className="meter-review-result-trail">
+                <div className="meter-review-trail-item">
+                  <span className="meter-review-trail-label">Previous approved</span>
+                  <span className="billing-dir-mono meter-review-trail-value">
+                    {formatMeterNumber(review.effectivePrevValue)}
+                  </span>
+                  <span className="meter-review-trail-sub">
+                    {review.priorReading?.reading_date || 'No prior record'}
+                  </span>
+                </div>
+                <span className="meter-review-trail-arrow" aria-hidden="true">→</span>
+                <div className="meter-review-trail-item">
+                  <span className="meter-review-trail-label">This reading</span>
+                  <span className="billing-dir-mono meter-review-trail-value">
+                    {review.verifiedNumber !== null ? formatMeterNumber(review.verifiedNumber) : '—'}
+                  </span>
+                  <span className="meter-review-trail-sub">
+                    {review.meterMultiplier !== 1
+                      ? `×${review.meterMultiplier} multiplier`
+                      : reading.reading_date}
+                  </span>
+                </div>
+              </div>
+            </div>
 
             {(review.anomalies.length > 0 ||
               review.acceptedFlags.length > 0 ||
@@ -278,97 +385,15 @@ const MeterReviewDrawer = ({
               </div>
             )}
 
-            {/* 1. The answer: how many units this reading represents */}
-            <div className="meter-review-result" aria-label="Reading calculation summary">
-              <span className="meter-review-eyebrow">Units used</span>
-              <strong
-                className={`billing-dir-mono meter-review-result-value${
-                  resultIsText ? ' is-text' : ''
-                }${resultIsWarning ? ' is-warning' : ''}`}
-              >
-                {review.isMeterReset ? (
-                  'Meter reset'
-                ) : review.previewUnits !== null ? (
-                  <>
-                    {review.previewUnits >= 0 ? '+' : ''}
-                    {formatMeterNumber(review.previewUnits)}
-                    <span className="meter-review-unit-suffix">{review.meterUnit}</span>
-                  </>
-                ) : (
-                  '—'
-                )}
-              </strong>
-              <div className="meter-review-result-trail">
-                <div className="meter-review-trail-item">
-                  <span className="meter-review-trail-label">Previous approved</span>
-                  <span className="billing-dir-mono meter-review-trail-value">
-                    {formatMeterNumber(review.effectivePrevValue)}
-                  </span>
-                  <span className="meter-review-trail-sub">
-                    {review.priorReading?.reading_date || 'No prior record'}
-                  </span>
-                </div>
-                <span className="meter-review-trail-arrow" aria-hidden="true">→</span>
-                <div className="meter-review-trail-item">
-                  <span className="meter-review-trail-label">This reading</span>
-                  <span className="billing-dir-mono meter-review-trail-value">
-                    {review.verifiedNumber !== null ? formatMeterNumber(review.verifiedNumber) : '—'}
-                  </span>
-                  <span className="meter-review-trail-sub">
-                    {review.meterMultiplier !== 1
-                      ? `×${review.meterMultiplier} multiplier`
-                      : reading.reading_date}
-                  </span>
-                </div>
-              </div>
-            </div>
-
             {reading.notes && (
               <div className="meter-review-note-box">
-                <span className="meter-review-eyebrow">Operator note</span>
+                <span className="meter-review-field-label">Operator note</span>
                 <p>{reading.notes}</p>
               </div>
             )}
 
             {review.isPending ? (
               <div className="meter-review-fields-group">
-                <div className="form-group">
-                  <label htmlFor="checker-approved-reading" className="meter-review-field-label">
-                    Verified reading ({review.meterUnit})
-                  </label>
-                  <input
-                    id="checker-approved-reading"
-                    type="number"
-                    inputMode="decimal"
-                    enterKeyHint="done"
-                    step="any"
-                    min="0"
-                    className="meter-review-input meter-review-input--hero billing-dir-mono"
-                    value={review.approvedReadingInput}
-                    onChange={(e) => review.setApprovedReadingInput(e.target.value)}
-                    disabled={review.submitting || review.needsMeterLink}
-                  />
-                </div>
-
-                {/* Kept directly beneath Verified reading so both stay visible above mobile keyboards */}
-                {review.wasModified && (
-                  <div className="form-group">
-                    <label htmlFor="checker-correction-reason" className="meter-review-field-label">
-                      Correction reason <span className="meter-review-req-tag">Required</span>
-                    </label>
-                    <input
-                      id="checker-correction-reason"
-                      type="text"
-                      enterKeyHint="done"
-                      className="meter-review-input"
-                      placeholder="e.g., Photo clearly reads 14671, typo in submission"
-                      value={review.correctionReason}
-                      onChange={(e) => review.setCorrectionReason(e.target.value)}
-                      disabled={review.submitting}
-                    />
-                  </div>
-                )}
-
                 {review.partnerOptions.length > 0 && (
                   <div className="form-group">
                     <label className="meter-review-field-label">Tentative partner</label>

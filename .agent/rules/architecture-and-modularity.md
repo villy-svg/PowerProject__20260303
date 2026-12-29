@@ -30,3 +30,8 @@ These rules dictate how code should be structured, reused, and safely modified.
 - **Reuse Before Creating:** Reuse existing global CSS primitives (modals, toasts, buttons, badges) and shared utilities instead of creating parallel stylesheets or duplicate helper functions.
 - **Concise Comments:** Write short, high-signal comments explaining *why* non-obvious logic exists; avoid bloated multi-line JSDoc banners on trivial functions.
 - **DRY Logic:** Consolidate repeated branches (e.g. login/logout or primary/fallback paths) into clean, scalable helpers without breaking any existing behavior or edge cases.
+
+## 7. Anti-Bloat & Deep Modules (Karpathy & Composition Discipline)
+- **Deep Modules Over Shallow Sprawl:** Prefer a small number of deep modules (simple, minimal props/API hiding cohesive internal logic) over dozens of shallow pass-through wrappers or one-off micro-helpers.
+- **No Speculative Code:** Never add unused props, fallback branches, hooks, or abstractions "just in case." Build strictly for verified requirements.
+- **Surgical Diffs & Dead-Code Pruning:** Leave touched files cleaner than you found them—delete dead CSS selectors, unused imports, stale comments, and redundant overrides in the touched scope.

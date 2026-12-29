@@ -1,25 +1,18 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import ReactDOM from 'react-dom';
+import { useBackButtonClose } from '../../../app/contexts/AppNavigationContext';
 import StatusMsg from '../../../components/ui/StatusMsg';
 import { IconRefresh } from '../../../components/ui/Icons';
-import { formatReadingTimestamp } from '../../../services/billing/billingMeterReadingsService';
 import { useSignedMeterPhoto } from '../hooks/useSignedMeterPhoto';
 
-const ZOOM_LEVELS = [1, 1.5, 2];
-const ZOOM_CLASS = {
-  1: 'is-zoom-1',
-  1.5: 'is-zoom-15',
-  2: 'is-zoom-2',
-};
-const ROTATE_CLASS = {
-  0: 'is-rot-0',
-  90: 'is-rot-90',
-  180: 'is-rot-180',
-  270: 'is-rot-270',
-};
+const ZOOM_LEVELS = [1, 1.5, 2, 3];
+const ZOOM_CLASS = { 1.5: 'is-zoom-15', 2: 'is-zoom-2', 3: 'is-zoom-3' };
+const ROTATE_CLASS = { 90: 'is-rot-90', 180: 'is-rot-180', 270: 'is-rot-270' };
 
 /**
  * Left evidence pane for MeterReviewDrawer: signed meter photo display,
- * zoom/rotate toolbar, multi-photo selector strip, and submitter attribution.
+ * tap-to-open fullscreen lightbox, zoom/rotate toolbar, multi-photo selector
+ * strip, and submitter attribution.
  */
 const ReviewPhotoPane = ({ reading }) => {
   const readingId = reading?.id ?? null;
@@ -29,22 +22,42 @@ const ReviewPhotoPane = ({ reading }) => {
     activePhotoIdx: 0,
     zoomIdx: 0,
     rotation: 0,
+    lightboxOpen: false,
   });
 
   const isSameReading = viewer.readingId === readingId;
   const activePhotoIdx = isSameReading ? viewer.activePhotoIdx : 0;
   const zoomIdx = isSameReading ? viewer.zoomIdx : 0;
   const rotation = isSameReading ? viewer.rotation : 0;
+  const lightboxOpen = isSameReading ? viewer.lightboxOpen : false;
 
   const updateViewer = (updater) => {
     setViewer((prev) => {
       const base =
         prev.readingId === readingId
           ? prev
-          : { readingId, activePhotoIdx: 0, zoomIdx: 0, rotation: 0 };
+          : { readingId, activePhotoIdx: 0, zoomIdx: 0, rotation: 0, lightboxOpen: false };
       return { ...base, ...updater(base), readingId };
     });
   };
+
+  const closeLightbox = useCallback(() => {
+    setViewer((prev) => ({ ...prev, readingId, lightboxOpen: false }));
+  }, [readingId]);
+
+  useBackButtonClose(lightboxOpen, closeLightbox);
+
+  useEffect(() => {
+    if (!lightboxOpen) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        closeLightbox();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [lightboxOpen, closeLightbox]);
 
   const links = useMemo(
     () => (Array.isArray(reading?.links) ? reading.links : []),
@@ -59,6 +72,50 @@ const ReviewPhotoPane = ({ reading }) => {
   } = useSignedMeterPhoto(activeLink, readingId ? `${readingId}-${activePhotoIdx}` : '');
 
   const zoomLevel = ZOOM_LEVELS[zoomIdx] || 1;
+  const photoAlt = `Meter ${reading.meter?.meter_code || ''} reading on ${reading.reading_date}`;
+  const photoClassName = ['meter-review-photo-img', ZOOM_CLASS[zoomLevel], ROTATE_CLASS[rotation]]
+    .filter(Boolean)
+    .join(' ');
+
+  const renderToolbar = (extraClass = '') => (
+    <div
+      className={`meter-review-photo-toolbar${extraClass ? ` ${extraClass}` : ''}`}
+      role="toolbar"
+      aria-label="Photo controls"
+    >
+      <button
+        type="button"
+        className="sys-icon-btn sys-icon-btn--borderless sys-icon-btn--round"
+        onClick={() => updateViewer((v) => ({ zoomIdx: Math.max(0, v.zoomIdx - 1) }))}
+        disabled={zoomIdx === 0}
+        aria-label="Zoom out photo"
+      >
+        −
+      </button>
+      <span className="meter-review-zoom-label">{Math.round(zoomLevel * 100)}%</span>
+      <button
+        type="button"
+        className="sys-icon-btn sys-icon-btn--borderless sys-icon-btn--round"
+        onClick={() =>
+          updateViewer((v) => ({ zoomIdx: Math.min(ZOOM_LEVELS.length - 1, v.zoomIdx + 1) }))
+        }
+        disabled={zoomIdx === ZOOM_LEVELS.length - 1}
+        aria-label="Zoom in photo"
+      >
+        +
+      </button>
+      <span className="meter-review-toolbar-divider" aria-hidden="true" />
+      <button
+        type="button"
+        className="sys-icon-btn sys-icon-btn--borderless sys-icon-btn--round"
+        onClick={() => updateViewer((v) => ({ rotation: (v.rotation + 90) % 360 }))}
+        aria-label="Rotate photo 90 degrees"
+        title="Rotate 90°"
+      >
+        <IconRefresh size={15} />
+      </button>
+    </div>
+  );
 
   return (
     <section className="meter-review-photo-pane" aria-label="Meter photo verification">
@@ -71,49 +128,21 @@ const ReviewPhotoPane = ({ reading }) => {
           ) : photoError ? (
             <StatusMsg msg={{ type: 'error', text: photoError }} />
           ) : activePhotoUrl ? (
-            <img
-              src={activePhotoUrl}
-              alt={`Meter ${reading.meter?.meter_code || ''} reading on ${reading.reading_date}`}
-              className={`meter-review-photo-img ${ZOOM_CLASS[zoomLevel]} ${ROTATE_CLASS[rotation]}`}
-            />
+            <button
+              type="button"
+              className="meter-review-photo-trigger"
+              onClick={() => updateViewer(() => ({ lightboxOpen: true }))}
+              aria-label="Open meter photo fullscreen"
+              title="Tap to view fullscreen"
+            >
+              <img src={activePhotoUrl} alt={photoAlt} className={photoClassName} />
+            </button>
           ) : (
             <p className="billing-dir-empty">Photo preview unavailable in offline mode.</p>
           )}
         </div>
 
-        <div className="meter-review-photo-toolbar" role="toolbar" aria-label="Photo controls">
-          <button
-            type="button"
-            className="sys-icon-btn sys-icon-btn--borderless sys-icon-btn--round"
-            onClick={() => updateViewer((v) => ({ zoomIdx: Math.max(0, v.zoomIdx - 1) }))}
-            disabled={zoomIdx === 0}
-            aria-label="Zoom out photo"
-          >
-            −
-          </button>
-          <span className="meter-review-zoom-label">{Math.round(zoomLevel * 100)}%</span>
-          <button
-            type="button"
-            className="sys-icon-btn sys-icon-btn--borderless sys-icon-btn--round"
-            onClick={() =>
-              updateViewer((v) => ({ zoomIdx: Math.min(ZOOM_LEVELS.length - 1, v.zoomIdx + 1) }))
-            }
-            disabled={zoomIdx === ZOOM_LEVELS.length - 1}
-            aria-label="Zoom in photo"
-          >
-            +
-          </button>
-          <span className="meter-review-toolbar-divider" aria-hidden="true" />
-          <button
-            type="button"
-            className="sys-icon-btn sys-icon-btn--borderless sys-icon-btn--round"
-            onClick={() => updateViewer((v) => ({ rotation: (v.rotation + 90) % 360 }))}
-            aria-label="Rotate photo 90 degrees"
-            title="Rotate 90°"
-          >
-            <IconRefresh size={15} />
-          </button>
-        </div>
+        {renderToolbar()}
       </div>
 
       {links.length > 1 && (
@@ -133,11 +162,44 @@ const ReviewPhotoPane = ({ reading }) => {
         </div>
       )}
 
-      <p className="meter-review-submitter">
-        Submitted by <strong>{reading.submitted_by_name || 'Field Operator'}</strong>
-        <span className="meter-review-dot" aria-hidden="true" />
-        {formatReadingTimestamp(reading.submitted_at)}
-      </p>
+      <p className="meter-review-submitter">{reading.submitted_by_name || 'Field Operator'}</p>
+
+      {lightboxOpen && activePhotoUrl && ReactDOM.createPortal(
+        <div
+          className="meter-review-lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Fullscreen meter photo"
+          onClick={closeLightbox}
+        >
+          <div className="meter-review-lightbox-head" onClick={(e) => e.stopPropagation()}>
+            <span className="billing-dir-mono meter-review-lightbox-title">
+              {reading.meter?.meter_code || reading.reading_date}
+              {links.length > 1 ? ` · Photo ${activePhotoIdx + 1}/${links.length}` : ''}
+            </span>
+            <button
+              type="button"
+              className="sys-icon-btn sys-icon-btn--borderless sys-icon-btn--round meter-review-lightbox-close"
+              onClick={closeLightbox}
+              aria-label="Close fullscreen photo"
+            >
+              &times;
+            </button>
+          </div>
+          <div className="meter-review-lightbox-stage">
+            <img
+              src={activePhotoUrl}
+              alt={photoAlt}
+              className={photoClassName}
+              onClick={(e) => e.stopPropagation()}
+            />
+          </div>
+          <div className="meter-review-lightbox-foot" onClick={(e) => e.stopPropagation()}>
+            {renderToolbar('meter-review-photo-toolbar--static')}
+          </div>
+        </div>,
+        document.body
+      )}
     </section>
   );
 };
