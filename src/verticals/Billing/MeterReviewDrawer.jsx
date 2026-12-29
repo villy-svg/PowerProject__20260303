@@ -223,13 +223,9 @@ const MeterReviewDrawer = ({
                 {review.anomalies.length > 0 && (
                   <div className="meter-review-anomaly-bar">
                     <IconWarning size={15} />
-                    <div className="u-flex-wrap-gap-8">
-                      {review.anomalies.map((flag) => (
-                        <span key={flag} className="badge-base badge-status-revision">
-                          {ANOMALY_FLAG_LABELS[flag] || flag}
-                        </span>
-                      ))}
-                    </div>
+                    <span className="meter-review-anomaly-text">
+                      {review.anomalies.map((flag) => ANOMALY_FLAG_LABELS[flag] || flag).join(' · ')}
+                    </span>
                     {review.canAcceptAnomalies && review.actionMode !== 'accept_anomaly' && (
                       <button
                         type="button"
@@ -343,6 +339,8 @@ const MeterReviewDrawer = ({
                   <input
                     id="checker-approved-reading"
                     type="number"
+                    inputMode="decimal"
+                    enterKeyHint="done"
                     step="any"
                     min="0"
                     className="meter-review-input meter-review-input--hero billing-dir-mono"
@@ -351,6 +349,25 @@ const MeterReviewDrawer = ({
                     disabled={review.submitting || review.needsMeterLink}
                   />
                 </div>
+
+                {/* Kept directly beneath Verified reading so both stay visible above mobile keyboards */}
+                {review.wasModified && (
+                  <div className="form-group">
+                    <label htmlFor="checker-correction-reason" className="meter-review-field-label">
+                      Correction reason <span className="meter-review-req-tag">Required</span>
+                    </label>
+                    <input
+                      id="checker-correction-reason"
+                      type="text"
+                      enterKeyHint="done"
+                      className="meter-review-input"
+                      placeholder="e.g., Photo clearly reads 14671, typo in submission"
+                      value={review.correctionReason}
+                      onChange={(e) => review.setCorrectionReason(e.target.value)}
+                      disabled={review.submitting}
+                    />
+                  </div>
+                )}
 
                 {review.partnerOptions.length > 0 && (
                   <div className="form-group">
@@ -364,23 +381,6 @@ const MeterReviewDrawer = ({
                         disabled={review.submitting}
                       />
                     </div>
-                  </div>
-                )}
-
-                {review.wasModified && (
-                  <div className="form-group">
-                    <label htmlFor="checker-correction-reason" className="meter-review-field-label">
-                      Correction reason <span className="meter-review-req-tag">Required</span>
-                    </label>
-                    <input
-                      id="checker-correction-reason"
-                      type="text"
-                      className="meter-review-input"
-                      placeholder="e.g., Photo clearly reads 14671, typo in submission"
-                      value={review.correctionReason}
-                      onChange={(e) => review.setCorrectionReason(e.target.value)}
-                      disabled={review.submitting}
-                    />
                   </div>
                 )}
 

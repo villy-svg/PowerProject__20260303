@@ -511,4 +511,41 @@ describe('MeterReviewDrawer', () => {
       );
     });
   });
+
+  it('exposes mobile keyboard hints, keeps Correction reason adjacent to Verified reading, and renders anomaly label as text beside yellow Accept button', async () => {
+    const anomalousReading = {
+      ...SAMPLE_PENDING,
+      anomaly_flags: ['high_spike'],
+    };
+
+    render(
+      <MeterReviewDrawer
+        reading={anomalousReading}
+        queue={[anomalousReading]}
+        partners={PARTNERS}
+        user={{ id: 'editor-1', roleId: 'editor' }}
+        onClose={vi.fn()}
+      />
+    );
+
+    const readingInput = await screen.findByLabelText(/Verified reading/i);
+    expect(readingInput).toHaveAttribute('inputmode', 'decimal');
+    expect(readingInput).toHaveAttribute('enterkeyhint', 'done');
+
+    // Anomaly label renders as clean text (not a nested badge box) beside the yellow warning button
+    const anomalyText = screen.getByText(/High spike/i);
+    expect(anomalyText).toHaveClass('meter-review-anomaly-text');
+    expect(anomalyText).not.toHaveClass('badge-base');
+    const acceptBtn = screen.getByRole('button', { name: /Accept anomaly/i });
+    expect(acceptBtn).toHaveClass('sys-btn-ghost', 'sys-btn-ghost--warn');
+
+    // Modifying reading surfaces Correction reason directly after Verified reading (before Tentative partner)
+    fireEvent.change(readingInput, { target: { value: '14680' } });
+    const reasonInput = screen.getByLabelText(/Correction reason/i);
+    expect(reasonInput).toHaveAttribute('enterkeyhint', 'done');
+    const fieldsGroup = readingInput.closest('.meter-review-fields-group');
+    const groups = Array.from(fieldsGroup.querySelectorAll('.form-group'));
+    expect(groups[0].contains(readingInput)).toBe(true);
+    expect(groups[1].contains(reasonInput)).toBe(true);
+  });
 });

@@ -350,15 +350,30 @@
   color: var(--text-secondary);
 }
 
+/* Neutral tonal container so the amber warning icon and Accept anomaly button stand out clearly */
 .meter-review-anomaly-bar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 12px 16px;
+  padding: 10px 14px;
   border-radius: var(--radius-button);
-  background: color-mix(in srgb, var(--status-warning), transparent 88%);
+  border: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
+  background: color-mix(in srgb, var(--text-color), transparent 96%);
+  color: var(--text-color);
+}
+
+.meter-review-anomaly-bar > svg {
+  flex-shrink: 0;
   color: var(--status-warning);
+}
+
+.meter-review-anomaly-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.35;
 }
 
 /* Structural workflow blocker resolution card (Unlinked Meter / Unable to Read) */
@@ -633,27 +648,30 @@
 @media screen and (max-width: 900px) {
   .meter-review-modal .task-modal-content {
     height: auto;
-    max-height: 94dvh;
+    max-height: min(94dvh, calc(var(--visual-viewport-height, 100dvh) - env(safe-area-inset-top, 0px) - 16px));
   }
 
   .meter-review-modal .task-modal-header {
-    padding: 14px 20px;
+    padding: 8px 16px;
   }
 
   .meter-review-shell {
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    scroll-padding-bottom: 136px;
   }
 
   .meter-review-meta-strip {
-    padding: 12px 20px;
+    padding: 8px 16px;
   }
 
   .meter-review-grid {
     display: flex;
     flex-direction: column;
     flex: none;
-    gap: 16px;
-    padding: 16px 20px 24px;
+    gap: 12px;
+    padding: 12px 16px 20px;
   }
 
   .meter-review-form-pane {
@@ -666,12 +684,36 @@
 
   .meter-review-form-pane > .meter-review-blocker-card,
   .meter-review-form-pane > .meter-review-anomaly-block { order: 0; }
-  .meter-review-form-pane > .meter-review-result { order: 1; padding: 16px; }
-  .meter-review-photo-pane { order: 2; padding: 0; }
+  .meter-review-form-pane > .meter-review-result { order: 1; padding: 12px 14px; gap: 6px; }
+  .meter-review-photo-pane { order: 2; padding: 0; gap: 8px; }
 
+  .meter-review-anomaly-bar {
+    padding: 8px 12px;
+  }
+
+  .meter-review-result-trail {
+    margin-top: 4px;
+    padding-top: 10px;
+    gap: 12px;
+  }
+
+  /* Un-float zoom/rotate toolbar below the photo on mobile so 0% of the meter image is covered */
   .meter-review-photo-frame {
     flex: none;
-    height: 240px;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .meter-review-photo-stage {
+    flex: none;
+    height: 210px;
+  }
+
+  .meter-review-photo-toolbar {
+    position: static;
+    transform: none;
+    align-self: center;
+    backdrop-filter: none;
   }
 
   .meter-review-footer {
@@ -680,7 +722,7 @@
     flex-direction: column-reverse;
     align-items: stretch;
     gap: 8px;
-    padding: 12px 20px max(12px, env(safe-area-inset-bottom));
+    padding: 10px 16px max(10px, env(safe-area-inset-bottom));
     background: var(--surface-card);
     --action-bar-btn-min-width: 0;
     --action-bar-btn-height: 44px;
@@ -689,20 +731,56 @@
     --action-bar-btn-letter-spacing: 0.04em;
   }
 
+  /* Uses canonical systemButtons.css token so Reject & Request Revision split 50/50 cleanly */
   .meter-review-footer-secondary {
     gap: 8px;
+    --action-bar-btn-flex: 1 1 0;
   }
 
   .meter-review-footer--readonly .meter-review-footer-secondary {
     flex-wrap: wrap;
   }
 
-  .meter-review-footer-secondary > button {
-    flex: 1 1 0;
-  }
-
   .meter-review-footer .meter-review-primary-btn {
     width: 100%;
+  }
+}
+
+/* Keyboard-open & short-landscape compaction: unpin the 2-row footer and slim chrome
+   so the meter photo and focused reading/reason inputs stay unobstructed above iOS/Android keyboards */
+body[data-keyboard="open"] .meter-review-modal .task-modal-header {
+  padding: 4px 12px;
+}
+
+body[data-keyboard="open"] .meter-review-modal .meter-review-shell {
+  scroll-padding-bottom: 24px;
+}
+
+body[data-keyboard="open"] .meter-review-modal .meter-review-photo-stage {
+  height: 140px;
+}
+
+body[data-keyboard="open"] .meter-review-modal .meter-review-footer {
+  position: static;
+  padding-bottom: 10px;
+}
+
+@media screen and (max-height: 500px) and (max-width: 900px) {
+  .meter-review-modal .task-modal-header {
+    padding: 4px 12px;
+  }
+
+  .meter-review-modal .meter-review-shell {
+    scroll-padding-bottom: 24px;
+  }
+
+  .meter-review-modal .meter-review-photo-stage {
+    height: 140px;
+  }
+
+  .meter-review-modal .meter-review-footer {
+    position: static;
+    padding-bottom: 10px;
   }
 }
 @media screen and (max-width: 768px) {
