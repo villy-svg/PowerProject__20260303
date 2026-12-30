@@ -22,17 +22,17 @@ const LEGEND_ITEMS = [
   { tone: 'leave', code: 'L', label: 'Leave' },
 ];
 
-function formatCompactDayParts(dateStr, index) {
+function formatDateLabel(dateStr, todayStr, tomorrowStr) {
   const [y, m, d] = String(dateStr).slice(0, 10).split('-').map(Number);
   const utc = new Date(Date.UTC(y, m - 1, d));
   const weekday = DAY_SHORT[utc.getUTCDay()] || '';
   const dayNum = String(utc.getUTCDate()).padStart(2, '0');
   const month = MONTH_SHORT[utc.getUTCMonth()] || '';
-  const readablePrefix = index === 0 ? 'Tomorrow' : weekday;
+  const prefix = dateStr === todayStr ? 'Today' : dateStr === tomorrowStr ? 'Tomorrow' : weekday;
   return {
     weekday,
     dayNum,
-    readable: `${readablePrefix}, ${dayNum} ${month}`,
+    readable: `${prefix}, ${dayNum} ${month}`,
   };
 }
 
@@ -83,7 +83,19 @@ function resolveDisplayMeta(entry) {
   return { tone: 'unassigned', code: '—', label: 'Not Set', shortLabel: 'Not Set', timing: '', crossHubCode: '', icon: null };
 }
 
-const UpcomingRosterCard = ({ userId }) => {
+function hasTodayShiftStarted(todayRecord, hasActiveSession, todayStr) {
+  if (!todayRecord || String(todayRecord.shift_date || '').slice(0, 10) !== todayStr) {
+    return false;
+  }
+  if (hasActiveSession) return true;
+  let sessions = todayRecord.session_logs_data;
+  if (typeof sessions === 'string') {
+    try { sessions = JSON.parse(sessions); } catch { sessions = []; }
+  }
+  return Array.isArray(sessions) && sessions.length > 0;
+}
+
+const UpcomingRosterCard = ({ userId, todayRecord = null, hasActiveSession = false }) => {
   const [entries, setEntries] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -92,6 +104,7 @@ const UpcomingRosterCard = ({ userId }) => {
     () => DAY_OFFSETS.map((offset) => shiftDateString(todayStr, offset)),
     [todayStr]
   );
+  const tomorrowStr = nextSevenDates[0];
 
   useEffect(() => {
     let isMounted = true;
@@ -130,8 +143,39 @@ const UpcomingRosterCard = ({ userId }) => {
 
   const todayEntry = byDate.get(todayStr) || null;
   const todayMeta = todayEntry ? resolveDisplayMeta(todayEntry) : null;
+  const startedToday = hasTodayShiftStarted(todayRecord, hasActiveSession, todayStr);
+
+  const nextShift = useMemo(() => {
+    const candidateDates = startedToday ? nextSevenDates : [todayStr, ...nextSevenDates];
+    for (const dateStr of candidateDates) {
+      const entry = byDate.get(dateStr);
+      if (entry?.attendance_status === 'present') {
+        const meta = resolveDisplayMeta(entry);
+        const dateParts = formatDateLabel(dateStr, todayStr, tomorrowStr);
+        const shiftTypeName = entry.shift_type === 'night' ? 'Night' : 'Day';
+        return {
+          dateStr,
+          isToday: dateStr === todayStr,
+          dateLabel: dateParts.readable,
+          shiftSummary: meta.timing ? `${shiftTypeName} ${meta.timing}` : `${shiftTypeName} Shift`,
+          meta,
+        };
+      }
+    }
+    return null;
+  }, [byDate, startedToday, nextSevenDates, todayStr, tomorrowStr]);
+
+  // Avoid duplicating Today in the header when Next Shift already displays Today
+  // or when today's shift is already in progress/completed in the card above.
+  const showTodayHeaderTag = Boolean(
+    todayMeta &&
+    !nextShift?.isToday &&
+    (todayMeta.tone === 'week-off' || todayMeta.tone === 'leave')
+  );
 
   if (!userId) return null;
+
+  const NextShiftIcon = nextShift?.meta.icon || null;
 
   return (
     <section className="upcoming-roster" aria-label="Upcoming 7-day roster">
@@ -140,19 +184,41 @@ const UpcomingRosterCard = ({ userId }) => {
           <IconCalendar size={14} strokeWidth={2} />
           <span>Next 7 Days</span>
         </h3>
-        {todayMeta && (
+        {showTodayHeaderTag && (
           <span className={`upcoming-roster__today-tag upcoming-roster__today-tag--${todayMeta.tone}`}>
             Today: {todayMeta.shortLabel}
           </span>
         )}
       </div>
 
+      {!isLoading && nextShift && (
+        <div
+          className={`upcoming-roster__next upcoming-roster__next--${nextShift.meta.tone}`}
+          aria-label={`Next shift: ${nextShift.dateLabel} — ${nextShift.meta.label}`}
+        >
+          <span className="upcoming-roster__next-icon" aria-hidden="true">
+            {NextShiftIcon && <NextShiftIcon size={15} strokeWidth={2.2} />}
+          </span>
+          <div className="upcoming-roster__next-body">
+            <span className="sys-field-label">Next shift</span>
+            <span className="sys-field-value upcoming-roster__next-value">
+              {nextShift.dateLabel} · {nextShift.shiftSummary}
+            </span>
+          </div>
+          {nextShift.meta.crossHubCode && (
+            <span className="upcoming-roster__hub upcoming-roster__hub--lg">
+              {nextShift.meta.crossHubCode}
+            </span>
+          )}
+        </div>
+      )}
+
       <div className="upcoming-roster__grid" role="list" aria-label="Next 7 days schedule">
-        {nextSevenDates.map((dateStr, idx) => {
+        {nextSevenDates.map((dateStr) => {
           const entry = byDate.get(dateStr) || null;
           const meta = resolveDisplayMeta(entry);
           const StatusIcon = meta.icon;
-          const dayParts = formatCompactDayParts(dateStr, idx);
+          const dayParts = formatDateLabel(dateStr, todayStr, tomorrowStr);
           const tileTitle = `${dayParts.readable} — ${isLoading ? 'Loading' : meta.label}`;
 
           return (

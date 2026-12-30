@@ -1,7 +1,8 @@
-// Roster Manager modal for Desktop Attendance Board:
-//  1) Download Template (.xlsx) — Contributors, Editors, Vertical Admins & Master roles
-//  2) Upload Roster (.xlsx) with dry-run validation — Master Admin only in frontend
+// Roster Manager modal for Desktop & Mobile Attendance Board:
+//  1) Download template (.xlsx) — Contributors, Editors, Vertical Admins & Master roles
+//  2) Upload roster (.xlsx) with dry-run validation — Master Admin only in frontend
 //     (backend RPC already permits 'editor' & 'admin' for future unlock).
+// Composes global systemSheets.css + systemModals.css primitives (visual-clarity-and-typography).
 
 import React, { useState, useMemo, useRef } from 'react';
 import ModalShell from '../../../../components/ui/ModalShell';
@@ -14,7 +15,6 @@ import {
 } from '../utils/attendanceDateUtils';
 import {
   MAX_ROSTER_DAYS,
-  buildRosterTemplateFilename,
   downloadRosterTemplate,
   buildRosterDisplayGroups,
   parseRosterWorkbook,
@@ -29,16 +29,16 @@ const TAB_DOWNLOAD = 'download';
 const TAB_UPLOAD = 'upload';
 
 const TEMPLATE_PRESETS = [
-  { id: 'next-7', label: 'Next 7 Days', startOffset: 1, endOffset: 7 },
-  { id: 'next-14', label: 'Next 14 Days', startOffset: 1, endOffset: 14 },
-  { id: 'today-7', label: 'Starting Today (7d)', startOffset: 0, endOffset: 6 },
+  { id: 'next-7', label: 'Next 7 days', startOffset: 1, endOffset: 7 },
+  { id: 'next-14', label: 'Next 14 days', startOffset: 1, endOffset: 14 },
+  { id: 'today-7', label: 'From today', startOffset: 0, endOffset: 6 },
 ];
 
 const PREVIEW_TILES = [
-  { key: 'day', label: 'Day (D)', tone: 'day' },
-  { key: 'night', label: 'Night (N)', tone: 'night' },
-  { key: 'weekOff', label: 'Week-Off', tone: 'wo' },
-  { key: 'leave', label: 'Leave (L)', tone: 'leave' },
+  { key: 'day', label: 'Day shifts' },
+  { key: 'night', label: 'Night shifts' },
+  { key: 'weekOff', label: 'Week-off' },
+  { key: 'leave', label: 'Leave' },
 ];
 
 const ModalAlert = ({ tone, title, items = [], children }) => {
@@ -72,8 +72,8 @@ const RosterManagerModal = ({
   const todayStr = useMemo(() => getTodayISTString(), []);
   const availableTabs = useMemo(() => {
     const list = [];
-    if (canDownload) list.push({ id: TAB_DOWNLOAD, label: 'Download Template' });
-    if (canUpload) list.push({ id: TAB_UPLOAD, label: 'Upload Roster' });
+    if (canDownload) list.push({ id: TAB_DOWNLOAD, label: 'Download template' });
+    if (canUpload) list.push({ id: TAB_UPLOAD, label: 'Upload roster' });
     return list;
   }, [canDownload, canUpload]);
 
@@ -122,8 +122,8 @@ const RosterManagerModal = ({
   const templateScopeSummary = useMemo(() => {
     const hubText = `${hubSections.length} ${hubSections.length === 1 ? 'hub' : 'hubs'}`;
     const empText = `${eligibleCount} ${eligibleCount === 1 ? 'employee' : 'employees'}`;
-    const prefix = isTeamScoped ? 'Your Team' : 'All Hubs';
-    return `${prefix} (${hubText} · ${empText})`;
+    const prefix = isTeamScoped ? 'Your team' : 'All hubs';
+    return `${prefix} · ${hubText} · ${empText}`;
   }, [isTeamScoped, hubSections.length, eligibleCount]);
 
   const templateRangeError = useMemo(() => {
@@ -215,7 +215,7 @@ const RosterManagerModal = ({
       <button type="button" className="sys-btn-ghost sys-footer-cancel" onClick={onClose}>Cancel</button>
       <button type="button" className="halo-button" onClick={handleDownloadTemplate} disabled={Boolean(templateRangeError) || isDownloading}>
         <IconDownload size={15} strokeWidth={2} />
-        <span>{isDownloading ? 'Generating…' : 'Download Template (.xlsx)'}</span>
+        <span>{isDownloading ? 'Generating…' : 'Download template (.xlsx)'}</span>
       </button>
     </>
   ) : publishResult ? null : (
@@ -223,14 +223,14 @@ const RosterManagerModal = ({
       <button type="button" className="sys-btn-ghost sys-footer-cancel" onClick={onClose}>Cancel</button>
       <button type="button" className="halo-button" onClick={handleConfirmPublish} disabled={!canPublish}>
         <IconUpload size={15} strokeWidth={2} />
-        <span>{isPublishing ? 'Publishing…' : preview?.counts?.total ? `Publish Roster (${preview.counts.total})` : 'Publish Roster'}</span>
+        <span>{isPublishing ? 'Publishing…' : preview?.counts?.total ? `Publish roster (${preview.counts.total})` : 'Publish roster'}</span>
       </button>
     </>
   );
 
   const subtitle = canUpload
-    ? 'Download a pre-filled hub roster template (.xlsx) or upload a filled roster.'
-    : 'Download a pre-filled hub roster template (.xlsx) with dropdown shift codes.';
+    ? 'Download a template or publish a filled roster.'
+    : 'Pre-filled Excel template with shift dropdowns.';
 
   return (
     <ModalShell
@@ -267,6 +267,7 @@ const RosterManagerModal = ({
               <button
                 key={p.id}
                 type="button"
+                aria-pressed={activePreset === p.id}
                 className={`roster-modal__preset-btn${activePreset === p.id ? ' roster-modal__preset-btn--active' : ''}`}
                 onClick={() => applyPreset(p)}
               >
@@ -275,55 +276,50 @@ const RosterManagerModal = ({
             ))}
           </div>
 
-          <div className="roster-modal__date-row">
-            <label className="roster-modal__field">
-              <span className="roster-modal__label">START DATE</span>
+          {/* Editable Start / End date chips on unified 12px inner rail */}
+          <div className="sys-chip-grid roster-modal__date-grid">
+            <label className="sys-chip sys-chip--editable">
+              <span className="sys-field-label">Start date</span>
               <input
                 type="date"
-                className="roster-modal__input"
+                className="sys-chip-input roster-modal__date-input"
                 value={tplStartDate}
                 onChange={(e) => { setTplStartDate(e.target.value); setActivePreset(''); setDownloadFeedback(''); }}
               />
             </label>
-            <label className="roster-modal__field">
-              <span className="roster-modal__label">END DATE (MAX {MAX_ROSTER_DAYS} DAYS)</span>
+            <label className="sys-chip sys-chip--editable">
+              <span className="sys-field-label">End date</span>
               <input
                 type="date"
-                className="roster-modal__input"
+                className="sys-chip-input roster-modal__date-input"
                 value={tplEndDate}
+                min={tplStartDate || undefined}
                 onChange={(e) => { setTplEndDate(e.target.value); setActivePreset(''); setDownloadFeedback(''); }}
               />
             </label>
           </div>
 
-          <div className="roster-modal__meta">
-            <div>
-              <span className="roster-modal__label">HUB SECTIONS INCLUDED</span>
-              <span className="roster-modal__value">{templateScopeSummary}</span>
+          {/* Flat hairline summary rows aligned to the exact same 12px rail */}
+          <div className="sys-flat-list">
+            <div className="sys-flat-row sys-flat-row--first">
+              <span className="sys-field-label">Scope</span>
+              <span className="sys-field-value roster-modal__row-value">{templateScopeSummary}</span>
             </div>
-            <div>
-              <span className="roster-modal__label">DATE WINDOW</span>
-              <span className="roster-modal__value">
-                {templateDates.length > 0
-                  ? `${formatReadableDate(tplStartDate)} to ${formatReadableDate(tplEndDate)} (${templateDates.length} / ${MAX_ROSTER_DAYS} days)`
-                  : '—'}
+            <div className="sys-flat-row">
+              <span className="sys-field-label">Duration</span>
+              <span className="sys-field-value roster-modal__row-value">
+                {templateDates.length > 0 ? `${templateDates.length} of ${MAX_ROSTER_DAYS} days max` : '—'}
               </span>
             </div>
-            <div>
-              <span className="roster-modal__label">FILE NAME</span>
-              <span className="roster-modal__value roster-modal__value--mono">
-                {buildRosterTemplateFilename(tplStartDate, tplEndDate, templateScopeTag)}
-              </span>
+            <div className="sys-flat-row">
+              <span className="sys-field-label">Format</span>
+              <span className="sys-field-value roster-modal__row-value">Excel (.xlsx)</span>
             </div>
           </div>
 
           {templateRangeError && <ModalAlert tone="danger" title={templateRangeError} />}
           {downloadError && <ModalAlert tone="danger" title={downloadError} />}
           {downloadFeedback && <ModalAlert tone="success" title={downloadFeedback} />}
-
-          <p className="roster-modal__note">
-            Includes paired Hub | Shift columns per date (home hub pre-filled, including JM2/JM3), 10-hr shift dropdowns (D 8-18..12-22, N 19-5M..23-9M, WO, L), live Effective Hub Coverage totals, and existing published entries pre-filled.
-          </p>
         </div>
       ) : (
         <div className="roster-modal__section">
@@ -336,12 +332,16 @@ const RosterManagerModal = ({
               className="roster-modal__file-input"
               onChange={handleFileSelected}
             />
-            <IconUpload size={22} strokeWidth={1.8} />
+            <IconUpload size={20} strokeWidth={1.8} />
             <span className="roster-modal__dropzone-title">
-              {isParsing ? 'Reading spreadsheet…' : selectedFileName ? `Selected: ${selectedFileName} (click to replace)` : 'Choose filled Roster Excel file (.xlsx)'}
+              {isParsing
+                ? 'Reading spreadsheet…'
+                : selectedFileName
+                  ? `${selectedFileName} (tap to replace)`
+                  : 'Choose filled roster (.xlsx)'}
             </span>
-            <span className="roster-modal__dropzone-hint">
-              Max {MAX_ROSTER_DAYS} days · Supports Hub | Shift columns (D 8-18..12-22, N 19-5M..23-9M, WO, L)
+            <span className="sys-field-sub">
+              Excel (.xlsx) · up to {MAX_ROSTER_DAYS} days
             </span>
           </label>
 
@@ -349,30 +349,37 @@ const RosterManagerModal = ({
 
           {publishResult && (
             <ModalAlert tone="success" title="Roster published successfully">
-              <p className="roster-modal__note">
-                Saved {publishResult.entries_saved ?? 0} planned entries · Pre-marked {publishResult.premarked_count ?? 0} Week-Off/Leave rows on Attendance Board.
+              <p className="sys-field-sub">
+                Saved {publishResult.entries_saved ?? 0} planned entries · Pre-marked {publishResult.premarked_count ?? 0} Week-off/Leave rows.
               </p>
             </ModalAlert>
           )}
 
           {preview && !publishResult && (
             <>
-              <div className="roster-modal__meta">
-                <div>
-                  <span className="roster-modal__label">DRY-RUN PREVIEW</span>
-                  <span className="roster-modal__value">
-                    {formatReadableDate(preview.dateFrom)} to {formatReadableDate(preview.dateTo)} · {preview.counts.employeesCovered} employees · {preview.counts.hubsCovered} hubs
-                  </span>
-                </div>
-              </div>
-
-              <div className="roster-modal__counts-grid">
+              {/* Neutral resting counts on 2x2 systemSheets chip grid */}
+              <div className="sys-chip-grid roster-modal__counts-grid">
                 {PREVIEW_TILES.map((t) => (
-                  <div key={t.key} className={`roster-modal__count-tile roster-modal__count-tile--${t.tone}`}>
-                    <span className="roster-modal__count-num">{preview.counts[t.key]}</span>
-                    <span className="roster-modal__count-label">{t.label}</span>
+                  <div key={t.key} className="sys-chip">
+                    <span className="sys-field-label">{t.label}</span>
+                    <span className="sys-field-value">{preview.counts[t.key]}</span>
                   </div>
                 ))}
+              </div>
+
+              <div className="sys-flat-list">
+                <div className="sys-flat-row sys-flat-row--first">
+                  <span className="sys-field-label">Window</span>
+                  <span className="sys-field-value roster-modal__row-value">
+                    {formatReadableDate(preview.dateFrom)} – {formatReadableDate(preview.dateTo)}
+                  </span>
+                </div>
+                <div className="sys-flat-row">
+                  <span className="sys-field-label">Coverage</span>
+                  <span className="sys-field-value roster-modal__row-value">
+                    {preview.counts.employeesCovered} employees · {preview.counts.hubsCovered} hubs
+                  </span>
+                </div>
               </div>
 
               {preview.crossHubShifts?.length > 0 && (
@@ -400,21 +407,18 @@ const RosterManagerModal = ({
                 />
               )}
 
-              <label className="roster-modal__field">
-                <span className="roster-modal__label">UPLOAD NOTE (OPTIONAL)</span>
+              <label className="sys-chip sys-chip--editable sys-chip--full">
+                <span className="sys-field-label">Upload note (optional)</span>
                 <input
                   type="text"
-                  className="roster-modal__input"
+                  className="sys-chip-input"
                   value={reviewNote}
                   onChange={(e) => setReviewNote(e.target.value)}
-                  placeholder="e.g. Week 1 Jan Hub Roster"
+                  placeholder="e.g. Week 1 Jan hub roster"
                   maxLength={140}
+                  enterKeyHint="done"
                 />
               </label>
-
-              <p className="roster-modal__note">
-                Non-binding schedule: Week-Off (WO) and Leave (L) pre-mark in normal UI; planned Day (D) and Night (N) appear faded on the Attendance Board for today/future until actual check-in.
-              </p>
             </>
           )}
         </div>

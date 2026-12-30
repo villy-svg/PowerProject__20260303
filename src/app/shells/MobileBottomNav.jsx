@@ -5,7 +5,7 @@
  * - Direct primary switching between Dashboard, Hubs, Team, Billing, and Clients.
  * - Backdrop blurring and tap-to-dismiss overlay wrapper.
  * - Scroll-aware sticky hiding/showing (hides on scroll down, reveals on scroll up).
- * - Non-admin, non-editor members tapping Billing open Meter Readings (Capture) directly.
+ * - Tapping Billing opens Meter Readings directly for all roles with Meter Readings access (Accounts remains available in the Boards switcher).
  *
  * DOES NOT INCLUDE:
  * - Desktop inline navigation components.
@@ -33,7 +33,7 @@ import { getMinLevel } from '../../constants/roles';
 const resolveBillingNavTarget = ({ billingId, user, permissions }) => {
   const roleId = user?.roleId || '';
   if (roleId === 'master_admin' || roleId === 'master_editor') {
-    return billingId;
+    return 'meter_readings';
   }
 
   const billingPerm = user?.verticalPermissions?.[billingId];
@@ -41,25 +41,13 @@ const resolveBillingNavTarget = ({ billingId, user, permissions }) => {
     const verticalLevel = billingPerm.level || 'none';
     const rawReadingsLevel = billingPerm.features?.canAccessMeterReadings ?? verticalLevel;
     const effectiveReadingsLevel = getMinLevel(verticalLevel, rawReadingsLevel);
-    const isAdminOrEditor =
-      verticalLevel === 'admin' ||
-      verticalLevel === 'editor' ||
-      effectiveReadingsLevel === 'admin' ||
-      effectiveReadingsLevel === 'editor';
-    if (!isAdminOrEditor && effectiveReadingsLevel !== 'none') {
-      return 'meter_readings';
-    }
-    return billingId;
+    return effectiveReadingsLevel !== 'none' ? 'meter_readings' : billingId;
   }
 
-  const isAdminOrEditor = Boolean(
-    (permissions?.canUpdateMeterReadings ?? permissions?.canUpdate) ||
-    (permissions?.canDeleteMeterReadings ?? permissions?.canDelete)
-  );
   const canOpenMeterReadings =
     permissions?.canAccessMeterReadings !== false &&
     (permissions?.canReadMeterReadings ?? permissions?.canRead) !== false;
-  return !isAdminOrEditor && canOpenMeterReadings ? 'meter_readings' : billingId;
+  return canOpenMeterReadings ? 'meter_readings' : billingId;
 };
 
 const MobileBottomNav = ({

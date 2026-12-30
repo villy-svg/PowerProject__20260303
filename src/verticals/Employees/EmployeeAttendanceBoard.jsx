@@ -117,6 +117,8 @@ const EmployeeAttendanceBoard = ({
           onDismissLeaveHint={c.handleDismissLeaveHint}
           canApprove={c.canApprove}
           pendingRequestsCount={c.pendingRequests.length}
+          canManageRoster={c.canManageRoster}
+          onOpenRosterModal={c.handleOpenRosterModal}
           isBoardLoading={c.isBoardLoading}
           onOpenBulkUpdate={c.handleOpenBulkOrLeaveModal}
           onOpenApprovals={() => c.setViewMode('pending-requests')}

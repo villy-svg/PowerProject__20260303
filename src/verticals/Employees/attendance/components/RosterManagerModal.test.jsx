@@ -58,14 +58,14 @@ describe('RosterManagerModal', () => {
       />
     );
 
-    // No Roster View tab, no Upload tab, no tablist when only Download Template is available
-    expect(screen.queryByRole('tab', { name: 'Roster View' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: 'Upload Roster' })).not.toBeInTheDocument();
+    // No Roster View tab, no Upload tab, no tablist when only Download template is available
+    expect(screen.queryByRole('tab', { name: /roster view/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /upload roster/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
-    expect(screen.getByText(/Your Team \(1 hub · 1 employee\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/Roster_Template_BLR-01_/i)).toBeInTheDocument();
+    expect(screen.getByText(/Your team · 1 hub · 1 employee/i)).toBeInTheDocument();
+    expect(screen.getByText(/7 of 15 days max/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Download Template/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Download template/i }));
     await waitFor(() => {
       expect(mockDownloadRosterTemplate).toHaveBeenCalledWith(
         expect.objectContaining({ scopeTag: 'BLR-01' })
@@ -73,7 +73,7 @@ describe('RosterManagerModal', () => {
     });
   });
 
-  it('opens on Download Template by default for Master Admin with only Download & Upload tabs', async () => {
+  it('opens on Download template by default for Master Admin with Download & Upload tabs and supports presets', async () => {
     render(
       <RosterManagerModal
         employees={EMPLOYEES}
@@ -84,12 +84,15 @@ describe('RosterManagerModal', () => {
       />
     );
 
-    expect(screen.queryByRole('tab', { name: 'Roster View' })).not.toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Download Template' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tab', { name: 'Upload Roster' })).toHaveAttribute('aria-selected', 'false');
-    expect(screen.getByText(/All Hubs \(2 hubs · 2 employees\)/i)).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /roster view/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Download template' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Upload roster' })).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByText(/All hubs · 2 hubs · 2 employees/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Download Template/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next 14 days' }));
+    expect(screen.getByText(/14 of 15 days max/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Download template/i }));
 
     await waitFor(() => {
       expect(mockFetchApprovedRosterMap).toHaveBeenCalled();
@@ -131,7 +134,7 @@ describe('RosterManagerModal', () => {
       <RosterManagerModal employees={EMPLOYEES} hubMap={hubMap} onClose={vi.fn()} onPublishComplete={onPublishComplete} />
     );
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Upload Roster' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Upload roster' }));
 
     const fileInput = screen.getByLabelText(/Upload roster Excel file/i);
     const fakeFile = new File(['dummy'], 'roster.xlsx', {
@@ -145,10 +148,10 @@ describe('RosterManagerModal', () => {
       expect(mockParseRosterWorkbook).toHaveBeenCalledWith(expect.objectContaining({ hubMap }));
       expect(screen.getByText(/1 cross-hub shift detected/i)).toBeInTheDocument();
       expect(screen.getByText(/Rahul Sharma \(BLR-01 → HYD-01\)/i)).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Publish Roster \(2\)/i })).toBeEnabled();
+      expect(screen.getByRole('button', { name: /Publish roster \(2\)/i })).toBeEnabled();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Publish Roster \(2\)/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Publish roster \(2\)/i }));
 
     await waitFor(() => {
       expect(mockPublishRosterPlan).toHaveBeenCalledTimes(1);
@@ -172,7 +175,7 @@ describe('RosterManagerModal', () => {
       <RosterManagerModal employees={EMPLOYEES} onClose={vi.fn()} onPublishComplete={vi.fn()} />
     );
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Upload Roster' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Upload roster' }));
     const fileInput = screen.getByLabelText(/Upload roster Excel file/i);
     const fakeFile = new File(['dummy'], 'bad.xlsx');
     fakeFile.arrayBuffer = vi.fn().mockResolvedValue(new ArrayBuffer(8));
@@ -180,7 +183,7 @@ describe('RosterManagerModal', () => {
 
     await waitFor(() => {
       expect(screen.getByText(/1 blocking issue/i)).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Publish Roster/i })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /Publish roster/i })).toBeDisabled();
     });
   });
 });

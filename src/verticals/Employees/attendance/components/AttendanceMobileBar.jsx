@@ -20,6 +20,7 @@ import {
   IconArrowLeft,
   IconArrowRight,
   IconCalendar,
+  IconFileDownload,
   IconPlus,
   IconBell,
   IconRefresh,
@@ -59,6 +60,8 @@ const AttendanceMobileBar = ({
   onDismissLeaveHint,
   canApprove,
   pendingRequestsCount,
+  canManageRoster = false,
+  onOpenRosterModal,
   isBoardLoading,
   onOpenBulkUpdate,
   onOpenApprovals,
@@ -159,6 +162,18 @@ const AttendanceMobileBar = ({
                 {pendingRequestsCount > 99 ? '99+' : pendingRequestsCount}
               </span>
             )}
+          </button>
+        )}
+        {/* Roster Manager trigger (Contributors+ Download; Master Admin Download + Upload) */}
+        {canManageRoster && onOpenRosterModal && (
+          <button
+            type="button"
+            className="attendance-mobile-bar__icon-btn"
+            onClick={onOpenRosterModal}
+            aria-label="Open Roster Manager"
+            title="Roster Manager"
+          >
+            <IconFileDownload size={17} strokeWidth={1.9} />
           </button>
         )}
         {showPlusAction && (

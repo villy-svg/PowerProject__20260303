@@ -17,7 +17,7 @@ describe('UpcomingRosterCard', () => {
     vi.clearAllMocks();
   });
 
-  it('renders today badge and compact 7-day planned week strip from rosterService', async () => {
+  it('renders full-width Next Shift row for Today without duplicating Today header badge, plus 7-day strip', async () => {
     const today = getTodayISTString();
     const dates = [1, 2, 3, 4, 5, 6, 7].map((offset) => shiftDateString(today, offset));
 
@@ -35,7 +35,10 @@ describe('UpcomingRosterCard', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Next 7 Days')).toBeInTheDocument();
-      expect(screen.getByText(/Today: D 10-20 · KB/i)).toBeInTheDocument();
+      expect(screen.getByText('Next shift')).toBeInTheDocument();
+      expect(screen.getByText(/Today, .* · Day 10-20/i)).toBeInTheDocument();
+      // Header does not duplicate Today when Next Shift already shows Today
+      expect(screen.queryByText(/^Today:/i)).not.toBeInTheDocument();
       const items = screen.getAllByRole('listitem');
       expect(items).toHaveLength(7);
       expect(items[0]).toHaveAttribute('aria-label', expect.stringContaining('Tomorrow'));
@@ -52,13 +55,79 @@ describe('UpcomingRosterCard', () => {
     expect(mockFetchMyUpcomingRoster).toHaveBeenCalledWith({ userId: 'user-42', days: 7 });
   });
 
-  it('renders 7 Not Set tiles when no roster entries exist', async () => {
+  it('advances Next Shift to Tomorrow when today shift has already started', async () => {
+    const today = getTodayISTString();
+    const tomorrow = shiftDateString(today, 1);
+
+    mockFetchMyUpcomingRoster.mockResolvedValueOnce([
+      { shift_date: today, attendance_status: 'present', shift_type: 'day', shift_meta: { slot: 'D 8-18' } },
+      { shift_date: tomorrow, attendance_status: 'present', shift_type: 'night', hub_id: 'h-hsr', home_hub_id: 'h-hdi', hub_code: 'HSR', shift_meta: { slot: 'N 21-7M' } },
+    ]);
+
+    render(
+      <UpcomingRosterCard
+        userId="user-42"
+        todayRecord={{ shift_date: today, session_logs_data: [{ login_time: '2026-12-30T02:30:00Z', logout_time: null }] }}
+        hasActiveSession={true}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Tomorrow, .* · Night 21-7M/i)).toBeInTheDocument();
+      expect(screen.queryByText(/^Today:/i)).not.toBeInTheDocument();
+    });
+  });
+
+  it('keeps Today as Next Shift when an open overnight session belongs to yesterday', async () => {
+    const today = getTodayISTString();
+    const yesterday = shiftDateString(today, -1);
+    const tomorrow = shiftDateString(today, 1);
+
+    mockFetchMyUpcomingRoster.mockResolvedValueOnce([
+      { shift_date: today, attendance_status: 'present', shift_type: 'night', shift_meta: { slot: 'N 21-7M' } },
+      { shift_date: tomorrow, attendance_status: 'present', shift_type: 'night', shift_meta: { slot: 'N 21-7M' } },
+    ]);
+
+    render(
+      <UpcomingRosterCard
+        userId="user-42"
+        todayRecord={{ shift_date: yesterday, session_logs_data: [{ login_time: '2026-12-29T15:30:00Z', logout_time: null }] }}
+        hasActiveSession={true}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Today, .* · Night 21-7M/i)).toBeInTheDocument();
+    });
+  });
+
+  it('shows quiet Today: WO header tag and skips to next working shift when today is Week-Off', async () => {
+    const today = getTodayISTString();
+    const tomorrow = shiftDateString(today, 1);
+    const dayAfter = shiftDateString(today, 2);
+
+    mockFetchMyUpcomingRoster.mockResolvedValueOnce([
+      { shift_date: today, attendance_status: 'week-off', shift_type: null },
+      { shift_date: tomorrow, attendance_status: 'week-off', shift_type: null },
+      { shift_date: dayAfter, attendance_status: 'present', shift_type: 'day' },
+    ]);
+
+    render(<UpcomingRosterCard userId="user-42" />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Today: WO')).toBeInTheDocument();
+      expect(screen.getByText(/· Day Shift$/i)).toBeInTheDocument();
+    });
+  });
+
+  it('renders 7 Not Set tiles and omits Next Shift row when no roster entries exist', async () => {
     mockFetchMyUpcomingRoster.mockResolvedValueOnce([]);
     render(<UpcomingRosterCard userId="user-99" />);
 
     await waitFor(() => {
       expect(screen.getAllByText('—')).toHaveLength(7);
     });
+    expect(screen.queryByText('Next shift')).not.toBeInTheDocument();
     expect(screen.getByText(/Planned schedule only/i)).toBeInTheDocument();
   });
 

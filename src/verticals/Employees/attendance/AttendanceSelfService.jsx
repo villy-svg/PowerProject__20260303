@@ -501,8 +501,12 @@ const CurrentAttendanceTab = ({ user }) => {
         </form>
       )}
 
-      {/* Read-only, 6-hour cached 3-day upcoming roster (strictly additive & fail-safe) */}
-      <UpcomingRosterCard userId={user?.id} />
+      {/* Read-only, 6-hour cached upcoming roster (strictly additive & fail-safe) */}
+      <UpcomingRosterCard
+        userId={user?.id}
+        todayRecord={todayRecord}
+        hasActiveSession={hasActiveSession}
+      />
     </>
   );
 };

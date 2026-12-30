@@ -52,14 +52,14 @@ export function useAttendanceBoardController({ user, permissions }) {
   const canRequestSelfLeave = Boolean(
     permissions?.canAccessEmployeeAttendanceBoard && !canSuggestEdit && user?.employeeId
   );
-  // Roster capabilities (Desktop-only .xlsx workflow; Roster View removed):
+  // Roster capabilities (Desktop + Mobile .xlsx workflow; Roster View removed):
   // - Contributors, Editors, Vertical Admins & Master roles can download the pre-filled template
   //   (Vertical Contributors automatically receive their reporting tree's scoped team).
   // - Upload Roster is frontend-locked to Master Admin for now; backend RPC already permits
   //   'editor' & 'admin' so unlocking for Editors & Vertical Admins later is a 1-line UI switch.
   const isMasterAdmin = user?.roleId === 'master_admin';
-  const canDownloadRoster = Boolean(shellType !== 'mobile' && (isMasterAdmin || canSuggestEdit));
-  const canUploadRoster = Boolean(shellType !== 'mobile' && isMasterAdmin);
+  const canDownloadRoster = Boolean(isMasterAdmin || canSuggestEdit);
+  const canUploadRoster = Boolean(isMasterAdmin);
   const canManageRoster = Boolean(canDownloadRoster || canUploadRoster);
   const isRosterTeamScoped = useMemo(() => {
     const { filters } = resolveAttendanceEmployeeFilters(user);

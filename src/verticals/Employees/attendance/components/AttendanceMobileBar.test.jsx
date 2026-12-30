@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import AttendanceMobileBar from './AttendanceMobileBar';
 
 vi.mock('../../../../app/contexts/AppNavigationContext', () => ({
@@ -84,7 +84,25 @@ describe('AttendanceMobileBar', () => {
     const childrenByDay = Array.from(container.querySelector('.attendance-mobile-bar').children);
     expect(childrenByDay[0].className).toContain('attendance-mobile-mode-toggle');
     expect(childrenByDay[1].className).toContain('attendance-mobile-bar__row');
-    // Mobile bar does not render a Roster button (Excel download/upload is Desktop-only)
+    // Roster button is hidden when canManageRoster is false (default / Viewers)
     expect(screen.queryByRole('button', { name: /roster/i })).toBeNull();
+  });
+
+  it('renders Roster Manager button on mobile when canManageRoster is true and triggers onOpenRosterModal', () => {
+    const onOpenRosterModal = vi.fn();
+    render(
+      <AttendanceMobileBar
+        {...baseProps}
+        canSuggestEdit={true}
+        canRequestSelfLeave={false}
+        canManageRoster={true}
+        onOpenRosterModal={onOpenRosterModal}
+      />
+    );
+
+    const rosterBtn = screen.getByRole('button', { name: /open roster manager/i });
+    expect(rosterBtn).toBeTruthy();
+    fireEvent.click(rosterBtn);
+    expect(onOpenRosterModal).toHaveBeenCalledTimes(1);
   });
 });

@@ -243,11 +243,11 @@ describe('MobileBottomNav Billing & tray routing', () => {
     expect(screen.queryByText('Search')).not.toBeInTheDocument();
   });
 
-  it('opens Meter Readings directly when a non-admin, non-editor clicks Billing on phone', () => {
+  it('opens Meter Readings directly for all roles with access on phone (contributors, editors, master admins)', () => {
     const setActiveVertical = vi.fn();
     const onCloseOverlay = vi.fn();
 
-    render(
+    const { rerender } = render(
       <MobileBottomNav
         activeVertical={null}
         setActiveVertical={setActiveVertical}
@@ -263,14 +263,10 @@ describe('MobileBottomNav Billing & tray routing', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /billing/i }));
-    expect(setActiveVertical).toHaveBeenCalledWith('meter_readings');
+    expect(setActiveVertical).toHaveBeenLastCalledWith('meter_readings');
     expect(onCloseOverlay).toHaveBeenCalledTimes(1);
-  });
 
-  it('opens Billing overview for admins and editors on phone (including vertical_editor on Dashboard)', () => {
-    const setActiveVertical = vi.fn();
-
-    const { rerender } = render(
+    rerender(
       <MobileBottomNav
         activeVertical={null}
         setActiveVertical={setActiveVertical}
@@ -285,7 +281,7 @@ describe('MobileBottomNav Billing & tray routing', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /billing/i }));
-    expect(setActiveVertical).toHaveBeenLastCalledWith('BILLING');
+    expect(setActiveVertical).toHaveBeenLastCalledWith('meter_readings');
 
     rerender(
       <MobileBottomNav
@@ -294,6 +290,29 @@ describe('MobileBottomNav Billing & tray routing', () => {
         onMenuClick={vi.fn()}
         user={{ roleId: 'master_admin' }}
         permissions={{ scope: 'global', canRead: true, canUpdate: true, canDelete: true }}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /billing/i }));
+    expect(setActiveVertical).toHaveBeenLastCalledWith('meter_readings');
+  });
+
+  it('falls back to Billing Accounts overview on phone when Meter Readings access is explicitly revoked', () => {
+    const setActiveVertical = vi.fn();
+
+    render(
+      <MobileBottomNav
+        activeVertical={null}
+        setActiveVertical={setActiveVertical}
+        onMenuClick={vi.fn()}
+        user={{
+          roleId: 'vertical_editor',
+          assignedVerticals: ['BILLING'],
+          verticalPermissions: {
+            BILLING: { level: 'editor', features: { canAccessMeterReadings: 'none' } },
+          },
+        }}
+        permissions={{ scope: 'assigned', canRead: true, canUpdate: true }}
       />
     );
 

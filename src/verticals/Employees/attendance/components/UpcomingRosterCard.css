@@ -51,6 +51,42 @@
   color: var(--tone);
 }
 
+.upcoming-roster__next {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-button);
+  border: 1px solid color-mix(in srgb, var(--tone, var(--border-color)), transparent 62%);
+  background: color-mix(in srgb, var(--tone, var(--text-color)), transparent 90%);
+}
+
+.upcoming-roster__next-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--tone), transparent 82%);
+  color: var(--tone);
+  flex-shrink: 0;
+}
+
+.upcoming-roster__next-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.upcoming-roster__next-value {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .upcoming-roster__grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -72,10 +108,12 @@
 }
 
 .upcoming-roster__day--day,
+.upcoming-roster__next--day,
 .upcoming-roster__today-tag--day,
 .upcoming-roster__legend-item--day { --tone: var(--status-success); }
 
 .upcoming-roster__day--night,
+.upcoming-roster__next--night,
 .upcoming-roster__today-tag--night,
 .upcoming-roster__legend-item--night { --tone: var(--brand-green); }
 
@@ -124,7 +162,8 @@
   color: var(--tone, var(--text-color));
 }
 
-.upcoming-roster__icon .standard-icon {
+.upcoming-roster__icon .standard-icon,
+.upcoming-roster__next-icon .standard-icon {
   opacity: 1;
   flex-shrink: 0;
 }
@@ -178,6 +217,12 @@
   white-space: nowrap;
 }
 
+.upcoming-roster__hub--lg {
+  padding: 2px 6px;
+  font-size: 0.65rem;
+  flex-shrink: 0;
+}
+
 .upcoming-roster__day--cross-hub {
   border-color: color-mix(in srgb, var(--status-info, var(--brand-green)), transparent 35%);
 }
@@ -220,6 +265,11 @@
   .upcoming-roster {
     padding: 10px 10px;
     gap: 7px;
+  }
+
+  .upcoming-roster__next {
+    padding: 7px 9px;
+    gap: 8px;
   }
 
   .upcoming-roster__grid {

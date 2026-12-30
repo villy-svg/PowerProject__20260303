@@ -16,7 +16,7 @@
  * Example: ota-staging-v1.0.0, ota-production-v1.0.0
  */
 
-export const APP_VERSION = '2.4.19';
+export const APP_VERSION = '2.4.20';
 export const MIN_NATIVE_APK_VERSION = '2.4.18';
 
 export const OTA_CONFIG = {
