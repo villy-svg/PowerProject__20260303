@@ -395,3 +395,8 @@ verify_jwt = false
 
 [functions."public-support-request"]
 verify_jwt = false
+
+# Auth enforced inside send-push/index.ts via constant-time SUPABASE_SERVICE_ROLE_KEY check
+# (compatible with both JWT and opaque sb_secret_ keys while blocking anon/user callers).
+[functions."send-push"]
+verify_jwt = false

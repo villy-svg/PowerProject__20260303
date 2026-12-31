@@ -16,8 +16,9 @@ import { WorkspaceFilterProvider } from './app/contexts/WorkspaceFilterContext';
 import { MobileLongPressProvider } from './app/contexts/MobileLongPressContext';
 import { useRBAC } from './hooks/useRBAC';
 import { useOTAUpdate } from './hooks/useOTAUpdate';
-import { usePushNotifications } from './hooks/usePushNotifications';
 import { useVisualViewport } from './hooks/useVisualViewport';
+import { PushNotificationProvider } from './app/contexts/PushNotificationContext';
+import { PushNotificationOverlays } from './components/ui/NotificationPermissionModal';
 
 // Shell components
 import LayoutShell from './app/shells/LayoutShell';
@@ -151,9 +152,9 @@ function AppShell({ verticals, verticalList }) {
     downloadApkUpdate,
   } = otaState;
 
-  // Native push notification registration (Android / iOS).
-  // In-app bell feed & Realtime channel are owned by NotificationBell to avoid duplicate fetches/channels.
-  usePushNotifications({ user, enableNativeRegistration: true, enableInAppFeed: false });
+  // Push notifications are provided once via <PushNotificationProvider user={realUser}> below
+  // so Master Admin impersonation never binds the admin's device to an impersonated user,
+  // and foreground pushes update both NotificationBell and FloatingToast in sync.
 
   // Onboarding Slideshow Autoplay State (Queue-based sequential player)
   const [tutorialQueue, setTutorialQueue] = useState([]);
@@ -448,33 +449,42 @@ function AppShell({ verticals, verticalList }) {
     return <ProfileNameSetup />;
   }
 
+  const isPushPromptBlocked = Boolean(
+    (currentTutorialIndex >= 0 && tutorialQueue[currentTutorialIndex]) ||
+    showRestartModal ||
+    showApkUpdateModal
+  );
+
   // ─── LAYOUT SHELL SWITCHOVER ───────────────────────────────────────
   // All chrome (sidebar, header, nav) is now handled by LayoutShell.
   // AppShell only provides data props and renders ContentRouter.
-  // OTAContextProvider wraps everything so UserProfile (in mobile header
-  // inside ExecutiveSummary) can read updateAvailable without prop drilling.
+  // OTAContextProvider & PushNotificationProvider wrap the shell so UserProfile,
+  // NotificationBell, and overlays share state without prop drilling.
   return (
-    <OTAContextProvider value={otaState}>
-      <>
-        <LayoutShell
-          user={user}
-          permissions={currentUserPermissions}
-          verticals={verticals}
-          verticalList={verticalList}
-          onLogout={handleLogout}
-          realUser={realUser}
-          impersonatedUser={impersonatedUser}
-          impersonationUsers={impersonationUsers}
-          onImpersonate={handleImpersonate}
-        >
-          <ContentRouter
+    <PushNotificationProvider user={realUser}>
+      <OTAContextProvider value={otaState}>
+        <>
+          <LayoutShell
+            user={user}
+            permissions={currentUserPermissions}
             verticals={verticals}
             verticalList={verticalList}
-            permissions={currentUserPermissions}
-            rolePermissions={rolePermissions}
-            setRolePermissions={setRolePermissions}
-          />
-        </LayoutShell>
+            onLogout={handleLogout}
+            realUser={realUser}
+            impersonatedUser={impersonatedUser}
+            impersonationUsers={impersonationUsers}
+            onImpersonate={handleImpersonate}
+          >
+            <ContentRouter
+              verticals={verticals}
+              verticalList={verticalList}
+              permissions={currentUserPermissions}
+              rolePermissions={rolePermissions}
+              setRolePermissions={setRolePermissions}
+            />
+          </LayoutShell>
+
+          <PushNotificationOverlays blocked={isPushPromptBlocked} />
 
         {currentTutorialIndex >= 0 && tutorialQueue[currentTutorialIndex] && (
           <TutorialSlideshowViewer
@@ -527,8 +537,9 @@ function AppShell({ verticals, verticalList }) {
             onDismiss={dismissApkUpdateModal}
           />
         )}
-      </>
-    </OTAContextProvider>
+        </>
+      </OTAContextProvider>
+    </PushNotificationProvider>
   );
 }
 

@@ -58,3 +58,32 @@ export function setupServiceWorker() {
     .then(({ registerSW }) => registerSW({ immediate: true }))
     .catch((error) => console.warn('[SW] Registration failed:', error));
 }
+
+/**
+ * Resolves the active ServiceWorkerRegistration for Web Push subscription.
+ * Returns null on native Capacitor, unsupported browsers, or if SW is not ready within timeout.
+ *
+ * @param {number} [timeoutMs=5000]
+ * @returns {Promise<ServiceWorkerRegistration|null>}
+ */
+export async function getActiveServiceWorkerRegistration(timeoutMs = 5000) {
+  if (Capacitor.isNativePlatform()) return null;
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null;
+
+  let timerId = null;
+  try {
+    const existing = await navigator.serviceWorker.getRegistration();
+    if (existing && existing.active) return existing;
+
+    const timeoutPromise = new Promise((resolve) => {
+      timerId = setTimeout(() => resolve(null), timeoutMs);
+    });
+    const registration = await Promise.race([navigator.serviceWorker.ready, timeoutPromise]);
+    return registration || null;
+  } catch (error) {
+    console.warn('[SW] Failed to resolve active service worker registration:', error);
+    return null;
+  } finally {
+    if (timerId !== null) clearTimeout(timerId);
+  }
+}

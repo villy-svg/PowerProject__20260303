@@ -16,22 +16,44 @@
   max-width: 440px;
 }
 
-.quick-mark-body {
+.quick-mark-body,
+.quick-mark-context,
+.quick-mark-reason {
   display: flex;
   flex-direction: column;
+}
+
+.quick-mark-body {
   gap: 1rem;
 }
 
-/* Person + Date single sleek summary strip */
+/* Person + Date single sleek summary strip (+ optional neutral Leave context on same 12px rail) */
+.quick-mark-context {
+  border-radius: var(--radius-button, 12px);
+  background: color-mix(in srgb, var(--text-color), transparent 96%);
+}
+
 .quick-mark-meta {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
   flex-wrap: wrap;
-  padding: 0.75rem 0.9rem;
-  border-radius: var(--radius-button, 12px);
-  background: color-mix(in srgb, var(--text-color), transparent 96%);
+  padding: 10px 12px;
+}
+
+.quick-mark-reason {
+  gap: 4px;
+  padding: 8px 12px 10px;
+  border-top: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
+}
+
+.quick-mark-reason__text {
+  margin: 0;
+  font-size: var(--font-sm);
+  font-weight: 400;
+  color: var(--text-color);
+  line-height: 1.4;
 }
 
 .quick-mark-meta__person,

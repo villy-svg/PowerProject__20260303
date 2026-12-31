@@ -724,12 +724,6 @@
   color: var(--text-color);
 }
 
-.meter-bulk-options-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.65rem;
-}
-
 /* Hidden horizontal scrollbar for .meter-nav-lens-scroll lives canonically in systemCards.css */
 .meter-nav-lens-scroll {
   max-width: 100%;
@@ -916,10 +910,6 @@
     align-items: center;
     justify-content: flex-end;
     gap: 0.35rem;
-  }
-
-  .meter-bulk-options-grid {
-    grid-template-columns: 1fr;
   }
 
   .meter-nav-period-filter,

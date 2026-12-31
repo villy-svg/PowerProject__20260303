@@ -1,5 +1,6 @@
 import React from 'react';
 import { IconEye, IconBoards, IconAlertCircle, IconBulb, IconWarning, IconClock } from '../ui/Icons';
+import NotificationBell from '../ui/NotificationBell';
 import UserProfile from '../users/UserProfile';
 
 /**
@@ -53,8 +54,9 @@ const HomeMobileTray = ({
       {/* Brand Title */}
       <h1 className="brand-title-centered">PowerProject</h1>
 
-      {/* Profile Button (Top Right) */}
+      {/* Notification Bell & Profile Button (Top Right) */}
       <div className="mobile-header-profile-container">
+        <NotificationBell user={user} compact />
         <UserProfile
           user={user}
           onConfigClick={() => setActiveVertical('configuration')}

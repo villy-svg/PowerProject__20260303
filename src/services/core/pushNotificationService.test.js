@@ -5,34 +5,60 @@ const {
   mockUpsert,
   mockDeleteEq,
   mockFrom,
+  mockRpc,
+  mockIsNativePlatform,
+  mockGetActiveSW,
 } = vi.hoisted(() => {
   const mockGetUser = vi.fn();
   const mockUpsert = vi.fn();
   const mockDeleteEq = vi.fn();
+  const mockRpc = vi.fn();
+  const mockIsNativePlatform = vi.fn(() => false);
+  const mockGetActiveSW = vi.fn();
   const mockFrom = vi.fn(() => ({
     upsert: mockUpsert,
     delete: () => ({ eq: mockDeleteEq }),
   }));
-  return { mockGetUser, mockUpsert, mockDeleteEq, mockFrom };
+  return {
+    mockGetUser,
+    mockUpsert,
+    mockDeleteEq,
+    mockFrom,
+    mockRpc,
+    mockIsNativePlatform,
+    mockGetActiveSW,
+  };
 });
+
+vi.mock('@capacitor/core', () => ({
+  Capacitor: { isNativePlatform: () => mockIsNativePlatform() },
+}));
+
+vi.mock('./serviceWorkerService', () => ({
+  getActiveServiceWorkerRegistration: mockGetActiveSW,
+}));
 
 vi.mock('./supabaseClient', () => ({
   supabase: {
     auth: { getUser: mockGetUser },
     from: mockFrom,
+    rpc: mockRpc,
   },
 }));
 
 import { pushNotificationService } from './pushNotificationService';
 
-const CACHE_KEY = 'power_project_fcm_synced_v1';
+const FCM_CACHE_KEY = 'power_project_fcm_synced_v1';
+const WEBPUSH_CACHE_KEY = 'power_project_webpush_synced_v1';
 
-describe('pushNotificationService FCM token deduplication', () => {
+describe('pushNotificationService FCM & Web Push operations', () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-12-04T10:00:00.000Z'));
+    vi.setSystemTime(new Date('2026-12-30T10:00:00.000Z'));
     localStorage.clear();
     vi.clearAllMocks();
+    mockIsNativePlatform.mockReturnValue(false);
+    mockRpc.mockResolvedValue({ error: null });
     mockUpsert.mockResolvedValue({ error: null });
     mockDeleteEq.mockResolvedValue({ error: null });
     mockGetUser.mockResolvedValue({ data: { user: { id: 'user-1' } } });
@@ -43,54 +69,52 @@ describe('pushNotificationService FCM token deduplication', () => {
     localStorage.clear();
   });
 
-  it('upserts on first registration and skips redundant upserts for the same user + token within 7 days', async () => {
+  it('registers FCM token via shared-device RPC and skips redundant calls within 7 days', async () => {
     const first = await pushNotificationService.saveFCMToken('tok-abc', 'android', 'user-1');
     expect(first).toBe(true);
     expect(mockGetUser).not.toHaveBeenCalled();
-    expect(mockUpsert).toHaveBeenCalledTimes(1);
+    expect(mockRpc).toHaveBeenCalledWith('rpc_register_fcm_token', {
+      p_token: 'tok-abc',
+      p_platform: 'android',
+    });
 
-    // Second call with identical user + token should hit localStorage cache (0 DB writes)
     const second = await pushNotificationService.saveFCMToken('tok-abc', 'android', 'user-1');
     expect(second).toBe(true);
-    expect(mockUpsert).toHaveBeenCalledTimes(1);
+    expect(mockRpc).toHaveBeenCalledTimes(1);
   });
 
-  it('re-upserts when a different user logs in on the same device with the same FCM token', async () => {
-    await pushNotificationService.saveFCMToken('tok-abc', 'android', 'user-1');
-    expect(mockUpsert).toHaveBeenCalledTimes(1);
+  it('falls back to direct fcm_tokens upsert if rpc_register_fcm_token is not deployed yet', async () => {
+    mockRpc.mockResolvedValueOnce({ error: { code: 'PGRST202', message: 'Could not find the function' } });
 
-    const switched = await pushNotificationService.saveFCMToken('tok-abc', 'android', 'user-2');
-    expect(switched).toBe(true);
-    expect(mockUpsert).toHaveBeenCalledTimes(2);
-    expect(mockUpsert).toHaveBeenLastCalledWith(
-      expect.objectContaining({ user_id: 'user-2', token: 'tok-abc' }),
+    const saved = await pushNotificationService.saveFCMToken('tok-fallback', 'android', 'user-1');
+    expect(saved).toBe(true);
+    expect(mockUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({ user_id: 'user-1', token: 'tok-fallback', platform: 'android' }),
       { onConflict: 'token' }
     );
   });
 
-  it('re-upserts when the FCM token rotates or after the 7-day TTL expires', async () => {
+  it('re-registers when a different user logs in on the same device or after 7-day TTL expires', async () => {
     await pushNotificationService.saveFCMToken('tok-abc', 'android', 'user-1');
-    expect(mockUpsert).toHaveBeenCalledTimes(1);
+    expect(mockRpc).toHaveBeenCalledTimes(1);
 
-    // Token rotation
-    await pushNotificationService.saveFCMToken('tok-xyz', 'android', 'user-1');
-    expect(mockUpsert).toHaveBeenCalledTimes(2);
+    await pushNotificationService.saveFCMToken('tok-abc', 'android', 'user-2');
+    expect(mockRpc).toHaveBeenCalledTimes(2);
 
-    // Advance 7 days + 1 second -> TTL expired -> re-syncs
     vi.advanceTimersByTime(7 * 24 * 60 * 60 * 1000 + 1000);
-    await pushNotificationService.saveFCMToken('tok-xyz', 'android', 'user-1');
-    expect(mockUpsert).toHaveBeenCalledTimes(3);
+    await pushNotificationService.saveFCMToken('tok-abc', 'android', 'user-2');
+    expect(mockRpc).toHaveBeenCalledTimes(3);
   });
 
-  it('clears the dedup cache on deleteFCMToken so re-login always re-syncs', async () => {
+  it('clears FCM dedup cache on deleteFCMToken so re-login always re-syncs', async () => {
     await pushNotificationService.saveFCMToken('tok-abc', 'android', 'user-1');
-    expect(localStorage.getItem(CACHE_KEY)).not.toBeNull();
+    expect(localStorage.getItem(FCM_CACHE_KEY)).not.toBeNull();
 
     await pushNotificationService.deleteFCMToken('tok-abc');
-    expect(localStorage.getItem(CACHE_KEY)).toBeNull();
+    expect(localStorage.getItem(FCM_CACHE_KEY)).toBeNull();
 
     await pushNotificationService.saveFCMToken('tok-abc', 'android', 'user-1');
-    expect(mockUpsert).toHaveBeenCalledTimes(2);
+    expect(mockRpc).toHaveBeenCalledTimes(2);
   });
 
   it('falls back to supabase.auth.getUser() when knownUserId is omitted and returns false if unauthenticated', async () => {
@@ -98,6 +122,48 @@ describe('pushNotificationService FCM token deduplication', () => {
     const res = await pushNotificationService.saveFCMToken('tok-abc', 'android');
     expect(res).toBe(false);
     expect(mockGetUser).toHaveBeenCalledTimes(1);
-    expect(mockUpsert).not.toHaveBeenCalled();
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it('saves Web Push subscription via RPC and deduplicates within 7 days', async () => {
+    const fakeSub = {
+      toJSON: () => ({
+        endpoint: 'https://fcm.googleapis.com/fcm/send/web-sub-1',
+        keys: { p256dh: 'BTestKey', auth: 'AuthSecret' },
+      }),
+    };
+
+    const first = await pushNotificationService.saveWebPushSubscription(fakeSub, 'user-1');
+    expect(first).toBe(true);
+    expect(localStorage.getItem(WEBPUSH_CACHE_KEY)).not.toBeNull();
+    expect(mockRpc).toHaveBeenCalledWith(
+      'rpc_register_web_push_subscription',
+      expect.objectContaining({
+        p_endpoint: 'https://fcm.googleapis.com/fcm/send/web-sub-1',
+        p_p256dh: 'BTestKey',
+        p_auth: 'AuthSecret',
+      })
+    );
+
+    const second = await pushNotificationService.saveWebPushSubscription(fakeSub, 'user-1');
+    expect(second).toBe(true);
+    expect(mockRpc).toHaveBeenCalledTimes(1);
+  });
+
+  it('executes registered pre-signout push cleanup and enforces timeout without hanging offline', async () => {
+    const cleanup = vi.fn().mockResolvedValue(undefined);
+    const unregister = pushNotificationService.registerPushLogoutHandler(cleanup);
+
+    await pushNotificationService.unregisterCurrentDevicePush(2000);
+    expect(cleanup).toHaveBeenCalledTimes(1);
+    unregister();
+
+    // Hanging cleanup should resolve cleanly once timeout fires
+    const hanging = vi.fn(() => new Promise(() => {}));
+    const unregisterHanging = pushNotificationService.registerPushLogoutHandler(hanging);
+    const pending = pushNotificationService.unregisterCurrentDevicePush(500);
+    vi.advanceTimersByTime(600);
+    await expect(pending).resolves.toBeUndefined();
+    unregisterHanging();
   });
 });

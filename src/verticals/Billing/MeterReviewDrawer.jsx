@@ -74,11 +74,6 @@ const MeterReviewDrawer = ({
             <span className="meter-review-dot" aria-hidden="true" />
             <span className="meter-review-muted">{reading.reading_date}</span>
             <ReadingStatusBadge status={reading.status} />
-            {review.anomalies.map((flag) => (
-              <span key={flag} className="badge-base badge-status-revision">
-                {ANOMALY_FLAG_LABELS[flag] || flag}
-              </span>
-            ))}
             {reading.shared_to_whatsapp_at && (
               <span className="meter-review-wa-tag">Shared on WhatsApp</span>
             )}
@@ -142,9 +137,15 @@ const MeterReviewDrawer = ({
                       review.isUnlinkedMeter && !review.linkedMeterId ? ' sys-field-value--warning' : ''
                     }`}
                   >
-                    {review.effectiveMeter?.meter_code ||
+                    {review.effectiveMeter?.serial_number ||
+                      review.effectiveMeter?.meter_code ||
                       (review.unlistedMeterNumber ? `UNLISTED (#${review.unlistedMeterNumber})` : 'UNLISTED')}
                   </strong>
+                  {review.effectiveMeter?.serial_number &&
+                    review.effectiveMeter?.meter_code &&
+                    review.effectiveMeter.serial_number !== review.effectiveMeter.meter_code && (
+                      <span className="sys-field-sub">{review.effectiveMeter.meter_code}</span>
+                    )}
                 </div>
                 <div className="sys-chip">
                   <span className="sys-field-label">Operator</span>
@@ -387,7 +388,7 @@ const MeterReviewDrawer = ({
                     value={review.actionReason}
                     onChange={review.setActionReason}
                     confirmClass="sys-btn-ghost sys-btn-ghost--warn"
-                    confirmLabel="Confirm Accept"
+                    confirmLabel="Accept anomaly"
                     busyLabel="Saving..."
                     submitting={review.submitting}
                     onCancel={review.cancelActionMode}
@@ -466,13 +467,13 @@ const MeterReviewDrawer = ({
                       onChange={review.setActionReason}
                       confirmClass={
                         review.actionMode === 'rejected'
-                          ? 'sys-btn-ghost sys-btn-ghost--danger'
+                          ? 'sys-btn-danger'
                           : 'sys-btn-ghost sys-btn-ghost--warn'
                       }
                       confirmLabel={
                         review.actionMode === 'revision_requested'
-                          ? 'Confirm Request Revision'
-                          : 'Confirm Reject'
+                          ? 'Request revision'
+                          : 'Reject reading'
                       }
                       busyLabel="Saving..."
                       submitting={review.submitting}
@@ -485,10 +486,11 @@ const MeterReviewDrawer = ({
               )
             ) : (
               <div className="meter-review-readonly-summary">
-                <p>
-                  Status: <strong>{review.statusMeta.label}</strong>
-                  {reading.approved_by_name ? ` by ${reading.approved_by_name}` : ''}
-                </p>
+                {reading.approved_by_name && (
+                  <p className="sys-field-sub">
+                    {review.statusMeta.label} by <strong className="sys-field-value">{reading.approved_by_name}</strong>
+                  </p>
+                )}
                 {reading.correction_reason && (
                   <p className="meter-review-muted">Correction: {reading.correction_reason}</p>
                 )}
@@ -514,7 +516,7 @@ const MeterReviewDrawer = ({
                     value={review.actionReason}
                     onChange={review.setActionReason}
                     confirmClass="sys-btn-ghost sys-btn-ghost--warn"
-                    confirmLabel="Confirm Re-open"
+                    confirmLabel="Re-open"
                     busyLabel="Re-opening..."
                     submitting={review.submitting}
                     onCancel={review.cancelActionMode}
@@ -562,7 +564,7 @@ const MeterReviewDrawer = ({
               {review.submitting
                 ? 'Approving...'
                 : review.isUnlinkedMeter && review.linkedMeterId
-                  ? 'Link & Approve'
+                  ? 'Link & approve'
                   : 'Approve'}
             </button>
           </div>

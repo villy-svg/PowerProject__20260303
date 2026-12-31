@@ -106,9 +106,13 @@ export function AuthProvider({ children }) {
   }, []);
 
   /**
-   * handleLogout — Sign out and clear profile error state + user-scoped local caches.
+   * handleLogout — Remove active device push registration (while JWT is still valid),
+   * sign out, and clear profile error state + user-scoped local caches.
    */
   const handleLogout = useCallback(async () => {
+    // Bounded 2s best-effort cleanup so shared devices never leak notifications
+    // and offline logouts never hang.
+    await pushNotificationService.unregisterCurrentDevicePush(2000);
     await authService.signOut();
     // Clear user-scoped caches on logout so another user on the same device never sees stale data
     try {
@@ -119,7 +123,7 @@ export function AuthProvider({ children }) {
       localStorage.removeItem('power_project_cache_verticals');
       localStorage.removeItem('power_project_cache_verticals_ts');
       localStorage.removeItem('power_project_react_query_cache');
-      pushNotificationService.clearSyncedFCMTokenCache();
+      pushNotificationService.clearAllSyncedPushCaches();
     } catch (err) {
       console.warn('[AuthContext] Failed to clear local caches on logout:', err);
     }

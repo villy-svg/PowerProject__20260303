@@ -183,11 +183,11 @@ describe('HubMetersSetup (Sub-Runbook 1B Part 2)', () => {
     expect(within(bodyRows[1]).getByText('SN-1001')).toBeInTheDocument();
 
     // Open unified Add Meter modal on desktop and create a meter
-    fireEvent.click(screen.getByRole('button', { name: /Add Meter/i }));
-    const dialog = screen.getByRole('dialog', { name: 'Add Meter' });
-    fireEvent.change(within(dialog).getByLabelText('Meter Code *'), { target: { value: 'mtr03' } });
-    fireEvent.change(within(dialog).getByLabelText('Meter Label *'), { target: { value: 'Main LT Meter' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: '+ Add Meter' }));
+    fireEvent.click(screen.getByRole('button', { name: /Add meter/i }));
+    const dialog = screen.getByRole('dialog', { name: 'Add meter' });
+    fireEvent.change(within(dialog).getByLabelText('Meter code *'), { target: { value: 'mtr03' } });
+    fireEvent.change(within(dialog).getByLabelText('Meter label *'), { target: { value: 'Main LT Meter' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add meter' }));
 
     await waitFor(() => expect(screen.getByText('SN-1003')).toBeInTheDocument());
     expect(mockCreateMeter).toHaveBeenCalledWith(
@@ -203,12 +203,12 @@ describe('HubMetersSetup (Sub-Runbook 1B Part 2)', () => {
     const row = screen.getByText('SN-1001').closest('tr');
     fireEvent.click(within(row).getByRole('button', { name: 'Manage SN-1001' }));
     const editDialog = screen.getByRole('dialog');
-    expect(within(editDialog).getByLabelText('Serial Number (Locked)')).toBeDisabled();
+    expect(within(editDialog).getByLabelText('Serial number (locked)')).toBeDisabled();
 
-    fireEvent.change(within(editDialog).getByLabelText('Meter Code *'), { target: { value: 'mtr01_new' } });
-    fireEvent.change(within(editDialog).getByLabelText('Meter Label *'), { target: { value: 'Bay 01 Updated' } });
-    fireEvent.change(within(editDialog).getByLabelText('Zone / Group'), { target: { value: 'Zone Z' } });
-    fireEvent.click(within(editDialog).getByRole('button', { name: 'Save Changes' }));
+    fireEvent.change(within(editDialog).getByLabelText('Meter code *'), { target: { value: 'mtr01_new' } });
+    fireEvent.change(within(editDialog).getByLabelText('Meter label *'), { target: { value: 'Bay 01 Updated' } });
+    fireEvent.change(within(editDialog).getByLabelText('Zone / group'), { target: { value: 'Zone Z' } });
+    fireEvent.click(within(editDialog).getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() =>
       expect(mockUpdateMeter).toHaveBeenCalledWith(
@@ -248,7 +248,7 @@ describe('HubMetersSetup (Sub-Runbook 1B Part 2)', () => {
     await waitFor(() => expect(screen.getByText('SN-1001')).toBeInTheDocument());
 
     // Bulk Import is immediately available from All Hubs
-    fireEvent.click(screen.getByRole('button', { name: 'Bulk Import' }));
+    fireEvent.click(screen.getByRole('button', { name: /Bulk import/i }));
     const dialog = screen.getByRole('dialog');
 
     // Select Default Partner inside the modal and paste multi-hub rows with hub_code
@@ -305,10 +305,10 @@ describe('HubMetersSetup (Sub-Runbook 1B Part 2)', () => {
       expect(within(dialog).getByText(/2 pending readings exist for this meter/i)).toBeInTheDocument();
     });
 
-    fireEvent.change(within(dialog).getByLabelText('Retirement Reason *'), {
+    fireEvent.change(within(dialog).getByLabelText('Retirement reason *'), {
       target: { value: 'Display burnt out' },
     });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Permanently Retire Meter' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Retire meter' }));
 
     await waitFor(() =>
       expect(mockRetireSpoiltMeter).toHaveBeenCalledWith(
@@ -334,11 +334,11 @@ describe('HubMetersSetup (Sub-Runbook 1B Part 2)', () => {
     // Quick-duplicate icon button outside next to settings
     fireEvent.click(within(row).getByRole('button', { name: 'Duplicate SN-1001' }));
 
-    const addDialog = screen.getByRole('dialog', { name: 'Add Meter' });
-    expect(within(addDialog).getByLabelText('Meter Label *')).toHaveValue('Bay 01 Charger');
-    expect(within(addDialog).getByLabelText('Zone / Group')).toHaveValue('Zone A');
-    expect(within(addDialog).getByLabelText('Meter Code *')).toHaveValue('');
-    expect(within(addDialog).getByLabelText('Serial #')).toHaveValue('');
+    const addDialog = screen.getByRole('dialog', { name: 'Add meter' });
+    expect(within(addDialog).getByLabelText('Meter label *')).toHaveValue('Bay 01 Charger');
+    expect(within(addDialog).getByLabelText('Zone / group')).toHaveValue('Zone A');
+    expect(within(addDialog).getByLabelText('Meter code *')).toHaveValue('');
+    expect(within(addDialog).getByLabelText('Serial number')).toHaveValue('');
   });
 
   it('renders mobile card stack and mobile Add Meter bottom sheet on phone viewports', async () => {
@@ -356,9 +356,42 @@ describe('HubMetersSetup (Sub-Runbook 1B Part 2)', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
 
     // Open mobile quick-add modal
-    fireEvent.click(screen.getByRole('button', { name: /Add Meter/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Add meter/i }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByLabelText('Meter Code *')).toBeInTheDocument();
+    expect(screen.getByLabelText('Meter code *')).toBeInTheDocument();
+  });
+
+  it('orders by meter_code while keeping serial_number as the primary display text, and omits duplicate mobile Add button when hosted in MasterPageHeader', async () => {
+    mockListMeters.mockResolvedValue([
+      { ...SAMPLE_METERS[0], id: 'm-a', meter_code: 'MTR01', serial_number: 'SN-9999' },
+      { ...SAMPLE_METERS[1], id: 'm-b', meter_code: 'MTR02', serial_number: 'SN-1000' },
+    ]);
+
+    const { rerender } = render(
+      <HubMetersSetup
+        user={{ id: 'u1', roleId: 'vertical_editor' }}
+        permissions={{ canAccessMeterSetup: true, canReadMeterSetup: true, canCreateMeterSetup: true, canUpdateMeterSetup: true }}
+      />
+    );
+
+    await waitFor(() => expect(screen.getByText('SN-9999')).toBeInTheDocument());
+
+    // Ascending order by meter_code puts MTR01 (SN-9999) before MTR02 (SN-1000), despite SN-9999 > SN-1000
+    const ascRows = screen.getAllByRole('row').slice(1);
+    expect(within(ascRows[0]).getByText('SN-9999')).toBeInTheDocument();
+    expect(within(ascRows[1]).getByText('SN-1000')).toBeInTheDocument();
+
+    // When hosted inside MeterSetupBoard (hideDesktopHeaderActions), mobile toolbar does not duplicate Add meter
+    mockUseLayoutShell.mockReturnValue({ isMobile: true });
+    rerender(
+      <HubMetersSetup
+        user={{ id: 'u1', roleId: 'vertical_editor' }}
+        permissions={{ canAccessMeterSetup: true, canReadMeterSetup: true, canCreateMeterSetup: true, canUpdateMeterSetup: true }}
+        hideDesktopHeaderActions={true}
+      />
+    );
+    expect(screen.getByRole('button', { name: 'Bulk import' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Add meter/i })).not.toBeInTheDocument();
   });
 
   it('supports grouping By Hub and By Partner with expandable accordions and Expand All', async () => {
@@ -442,9 +475,9 @@ describe('HubMetersSetup (Sub-Runbook 1B Part 2)', () => {
     expect(screen.queryByText('SN-1002')).not.toBeInTheDocument();
 
     // Add Meter pre-fills the active partner filter
-    fireEvent.click(screen.getByRole('button', { name: /Add Meter/i }));
-    const dialog = screen.getByRole('dialog', { name: 'Add Meter' });
-    expect(within(dialog).getByLabelText('Default Partner')).toHaveTextContent('BluSmart Mobility (BLUSMART)');
+    fireEvent.click(screen.getByRole('button', { name: /Add meter/i }));
+    const dialog = screen.getByRole('dialog', { name: 'Add meter' });
+    expect(within(dialog).getByLabelText('Default partner')).toHaveTextContent('BluSmart Mobility (BLUSMART)');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 
     // Filter to Unassigned (re-query trigger since BaseDropdown remounts trigger after closing searchable menu)

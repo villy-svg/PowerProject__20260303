@@ -176,7 +176,7 @@ describe('MeterReviewDrawer', () => {
     fireEvent.change(screen.getByLabelText(/Revision Note/i), {
       target: { value: 'Glare on last 2 digits' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Confirm Request Revision/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Request revision/i }));
 
     await waitFor(() => {
       expect(mockReviewReading).toHaveBeenCalledWith(
@@ -207,7 +207,7 @@ describe('MeterReviewDrawer', () => {
     fireEvent.change(screen.getByLabelText(/Reason to Re-open/i), {
       target: { value: 'Wrong multiplier applied' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Confirm Re-open/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Re-open$/i }));
 
     await waitFor(() => {
       expect(mockReopenReading).toHaveBeenCalledWith(
@@ -257,13 +257,15 @@ describe('MeterReviewDrawer', () => {
     const reason = await screen.findByLabelText(/Rejection reason/i);
     await waitFor(() => expect(reason).toHaveFocus());
 
-    // Empty reason is blocked
-    fireEvent.click(screen.getByRole('button', { name: /Confirm Reject/i }));
+    // Empty reason is blocked and Reject confirmation uses canonical .sys-btn-danger
+    const rejectConfirmBtn = screen.getByRole('button', { name: /Reject reading/i });
+    expect(rejectConfirmBtn).toHaveClass('sys-btn-danger');
+    fireEvent.click(rejectConfirmBtn);
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(mockReviewReading).not.toHaveBeenCalled();
 
     fireEvent.change(reason, { target: { value: 'Duplicate entry' } });
-    fireEvent.click(screen.getByRole('button', { name: /Confirm Reject/i }));
+    fireEvent.click(rejectConfirmBtn);
     await waitFor(() =>
       expect(mockReviewReading).toHaveBeenCalledWith(
         expect.objectContaining({ decision: 'rejected', reason: 'Duplicate entry' })
@@ -319,14 +321,14 @@ describe('MeterReviewDrawer', () => {
     );
 
     fireEvent.click(await screen.findByRole('button', { name: /Accept anomaly/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Confirm Accept/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Accept anomaly$/i }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(mockAcceptAnomalies).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByLabelText(/Why is this anomaly acceptable/i), {
       target: { value: 'Idle meter over weekend' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Confirm Accept/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Accept anomaly$/i }));
 
     await waitFor(() => {
       expect(mockAcceptAnomalies).toHaveBeenCalledWith(
@@ -555,9 +557,9 @@ describe('MeterReviewDrawer', () => {
     const summaryRow = screen.getByLabelText(/Reading calculation summary/i);
     expect(summaryRow).toHaveClass('sys-flat-row');
 
-    // Status + anomaly tags appear in top context strip; Accept anomaly button lives in neutral row below
+    // Zero duplicate anomaly tags: status appears in top context strip while anomaly text lives once in the anomaly bar
     const metaStrip = document.querySelector('.meter-review-meta-strip');
-    expect(metaStrip).toHaveTextContent(/High spike/i);
+    expect(metaStrip).not.toHaveTextContent(/High spike/i);
     const acceptBtn = screen.getByRole('button', { name: /Accept anomaly/i });
     expect(acceptBtn).toHaveClass('sys-btn-ghost', 'sys-btn-ghost--warn');
     const anomalyRow = acceptBtn.closest('.meter-review-anomaly-bar');

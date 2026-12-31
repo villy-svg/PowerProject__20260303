@@ -153,14 +153,14 @@ describe('MeterReadingsNavigator (Sub-Runbook 1E)', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Bulk Import' }));
-    const modal = await screen.findByRole('dialog', { name: 'Bulk Historical Readings' });
-    fireEvent.change(within(modal).getByLabelText(/Paste Historical Reading Rows/i), {
+    const modal = await screen.findByRole('dialog', { name: 'Bulk historical readings' });
+    fireEvent.change(within(modal).getByLabelText(/Reading rows/i), {
       target: { value: 'MTR02,2026-11-30,500' },
     });
-    fireEvent.click(within(modal).getByRole('button', { name: /Import 1 Reading/i }));
+    fireEvent.click(within(modal).getByRole('button', { name: /Import 1 reading/i }));
 
     // Immediate Undo banner appears and undoes the imported batch on click
-    const undoBtn = await screen.findByRole('button', { name: 'Undo Import' });
+    const undoBtn = await screen.findByRole('button', { name: 'Undo import' });
     fireEvent.click(undoBtn);
 
     await waitFor(() => {

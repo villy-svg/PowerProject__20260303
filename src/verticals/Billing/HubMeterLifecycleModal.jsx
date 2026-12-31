@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useLayoutShell } from '../../app/shells/useLayoutShell';
 import TaskModal from '../../components/modals/TaskModal';
 import BaseDropdown from '../../components/ui/BaseDropdown';
 import { BoardViewToggle } from '../../components/ui/board-menu';
@@ -21,6 +22,7 @@ import { formatReadingTimestamp } from '../../services/billing/billingMeterReadi
  * HubMeterLifecycleModal
  *
  * Guided modal for Meter Lifecycle actions:
+ *   - mode="edit"    : Update meter code, label, zone, unit, multiplier, partner, parent & machines
  *   - mode="move"    : Relocate to another Hub / Reassign Default Partner
  *   - mode="spare"   : Move to Spare Pool (hub_id = NULL)
  *   - mode="retire"  : Permanently mark Spoilt & Retired (irreversible, mandatory reason)
@@ -38,6 +40,7 @@ const HubMeterLifecycleModal = ({
   onSuccess,
   onDuplicate = null,
 }) => {
+  const { isMobile } = useLayoutShell();
   const [activeMode, setActiveMode] = useState(mode || 'edit');
   const [editCode, setEditCode] = useState(meter?.meter_code || '');
   const [editLabel, setEditLabel] = useState(meter?.meter_label || '');
@@ -162,11 +165,11 @@ const HubMeterLifecycleModal = ({
   }, [meters, meter?.hub_id, meter?.id, editParentMeterId]);
 
   const titles = {
-    edit: `Edit Meter — ${meter?.meter_code || ''}`,
-    move: `${meter?.status === 'spare' ? 'Deploy' : 'Move'} Meter — ${meter?.meter_code || ''}`,
-    spare: `Move to Spare Pool — ${meter?.meter_code || ''}`,
-    retire: `Mark Spoilt & Retire — ${meter?.meter_code || ''}`,
-    history: `Assignment History — ${meter?.meter_code || ''}`,
+    edit: 'Edit meter',
+    move: meter?.status === 'spare' ? 'Deploy meter' : 'Move meter',
+    spare: 'Move to spare pool',
+    retire: 'Retire meter',
+    history: 'Assignment history',
   };
 
   const handleSubmit = async (e) => {
@@ -224,17 +227,18 @@ const HubMeterLifecycleModal = ({
     <TaskModal
       isOpen={Boolean(mode && meter)}
       onClose={onClose}
-      title={titles[activeMode] || 'Manage Meter'}
+      title={titles[activeMode] || 'Manage meter'}
+      ariaLabel={titles[activeMode] || 'Manage meter'}
     >
-      <form className="vertical-task-form hub-meter-clean-form billing-form-reset" onSubmit={handleSubmit}>
+      <form className="vertical-task-form billing-form-reset" onSubmit={handleSubmit}>
         <div className="modal-content-area billing-modal-body">
           {meter && (
-            <div className="billing-context-strip">
-              <span className="badge-base">{meter.meter_code}</span>
-              <span className="billing-context-label">{meter.meter_label}</span>
+            <div className="u-flex-wrap-gap-8 u-items-center">
+              <span className="sys-field-value">{meter.serial_number || meter.meter_code}</span>
               {meter.serial_number && meter.serial_number !== meter.meter_code && (
-                <span className="badge-base">SN: {meter.serial_number}</span>
+                <span className="sys-field-sub">· {meter.meter_code}</span>
               )}
+              {meter.meter_label && <span className="sys-field-sub">· {meter.meter_label}</span>}
             </div>
           )}
 
@@ -258,162 +262,187 @@ const HubMeterLifecycleModal = ({
 
           {activeMode !== 'history' && activeMode !== 'edit' && pendingCount > 0 && (
             <div className="status-message warning" role="status">
-              <strong>Pending Readings Warning:</strong> {pendingCount} pending reading
-              {pendingCount === 1 ? '' : 's'} exist for this meter — review first or proceed.
-              Historical readings remain safely snapshotted to the old hub &amp; partner.
+              {pendingCount} pending reading{pendingCount === 1 ? '' : 's'} exist for this meter — review first or proceed. Historical readings stay snapshotted to the previous hub &amp; partner.
             </div>
           )}
 
           {activeMode === 'edit' ? (
             <>
-              <div className="form-row-grid">
-                <div className="form-group">
-                  <label htmlFor="edit-meter-code">Meter Code *</label>
-                  <div className="form-input-container">
-                    <input
-                      id="edit-meter-code"
-                      type="text"
-                      value={editCode}
-                      onChange={(e) => setEditCode(normalizeMeterCode(e.target.value))}
-                      required
-                      placeholder="e.g. MTR01"
-                    />
-                  </div>
-                </div>
-
-                <div className="form-group">
-                  <label htmlFor="edit-meter-serial">Serial Number (Locked)</label>
-                  <div className="form-input-container">
-                    <input
-                      id="edit-meter-serial"
-                      type="text"
-                      value={meter?.serial_number || '—'}
-                      disabled
-                      readOnly
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="form-row-grid">
-                <div className="form-group">
-                  <label htmlFor="edit-meter-label">Meter Label *</label>
-                  <div className="form-input-container">
-                    <input
-                      id="edit-meter-label"
-                      type="text"
-                      value={editLabel}
-                      onChange={(e) => setEditLabel(e.target.value)}
-                      required
-                      placeholder="e.g. Bay 01 Fast Charger"
-                    />
-                  </div>
-                </div>
-
-                <div className="form-group">
-                  <label htmlFor="edit-meter-group">Zone / Group</label>
-                  <div className="form-input-container">
-                    <input
-                      id="edit-meter-group"
-                      type="text"
-                      value={editGroup}
-                      onChange={(e) => setEditGroup(e.target.value)}
-                      placeholder="e.g. Zone A / Main LT"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="form-row-grid">
-                <div className="form-group">
-                  <label htmlFor="edit-meter-unit">Unit</label>
-                  <div className="form-input-container">
-                    <BaseDropdown
-                      id="edit-meter-unit"
-                      value={editUnit}
-                      onChange={(val) => setEditUnit(val || 'kWh')}
-                      options={METER_UNITS}
-                      mode="single"
-                      searchable={false}
-                      sheetTitle="Meter Unit"
-                    />
-                  </div>
-                </div>
-
-                <div className="form-group">
-                  <label htmlFor="edit-meter-mult">Multiplier</label>
-                  <div className="form-input-container">
-                    <input
-                      id="edit-meter-mult"
-                      type="number"
-                      step="any"
-                      min="0.0001"
-                      inputMode="decimal"
-                      value={editMultiplier}
-                      onChange={(e) => setEditMultiplier(e.target.value)}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="edit-meter-partner">Default Tentative Partner</label>
-                <div className="form-input-container">
-                  <BaseDropdown
-                    id="edit-meter-partner"
-                    value={toPartnerId}
-                    onChange={(val) => setToPartnerId(val || '')}
-                    options={partnerOptions}
-                    mode="single"
-                    searchable={true}
-                    sheetTitle="Default Tentative Partner"
-                    placeholder="None (Operator picks on capture)"
-                  />
-                </div>
-              </div>
-
-              {meter?.status === 'active' && (
-                <div className="form-group">
-                  <label htmlFor="edit-meter-parent">Master Meter (Optional — if this is a sub-meter)</label>
-                  {childSubMetersCount > 0 ? (
-                    <span className="billing-dir-muted">
-                      This meter is currently a Master Meter for {childSubMetersCount} sub-meter
-                      {childSubMetersCount === 1 ? '' : 's'} (counted in totals).
-                    </span>
-                  ) : (
-                    <>
-                      <div className="form-input-container">
-                        <BaseDropdown
-                          id="edit-meter-parent"
-                          value={editParentMeterId}
-                          onChange={(val) => setEditParentMeterId(val || '')}
-                          options={parentMeterOptions}
-                          mode="single"
-                          searchable={true}
-                          sheetTitle="Master Meter"
-                          placeholder="None (Counted in totals)"
-                        />
-                      </div>
-                      <span className="billing-dir-muted">
-                        Sub-meters are still tracked &amp; approved, but excluded from Approved Units totals so the Master Meter is not double-counted.
-                      </span>
-                    </>
-                  )}
-                </div>
-              )}
-
-              <div className="form-group">
-                <label htmlFor="edit-meter-machines">Mapped Machines (comma or | separated)</label>
-                <div className="form-input-container">
+              {/* Primary identity chips (locked serial uses read-only .sys-chip) */}
+              <div className="sys-chip-grid">
+                <div className="sys-chip sys-chip--editable">
+                  <label htmlFor="edit-meter-code" className="sys-field-label">
+                    Meter code *
+                  </label>
                   <input
-                    id="edit-meter-machines"
+                    id="edit-meter-code"
                     type="text"
-                    value={editMachinesText}
-                    onChange={(e) => setEditMachinesText(e.target.value)}
-                    placeholder="e.g. CHG-01, CHG-02, SWAP-03"
+                    enterKeyHint="next"
+                    className="sys-chip-input"
+                    value={editCode}
+                    onChange={(e) => setEditCode(normalizeMeterCode(e.target.value))}
+                    required
+                    placeholder="e.g. MTR01"
                   />
                 </div>
-                <MappedMachinesBadges machines={previewMachines} />
+
+                <div className="sys-chip">
+                  <label htmlFor="edit-meter-serial" className="sys-field-label">
+                    Serial number (locked)
+                  </label>
+                  <input
+                    id="edit-meter-serial"
+                    type="text"
+                    className="sys-chip-input"
+                    value={meter?.serial_number || '—'}
+                    disabled
+                    readOnly
+                  />
+                </div>
+
+                <div className="sys-chip sys-chip--editable">
+                  <label htmlFor="edit-meter-label" className="sys-field-label">
+                    Meter label *
+                  </label>
+                  <input
+                    id="edit-meter-label"
+                    type="text"
+                    enterKeyHint="next"
+                    className="sys-chip-input"
+                    value={editLabel}
+                    onChange={(e) => setEditLabel(e.target.value)}
+                    required
+                    placeholder="e.g. Bay 01 fast charger"
+                  />
+                </div>
+
+                <div className="sys-chip sys-chip--editable">
+                  <label htmlFor="edit-meter-group" className="sys-field-label">
+                    Zone / group
+                  </label>
+                  <input
+                    id="edit-meter-group"
+                    type="text"
+                    enterKeyHint="next"
+                    className="sys-chip-input"
+                    value={editGroup}
+                    onChange={(e) => setEditGroup(e.target.value)}
+                    placeholder="e.g. Zone A / Main LT"
+                  />
+                </div>
+              </div>
+
+              {/* Secondary settings on unified 12px hairline rail */}
+              <div className="sys-flat-list">
+                <div className={`sys-flat-row sys-flat-row--first${isMobile ? ' sys-flat-row--stack' : ''}`}>
+                  <span className="sys-field-label" id="edit-meter-unit-label">
+                    Unit
+                  </span>
+                  <div className="sys-seg-group" role="group" aria-labelledby="edit-meter-unit-label">
+                    {METER_UNITS.map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        className={`sys-seg-btn${editUnit === opt.value ? ' is-active' : ''}`}
+                        aria-pressed={editUnit === opt.value}
+                        onClick={() => setEditUnit(opt.value)}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="sys-flat-row sys-flat-row--stack">
+                  <div className="sys-chip-grid">
+                    <div className="sys-chip sys-chip--editable">
+                      <label htmlFor="edit-meter-mult" className="sys-field-label">
+                        Multiplier
+                      </label>
+                      <input
+                        id="edit-meter-mult"
+                        type="number"
+                        step="any"
+                        min="0.0001"
+                        inputMode="decimal"
+                        enterKeyHint="next"
+                        className="sys-chip-input"
+                        value={editMultiplier}
+                        onChange={(e) => setEditMultiplier(e.target.value)}
+                      />
+                    </div>
+
+                    <div className="sys-chip sys-chip--editable">
+                      <label htmlFor="edit-meter-partner" className="sys-field-label">
+                        Default partner
+                      </label>
+                      <BaseDropdown
+                        id="edit-meter-partner"
+                        value={toPartnerId}
+                        onChange={(val) => setToPartnerId(val || '')}
+                        options={partnerOptions}
+                        mode="single"
+                        searchable={true}
+                        sheetTitle="Default partner"
+                        placeholder="None"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {meter?.status === 'active' && (
+                  <div className="sys-flat-row sys-flat-row--stack">
+                    {childSubMetersCount > 0 ? (
+                      <>
+                        <span className="sys-field-label">Master meter</span>
+                        <span className="sys-field-sub">
+                          Parent of {childSubMetersCount} sub-meter{childSubMetersCount === 1 ? '' : 's'} (counted in totals).
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <div className="sys-flat-row__head">
+                          <label htmlFor="edit-meter-parent" className="sys-field-label">
+                            Master meter (optional)
+                          </label>
+                          <div className="sys-flat-row__control">
+                            <BaseDropdown
+                              id="edit-meter-parent"
+                              value={editParentMeterId}
+                              onChange={(val) => setEditParentMeterId(val || '')}
+                              options={parentMeterOptions}
+                              mode="single"
+                              searchable={true}
+                              sheetTitle="Master meter"
+                              placeholder="None"
+                            />
+                          </div>
+                        </div>
+                        <span className="sys-field-sub">
+                          Sub-meters are excluded from Approved Units totals to avoid double-counting.
+                        </span>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                <div className="sys-flat-row sys-flat-row--stack">
+                  <div className="sys-chip sys-chip--editable">
+                    <label htmlFor="edit-meter-machines" className="sys-field-label">
+                      Mapped machines
+                    </label>
+                    <input
+                      id="edit-meter-machines"
+                      type="text"
+                      enterKeyHint="done"
+                      className="sys-chip-input"
+                      value={editMachinesText}
+                      onChange={(e) => setEditMachinesText(e.target.value)}
+                      placeholder="CHG-01, CHG-02, SWAP-03 (comma or |)"
+                    />
+                  </div>
+                  <MappedMachinesBadges machines={previewMachines} />
+                </div>
               </div>
             </>
           ) : activeMode === 'history' ? (
@@ -439,7 +468,7 @@ const HubMeterLifecycleModal = ({
                     )}
                     {ev.handoff_reading !== null && ev.handoff_reading !== undefined && (
                       <p className="billing-history-route">
-                        <strong>Handoff Reading:</strong> {ev.handoff_reading} {meter?.unit || 'kWh'}
+                        <strong>Handoff reading:</strong> {ev.handoff_reading} {meter?.unit || 'kWh'}
                       </p>
                     )}
                     {ev.reason && <p className="billing-dir-muted">{ev.reason}</p>}
@@ -450,87 +479,84 @@ const HubMeterLifecycleModal = ({
           ) : (
             <>
               {activeMode === 'move' && (
-                <div className="form-row-grid">
-                  <div className="form-group">
-                    <label htmlFor="lifecycle-to-hub">Destination Hub *</label>
-                    <div className="form-input-container">
-                      <BaseDropdown
-                        id="lifecycle-to-hub"
-                        value={toHubId}
-                        onChange={(val) => setToHubId(val || '')}
-                        options={hubOptions}
-                        mode="single"
-                        searchable={true}
-                        sheetTitle="Destination Hub"
-                        placeholder="Select destination hub..."
-                      />
-                    </div>
+                <div className="sys-chip-grid">
+                  <div className="sys-chip sys-chip--editable">
+                    <label htmlFor="lifecycle-to-hub" className="sys-field-label">
+                      Destination hub *
+                    </label>
+                    <BaseDropdown
+                      id="lifecycle-to-hub"
+                      value={toHubId}
+                      onChange={(val) => setToHubId(val || '')}
+                      options={hubOptions}
+                      mode="single"
+                      searchable={true}
+                      sheetTitle="Destination hub"
+                      placeholder="Select destination hub"
+                    />
                   </div>
 
-                  <div className="form-group">
-                    <label htmlFor="lifecycle-to-partner">Default Tentative Partner</label>
-                    <div className="form-input-container">
-                      <BaseDropdown
-                        id="lifecycle-to-partner"
-                        value={toPartnerId}
-                        onChange={(val) => setToPartnerId(val || '')}
-                        options={partnerOptions}
-                        mode="single"
-                        searchable={true}
-                        sheetTitle="Default Tentative Partner"
-                        placeholder="None (Operator picks on capture)"
-                      />
-                    </div>
+                  <div className="sys-chip sys-chip--editable">
+                    <label htmlFor="lifecycle-to-partner" className="sys-field-label">
+                      Default partner
+                    </label>
+                    <BaseDropdown
+                      id="lifecycle-to-partner"
+                      value={toPartnerId}
+                      onChange={(val) => setToPartnerId(val || '')}
+                      options={partnerOptions}
+                      mode="single"
+                      searchable={true}
+                      sheetTitle="Default partner"
+                      placeholder="None"
+                    />
                   </div>
                 </div>
               )}
 
               {activeMode === 'retire' && meter && (
                 <div className="status-message error" role="alert">
-                  <strong>Permanent Action:</strong> Marking this meter as <code>spoilt_retired</code>{' '}
-                  cannot be undone or reactivated. Its bay code (<strong>{meter.meter_code}</strong>) will
-                  be freed so a replacement meter can be installed cleanly while preserving all historical readings.
+                  Cannot be undone. Frees bay code <strong>{meter.meter_code}</strong> for a replacement while preserving all historical readings.
                 </div>
               )}
 
               {(activeMode === 'move' || activeMode === 'spare') && (
-                <div className="form-group">
-                  <label htmlFor="lifecycle-handoff">
-                    Handoff Reading ({meter?.unit || 'kWh'}) — Optional
+                <div className="sys-chip sys-chip--editable">
+                  <label htmlFor="lifecycle-handoff" className="sys-field-label">
+                    Handoff reading ({meter?.unit || 'kWh'}, optional)
                   </label>
-                  <div className="form-input-container">
-                    <input
-                      id="lifecycle-handoff"
-                      type="number"
-                      step="any"
-                      min="0"
-                      inputMode="decimal"
-                      value={handoffReading}
-                      onChange={(e) => setHandoffReading(e.target.value)}
-                      placeholder="e.g. 14671.5"
-                    />
-                  </div>
+                  <input
+                    id="lifecycle-handoff"
+                    type="number"
+                    step="any"
+                    min="0"
+                    inputMode="decimal"
+                    enterKeyHint="next"
+                    className="sys-chip-input"
+                    value={handoffReading}
+                    onChange={(e) => setHandoffReading(e.target.value)}
+                    placeholder="e.g. 14671.5"
+                  />
                 </div>
               )}
 
-              <div className="form-group">
-                <label htmlFor="lifecycle-reason">
-                  {activeMode === 'retire' ? 'Retirement Reason *' : 'Reason / Notes'}
+              <div className="sys-chip sys-chip--editable">
+                <label htmlFor="lifecycle-reason" className="sys-field-label">
+                  {activeMode === 'retire' ? 'Retirement reason *' : 'Reason / notes'}
                 </label>
-                <div className="form-input-container">
-                  <textarea
-                    id="lifecycle-reason"
-                    rows={2}
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value)}
-                    required={activeMode === 'retire'}
-                    placeholder={
-                      activeMode === 'retire'
-                        ? 'e.g. Burnt LCD display — replaced with new submeter'
-                        : 'e.g. Moved from Whitefield Bay 4 to Indiranagar Bay 2'
-                    }
-                  />
-                </div>
+                <textarea
+                  id="lifecycle-reason"
+                  rows={2}
+                  className="sys-chip-textarea"
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  required={activeMode === 'retire'}
+                  placeholder={
+                    activeMode === 'retire'
+                      ? 'e.g. Burnt LCD display — replaced with new submeter'
+                      : 'e.g. Moved from Whitefield Bay 4 to Indiranagar Bay 2'
+                  }
+                />
               </div>
             </>
           )}
@@ -561,14 +587,14 @@ const HubMeterLifecycleModal = ({
               {submitting
                 ? 'Saving...'
                 : activeMode === 'edit'
-                  ? 'Save Changes'
+                  ? 'Save changes'
                   : activeMode === 'move'
                     ? meter?.status === 'spare'
-                      ? 'Confirm Deploy'
-                      : 'Confirm Move'
+                      ? 'Deploy meter'
+                      : 'Move meter'
                     : activeMode === 'spare'
-                      ? 'Move to Spare Pool'
-                      : 'Permanently Retire Meter'}
+                      ? 'Move to spare'
+                      : 'Retire meter'}
             </button>
           </div>
         )}

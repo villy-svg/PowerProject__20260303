@@ -2,6 +2,7 @@ import React from 'react';
 import { APP_VERSION } from '../../constants/appVersion';
 import BottomSheet from '../ui/BottomSheet';
 import {
+  IconBell,
   IconX,
   IconArrowLeft,
   IconChevronRightSingle,
@@ -38,6 +39,7 @@ const MobileProfileSheet = ({
   isApplying,
   manualCheckStatus,
   updateButtonLabel,
+  notificationAction = null,
   versionLabel,
   onClose,
   onOpenBankModal,
@@ -178,6 +180,20 @@ const MobileProfileSheet = ({
 
             {/* App & System */}
             <div className="mps-group">
+              {notificationAction && (
+                <button
+                  type="button"
+                  className={`mps-row ${notificationAction.tone === 'success' ? 'mps-row--success' : notificationAction.tone === 'danger' ? 'mps-row--danger' : notificationAction.tone === 'checking' ? 'mps-row--checking' : ''}`}
+                  disabled={Boolean(notificationAction.disabled)}
+                  onClick={() => notificationAction.onClick?.()}
+                >
+                  <span className="mps-row-icon">
+                    <IconBell size={17} />
+                  </span>
+                  <span className="mps-row-label">{notificationAction.label}</span>
+                </button>
+              )}
+
               {showUpdateButton && (
                 <button
                   type="button"

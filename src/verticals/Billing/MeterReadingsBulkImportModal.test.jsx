@@ -3,13 +3,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import MeterReadingsBulkImportModal from './MeterReadingsBulkImportModal';
 
+const mockUseLayoutShell = vi.fn();
 const mockListExistingApprovedKeys = vi.fn();
 const mockListRecentImportBatches = vi.fn();
 const mockBulkImportHistoricalReadings = vi.fn();
 const mockUndoImportBatch = vi.fn();
 
 vi.mock('../../app/shells/useLayoutShell', () => ({
-  useLayoutShell: () => ({ isMobile: false }),
+  useLayoutShell: () => mockUseLayoutShell(),
 }));
 
 vi.mock('../../services/billing/billingMeterReadingsService', async (importOriginal) => {
@@ -43,6 +44,7 @@ const METERS = [
 describe('MeterReadingsBulkImportModal (Master Admin)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUseLayoutShell.mockReturnValue({ isMobile: false });
     mockListExistingApprovedKeys.mockResolvedValue(new Set());
     mockListRecentImportBatches.mockResolvedValue([
       {
@@ -64,7 +66,7 @@ describe('MeterReadingsBulkImportModal (Master Admin)', () => {
     mockUndoImportBatch.mockResolvedValue({ batchId: 'batch-1', deletedCount: 12 });
   });
 
-  it('parses pasted historical rows and submits bulk import', async () => {
+  it('parses pasted historical rows, enforces 1 primary CTA, and submits bulk import', async () => {
     const onImported = vi.fn();
     const onClose = vi.fn();
 
@@ -79,7 +81,11 @@ describe('MeterReadingsBulkImportModal (Master Admin)', () => {
       />
     );
 
-    const textarea = await screen.findByLabelText(/Paste Historical Reading Rows/i);
+    const dialog = screen.getByRole('dialog', { name: 'Bulk historical readings' });
+    // 1-Primary-CTA rule: only the footer Import button uses .halo-button
+    expect(dialog.querySelectorAll('.halo-button').length).toBe(1);
+
+    const textarea = await screen.findByLabelText(/Reading rows/i);
     fireEvent.change(textarea, {
       target: {
         value: '24086908,2026-10-31,13400,INF,Oct\n24086908,2026-11-30,13825,INF,Nov',
@@ -88,10 +94,19 @@ describe('MeterReadingsBulkImportModal (Master Admin)', () => {
 
     expect(screen.getByText(/2 Valid \(1 meter\)/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Import 2 Readings/i }));
+    // Toggle inline segmented chips for Entry type & Import status
+    fireEvent.click(screen.getByRole('button', { name: 'Baseline (opening)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pending approval' }));
+
+    fireEvent.click(screen.getByRole('button', { name: /Import 2 readings/i }));
 
     await waitFor(() => {
-      expect(mockBulkImportHistoricalReadings).toHaveBeenCalledTimes(1);
+      expect(mockBulkImportHistoricalReadings).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entryType: 'baseline',
+          status: 'pending_approval',
+        })
+      );
       expect(onImported).toHaveBeenCalledWith(
         expect.objectContaining({ batchId: 'batch-new', insertedCount: 2 })
       );
@@ -115,9 +130,9 @@ describe('MeterReadingsBulkImportModal (Master Admin)', () => {
     );
 
     expect(await screen.findByText('Oct 2026 backfill')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Undo Batch' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Undo batch' }));
 
-    const confirmBtn = screen.getByRole('button', { name: /Confirm Delete \(12\)/i });
+    const confirmBtn = screen.getByRole('button', { name: /Confirm delete \(12\)/i });
     fireEvent.click(confirmBtn);
 
     await waitFor(() => {
@@ -126,5 +141,30 @@ describe('MeterReadingsBulkImportModal (Master Admin)', () => {
         expect.objectContaining({ batchId: 'batch-1', deletedCount: 12 })
       );
     });
+  });
+
+  it('renders adaptive stacked flat-list rows instead of tables on mobile viewports', async () => {
+    mockUseLayoutShell.mockReturnValue({ isMobile: true });
+
+    render(
+      <MeterReadingsBulkImportModal
+        isOpen={true}
+        onClose={vi.fn()}
+        meters={METERS}
+        partners={[PARTNER]}
+        userId="admin-1"
+        initialTab="batches"
+      />
+    );
+
+    expect(await screen.findByText('Oct 2026 backfill')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+    fireEvent.change(screen.getByLabelText(/Reading rows/i), {
+      target: { value: '24086908,2026-10-31,13400,INF,Oct' },
+    });
+    expect(screen.getByLabelText('Parsed readings preview')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 });

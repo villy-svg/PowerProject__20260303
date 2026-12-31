@@ -89,7 +89,7 @@ export const LEVEL_CARD_ACCESS = {
     can: [
       'Allows verticals & features to be set up to Editor (Read + Create + Update)',
       'Unlocks Approval / Checker rights on Employees (bank/PAN, any-to-any status changes, attendance edits & closure tasks)',
-      'Allows upward-manager Maker action on Unmarked Attendance / Week-Off closure tasks',
+      'Allows upward-manager Maker action on Unmarked Attendance, Week-Off, & Leave Application closure tasks',
     ],
     cannot: [
       'Cannot be granted Admin (no Delete rights, no System Configuration)',
@@ -152,7 +152,7 @@ export const MASTER_ROLE_ACCESS = {
       'Approve/reject Employee Bank/PAN updates & any-to-any Status Change requests (no self-approval)',
       'Approve/reject Attendance Edit Requests & Closure tasks (Checker — no self-approval)',
       'Copy unmarked attendances for 2+ day old dates on Desktop Attendance Board',
-      'Act as upward-manager Maker on Unmarked Attendance / Week-Off closure tasks',
+      'Act as upward-manager Maker on Unmarked Attendance, Week-Off, & Leave Application closure tasks',
     ],
     cannot: [
       'Permanently delete records or employee documents, or edit Remarks assigned to yourself (Admin only)',
@@ -270,7 +270,7 @@ export const RAW_CONTEXT = {
       can: [
         'Create & update employee profiles; submit any-to-any status change, bank/PAN, and profile picture update requests',
         'Approve/reject pending Employee Bank/PAN, Status Change, and Profile Picture requests (no self-approval or approving own/master records)',
-        'Org-wide Attendance Board: submit edit requests (Maker), approve/reject edits & closure tasks (Checker; no self-approval), copy unmarked attendances on 2+ day old dates (Desktop), and act as upward-manager Maker on Unmarked Attendance / Week-Off closure tasks',
+        'Org-wide Attendance Board: submit edit requests (Maker), approve/reject edits & closure tasks (Checker; no self-approval), copy unmarked attendances on 2+ day old dates (Desktop), and act as upward-manager Maker on Unmarked Attendance, Week-Off, & Leave Application closure tasks',
         'Create & edit Remarks for other employees (Sphere applies if Seniority ≤ 6; remarks assigned to yourself are Admin-only); read Rules & Regulations',
       ],
       cannot: [
@@ -404,12 +404,12 @@ export const RAW_CONTEXT = {
     viewer: {
       can: [
         'View YOUR OWN historical attendance records & faded future planned shifts only, and download your own attendance (.xlsx) on Desktop',
-        'Apply for YOUR OWN future Leave (7 to 60 days ahead, single or multi-day via +) — strictly Maker-Checker (requires Editor/Admin approval)',
+        'Apply for YOUR OWN future Leave (7 to 60 days ahead, single or multi-day via +) — creates a Leave Application closure task for your manager (strictly Maker-Checker; read-only tracking in Home → Track Requests)',
         'Re-submit over an existing pending future leave request (supersedes the previous pending request upon confirmation)',
       ],
       cannot: [
         'View other employees\' attendance, download/upload Roster templates, mark past/today/under-7-day dates, or request non-leave statuses (Present/Week-Off/Absent)',
-        'Act as Maker on Unmarked Attendance closure tasks or approve any edit requests',
+        'Act as Maker on Unmarked Attendance, Week-Off, or Leave Application closure tasks or approve any edit requests',
       ],
       summary: 'Self-only attendance history & future Leave requests (7–60 days ahead, Maker-Checker approval required).',
     },
@@ -418,7 +418,7 @@ export const RAW_CONTEXT = {
         'View attendance records & faded today/future planned shifts for YOURSELF + YOUR DOWNWARD REPORTING TREE (reportees) only',
         'Download scoped attendance reports (.xlsx) & pre-filled Roster Template (.xlsx) for your visible team on Desktop',
         'Suggest single-day or Multi-Day (+ Multi) attendance edits for your team (Maker — requires Checker approval)',
-        'Act as Maker on assigned Unmarked Attendance / Week-Off closure tasks for direct reportees',
+        'Act as Maker on assigned Unmarked Attendance, Week-Off, & Leave Application closure tasks for direct reportees',
       ],
       cannot: [
         'View employees outside your reporting tree, upload/publish Roster (.xlsx), approve edits (Checker), or copy unmarked attendances',
@@ -432,7 +432,7 @@ export const RAW_CONTEXT = {
         'Suggest single-day or Multi-Day attendance edits (Maker — requires Checker approval)',
         'Review & approve/reject pending attendance edits, leave requests, & closure tasks (Checker — no self-approval)',
         'Copy unmarked attendances for 2+ day old dates on Desktop (requires Editor+ on both Employees vertical & Attendance Board)',
-        'Act as upward reporting manager Maker on Unmarked Attendance / Week-Off closure tasks',
+        'Act as upward reporting manager Maker on Unmarked Attendance, Week-Off, & Leave Application closure tasks',
       ],
       cannot: [
         'Upload/publish Roster (.xlsx — frontend-locked to Master Admin for now), bypass Maker-Checker for direct edits, delete attendance records, self-approve own requests, or view Orphan attendance tasks (Master Admin only)',
@@ -444,7 +444,7 @@ export const RAW_CONTEXT = {
         'Org-wide Attendance Board access — view (including faded today/future planned shifts), download (.xlsx on Desktop), suggest edits (Maker), and approve/reject edits & leave requests (Checker; no self-approval)',
         'Download pre-filled org-wide Roster Template (.xlsx on Desktop)',
         'Copy unmarked attendances for 2+ day old dates on Desktop (when Employees vertical is Editor+)',
-        'Act as Maker or Checker on Unmarked Attendance / Week-Off closure tasks',
+        'Act as Maker or Checker on Unmarked Attendance, Week-Off, & Leave Application closure tasks',
       ],
       cannot: [
         'No UI delete for attendance entries; Roster Manager upload (frontend-locked for now), Orphan attendance tasks & self-approval bypass remain Master Admin only',

@@ -146,12 +146,13 @@ const ReviewPhotoPane = ({ reading }) => {
       </div>
 
       {links.length > 1 && (
-        <div className="meter-review-thumb-strip">
+        <div className="sys-seg-group meter-review-thumb-strip" role="group" aria-label="Meter photos">
           {links.map((lnk, idx) => (
             <button
               key={lnk.path || idx}
               type="button"
-              className={`meter-review-chip-btn${idx === activePhotoIdx ? ' is-active' : ''}`}
+              className={`sys-seg-btn${idx === activePhotoIdx ? ' is-active' : ''}`}
+              aria-pressed={idx === activePhotoIdx}
               onClick={() =>
                 updateViewer(() => ({ activePhotoIdx: idx, zoomIdx: 0, rotation: 0 }))
               }

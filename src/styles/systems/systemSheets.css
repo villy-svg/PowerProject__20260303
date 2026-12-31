@@ -111,6 +111,75 @@
   cursor: not-allowed;
 }
 
+.sys-chip-textarea {
+  width: 100%;
+  min-height: 96px;
+  padding: 0;
+  border: none;
+  outline: none;
+  resize: vertical;
+  background: transparent;
+  color: var(--text-color);
+  font-family: var(--font-main);
+  font-size: var(--font-sm);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+
+.sys-chip-textarea::placeholder {
+  color: var(--text-secondary);
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+.sys-chip-textarea:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Inline segmented tap chips for small fixed option sets (2–5 choices, Adaptive UI §9.B) */
+.sys-seg-group {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.sys-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: var(--radius-button);
+  border: 1px solid color-mix(in srgb, var(--text-color), transparent 84%);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-main);
+  font-size: var(--font-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.sys-seg-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text-color), transparent 95%);
+  color: var(--text-color);
+}
+
+.sys-seg-btn.is-active {
+  border: 2px solid var(--brand-green);
+  background: var(--halo-bg);
+  color: var(--brand-green);
+}
+
+.sys-seg-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 /* Unified dropdown trigger inside any .sys-chip (overrides DropdownSystem 0,2,0 cleanly without !important) */
 .sys-chip .custom-select-container .bd-trigger,
 .sys-chip .custom-select-container .custom-select-trigger,
@@ -278,6 +347,15 @@
 
   .sys-flat-row__control .custom-select-container .bd-trigger {
     min-height: 44px;
+  }
+
+  .sys-seg-group {
+    width: 100%;
+  }
+
+  .sys-seg-btn {
+    min-height: 44px;
+    font-size: var(--font-sm);
   }
 
   .sys-switch {

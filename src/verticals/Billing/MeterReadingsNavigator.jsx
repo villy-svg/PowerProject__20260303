@@ -187,11 +187,11 @@ const MeterReadingsNavigator = ({
           <div className="meter-undo-banner-actions">
             <button
               type="button"
-              className="halo-button billing-dir-row-btn billing-dir-danger-btn"
+              className="sys-btn-danger billing-dir-row-btn"
               disabled={nav.undoingLastBatch}
               onClick={nav.handleUndoLastBatch}
             >
-              {nav.undoingLastBatch ? 'Undoing...' : 'Undo Import'}
+              {nav.undoingLastBatch ? 'Undoing...' : 'Undo import'}
             </button>
             <button
               type="button"

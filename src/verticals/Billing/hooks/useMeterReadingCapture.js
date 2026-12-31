@@ -32,8 +32,9 @@ const compareMetersByPartner = (a, b) => {
   if (!pa && pb) return 1;
   const partnerCmp = pa.localeCompare(pb, undefined, { numeric: true, sensitivity: 'base' });
   if (partnerCmp !== 0) return partnerCmp;
-  const ma = String(a?.serial_number || a?.meter_code || '');
-  const mb = String(b?.serial_number || b?.meter_code || '');
+  // Order by meter_code while keeping serial_number as the primary display text
+  const ma = String(a?.meter_code || a?.serial_number || '');
+  const mb = String(b?.meter_code || b?.serial_number || '');
   return ma.localeCompare(mb, undefined, { numeric: true, sensitivity: 'base' });
 };
 

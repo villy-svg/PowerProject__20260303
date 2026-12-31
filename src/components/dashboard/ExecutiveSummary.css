@@ -181,6 +181,7 @@
     z-index: 2003;
     display: flex;
     align-items: center;
+    gap: 6px;
   }
 
   .home-summary-view .mobile-header-profile-container .user-profile-toggle {

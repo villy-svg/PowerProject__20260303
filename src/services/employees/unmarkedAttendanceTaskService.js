@@ -22,6 +22,7 @@ import { getMinLevel } from '../../constants/roles';
 export const ATTENDANCE_TASK_TYPES = {
   CONSECUTIVE_WEEKOFF: 'CONSECUTIVE_WEEKOFF_ESCALATION',
   UNMARKED: 'UNMARKED_ATTENDANCE',
+  LEAVE_APPLICATION: 'LEAVE_APPLICATION',
 };
 
 /**
@@ -77,14 +78,29 @@ export const getAttendanceOptionLabel = (statusValue, shiftType = null) => {
 };
 
 /**
- * True when a task row is a Phase 2 Consecutive Week-Off Escalation or
- * Phase 3 Unmarked Attendance Maker-Checker task.
+ * Maps an attendance status value to the unified 4-color semantic tone
+ * (ui-design-system §7): success | warning | neutral | danger.
+ */
+export const getAttendanceStatusBadgeTone = (statusValue) => {
+  if (!statusValue) return 'neutral';
+  if (statusValue === 'present' || statusValue === 'present-day' || statusValue === 'present-night') {
+    return 'success';
+  }
+  if (statusValue === 'leave') return 'warning';
+  if (statusValue === 'week-off') return 'neutral';
+  return 'danger';
+};
+
+/**
+ * True when a task row is a Phase 2 Consecutive Week-Off Escalation,
+ * Phase 3 Unmarked Attendance, or Leave Application Maker-Checker task.
  */
 export const isAttendanceClosureTask = (task) => {
   const type = task?.metadata?.type;
   return (
     type === ATTENDANCE_TASK_TYPES.CONSECUTIVE_WEEKOFF ||
-    type === ATTENDANCE_TASK_TYPES.UNMARKED
+    type === ATTENDANCE_TASK_TYPES.UNMARKED ||
+    type === ATTENDANCE_TASK_TYPES.LEAVE_APPLICATION
   );
 };
 
@@ -124,9 +140,11 @@ export const isSubjectEmployeeOfAttendanceTask = (task, user) => {
 export const getSubjectAttendanceWarningText = (task) => {
   const meta = task?.metadata || {};
   const dateLabel = formatAttendanceShiftDate(meta.shift_date);
-  const isConsecutiveWO = meta.type === ATTENDANCE_TASK_TYPES.CONSECUTIVE_WEEKOFF;
-  if (isConsecutiveWO) {
+  if (meta.type === ATTENDANCE_TASK_TYPES.CONSECUTIVE_WEEKOFF) {
     return `Alert sent to your manager — your consecutive Week-Off request for ${dateLabel} is under review.`;
+  }
+  if (meta.type === ATTENDANCE_TASK_TYPES.LEAVE_APPLICATION) {
+    return `Leave request for ${dateLabel} has been sent to your manager for review.`;
   }
   return `Alert sent to your manager — your attendance for ${dateLabel} was unmarked. If you were Present, submit an Attendance Edit Request on the Attendance Board.`;
 };

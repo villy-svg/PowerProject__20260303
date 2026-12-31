@@ -7,10 +7,18 @@ const {
   mockCheckPermissions,
   mockRequestPermissions,
   mockRegister,
+  mockCreateChannel,
   mockAddListener,
   mockSaveFCMToken,
+  mockDeleteFCMToken,
   mockFetchNotifications,
   mockFetchUnreadCount,
+  mockIsWebPushSupported,
+  mockIsIOSNonStandalone,
+  mockGetVapidPublicKey,
+  mockGetWebNotificationPermission,
+  mockSubscribeCurrentBrowser,
+  mockUnsubscribeCurrentBrowser,
   listeners,
 } = vi.hoisted(() => {
   const listeners = {};
@@ -20,13 +28,21 @@ const {
     mockCheckPermissions: vi.fn(),
     mockRequestPermissions: vi.fn(),
     mockRegister: vi.fn(),
+    mockCreateChannel: vi.fn(),
     mockAddListener: vi.fn((event, cb) => {
       listeners[event] = cb;
       return Promise.resolve({ remove: vi.fn() });
     }),
     mockSaveFCMToken: vi.fn(),
+    mockDeleteFCMToken: vi.fn(),
     mockFetchNotifications: vi.fn(),
     mockFetchUnreadCount: vi.fn(),
+    mockIsWebPushSupported: vi.fn(() => false),
+    mockIsIOSNonStandalone: vi.fn(() => false),
+    mockGetVapidPublicKey: vi.fn(() => ''),
+    mockGetWebNotificationPermission: vi.fn(() => 'prompt'),
+    mockSubscribeCurrentBrowser: vi.fn(),
+    mockUnsubscribeCurrentBrowser: vi.fn(),
   };
 });
 
@@ -39,6 +55,7 @@ vi.mock('@capacitor/push-notifications', () => ({
     checkPermissions: mockCheckPermissions,
     requestPermissions: mockRequestPermissions,
     register: mockRegister,
+    createChannel: mockCreateChannel,
     addListener: mockAddListener,
   },
 }));
@@ -46,33 +63,51 @@ vi.mock('@capacitor/push-notifications', () => ({
 vi.mock('../services/core/pushNotificationService', () => ({
   pushNotificationService: {
     saveFCMToken: mockSaveFCMToken,
-    deleteFCMToken: vi.fn(),
+    deleteFCMToken: mockDeleteFCMToken,
     fetchNotifications: mockFetchNotifications,
     fetchUnreadCount: mockFetchUnreadCount,
     markAsRead: vi.fn(),
     markAllAsRead: vi.fn(),
+    isWebPushSupported: mockIsWebPushSupported,
+    isIOSNonStandalone: mockIsIOSNonStandalone,
+    getVapidPublicKey: mockGetVapidPublicKey,
+    getWebNotificationPermission: mockGetWebNotificationPermission,
+    subscribeCurrentBrowser: mockSubscribeCurrentBrowser,
+    unsubscribeCurrentBrowser: mockUnsubscribeCurrentBrowser,
   },
 }));
 
 import { usePushNotifications } from './usePushNotifications';
 
+let latestHookValue = null;
 function HookHarness(props) {
-  usePushNotifications(props);
+  latestHookValue = usePushNotifications(props);
   return null;
 }
 
-describe('usePushNotifications listener separation & foreground refresh', () => {
+describe('usePushNotifications cross-platform lifecycle', () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-12-28T09:00:00.000Z'));
+    vi.setSystemTime(new Date('2026-12-30T09:00:00.000Z'));
+    localStorage.clear();
     vi.clearAllMocks();
+    latestHookValue = null;
     Object.keys(listeners).forEach((k) => delete listeners[k]);
     mockIsNativePlatform.mockReturnValue(true);
     mockCheckPermissions.mockResolvedValue({ receive: 'granted' });
+    mockRequestPermissions.mockResolvedValue({ receive: 'granted' });
     mockRegister.mockResolvedValue(undefined);
+    mockCreateChannel.mockResolvedValue(undefined);
     mockSaveFCMToken.mockResolvedValue(true);
+    mockDeleteFCMToken.mockResolvedValue(true);
     mockFetchNotifications.mockResolvedValue([]);
     mockFetchUnreadCount.mockResolvedValue(0);
+    mockIsWebPushSupported.mockReturnValue(false);
+    mockIsIOSNonStandalone.mockReturnValue(false);
+    mockGetVapidPublicKey.mockReturnValue('');
+    mockGetWebNotificationPermission.mockReturnValue('prompt');
+    mockSubscribeCurrentBrowser.mockResolvedValue({ ok: true, endpoint: 'https://push.example/1', error: null });
+    mockUnsubscribeCurrentBrowser.mockResolvedValue(true);
     Object.defineProperty(document, 'visibilityState', {
       configurable: true,
       value: 'visible',
@@ -81,9 +116,10 @@ describe('usePushNotifications listener separation & foreground refresh', () => 
 
   afterEach(() => {
     vi.useRealTimers();
+    localStorage.clear();
   });
 
-  it('skips native PushNotifications registration when enableNativeRegistration is false (NotificationBell mode)', async () => {
+  it('skips native PushNotifications registration when enableNativeRegistration is false (NotificationBell fallback)', async () => {
     await act(async () => {
       render(
         <HookHarness
@@ -113,14 +149,12 @@ describe('usePushNotifications listener separation & foreground refresh', () => 
 
     expect(mockFetchNotifications).toHaveBeenCalledTimes(1);
 
-    // Within 60s cooldown -> throttled
     vi.advanceTimersByTime(30000);
     await act(async () => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
     expect(mockFetchNotifications).toHaveBeenCalledTimes(1);
 
-    // After 60s cooldown -> refreshes feed without any Realtime channel
     vi.advanceTimersByTime(31000);
     await act(async () => {
       document.dispatchEvent(new Event('visibilitychange'));
@@ -129,7 +163,7 @@ describe('usePushNotifications listener separation & foreground refresh', () => 
     expect(mockFetchUnreadCount).toHaveBeenCalledTimes(2);
   });
 
-  it('skips notification fetches & visibility refresh when enableInAppFeed is false (App root mode)', async () => {
+  it('creates Android powerproject_default channel and auto-registers when permission is already granted', async () => {
     await act(async () => {
       render(
         <HookHarness
@@ -140,17 +174,65 @@ describe('usePushNotifications listener separation & foreground refresh', () => 
       );
     });
 
+    expect(mockCreateChannel).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'powerproject_default', importance: 4 })
+    );
     expect(mockRegister).toHaveBeenCalledTimes(1);
-    expect(mockFetchNotifications).not.toHaveBeenCalled();
-
-    vi.advanceTimersByTime(65000);
-    await act(async () => {
-      document.dispatchEvent(new Event('visibilitychange'));
-    });
-    expect(mockFetchNotifications).not.toHaveBeenCalled();
+    expect(mockRequestPermissions).not.toHaveBeenCalled();
   });
 
-  it('syncs cached FCM token once user logs in after a logged-out cold start', async () => {
+  it('does NOT cold-prompt on Android mount when permission is prompt; offers soft prompt until user taps enable', async () => {
+    mockCheckPermissions.mockResolvedValueOnce({ receive: 'prompt' });
+
+    await act(async () => {
+      render(
+        <HookHarness
+          user={{ id: 'user-1' }}
+          enableNativeRegistration={true}
+          enableInAppFeed={true}
+        />
+      );
+    });
+
+    expect(mockRequestPermissions).not.toHaveBeenCalled();
+    expect(mockRegister).not.toHaveBeenCalled();
+    expect(latestHookValue.shouldOfferPrompt).toBe(true);
+
+    await act(async () => {
+      await latestHookValue.enableNotifications();
+    });
+
+    expect(mockRequestPermissions).toHaveBeenCalledTimes(1);
+    expect(mockRegister).toHaveBeenCalledTimes(1);
+    expect(latestHookValue.permissionStatus).toBe('granted');
+  });
+
+  it('surfaces foreground toast and prepends notification on Android pushNotificationReceived', async () => {
+    await act(async () => {
+      render(
+        <HookHarness
+          user={{ id: 'user-1' }}
+          enableNativeRegistration={true}
+          enableInAppFeed={true}
+        />
+      );
+    });
+
+    await act(async () => {
+      listeners.pushNotificationReceived({
+        id: 'n-99',
+        title: 'New Task Assigned',
+        body: 'Check hub inverter',
+        data: { type: 'task_assigned', entity_id: 'task-1' },
+      });
+    });
+
+    expect(latestHookValue.foregroundToast?.title).toBe('New Task Assigned');
+    expect(latestHookValue.notifications[0]?.title).toBe('New Task Assigned');
+    expect(latestHookValue.unreadCount).toBe(1);
+  });
+
+  it('syncs cached FCM token once user logs in after a logged-out cold start and deletes token on logout', async () => {
     const { rerender } = render(
       <HookHarness
         user={null}
@@ -159,13 +241,11 @@ describe('usePushNotifications listener separation & foreground refresh', () => 
       />
     );
 
-    // Registration fires while logged out -> stores token, does not call saveFCMToken yet
     await act(async () => {
       await listeners.registration({ value: 'tok-cold-start' });
     });
     expect(mockSaveFCMToken).not.toHaveBeenCalled();
 
-    // User authenticates -> sync effect saves the already-received token
     await act(async () => {
       rerender(
         <HookHarness
@@ -176,5 +256,46 @@ describe('usePushNotifications listener separation & foreground refresh', () => 
       );
     });
     expect(mockSaveFCMToken).toHaveBeenCalledWith('tok-cold-start', 'android', 'user-42');
+
+    await act(async () => {
+      await latestHookValue.onLogout();
+    });
+    expect(mockDeleteFCMToken).toHaveBeenCalledWith('tok-cold-start');
+  });
+
+  it('enables W3C Web Push on user gesture and respects 7-day dismiss cooldown', async () => {
+    mockIsNativePlatform.mockReturnValue(false);
+    mockIsWebPushSupported.mockReturnValue(true);
+    mockGetVapidPublicKey.mockReturnValue('BTestVapidPublicKey');
+    mockGetWebNotificationPermission.mockReturnValue('prompt');
+
+    const mockReqPerm = vi.fn().mockResolvedValue('granted');
+    Object.defineProperty(window, 'Notification', {
+      configurable: true,
+      value: { permission: 'default', requestPermission: mockReqPerm },
+    });
+
+    await act(async () => {
+      render(
+        <HookHarness
+          user={{ id: 'web-user-1' }}
+          enableNativeRegistration={true}
+          enableInAppFeed={true}
+        />
+      );
+    });
+
+    expect(latestHookValue.shouldOfferPrompt).toBe(true);
+    expect(mockReqPerm).not.toHaveBeenCalled();
+
+    await act(async () => {
+      const ok = await latestHookValue.enableNotifications();
+      expect(ok).toBe(true);
+    });
+
+    expect(mockReqPerm).toHaveBeenCalledTimes(1);
+    expect(mockSubscribeCurrentBrowser).toHaveBeenCalledWith('web-user-1');
+    expect(latestHookValue.isSubscribed).toBe(true);
+    expect(latestHookValue.shouldOfferPrompt).toBe(false);
   });
 });

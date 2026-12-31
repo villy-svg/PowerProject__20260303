@@ -11,6 +11,11 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       VitePWA({
+        // Unified custom Service Worker (src/sw.js) combining Workbox precaching +
+        // mandatory NetworkOnly Supabase/Storage rules + W3C Web Push handlers.
+        strategies: 'injectManifest',
+        srcDir: 'src',
+        filename: 'sw.js',
         registerType: 'autoUpdate',
         // Registered manually in src/services/core/serviceWorkerService.js so it can be
         // skipped inside the Capacitor native app (stale-bundle risk with OTA updates).
@@ -59,10 +64,10 @@ export default defineConfig(({ mode }) => {
             }
           ]
         },
-        workbox: {
+        injectManifest: {
           // Precache ONLY the core boot shell (HTML + entry/core chunks) so first-load
           // bandwidth is not choked by downloading 60+ lazy route chunks & 919KB exceljs.
-          // Lazy route chunks under /assets/ are cached on-demand via runtimeCaching below.
+          // Lazy route chunks under /assets/ are cached on-demand via src/sw.js.
           globPatterns: [
             'index.html',
             'assets/index-*.{js,css}',
@@ -71,62 +76,6 @@ export default defineConfig(({ mode }) => {
             'assets/powerpod-logo-*.png',
           ],
           globIgnores: ['**/vendor-excel-*.js', '**/logos/powerpod-logo.svg'],
-
-          // ── CRITICAL SECURITY RULE ──
-          // NEVER cache Supabase API responses or cold storage blobs.
-          // Serving stale RLS-filtered data would be a security breach.
-          // Users could see data their permissions no longer allow.
-          navigateFallback: `${base}index.html`,
-          navigateFallbackDenylist: [/^\/api/],
-
-          runtimeCaching: [
-            // Hashed Vite lazy chunks (JS/CSS/images) — immutable & contain zero user data.
-            // Cached on first navigation instead of flooding initial boot.
-            {
-              urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.includes('/assets/'),
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'vite-hashed-assets',
-                expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 30 },
-                cacheableResponse: { statuses: [0, 200] },
-              },
-            },
-            // Google Fonts — safe to cache aggressively
-            {
-              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'google-fonts-stylesheets',
-                expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 365 },
-                cacheableResponse: { statuses: [0, 200] },
-              },
-            },
-            {
-              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'google-fonts-webfonts',
-                expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 365 },
-                cacheableResponse: { statuses: [0, 200] },
-              },
-            },
-            // Supabase — ALWAYS network-first, NEVER serve stale data
-            {
-              urlPattern: /^https:\/\/.*\.supabase\.co\/.*/i,
-              handler: 'NetworkOnly',
-              options: {
-                cacheName: 'supabase-api-bypass',
-              },
-            },
-            // Cold storage blobs — mandatory NetworkOnly per hot-cold-archival §7
-            {
-              urlPattern: /\/storage\/v1\/object\//i,
-              handler: 'NetworkOnly',
-              options: {
-                cacheName: 'supabase-storage-bypass',
-              },
-            },
-          ],
         },
       }),
     ],

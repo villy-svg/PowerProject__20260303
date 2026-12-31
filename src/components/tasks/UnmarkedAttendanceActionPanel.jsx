@@ -19,6 +19,7 @@ import AttendanceStatusPicker from './AttendanceStatusPicker';
 import {
   ATTENDANCE_TASK_TYPES,
   getAttendanceOptionLabel,
+  getAttendanceStatusBadgeTone,
   formatAttendanceShiftDate,
   isSubjectEmployeeOfAttendanceTask,
   getSubjectAttendanceWarningText,
@@ -56,6 +57,13 @@ const UnmarkedAttendanceActionPanel = ({ task, currentUser, onActionComplete }) 
   }, [task?.id, task?.stageId, meta.suggested_status, meta.suggested_shift_type, meta.maker_note]);
 
   const isConsecutiveWO = meta.type === ATTENDANCE_TASK_TYPES.CONSECUTIVE_WEEKOFF;
+  const isLeaveApplication = meta.type === ATTENDANCE_TASK_TYPES.LEAVE_APPLICATION;
+  const panelTitle = isConsecutiveWO
+    ? 'Consecutive Week-Off Escalation'
+    : isLeaveApplication
+      ? 'Leave Application Review'
+      : 'Unmarked Attendance Closure';
+  const statusTone = getAttendanceStatusBadgeTone(meta.suggested_status);
   const canMark = canMarkAttendanceTask(task, currentUser);
   const canReview = canReviewAttendanceTask(task, currentUser);
   const isSubjectReadOnly =
@@ -129,28 +137,44 @@ const UnmarkedAttendanceActionPanel = ({ task, currentUser, onActionComplete }) 
 
       {/* Header */}
       <div className="attendance-task-panel__header">
-        <h4 className="attendance-task-panel__title">
-          {isConsecutiveWO ? 'Consecutive Week-Off Escalation' : 'Unmarked Attendance Closure'}
-        </h4>
+        <h4 className="attendance-task-panel__title">{panelTitle}</h4>
         <span className="attendance-task-panel__stage-pill">{task?.stageId || 'BACKLOG'}</span>
       </div>
 
-      {/* Employee & Shift Context */}
-      <div className="attendance-task-panel__meta-grid">
-        <div className="attendance-task-panel__meta-item">
-          <span className="attendance-task-panel__meta-label">Employee</span>
-          <span className="attendance-task-panel__meta-value">
-            {meta.employee_name || 'Unknown'} {meta.emp_code ? `(${meta.emp_code})` : ''}
-          </span>
+      {/* Employee & Shift Context (+ optional neutral Leave context on same 12px rail) */}
+      <div className="attendance-task-panel__context">
+        <div className="attendance-task-panel__meta-grid">
+          <div className="attendance-task-panel__meta-item">
+            <span className="attendance-task-panel__meta-label">Employee</span>
+            <span className="attendance-task-panel__meta-value">
+              {meta.employee_name || 'Unknown'} {meta.emp_code ? `(${meta.emp_code})` : ''}
+            </span>
+          </div>
+          <div className="attendance-task-panel__meta-item">
+            <span className="attendance-task-panel__meta-label">Shift Date</span>
+            <span className="attendance-task-panel__meta-value">{formatAttendanceShiftDate(meta.shift_date)}</span>
+          </div>
+          <div className="attendance-task-panel__meta-item">
+            <span className="attendance-task-panel__meta-label">Hub</span>
+            <span className="attendance-task-panel__meta-value">{meta.hub_name || 'Unassigned Hub'}</span>
+          </div>
         </div>
-        <div className="attendance-task-panel__meta-item">
-          <span className="attendance-task-panel__meta-label">Shift Date</span>
-          <span className="attendance-task-panel__meta-value">{formatAttendanceShiftDate(meta.shift_date)}</span>
-        </div>
-        <div className="attendance-task-panel__meta-item">
-          <span className="attendance-task-panel__meta-label">Hub</span>
-          <span className="attendance-task-panel__meta-value">{meta.hub_name || 'Unassigned Hub'}</span>
-        </div>
+
+        {(meta.leave_reason || meta.leave_type) && (
+          <div className="attendance-task-panel__leave-reason">
+            <div className="sys-flat-row__head">
+              <span className="sys-field-label">
+                {meta.leave_reason ? 'Leave reason' : 'Leave type'}
+              </span>
+              {meta.leave_type && (
+                <span className="badge-base">{meta.leave_type}</span>
+              )}
+            </div>
+            {meta.leave_reason && (
+              <p className="attendance-task-panel__leave-text">{meta.leave_reason}</p>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Previous Rejection Notice (shown to Maker when returned to BACKLOG) */}
@@ -217,7 +241,7 @@ const UnmarkedAttendanceActionPanel = ({ task, currentUser, onActionComplete }) 
             </div>
             <div>
               <strong>Proposed Status:</strong>{' '}
-              <span className="attendance-task-panel__status-badge">
+              <span className={`attendance-task-panel__status-badge attendance-task-panel__status-badge--${statusTone}`}>
                 {getAttendanceOptionLabel(meta.suggested_status, meta.suggested_shift_type)}
               </span>
             </div>

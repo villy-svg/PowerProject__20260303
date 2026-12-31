@@ -7,11 +7,13 @@ import BankChangeRequestModal from './BankChangeRequestModal';
 import UserIdCardModal from './UserIdCardModal';
 import MobileProfileSheet from './MobileProfileSheet';
 import { useOTAContext } from '../../app/contexts/OTAContext';
+import { usePushNotificationContext } from '../../app/contexts/PushNotificationContext';
 import { useBackButtonClose } from '../../app/contexts/AppNavigationContext';
 import { useTaskBoard } from '../../app/contexts/TaskBoardContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { supabase } from '../../services/core/supabaseClient';
 import {
+  IconBell,
   IconIdCard,
   IconRefresh,
   IconArrowLeft,
@@ -55,6 +57,50 @@ const UserProfile = ({
 
   const { isMobile } = useIsMobile();
   const { fetchTasks } = useTaskBoard() || {};
+  const pushCtx = usePushNotificationContext();
+
+  // Persistent notification opt-in / status row (available on Android APK, PWA, iOS A2HS & Desktop)
+  const notificationAction = useMemo(() => {
+    if (!pushCtx || (!pushCtx.pushCapable && !pushCtx.iosNeedsInstall)) return null;
+    if (pushCtx.iosNeedsInstall) {
+      return {
+        label: 'iPhone Alerts: Add to Home Screen',
+        tone: 'muted',
+        disabled: true,
+        onClick: null,
+      };
+    }
+    if (pushCtx.isSubscribing) {
+      return {
+        label: 'Updating Notifications…',
+        tone: 'checking',
+        disabled: true,
+        onClick: null,
+      };
+    }
+    if (pushCtx.permissionStatus === 'denied') {
+      return {
+        label: 'Notifications Blocked (Settings)',
+        tone: 'danger',
+        disabled: true,
+        onClick: null,
+      };
+    }
+    if (pushCtx.permissionStatus === 'granted' && pushCtx.isSubscribed) {
+      return {
+        label: 'Notifications: On',
+        tone: 'success',
+        disabled: false,
+        onClick: () => pushCtx.disableNotifications?.(),
+      };
+    }
+    return {
+      label: 'Enable Notifications',
+      tone: 'idle',
+      disabled: false,
+      onClick: () => pushCtx.enableNotifications?.(),
+    };
+  }, [pushCtx]);
 
   // Always show "Update App" for phone/mobile users (native APK + mobile viewport in browser/dev) or if an update was detected
   const showUpdateButton = Boolean(Capacitor.isNativePlatform() || isMobile || updateAvailable || apkUpdateRequired);
@@ -300,6 +346,7 @@ const UserProfile = ({
           isApplying={isApplying || isOpeningApkDownload}
           manualCheckStatus={manualCheckStatus}
           updateButtonLabel={getUpdateButtonLabel()}
+          notificationAction={notificationAction}
           versionLabel={versionLabel}
           onClose={closeMenu}
           onOpenBankModal={() => setShowBankChangeModal(true)}
@@ -411,6 +458,18 @@ const UserProfile = ({
                 <IconIdCard size={15} className="view-id-icon" />
                 <span>View ID</span>
               </button>
+
+              {notificationAction && (
+                <button
+                  type="button"
+                  className={`dropdown-item ${notificationAction.tone === 'success' ? 'update-item--up-to-date' : notificationAction.tone === 'danger' ? 'update-item--error' : 'update-item--idle'}`}
+                  disabled={notificationAction.disabled}
+                  onClick={() => notificationAction.onClick?.()}
+                >
+                  <IconBell size={14} className="view-id-icon" />
+                  <span>{notificationAction.label}</span>
+                </button>
+              )}
 
               {showUpdateButton && (
                 <button

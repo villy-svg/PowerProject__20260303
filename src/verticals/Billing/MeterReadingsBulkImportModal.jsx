@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { useLayoutShell } from '../../app/shells/useLayoutShell';
 import TaskModal from '../../components/modals/TaskModal';
-import BaseDropdown from '../../components/ui/BaseDropdown';
 import StatusMsg from '../../components/ui/StatusMsg';
 import { BoardViewToggle } from '../../components/ui/board-menu';
 import {
@@ -11,19 +11,14 @@ import {
 } from '../../services/billing/billingMeterReadingsService';
 import './BillingDirectory.css';
 
-const MODAL_TABS = [
-  { value: 'import', label: 'Import Readings' },
-  { value: 'batches', label: 'Recent Batches & Undo' },
-];
-
 const ENTRY_TYPE_OPTIONS = [
-  { value: 'admin_backfill', label: 'Admin Backfill' },
-  { value: 'baseline', label: 'Baseline (Opening)' },
+  { value: 'admin_backfill', label: 'Admin backfill' },
+  { value: 'baseline', label: 'Baseline (opening)' },
 ];
 
 const STATUS_OPTIONS = [
-  { value: 'approved', label: 'Approved (Direct)' },
-  { value: 'pending_approval', label: 'Pending Approval' },
+  { value: 'approved', label: 'Approved' },
+  { value: 'pending_approval', label: 'Pending approval' },
 ];
 
 /**
@@ -31,6 +26,8 @@ const STATUS_OPTIONS = [
  *
  * Allows Master Admin to bulk-import historical readings for one or multiple meters
  * from Excel/Google Sheets paste or CSV upload, and undo any imported batch cleanly.
+ * Uses canonical systemSheets.css primitives, single primary CTA, inline segmented
+ * chips for 2-choice options, and adaptive mobile card lists.
  */
 const MeterReadingsBulkImportModal = ({
   isOpen,
@@ -42,6 +39,7 @@ const MeterReadingsBulkImportModal = ({
   onImported,
   onUndone,
 }) => {
+  const { isMobile } = useLayoutShell();
   const [activeTab, setActiveTab] = useState(initialTab);
   const [rawText, setRawText] = useState('');
   const [entryType, setEntryType] = useState('admin_backfill');
@@ -58,6 +56,17 @@ const MeterReadingsBulkImportModal = ({
   const [error, setError] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
   const fileInputRef = useRef(null);
+
+  const modalTabs = useMemo(
+    () => [
+      { value: 'import', label: 'Import' },
+      {
+        value: 'batches',
+        label: batches.length > 0 ? `Recent batches (${batches.length})` : 'Recent batches',
+      },
+    ],
+    [batches.length]
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -167,14 +176,15 @@ const MeterReadingsBulkImportModal = ({
     <TaskModal
       isOpen={Boolean(isOpen)}
       onClose={onClose}
-      title="Bulk Historical Readings"
+      title="Bulk historical readings"
+      ariaLabel="Bulk historical readings"
       className="large-modal"
     >
-      <div className="vertical-task-form">
+      <div className="vertical-task-form billing-form-reset">
         <div className="modal-content-area billing-modal-body">
           <div className="u-flex-between u-flex-wrap-gap-8">
             <BoardViewToggle
-              options={MODAL_TABS}
+              options={modalTabs}
               value={activeTab}
               onChange={(val) => {
                 setActiveTab(val);
@@ -184,11 +194,6 @@ const MeterReadingsBulkImportModal = ({
               }}
               ariaLabel="Bulk historical import sections"
             />
-            {batches.length > 0 && (
-              <span className="badge-base">
-                {batches.length} Undoable Batch{batches.length === 1 ? '' : 'es'}
-              </span>
-            )}
           </div>
 
           {error && (
@@ -205,55 +210,13 @@ const MeterReadingsBulkImportModal = ({
 
           {activeTab === 'import' ? (
             <>
-              <p className="billing-bulk-hint">
-                Paste rows from Excel / Google Sheets (tab or comma separated) or upload a CSV for one or multiple meters across any dates.
-                Columns: <code>meter_code, reading_date, reading_value, partner_code, notes</code>.
-                Dates accept <code>YYYY-MM-DD</code> or <code>DD/MM/YYYY</code>. Leave <code>partner_code</code> blank to use the meter&apos;s default partner.
-              </p>
-
-              <div className="meter-bulk-options-grid">
-                <div className="form-group">
-                  <label htmlFor="bulk-reading-entry-type">Entry Type</label>
-                  <div className="form-input-container">
-                    <BaseDropdown
-                      id="bulk-reading-entry-type"
-                      value={entryType}
-                      options={ENTRY_TYPE_OPTIONS}
-                      onChange={setEntryType}
-                      placeholder="Entry type"
-                    />
-                  </div>
-                </div>
-                <div className="form-group">
-                  <label htmlFor="bulk-reading-status">Import Status</label>
-                  <div className="form-input-container">
-                    <BaseDropdown
-                      id="bulk-reading-status"
-                      value={status}
-                      options={STATUS_OPTIONS}
-                      onChange={setStatus}
-                      placeholder="Status"
-                    />
-                  </div>
-                </div>
-                <div className="form-group">
-                  <label htmlFor="bulk-reading-batch-label">Batch Label (for Undo)</label>
-                  <div className="form-input-container">
-                    <input
-                      id="bulk-reading-batch-label"
-                      type="text"
-                      value={batchLabel}
-                      onChange={(e) => setBatchLabel(e.target.value)}
-                      placeholder="e.g. Nov 2026 Excel backfill"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="form-group">
+              {/* Focal point 1: single-border reading rows input with quiet secondary upload/sample actions */}
+              <div className="sys-chip sys-chip--editable">
                 <div className="u-flex-between u-flex-wrap-gap-8">
-                  <label htmlFor="bulk-readings-textarea">Paste Historical Reading Rows</label>
-                  <div className="u-flex-wrap-gap-8">
+                  <label htmlFor="bulk-readings-textarea" className="sys-field-label">
+                    Reading rows
+                  </label>
+                  <div className="u-flex-center-gap-8">
                     <input
                       ref={fileInputRef}
                       type="file"
@@ -264,28 +227,88 @@ const MeterReadingsBulkImportModal = ({
                     />
                     <button
                       type="button"
-                      className="halo-button billing-dir-row-btn"
+                      className="sys-btn-ghost sys-btn-ghost--sm"
                       onClick={() => fileInputRef.current?.click()}
                     >
                       Upload CSV
                     </button>
                     <button
                       type="button"
-                      className="sys-btn-ghost billing-dir-row-btn"
+                      className="sys-inline-action"
                       onClick={() => setRawText(BULK_READINGS_IMPORT_SAMPLE)}
                     >
-                      Load Sample
+                      Load sample
                     </button>
                   </div>
                 </div>
-                <div className="form-input-container">
-                  <textarea
-                    id="bulk-readings-textarea"
-                    rows={6}
-                    value={rawText}
-                    onChange={(e) => setRawText(e.target.value)}
-                    placeholder={BULK_READINGS_IMPORT_SAMPLE}
-                  />
+                <textarea
+                  id="bulk-readings-textarea"
+                  className="sys-chip-textarea"
+                  rows={5}
+                  value={rawText}
+                  onChange={(e) => setRawText(e.target.value)}
+                  placeholder="Paste from Excel / Sheets or upload CSV…"
+                />
+                <span className="sys-field-sub">
+                  Columns: meter_code, reading_date, reading_value, partner_code, notes · YYYY-MM-DD or DD/MM/YYYY
+                </span>
+              </div>
+
+              {/* Focal point 2: import settings on unified 12px flat-list rail */}
+              <div className="sys-flat-list">
+                <div className={`sys-flat-row sys-flat-row--first${isMobile ? ' sys-flat-row--stack' : ''}`}>
+                  <span className="sys-field-label" id="bulk-reading-entry-type-label">
+                    Entry type
+                  </span>
+                  <div className="sys-seg-group" role="group" aria-labelledby="bulk-reading-entry-type-label">
+                    {ENTRY_TYPE_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        className={`sys-seg-btn${entryType === opt.value ? ' is-active' : ''}`}
+                        aria-pressed={entryType === opt.value}
+                        onClick={() => setEntryType(opt.value)}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className={`sys-flat-row${isMobile ? ' sys-flat-row--stack' : ''}`}>
+                  <span className="sys-field-label" id="bulk-reading-status-label">
+                    Import status
+                  </span>
+                  <div className="sys-seg-group" role="group" aria-labelledby="bulk-reading-status-label">
+                    {STATUS_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        className={`sys-seg-btn${status === opt.value ? ' is-active' : ''}`}
+                        aria-pressed={status === opt.value}
+                        onClick={() => setStatus(opt.value)}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="sys-flat-row sys-flat-row--stack">
+                  <label htmlFor="bulk-reading-batch-label" className="sys-field-label">
+                    Batch label (optional)
+                  </label>
+                  <div className="sys-chip sys-chip--editable">
+                    <input
+                      id="bulk-reading-batch-label"
+                      type="text"
+                      enterKeyHint="done"
+                      className="sys-chip-input"
+                      value={batchLabel}
+                      onChange={(e) => setBatchLabel(e.target.value)}
+                      placeholder="e.g. Nov 2026 Excel backfill"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -298,59 +321,101 @@ const MeterReadingsBulkImportModal = ({
                     </span>
                     {parsed.errorCount > 0 && (
                       <span className="badge-base badge-danger">
-                        {parsed.errorCount} With Errors (Skipped)
+                        {parsed.errorCount} Skipped
                       </span>
                     )}
                   </div>
 
-                  <div className="billing-bulk-preview-table-wrap">
-                    <table className="billing-dir-table billing-dir-table--compact">
-                      <thead>
-                        <tr>
-                          <th>#</th>
-                          <th>Meter</th>
-                          <th>Date</th>
-                          <th>Reading</th>
-                          <th>Preview Units</th>
-                          <th>Partner</th>
-                          <th>Validation</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {parsed.rows.map((row) => (
-                          <tr key={row.lineNumber} className={!row.valid ? 'is-error-row' : ''}>
-                            <td>{row.lineNumber}</td>
-                            <td>
-                              <span className="badge-base">{row.data.meter_code || '—'}</span>
-                            </td>
-                            <td className="billing-dir-mono">{row.data.reading_date || '—'}</td>
-                            <td className="billing-dir-mono">
+                  {isMobile ? (
+                    <div className="sys-flat-list" aria-label="Parsed readings preview">
+                      {parsed.rows.map((row, idx) => (
+                        <div
+                          key={row.lineNumber}
+                          className={`sys-flat-row sys-flat-row--stack${idx === 0 ? ' sys-flat-row--first' : ''}${
+                            !row.valid ? ' is-error-row' : ''
+                          }`}
+                        >
+                          <div className="sys-flat-row__head">
+                            <span className="sys-field-value">
+                              {row.data.meter_code || '—'}{' '}
+                              <span className="sys-field-sub">{row.data.reading_date || '—'}</span>
+                            </span>
+                            <span className="sys-field-value">
                               {row.data.reading_value !== null ? row.data.reading_value : '—'}
-                            </td>
-                            <td className="billing-dir-mono">
-                              {row.data.preview_units !== null
-                                ? `${row.data.preview_units} ${row.data.unit}`
-                                : '—'}
-                            </td>
-                            <td>{row.data.partner_name || '—'}</td>
-                            <td>
-                              {!row.valid ? (
-                                <span className="billing-bulk-error-text">
-                                  {row.errors.join('; ')}
-                                </span>
-                              ) : row.warnings.length > 0 ? (
-                                <span className="billing-bulk-warn-text">
-                                  {row.warnings.join('; ')}
-                                </span>
-                              ) : (
-                                <span className="billing-bulk-valid-text">Ready</span>
-                              )}
-                            </td>
+                            </span>
+                          </div>
+                          <div className="sys-flat-row__head">
+                            <span className="sys-field-sub">
+                              {row.valid
+                                ? [
+                                    row.data.partner_name || 'Default partner',
+                                    row.data.preview_units !== null
+                                      ? `${row.data.preview_units} ${row.data.unit}`
+                                      : null,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' · ')
+                                : `Line ${row.lineNumber}`}
+                            </span>
+                            {!row.valid ? (
+                              <span className="billing-bulk-error-text">{row.errors.join('; ')}</span>
+                            ) : row.warnings.length > 0 ? (
+                              <span className="billing-bulk-warn-text">{row.warnings.join('; ')}</span>
+                            ) : (
+                              <span className="billing-bulk-valid-text">Ready</span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="billing-bulk-preview-table-wrap">
+                      <table className="billing-dir-table billing-dir-table--compact">
+                        <thead>
+                          <tr>
+                            <th>#</th>
+                            <th>Meter</th>
+                            <th>Date</th>
+                            <th>Reading</th>
+                            <th>Units</th>
+                            <th>Partner</th>
+                            <th>Status</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                        </thead>
+                        <tbody>
+                          {parsed.rows.map((row) => (
+                            <tr key={row.lineNumber} className={!row.valid ? 'is-error-row' : ''}>
+                              <td className="billing-dir-mono">{row.lineNumber}</td>
+                              <td className="sys-field-value">{row.data.meter_code || '—'}</td>
+                              <td className="billing-dir-mono">{row.data.reading_date || '—'}</td>
+                              <td className="sys-field-value">
+                                {row.data.reading_value !== null ? row.data.reading_value : '—'}
+                              </td>
+                              <td className="billing-dir-mono">
+                                {row.data.preview_units !== null
+                                  ? `${row.data.preview_units} ${row.data.unit}`
+                                  : '—'}
+                              </td>
+                              <td>{row.data.partner_name || '—'}</td>
+                              <td>
+                                {!row.valid ? (
+                                  <span className="billing-bulk-error-text">
+                                    {row.errors.join('; ')}
+                                  </span>
+                                ) : row.warnings.length > 0 ? (
+                                  <span className="billing-bulk-warn-text">
+                                    {row.warnings.join('; ')}
+                                  </span>
+                                ) : (
+                                  <span className="billing-bulk-valid-text">Ready</span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
               )}
             </>
@@ -358,18 +423,77 @@ const MeterReadingsBulkImportModal = ({
             <p className="billing-dir-empty">Loading recent import batches...</p>
           ) : batches.length === 0 ? (
             <p className="billing-dir-empty">
-              No bulk historical import batches found. Once you import readings, each batch appears here for 1-click Undo.
+              No bulk historical import batches found. Imported batches appear here for 1-click undo.
             </p>
+          ) : isMobile ? (
+            <div className="sys-flat-list" aria-label="Recent import batches">
+              {batches.map((b, idx) => {
+                const isConfirming = confirmUndoId === b.batchId;
+                const isUndoing = undoingBatchId === b.batchId;
+                const dateRange =
+                  b.minDate && b.maxDate
+                    ? b.minDate === b.maxDate
+                      ? b.minDate
+                      : `${b.minDate} → ${b.maxDate}`
+                    : '—';
+                return (
+                  <div
+                    key={b.batchId}
+                    className={`sys-flat-row sys-flat-row--stack${idx === 0 ? ' sys-flat-row--first' : ''}`}
+                  >
+                    <div className="sys-flat-row__text">
+                      <span className="sys-field-value">{b.batchLabel}</span>
+                      <span className="sys-field-sub">
+                        {b.rowCount} rows · {b.meterCount} meter{b.meterCount === 1 ? '' : 's'} ·{' '}
+                        {formatReadingTimestamp(b.importedAt)}
+                      </span>
+                      <span className="sys-field-sub">{dateRange}</span>
+                    </div>
+                    <div className="u-flex-wrap-gap-8">
+                      {isConfirming ? (
+                        <>
+                          <button
+                            type="button"
+                            className="sys-btn-danger"
+                            disabled={isUndoing}
+                            onClick={() => handleUndoBatch(b)}
+                          >
+                            {isUndoing ? 'Undoing...' : `Confirm delete (${b.rowCount})`}
+                          </button>
+                          <button
+                            type="button"
+                            className="sys-btn-ghost"
+                            disabled={isUndoing}
+                            onClick={() => setConfirmUndoId(null)}
+                          >
+                            Keep
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          className="sys-btn-ghost sys-btn-ghost--danger"
+                          disabled={Boolean(undoingBatchId)}
+                          onClick={() => setConfirmUndoId(b.batchId)}
+                        >
+                          Undo batch
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           ) : (
             <div className="billing-dir-table-wrap">
               <table className="billing-dir-table billing-dir-table--compact">
                 <thead>
                   <tr>
-                    <th>Batch Label</th>
-                    <th>Imported At</th>
-                    <th>Rows / Meters</th>
-                    <th>Date Range</th>
-                    <th>Undo</th>
+                    <th>Batch</th>
+                    <th>Imported</th>
+                    <th>Scope</th>
+                    <th>Date range</th>
+                    <th>Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -378,7 +502,7 @@ const MeterReadingsBulkImportModal = ({
                     const isUndoing = undoingBatchId === b.batchId;
                     return (
                       <tr key={b.batchId}>
-                        <td>{b.batchLabel}</td>
+                        <td className="sys-field-value">{b.batchLabel}</td>
                         <td className="billing-dir-mono">{formatReadingTimestamp(b.importedAt)}</td>
                         <td className="billing-dir-mono">
                           {b.rowCount} rows · {b.meterCount} meter{b.meterCount === 1 ? '' : 's'}
@@ -395,11 +519,11 @@ const MeterReadingsBulkImportModal = ({
                             <div className="u-flex-wrap-gap-8">
                               <button
                                 type="button"
-                                className="halo-button billing-dir-row-btn billing-dir-danger-btn"
+                                className="sys-btn-danger billing-dir-row-btn"
                                 disabled={isUndoing}
                                 onClick={() => handleUndoBatch(b)}
                               >
-                                {isUndoing ? 'Undoing...' : `Confirm Delete (${b.rowCount})`}
+                                {isUndoing ? 'Undoing...' : `Confirm delete (${b.rowCount})`}
                               </button>
                               <button
                                 type="button"
@@ -417,7 +541,7 @@ const MeterReadingsBulkImportModal = ({
                               disabled={Boolean(undoingBatchId)}
                               onClick={() => setConfirmUndoId(b.batchId)}
                             >
-                              Undo Batch
+                              Undo batch
                             </button>
                           )}
                         </td>
@@ -448,7 +572,7 @@ const MeterReadingsBulkImportModal = ({
             >
               {submitting
                 ? 'Importing...'
-                : `Import ${parsed.validRows.length} Reading${parsed.validRows.length === 1 ? '' : 's'}`}
+                : `Import ${parsed.validRows.length} reading${parsed.validRows.length === 1 ? '' : 's'}`}
             </button>
           </div>
         )}

@@ -263,7 +263,8 @@ export function useHubMetersSetup({ user, permissions }) {
           return m.retired_reason || '';
         case 'meter':
         default:
-          return m.serial_number || m.meter_code || '';
+          // Order by meter_code while keeping serial_number as the primary display text
+          return m.meter_code || m.serial_number || '';
       }
     };
 

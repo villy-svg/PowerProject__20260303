@@ -253,9 +253,7 @@
 }
 
 .meter-review-thumb-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  align-self: flex-start;
 }
 
 /* Right: verification + flat hairline rows (scrolls independently; footer stays visible) */
@@ -386,35 +384,17 @@
   margin: 0;
 }
 
-/* Reject / revision / re-open inline panel */
+/* Reject / revision / re-open inline panel (inherits single border from .sys-chip--editable) */
 .meter-review-reason-panel {
-  gap: 10px;
-  padding: 12px;
-  border-radius: var(--radius-button);
-  background: var(--halo-bg);
-}
-
-.meter-review-textarea {
-  width: 100%;
-  box-sizing: border-box;
-  min-height: 44px;
-  padding: 10px 12px;
-  border-radius: var(--radius-button);
-  border: 1px solid color-mix(in srgb, var(--text-color), transparent 80%);
-  background: var(--surface-card);
-  color: var(--text-color);
-  font-size: var(--font-sm);
-}
-
-.meter-review-textarea:focus {
-  outline: none;
-  border-color: var(--brand-green);
+  gap: 8px;
 }
 
 .meter-review-reason-actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
 }
 
 .meter-review-readonly-summary {
@@ -429,26 +409,6 @@
   min-height: 32px;
   padding: 0 12px;
   font-size: var(--font-xs);
-}
-
-/* Photo switcher chip */
-.meter-review-chip-btn {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 12px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--text-color), transparent 86%);
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: var(--font-xs);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.meter-review-chip-btn.is-active {
-  border-color: color-mix(in srgb, var(--brand-green), transparent 50%);
-  background: var(--halo-bg);
-  color: var(--brand-green);
 }
 
 /*
@@ -562,8 +522,11 @@ body[data-keyboard="open"] .meter-review-modal .meter-review-footer {
 }
 
 @media screen and (max-width: 768px) {
-  .meter-review-anomaly-bar .meter-review-accept-btn,
-  .meter-review-chip-btn {
+  .meter-review-anomaly-bar .meter-review-accept-btn {
     min-height: 44px;
+  }
+
+  .meter-review-thumb-strip {
+    align-self: stretch;
   }
 }

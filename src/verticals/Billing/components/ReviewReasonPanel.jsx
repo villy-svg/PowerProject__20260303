@@ -2,6 +2,7 @@ import React from 'react';
 
 /**
  * Shared inline reason panel for Request Revision, Reject, Accept Anomaly, and Re-open flows.
+ * Composes canonical systemSheets.css .sys-chip--editable + .sys-chip-textarea (single-border).
  */
 const ReviewReasonPanel = ({
   id,
@@ -17,14 +18,14 @@ const ReviewReasonPanel = ({
   onConfirm,
   panelRef = null,
 }) => (
-  <div className="meter-review-reason-panel" ref={panelRef}>
+  <div className="sys-chip sys-chip--editable meter-review-reason-panel" ref={panelRef}>
     <label htmlFor={id} className="sys-field-label">
       {label}
     </label>
     <textarea
       id={id}
       rows={2}
-      className="meter-review-textarea"
+      className="sys-chip-textarea"
       placeholder={placeholder}
       value={value}
       onChange={(e) => onChange(e.target.value)}

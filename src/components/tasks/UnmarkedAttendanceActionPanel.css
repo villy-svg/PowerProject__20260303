@@ -11,6 +11,8 @@
 
 /* Shared vertical stack base */
 .attendance-task-panel,
+.attendance-task-panel__context,
+.attendance-task-panel__leave-reason,
 .attendance-task-panel__orphan-banner,
 .attendance-task-panel__subject-banner,
 .attendance-task-panel__meta-item,
@@ -105,14 +107,31 @@
   opacity: 0.8;
 }
 
+.attendance-task-panel__context {
+  border-radius: var(--radius-button, 12px);
+  /* Tonal separation without hard inner border per ui-design-system §15C */
+  background: color-mix(in srgb, var(--text-color), transparent 96%);
+}
+
 .attendance-task-panel__meta-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 0.65rem;
-  padding: 0.75rem;
-  border-radius: 10px;
-  /* Tonal separation without hard inner border per ui-design-system §15C */
-  background: color-mix(in srgb, var(--text-color), transparent 96%);
+  padding: 10px 12px;
+}
+
+.attendance-task-panel__leave-reason {
+  gap: 4px;
+  padding: 8px 12px 10px;
+  border-top: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
+}
+
+.attendance-task-panel__leave-text {
+  margin: 0;
+  font-size: var(--font-sm);
+  font-weight: 400;
+  color: var(--text-color);
+  line-height: 1.4;
 }
 
 .attendance-task-panel__meta-item {
@@ -190,9 +209,15 @@
 .attendance-task-panel__status-badge {
   padding: 1px 8px;
   font-size: var(--font-xs);
-  background: color-mix(in srgb, var(--brand-green), transparent 85%);
-  color: var(--brand-green);
+  background: color-mix(in srgb, var(--badge-tone, var(--brand-green)), transparent 85%);
+  color: var(--badge-tone, var(--brand-green));
 }
+
+/* Unified 4-color semantic tones (ui-design-system §7) */
+.attendance-task-panel__status-badge--success { --badge-tone: var(--status-success); }
+.attendance-task-panel__status-badge--warning { --badge-tone: var(--status-warning); }
+.attendance-task-panel__status-badge--neutral { --badge-tone: var(--status-neutral); }
+.attendance-task-panel__status-badge--danger  { --badge-tone: var(--status-danger); }
 
 /* @stable — Locked action grid; button visuals inherit canonically from .sys-action-bar in systemButtons.css */
 .attendance-task-panel__actions {

@@ -143,14 +143,32 @@ const QuickMarkAttendance = ({ task, className = '', onActionComplete = null }) 
 
               <form onSubmit={handleSubmit} className="vertical-task-form">
                 <div className="modal-content-area quick-mark-body">
-                  {/* Person & Date — single sleek summary row */}
-                  <div className="quick-mark-meta">
-                    <span className="quick-mark-meta__person">
-                      {meta.employee_name || 'Unknown Employee'}
-                    </span>
-                    <span className="quick-mark-meta__date">
-                      {formatAttendanceShiftDate(meta.shift_date)}
-                    </span>
+                  {/* Person & Date — single sleek summary strip (+ optional neutral Leave context on same 12px rail) */}
+                  <div className="quick-mark-context">
+                    <div className="quick-mark-meta">
+                      <span className="quick-mark-meta__person">
+                        {meta.employee_name || 'Unknown Employee'}
+                      </span>
+                      <span className="quick-mark-meta__date">
+                        {formatAttendanceShiftDate(meta.shift_date)}
+                      </span>
+                    </div>
+
+                    {(meta.leave_reason || meta.leave_type) && (
+                      <div className="quick-mark-reason">
+                        <div className="sys-flat-row__head">
+                          <span className="sys-field-label">
+                            {meta.leave_reason ? 'Leave reason' : 'Leave type'}
+                          </span>
+                          {meta.leave_type && (
+                            <span className="badge-base">{meta.leave_type}</span>
+                          )}
+                        </div>
+                        {meta.leave_reason && (
+                          <p className="quick-mark-reason__text">{meta.leave_reason}</p>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {error && (

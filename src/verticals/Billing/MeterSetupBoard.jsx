@@ -61,7 +61,7 @@ const MeterSetupBoard = ({
         onTrayVisibilityChange={onTrayVisibilityChange}
         canAdd={canCreateMeters}
         onAddClick={() => setupActionsRef.current?.openAddModal()}
-        addLabel="Add Meter"
+        addLabel="Add meter"
         rightActions={
           <>
             {canCreateMeters && (
@@ -71,14 +71,14 @@ const MeterSetupBoard = ({
                   className="sys-btn-ghost master-action-btn"
                   onClick={() => setupActionsRef.current?.openBulkImport()}
                 >
-                  Bulk Import
+                  Bulk import
                 </button>
                 <button
                   type="button"
                   className="halo-button master-action-btn"
                   onClick={() => setupActionsRef.current?.openAddModal()}
                 >
-                  <IconPlus size={14} /> Add Meter
+                  <IconPlus size={14} /> Add meter
                 </button>
               </>
             )}

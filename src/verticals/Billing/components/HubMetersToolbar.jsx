@@ -105,16 +105,19 @@ const HubMetersToolbar = ({
               className="sys-btn-ghost billing-dir-toolbar-btn"
               onClick={onOpenBulkImport}
             >
-              Bulk Import
+              Bulk import
             </button>
 
-            <button
-              type="button"
-              className="halo-button billing-dir-toolbar-btn"
-              onClick={onOpenAddModal}
-            >
-              <IconPlus size={14} /> Add Meter
-            </button>
+            {/* Omit duplicate Add button when MasterPageHeader already renders the primary Add CTA */}
+            {!hideDesktopHeaderActions && (
+              <button
+                type="button"
+                className="halo-button billing-dir-toolbar-btn"
+                onClick={onOpenAddModal}
+              >
+                <IconPlus size={14} /> Add meter
+              </button>
+            )}
           </div>
         )}
       </div>
