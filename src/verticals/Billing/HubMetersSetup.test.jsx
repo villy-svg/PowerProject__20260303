@@ -251,18 +251,18 @@ describe('HubMetersSetup (Sub-Runbook 1B Part 2)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Bulk import/i }));
     const dialog = screen.getByRole('dialog');
 
-    // Select Default Partner inside the modal and paste multi-hub rows with hub_code
-    fireEvent.click(within(dialog).getByLabelText('Default Partner'));
+    // Select Default partner inside the modal and paste multi-hub rows with hub_code
+    fireEvent.click(within(dialog).getByLabelText('Default partner'));
     fireEvent.click(screen.getByRole('option', { name: 'BluSmart Mobility (BLUSMART)' }));
 
-    fireEvent.change(within(dialog).getByLabelText('Paste Meter Rows'), {
+    fireEvent.change(within(dialog).getByLabelText('Meter rows'), {
       target: {
         value: 'hub_code,meter_code,serial_number,meter_label,meter_group,default_partner_code,unit,multiplier\nBLR01,MTR10,SN-1010,Bay 10 Charger,Zone B,,kWh,1',
       },
     });
 
     expect(within(dialog).getByText('1 Valid')).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Import 1 Meter' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Import 1 meter' }));
 
     await waitFor(() =>
       expect(mockBulkImportMeters).toHaveBeenCalledWith(

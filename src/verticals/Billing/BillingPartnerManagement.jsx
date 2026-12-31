@@ -228,74 +228,80 @@ const BillingPartnerManagement = ({
       {canManage && (!isMobile || mobileAddOpen) && (
         <form className="billing-dir-card billing-dir-quick-form billing-form-reset" onSubmit={handleAddPartner}>
         <div className="billing-partner-form-grid">
-          <div className="form-group">
-            <label htmlFor="billing-partner-name">Partner Name *</label>
-            <div className="form-input-container">
-              <input
-                id="billing-partner-name"
-                type="text"
-                value={partnerName}
-                onChange={(e) => handleNameChange(e.target.value)}
-                placeholder="e.g. BluSmart Mobility"
-                required
-              />
-            </div>
+          <div className="sys-chip sys-chip--editable">
+            <label htmlFor="billing-partner-name" className="sys-field-label">
+              Partner name *
+            </label>
+            <input
+              id="billing-partner-name"
+              type="text"
+              enterKeyHint="next"
+              className="sys-chip-input"
+              value={partnerName}
+              onChange={(e) => handleNameChange(e.target.value)}
+              placeholder="e.g. BluSmart Mobility"
+              required
+            />
           </div>
 
-          <div className="form-group">
-            <label htmlFor="billing-partner-type">Relationship Type *</label>
-            <div className="form-input-container">
-              <BaseDropdown
-                id="billing-partner-type"
-                value={partnerType}
-                onChange={(val) => val && setPartnerType(val)}
-                options={PARTNER_TYPES}
-                mode="single"
-                searchable={false}
-                showCheckbox={true}
-                displayMode="compact"
-                sheetTitle="Relationship Type"
-                placeholder="Select relationship..."
-              />
-            </div>
+          <div className="sys-chip sys-chip--editable">
+            <label htmlFor="billing-partner-type" className="sys-field-label">
+              Relationship type *
+            </label>
+            <BaseDropdown
+              id="billing-partner-type"
+              value={partnerType}
+              onChange={(val) => val && setPartnerType(val)}
+              options={PARTNER_TYPES}
+              mode="single"
+              searchable={false}
+              showCheckbox={true}
+              displayMode="compact"
+              sheetTitle="Relationship type"
+              placeholder="Select relationship"
+            />
           </div>
 
-          <div className="form-group">
-            <label htmlFor="billing-partner-code">Short Code *</label>
-            <div className="form-input-container">
-              <input
-                id="billing-partner-code"
-                type="text"
-                value={partnerCode}
-                onChange={(e) => {
-                  setCodeTouched(true);
-                  setPartnerCode(e.target.value.toUpperCase());
-                }}
-                placeholder="e.g. BLUSMART"
-                required
-              />
-            </div>
+          <div className="sys-chip sys-chip--editable">
+            <label htmlFor="billing-partner-code" className="sys-field-label">
+              Short code *
+            </label>
+            <input
+              id="billing-partner-code"
+              type="text"
+              enterKeyHint="next"
+              className="sys-chip-input"
+              value={partnerCode}
+              onChange={(e) => {
+                setCodeTouched(true);
+                setPartnerCode(e.target.value.toUpperCase());
+              }}
+              placeholder="e.g. BLUSMART"
+              required
+            />
           </div>
 
-          <div className="form-group">
-            <label htmlFor="billing-partner-tag">WhatsApp Tag *</label>
-            <div className="form-input-container">
-              <input
-                id="billing-partner-tag"
-                type="text"
-                value={whatsappTag}
-                onChange={(e) => {
-                  setTagTouched(true);
-                  setWhatsappTag(e.target.value);
-                }}
-                placeholder="e.g. #BluSmart"
-                required
-              />
-            </div>
+          <div className="sys-chip sys-chip--editable">
+            <label htmlFor="billing-partner-tag" className="sys-field-label">
+              WhatsApp tag *
+            </label>
+            <input
+              id="billing-partner-tag"
+              type="text"
+              enterKeyHint="done"
+              className="sys-chip-input"
+              value={whatsappTag}
+              onChange={(e) => {
+                setTagTouched(true);
+                setWhatsappTag(e.target.value);
+              }}
+              placeholder="e.g. #BluSmart"
+              required
+            />
           </div>
 
           <button type="submit" className="halo-button billing-dir-toolbar-btn billing-partner-submit-btn" disabled={saving}>
-            {saving ? 'Adding...' : '+ Add Partner'}
+            {saving ? 'Adding...' : '+ Add partner'}
           </button>
         </div>
       </form>
@@ -387,7 +393,7 @@ const BillingPartnerManagement = ({
                       </div>
                       <button
                         type="button"
-                        className="halo-button billing-dir-row-btn billing-partner-mobile-archive-btn"
+                        className={`sys-btn-ghost${partner.is_active ? ' sys-btn-ghost--danger' : ''} billing-dir-row-btn billing-partner-mobile-archive-btn`}
                         disabled={updatingId === partner.id}
                         onClick={() => handleToggleActive(partner)}
                       >
@@ -457,7 +463,7 @@ const BillingPartnerManagement = ({
                         <td>
                           <button
                             type="button"
-                            className="halo-button billing-dir-row-btn"
+                            className={`sys-btn-ghost${partner.is_active ? ' sys-btn-ghost--danger' : ''} billing-dir-row-btn`}
                             disabled={updatingId === partner.id}
                             onClick={() => handleToggleActive(partner)}
                             title={partner.is_active ? 'Archive partner' : 'Restore partner'}

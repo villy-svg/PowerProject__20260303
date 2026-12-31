@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { useLayoutShell } from '../../app/shells/useLayoutShell';
 import TaskModal from '../../components/modals/TaskModal';
 import BaseDropdown from '../../components/ui/BaseDropdown';
 import StatusMsg from '../../components/ui/StatusMsg';
@@ -15,7 +16,8 @@ import {
  * HubMeterBulkImportModal
  *
  * Paste/CSV modal for onboarding meters by Hub, by Partner (across Hubs),
- * or from a combined multi-hub sheet.
+ * or from a combined multi-hub sheet. Uses canonical systemSheets.css primitives,
+ * Sentence-case labels, and adaptive mobile preview cards.
  */
 const HubMeterBulkImportModal = ({
   isOpen,
@@ -28,6 +30,7 @@ const HubMeterBulkImportModal = ({
   userId = null,
   onImported,
 }) => {
+  const { isMobile } = useLayoutShell();
   const [rawText, setRawText] = useState('');
   const [selectedHubId, setSelectedHubId] = useState(hub?.id || '');
   const [selectedPartnerId, setSelectedPartnerId] = useState('');
@@ -62,14 +65,14 @@ const HubMeterBulkImportModal = ({
 
   const hubOptions = useMemo(
     () => [
-      { value: '', label: 'From Paste (hub_code column)' },
+      { value: '', label: 'From paste (hub_code column)' },
       ...hubs.map((h) => ({ value: h.id, label: h.hub_code || h.name })),
     ],
     [hubs]
   );
 
   const partnerOptions = useMemo(
-    () => buildActivePartnerOptions(partners, { includeNoneLabel: 'From Paste / None' }),
+    () => buildActivePartnerOptions(partners, { includeNoneLabel: 'From paste / None' }),
     [partners]
   );
 
@@ -135,79 +138,79 @@ const HubMeterBulkImportModal = ({
     <TaskModal
       isOpen={Boolean(isOpen)}
       onClose={onClose}
-      title={defaultHub ? `Bulk Import Meters — ${defaultHub.hub_code || defaultHub.name}` : 'Bulk Import Meters'}
-      ariaLabel="Bulk Import Meters"
+      title={defaultHub ? `Bulk import meters — ${defaultHub.hub_code || defaultHub.name}` : 'Bulk import meters'}
+      ariaLabel="Bulk import meters"
       className="large-modal"
     >
-      <div className="vertical-task-form hub-meter-clean-form billing-form-reset">
+      <div className="vertical-task-form billing-form-reset">
         <div className="modal-content-area billing-modal-body">
-          <div className="form-row-grid">
-            <div className="form-group">
-              <label htmlFor="bulk-import-hub">Default Hub</label>
-              <div className="form-input-container">
-                <BaseDropdown
-                  id="bulk-import-hub"
-                  value={selectedHubId}
-                  onChange={(val) => setSelectedHubId(val || '')}
-                  options={hubOptions}
-                  mode="single"
-                  searchable={true}
-                  sheetTitle="Default Hub"
-                  placeholder="From Paste (hub_code column)"
-                />
-              </div>
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="bulk-import-partner">Default Partner</label>
-              <div className="form-input-container">
-                <BaseDropdown
-                  id="bulk-import-partner"
-                  value={selectedPartnerId}
-                  onChange={(val) => setSelectedPartnerId(val || '')}
-                  options={partnerOptions}
-                  mode="single"
-                  searchable={true}
-                  sheetTitle="Default Partner"
-                  placeholder="From Paste / None"
-                />
-              </div>
-            </div>
-          </div>
-
-          <p className="billing-bulk-hint">
-            Paste rows from Excel / Google Sheets (tab or comma separated). Columns:{' '}
-            <code>
-              {defaultHub
-                ? 'meter_code, serial_number, meter_label, meter_group, default_partner_code, unit, multiplier, mapped_machines (optional, | separated)'
-                : 'hub_code, meter_code, serial_number, meter_label, meter_group, default_partner_code, unit, multiplier, mapped_machines (optional, | separated)'}
-            </code>
-          </p>
-
           {error && (
             <div role="alert">
               <StatusMsg msg={{ type: 'error', text: error }} />
             </div>
           )}
 
-          <div className="form-group">
-            <div className="u-flex-between">
-              <label htmlFor="hub-meter-bulk-textarea">Paste Meter Rows</label>
+          {/* Primary paste input chip with quiet inline sample action & 1-line column hint */}
+          <div className="sys-chip sys-chip--editable">
+            <div className="u-flex-between u-flex-wrap-gap-8">
+              <label htmlFor="hub-meter-bulk-textarea" className="sys-field-label">
+                Meter rows
+              </label>
               <button
                 type="button"
-                className="sys-btn-ghost billing-dir-row-btn"
+                className="sys-inline-action"
                 onClick={() => setRawText(sampleText)}
               >
-                Load Sample
+                Load sample
               </button>
             </div>
-            <div className="form-input-container">
-              <textarea
-                id="hub-meter-bulk-textarea"
-                rows={6}
-                value={rawText}
-                onChange={(e) => setRawText(e.target.value)}
-                placeholder={sampleText}
+            <textarea
+              id="hub-meter-bulk-textarea"
+              className="sys-chip-textarea"
+              rows={5}
+              value={rawText}
+              onChange={(e) => setRawText(e.target.value)}
+              placeholder="Paste rows from Excel / Google Sheets (tab or comma separated)…"
+            />
+            <span className="sys-field-sub">
+              Columns:{' '}
+              {defaultHub
+                ? 'meter_code, serial_number, meter_label, meter_group, default_partner_code, unit, multiplier, mapped_machines'
+                : 'hub_code, meter_code, serial_number, meter_label, meter_group, default_partner_code, unit, multiplier, mapped_machines'}
+            </span>
+          </div>
+
+          {/* Default scope chips aligned on the same 12px rail */}
+          <div className="sys-chip-grid">
+            <div className="sys-chip sys-chip--editable">
+              <label htmlFor="bulk-import-hub" className="sys-field-label">
+                Default hub
+              </label>
+              <BaseDropdown
+                id="bulk-import-hub"
+                value={selectedHubId}
+                onChange={(val) => setSelectedHubId(val || '')}
+                options={hubOptions}
+                mode="single"
+                searchable={true}
+                sheetTitle="Default hub"
+                placeholder="From paste (hub_code)"
+              />
+            </div>
+
+            <div className="sys-chip sys-chip--editable">
+              <label htmlFor="bulk-import-partner" className="sys-field-label">
+                Default partner
+              </label>
+              <BaseDropdown
+                id="bulk-import-partner"
+                value={selectedPartnerId}
+                onChange={(val) => setSelectedPartnerId(val || '')}
+                options={partnerOptions}
+                mode="single"
+                searchable={true}
+                sheetTitle="Default partner"
+                placeholder="From paste / None"
               />
             </div>
           </div>
@@ -220,55 +223,90 @@ const HubMeterBulkImportModal = ({
                 </span>
                 {parsed.errorCount > 0 && (
                   <span className="badge-base badge-danger">
-                    {parsed.errorCount} With Errors (Skipped)
+                    {parsed.errorCount} Skipped
                   </span>
                 )}
               </div>
 
-              <div className="billing-bulk-preview-table-wrap">
-                <table className="billing-dir-table billing-dir-table--compact">
-                  <thead>
-                    <tr>
-                      <th>#</th>
-                      {parsed.hasHubColumn && <th>Hub</th>}
-                      <th>Code</th>
-                      <th>Label</th>
-                      <th>Zone</th>
-                      <th>Serial</th>
-                      <th>Partner</th>
-                      <th>Machines</th>
-                      <th>Validation</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {parsed.rows.map((row) => (
-                      <tr key={row.lineNumber} className={!row.valid ? 'is-error-row' : ''}>
-                        <td>{row.lineNumber}</td>
-                        {parsed.hasHubColumn && (
-                          <td><span className="badge-base">{row.hubDisplay || '—'}</span></td>
+              {isMobile ? (
+                <div className="sys-flat-list" aria-label="Parsed meters preview">
+                  {parsed.rows.map((row, idx) => (
+                    <div
+                      key={row.lineNumber}
+                      className={`sys-flat-row sys-flat-row--stack${idx === 0 ? ' sys-flat-row--first' : ''}${
+                        !row.valid ? ' is-error-row' : ''
+                      }`}
+                    >
+                      <div className="sys-flat-row__head">
+                        <span className="sys-field-value">
+                          {row.data.serial_number || row.data.meter_code || '—'}
+                          {row.data.serial_number && row.data.meter_code && row.data.serial_number !== row.data.meter_code ? (
+                            <span className="sys-field-sub"> · {row.data.meter_code}</span>
+                          ) : null}
+                        </span>
+                        {parsed.hasHubColumn && row.hubDisplay && (
+                          <span className="badge-base">{row.hubDisplay}</span>
                         )}
-                        <td><span className="badge-base">{row.data.meter_code || '—'}</span></td>
-                        <td>{row.data.meter_label || '—'}</td>
-                        <td>{row.data.meter_group || '—'}</td>
-                        <td>{row.data.serial_number || '—'}</td>
-                        <td>{row.partnerDisplay || '—'}</td>
-                        <td>
-                          {row.data.mapped_machines?.length > 0
-                            ? row.data.mapped_machines.join(', ')
-                            : '—'}
-                        </td>
-                        <td>
-                          {row.valid ? (
-                            <span className="billing-bulk-valid-text">Ready</span>
-                          ) : (
-                            <span className="billing-bulk-error-text">{row.errors.join('; ')}</span>
-                          )}
-                        </td>
+                      </div>
+                      <div className="sys-flat-row__head">
+                        <span className="sys-field-sub">
+                          {[row.data.meter_label, row.partnerDisplay].filter(Boolean).join(' · ') || `Line ${row.lineNumber}`}
+                        </span>
+                        {row.valid ? (
+                          <span className="billing-bulk-valid-text">Ready</span>
+                        ) : (
+                          <span className="billing-bulk-error-text">{row.errors.join('; ')}</span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="billing-bulk-preview-table-wrap">
+                  <table className="billing-dir-table billing-dir-table--compact">
+                    <thead>
+                      <tr>
+                        <th>#</th>
+                        {parsed.hasHubColumn && <th>Hub</th>}
+                        <th>Code</th>
+                        <th>Label</th>
+                        <th>Zone</th>
+                        <th>Serial</th>
+                        <th>Partner</th>
+                        <th>Machines</th>
+                        <th>Status</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {parsed.rows.map((row) => (
+                        <tr key={row.lineNumber} className={!row.valid ? 'is-error-row' : ''}>
+                          <td className="billing-dir-mono">{row.lineNumber}</td>
+                          {parsed.hasHubColumn && (
+                            <td><span className="badge-base">{row.hubDisplay || '—'}</span></td>
+                          )}
+                          <td className="sys-field-value">{row.data.meter_code || '—'}</td>
+                          <td>{row.data.meter_label || '—'}</td>
+                          <td>{row.data.meter_group || '—'}</td>
+                          <td className="billing-dir-mono">{row.data.serial_number || '—'}</td>
+                          <td>{row.partnerDisplay || '—'}</td>
+                          <td>
+                            {row.data.mapped_machines?.length > 0
+                              ? row.data.mapped_machines.join(', ')
+                              : '—'}
+                          </td>
+                          <td>
+                            {row.valid ? (
+                              <span className="billing-bulk-valid-text">Ready</span>
+                            ) : (
+                              <span className="billing-bulk-error-text">{row.errors.join('; ')}</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -285,7 +323,7 @@ const HubMeterBulkImportModal = ({
           >
             {submitting
               ? 'Importing...'
-              : `Import ${parsed.validRows.length} Meter${parsed.validRows.length === 1 ? '' : 's'}`}
+              : `Import ${parsed.validRows.length} meter${parsed.validRows.length === 1 ? '' : 's'}`}
           </button>
         </div>
       </div>

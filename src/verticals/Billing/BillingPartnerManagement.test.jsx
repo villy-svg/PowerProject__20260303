@@ -138,12 +138,12 @@ describe('BillingPartnerManagement', () => {
 
     await waitFor(() => expect(screen.getByText('BluSmart')).toBeInTheDocument());
 
-    // Fill Add Partner form using BaseDropdown for Relationship Type
+    // Fill Add Partner form using BaseDropdown for Relationship type
     fireEvent.change(screen.getByPlaceholderText('e.g. BluSmart Mobility'), { target: { value: 'Lithium Urban' } });
-    fireEvent.click(screen.getByLabelText('Relationship Type *'));
+    fireEvent.click(screen.getByLabelText('Relationship type *'));
     const formListbox = screen.getByRole('listbox');
     fireEvent.click(within(formListbox).getByText('Both (Client & Vendor)'));
-    fireEvent.click(screen.getByRole('button', { name: '+ Add Partner' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Add partner' }));
 
     await waitFor(() => expect(screen.getByText('Lithium Urban')).toBeInTheDocument());
     expect(mockCreatePartner).toHaveBeenCalledWith(
@@ -162,8 +162,11 @@ describe('BillingPartnerManagement', () => {
     fireEvent.click(within(rowListbox).getByText('Vendor (Payable)'));
     await waitFor(() => expect(mockUpdatePartner).toHaveBeenCalledWith('1', { partner_type: 'vendor' }));
 
-    // Archive BluSmart via Halo button
-    fireEvent.click(within(bluSmartRow).getByRole('button', { name: 'Archive' }));
+    // Archive BluSmart uses quiet danger ghost button (never .halo-button)
+    const archiveBtn = within(bluSmartRow).getByRole('button', { name: 'Archive' });
+    expect(archiveBtn).toHaveClass('sys-btn-ghost', 'sys-btn-ghost--danger');
+    expect(archiveBtn).not.toHaveClass('halo-button');
+    fireEvent.click(archiveBtn);
     await waitFor(() => expect(mockUpdatePartner).toHaveBeenCalledWith('1', { is_active: false }));
   });
 

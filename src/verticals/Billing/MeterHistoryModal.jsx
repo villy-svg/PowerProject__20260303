@@ -243,7 +243,7 @@ const MeterHistoryModal = ({
                   className="sys-btn-ghost billing-dir-row-btn"
                   onClick={() => setActivePhoto(null)}
                 >
-                  Close Photo
+                  Close photo
                 </button>
               </div>
               {photoLoading ? (
@@ -453,7 +453,7 @@ const MeterHistoryModal = ({
                               (row.status === 'approved' && hasAnomalies(row))) ? (
                               <button
                                 type="button"
-                                className="halo-button billing-dir-row-btn"
+                                className="sys-btn-ghost billing-dir-row-btn"
                                 onClick={() =>
                                   onReviewReading({ ...row, meter, hub: meter?.hub || row.hub })
                                 }
@@ -491,7 +491,7 @@ const MeterHistoryModal = ({
                 aria-expanded={auditOpen}
                 onClick={() => setAuditOpen((prev) => !prev)}
               >
-                <span>Audit Trail ({events.length})</span>
+                <span>Audit trail ({events.length})</span>
                 <span className="meter-audit-toggle-hint">{auditOpen ? 'Hide' : 'Show'}</span>
               </button>
               {auditOpen && (
@@ -518,7 +518,7 @@ const MeterHistoryModal = ({
             <div className="meter-history-recalc-row">
               <button
                 type="button"
-                className="billing-dir-text-btn meter-history-recalc-btn"
+                className="sys-inline-action meter-history-recalc-btn"
                 disabled={recalculating}
                 onClick={handleRecalculate}
               >

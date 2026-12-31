@@ -174,45 +174,54 @@ const MeterReadingsNavigator = ({
         </div>
       )}
 
-      {nav.isMasterAdmin && nav.lastImportBatch && (
-        <div className="meter-undo-banner" role="status" aria-label="Recent bulk import undo">
-          <div className="meter-undo-banner-copy">
-            <strong>
-              Imported {nav.lastImportBatch.insertedCount} historical reading
-              {nav.lastImportBatch.insertedCount === 1 ? '' : 's'}
-            </strong>{' '}
-            across {nav.lastImportBatch.meterCount} meter
-            {nav.lastImportBatch.meterCount === 1 ? '' : 's'} ({nav.lastImportBatch.batchLabel}).
+      {nav.isMasterAdmin && nav.lastImportBatch && (() => {
+        const customBatchLabel =
+          nav.lastImportBatch.batchLabel &&
+          !/^Bulk historical import/i.test(nav.lastImportBatch.batchLabel)
+            ? nav.lastImportBatch.batchLabel
+            : '';
+        return (
+          <div className="meter-undo-banner" role="status" aria-label="Recent bulk import undo">
+            <div className="meter-undo-banner-copy">
+              <strong>
+                Imported {nav.lastImportBatch.insertedCount} reading
+                {nav.lastImportBatch.insertedCount === 1 ? '' : 's'}
+              </strong>{' '}
+              across {nav.lastImportBatch.meterCount} meter
+              {nav.lastImportBatch.meterCount === 1 ? '' : 's'}
+              {customBatchLabel ? ` · ${customBatchLabel}` : ''}.
+            </div>
+            <div className="meter-undo-banner-actions">
+              <button
+                type="button"
+                className="sys-inline-action sys-inline-action--danger meter-undo-banner-action"
+                disabled={nav.undoingLastBatch}
+                onClick={nav.handleUndoLastBatch}
+              >
+                {nav.undoingLastBatch ? 'Undoing...' : 'Undo import'}
+              </button>
+              <button
+                type="button"
+                className="sys-inline-action meter-undo-banner-action"
+                disabled={nav.undoingLastBatch}
+                onClick={() => nav.handleOpenBulkImport('batches')}
+              >
+                All batches
+              </button>
+              <button
+                type="button"
+                className="sys-icon-btn sys-icon-btn--borderless sys-icon-btn--round"
+                disabled={nav.undoingLastBatch}
+                onClick={() => nav.setLastImportBatch(null)}
+                aria-label="Dismiss undo banner"
+                title="Dismiss"
+              >
+                &times;
+              </button>
+            </div>
           </div>
-          <div className="meter-undo-banner-actions">
-            <button
-              type="button"
-              className="sys-btn-danger billing-dir-row-btn"
-              disabled={nav.undoingLastBatch}
-              onClick={nav.handleUndoLastBatch}
-            >
-              {nav.undoingLastBatch ? 'Undoing...' : 'Undo import'}
-            </button>
-            <button
-              type="button"
-              className="sys-btn-ghost billing-dir-row-btn"
-              disabled={nav.undoingLastBatch}
-              onClick={() => nav.handleOpenBulkImport('batches')}
-            >
-              All Batches
-            </button>
-            <button
-              type="button"
-              className="sys-btn-ghost billing-dir-row-btn"
-              disabled={nav.undoingLastBatch}
-              onClick={() => nav.setLastImportBatch(null)}
-              aria-label="Dismiss undo banner"
-            >
-              Dismiss
-            </button>
-          </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Unified Navigation Card — blended mobile lens tray + bottom-sheet filters/search; desktop inline toolbar */}
       <section className="billing-dir-card">

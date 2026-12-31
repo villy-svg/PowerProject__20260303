@@ -151,8 +151,8 @@
 }
 
 .billing-dir-row-btn {
-  min-height: 28px;
-  padding: 0 10px;
+  min-height: 32px;
+  padding: 0 12px;
   font-size: var(--font-xs);
 }
 

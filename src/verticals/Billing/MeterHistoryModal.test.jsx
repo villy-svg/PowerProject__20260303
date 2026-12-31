@@ -72,7 +72,7 @@ describe('MeterHistoryModal footer actions', () => {
     const recalcBtn = await screen.findByRole('button', { name: /^Recalculate units$/i });
     const closeBtn = screen.getByRole('button', { name: /^Close Meter History$/i });
 
-    expect(recalcBtn).toHaveClass('billing-dir-text-btn');
+    expect(recalcBtn).toHaveClass('sys-inline-action');
     expect(document.querySelector('.meter-history-footer')).not.toBeInTheDocument();
 
     fireEvent.click(closeBtn);
