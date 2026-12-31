@@ -186,4 +186,43 @@ describe('send-push/webPush (RFC 8291 aes128gcm & RFC 8292 VAPID)', () => {
     expect(expiredRes.expired).toBe(true);
     expect(expiredRes.status).toBe(410);
   });
+
+  it('rejects mismatched VAPID public and private keys before sending', async () => {
+    const pairA = await generateVapidPair();
+    const pairB = await generateVapidPair();
+
+    await expect(
+      buildVapidAuthHeader({
+        endpoint: 'https://web.push.apple.com/QBg12345',
+        subject: 'mailto:ops@powerpod.in',
+        publicKey: pairA.publicKey,
+        privateKey: pairB.privateKey,
+      })
+    ).rejects.toThrow(/VAPID key mismatch|invalid/i);
+  });
+
+  it('flags Apple APNs 400 VapidPkHashMismatch responses as expired so stale subscriptions are pruned', async () => {
+    const vapid = await generateVapidPair();
+    const sub = await generateSubscriberKeys();
+    const mockFetch = vi.fn().mockResolvedValueOnce({
+      ok: false,
+      status: 400,
+      text: () => Promise.resolve('{"reason":"VapidPkHashMismatch"}'),
+    });
+
+    const res = await sendWebPush({
+      subscription: {
+        id: 'sub-stale',
+        endpoint: 'https://web.push.apple.com/QBgStale',
+        p256dh: sub.p256dh,
+        auth: sub.auth,
+      },
+      payload: { title: 'Test', body: 'Hello' },
+      vapid: { subject: 'mailto:ops@powerpod.in', publicKey: vapid.publicKey, privateKey: vapid.privateKey },
+      fetchImpl: mockFetch,
+    });
+    expect(res.ok).toBe(false);
+    expect(res.status).toBe(400);
+    expect(res.expired).toBe(true);
+  });
 });

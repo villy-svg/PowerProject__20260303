@@ -36,6 +36,20 @@ function timingSafeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
+function decodeJwtPayload(token: string): Record<string, unknown> | null {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return null;
+    const normalized = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const pad = normalized.length % 4 === 0 ? "" : "=".repeat(4 - (normalized.length % 4));
+    const json = atob(normalized + pad);
+    const parsed = JSON.parse(json);
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
 function isAuthorizedCaller(req: Request): boolean {
   const serviceRoleKey = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "").trim();
   const internalSecret = (Deno.env.get("PUSH_INTERNAL_SECRET") ?? "").trim();
@@ -52,6 +66,16 @@ function isAuthorizedCaller(req: Request): boolean {
   const secretHeader = (req.headers.get("x-push-secret") ?? "").trim();
   if (internalSecret && secretHeader && timingSafeEqual(secretHeader, internalSecret)) {
     return true;
+  }
+
+  // Fallback for projects where Vault stores the legacy JWT service_role key while
+  // SUPABASE_SERVICE_ROLE_KEY in Edge Runtime is the newer opaque sb_secret_ key.
+  // Safe because Supabase Edge Gateway enforces verify_jwt = true (signature already verified).
+  if (bearerToken) {
+    const claims = decodeJwtPayload(bearerToken);
+    if (claims?.role === "service_role" && claims?.iss === "supabase") {
+      return true;
+    }
   }
 
   return false;
@@ -266,7 +290,7 @@ async function deliverWebPushNotifications({
   }
 
   const DEFAULT_VAPID_PUBLIC_KEY =
-    "BPMudoiI-Q1XEkbZLO4Bvai4fxqO44vSP5CEBH9H8Kuo84fRgU1FfRC0_TBAra3KGhdG1vbqyawF8Oo_cVZvZ1s";
+    "BNHyawHSdGdwcOvbgdPWaYZ1zJCdQrP0OBvZeCXItWe7DxXBzBU4ZIh6_k6XL88DPrOgMmBNOxAoTgemPBG5cc8";
   const publicKey = (Deno.env.get("VAPID_PUBLIC_KEY") || DEFAULT_VAPID_PUBLIC_KEY).trim();
   const privateKey = (Deno.env.get("VAPID_PRIVATE_KEY") ?? "").trim();
   const subject = (Deno.env.get("VAPID_SUBJECT") ?? "mailto:ops@powerpod.in").trim();
@@ -289,6 +313,7 @@ async function deliverWebPushNotifications({
 
   const expiredIds: string[] = [];
   let sent = 0;
+  let firstError: string | null = null;
 
   try {
     await Promise.all(
@@ -300,12 +325,16 @@ async function deliverWebPushNotifications({
           } else if (result.expired) {
             expiredIds.push(sub.id);
           } else {
+            const detail = `HTTP ${result.status}: ${result.errorText || "Web Push rejected"}`;
+            if (!firstError) firstError = detail;
             console.error(
               `[send-push] Web Push HTTP ${result.status} for sub ${sub.id}:`,
               result.errorText
             );
           }
         } catch (subErr) {
+          const detail = subErr instanceof Error ? subErr.message : String(subErr);
+          if (!firstError) firstError = detail;
           console.error(`[send-push] Exception sending Web Push ${sub.id}:`, subErr);
         }
       })
@@ -321,7 +350,7 @@ async function deliverWebPushNotifications({
       }
     }
 
-    return { sent, pruned: expiredIds.length, error: null };
+    return { sent, pruned: expiredIds.length, error: firstError };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error("[send-push] Web Push delivery failed:", message);

@@ -81,7 +81,7 @@ function isRpcUnavailableError(error) {
 // Public VAPID key (safe for client bundle — browsers require it for PushManager.subscribe).
 // Can be overridden via VITE_VAPID_PUBLIC_KEY when rotating keys.
 const DEFAULT_VAPID_PUBLIC_KEY =
-  'BPMudoiI-Q1XEkbZLO4Bvai4fxqO44vSP5CEBH9H8Kuo84fRgU1FfRC0_TBAra3KGhdG1vbqyawF8Oo_cVZvZ1s';
+  'BNHyawHSdGdwcOvbgdPWaYZ1zJCdQrP0OBvZeCXItWe7DxXBzBU4ZIh6_k6XL88DPrOgMmBNOxAoTgemPBG5cc8';
 
 function getVapidPublicKey() {
   try {
@@ -138,6 +138,26 @@ function urlBase64ToUint8Array(base64String) {
     outputArray[i] = rawData.charCodeAt(i);
   }
   return outputArray;
+}
+
+function uint8ArraysEqual(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+function subscriptionMatchesVapidKey(subscription, expectedKeyBytes) {
+  const rawKey = subscription?.options?.applicationServerKey;
+  if (!rawKey) return true; // Older browsers that omit options.applicationServerKey
+  const existingBytes = rawKey instanceof ArrayBuffer
+    ? new Uint8Array(rawKey)
+    : ArrayBuffer.isView(rawKey)
+      ? new Uint8Array(rawKey.buffer, rawKey.byteOffset, rawKey.byteLength)
+      : null;
+  if (!existingBytes) return true;
+  return uint8ArraysEqual(existingBytes, expectedKeyBytes);
 }
 
 // ── Native FCM Token Operations ──────────────────────────────────────────────
@@ -343,11 +363,19 @@ async function subscribeCurrentBrowser(knownUserId = null, vapidOverride = null)
       return { ok: false, endpoint: null, error: 'Service worker is not ready yet. Please try again.' };
     }
 
+    const expectedKeyBytes = urlBase64ToUint8Array(vapidKey);
     let subscription = await registration.pushManager.getSubscription();
+    if (subscription && !subscriptionMatchesVapidKey(subscription, expectedKeyBytes)) {
+      // VAPID public key was rotated: prune stale subscription & re-subscribe cleanly
+      await deleteWebPushSubscription(subscription.endpoint);
+      await subscription.unsubscribe().catch(() => {});
+      subscription = null;
+    }
+
     if (!subscription) {
       subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(vapidKey),
+        applicationServerKey: expectedKeyBytes,
       });
     }
 

@@ -74,7 +74,7 @@ export async function buildVapidAuthHeader({
 
   const x = base64UrlEncode(pubBytes.slice(1, 33));
   const y = base64UrlEncode(pubBytes.slice(33, 65));
-  const d = privateKey.trim();
+  const d = privateKey.trim().replace(/=+$/, "");
 
   const signingKey = await crypto.subtle.importKey(
     "jwk",
@@ -102,6 +102,26 @@ export async function buildVapidAuthHeader({
     signingKey,
     UTF8.encode(signingInput)
   );
+
+  // Self-verify signature against publicKey so a mismatched VAPID_PRIVATE_KEY fails
+  // loudly with an actionable error instead of an opaque 403 BadJwtToken from APNs.
+  const verifyKey = await crypto.subtle.importKey(
+    "raw",
+    pubBytes,
+    { name: "ECDSA", namedCurve: "P-256" },
+    false,
+    ["verify"]
+  );
+  const isPairValid = await crypto.subtle.verify(
+    { name: "ECDSA", hash: "SHA-256" },
+    verifyKey,
+    sigBuf,
+    UTF8.encode(signingInput)
+  );
+  if (!isPairValid) {
+    throw new Error("VAPID key mismatch: VAPID_PRIVATE_KEY does not match VAPID_PUBLIC_KEY.");
+  }
+
   const jwt = `${signingInput}.${base64UrlEncode(new Uint8Array(sigBuf))}`;
   return `vapid t=${jwt}, k=${publicKey.trim()}`;
 }
@@ -268,6 +288,8 @@ export async function sendWebPush({
   }
 
   const errorText = await response.text().catch(() => "");
-  const expired = response.status === 404 || response.status === 410;
+  const isVapidMismatch =
+    response.status === 400 && errorText.includes("VapidPkHashMismatch");
+  const expired = response.status === 404 || response.status === 410 || isVapidMismatch;
   return { ok: false, status: response.status, expired, errorText };
 }

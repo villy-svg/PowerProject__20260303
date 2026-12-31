@@ -166,4 +166,63 @@ describe('pushNotificationService FCM & Web Push operations', () => {
     await expect(pending).resolves.toBeUndefined();
     unregisterHanging();
   });
+
+  it('automatically re-subscribes when browser PushSubscription uses a rotated VAPID public key', async () => {
+    const oldVapid = 'BPMudoiI-Q1XEkbZLO4Bvai4fxqO44vSP5CEBH9H8Kuo84fRgU1FfRC0_TBAra3KGhdG1vbqyawF8Oo_cVZvZ1s';
+    const newVapid = pushNotificationService.getVapidPublicKey();
+    const oldKeyBytes = pushNotificationService.urlBase64ToUint8Array(oldVapid);
+
+    const mockUnsubscribe = vi.fn().mockResolvedValue(true);
+    const oldSub = {
+      endpoint: 'https://web.push.apple.com/old-sub',
+      options: { applicationServerKey: oldKeyBytes.buffer },
+      unsubscribe: mockUnsubscribe,
+      toJSON: () => ({
+        endpoint: 'https://web.push.apple.com/old-sub',
+        keys: { p256dh: 'BOldKey', auth: 'OldAuth' },
+      }),
+    };
+    const newSub = {
+      endpoint: 'https://web.push.apple.com/new-sub',
+      options: { applicationServerKey: pushNotificationService.urlBase64ToUint8Array(newVapid).buffer },
+      toJSON: () => ({
+        endpoint: 'https://web.push.apple.com/new-sub',
+        keys: { p256dh: 'BNewKey', auth: 'NewAuth' },
+      }),
+    };
+
+    const mockSubscribe = vi.fn().mockResolvedValue(newSub);
+    mockGetActiveSW.mockResolvedValue({
+      pushManager: {
+        getSubscription: vi.fn().mockResolvedValue(oldSub),
+        subscribe: mockSubscribe,
+      },
+    });
+
+    const origNotification = window.Notification;
+    const origPushManager = window.PushManager;
+    const origServiceWorker = navigator.serviceWorker;
+    Object.defineProperty(window, 'Notification', { value: { permission: 'granted' }, configurable: true });
+    Object.defineProperty(window, 'PushManager', { value: function PushManager() {}, configurable: true });
+    Object.defineProperty(navigator, 'serviceWorker', { value: {}, configurable: true });
+
+    try {
+      const res = await pushNotificationService.subscribeCurrentBrowser('user-1', newVapid);
+      expect(res).toEqual({ ok: true, endpoint: 'https://web.push.apple.com/new-sub', error: null });
+      expect(mockDeleteEq).toHaveBeenCalledWith('endpoint', 'https://web.push.apple.com/old-sub');
+      expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
+      expect(mockSubscribe).toHaveBeenCalledWith({
+        userVisibleOnly: true,
+        applicationServerKey: pushNotificationService.urlBase64ToUint8Array(newVapid),
+      });
+      expect(mockRpc).toHaveBeenCalledWith(
+        'rpc_register_web_push_subscription',
+        expect.objectContaining({ p_endpoint: 'https://web.push.apple.com/new-sub' })
+      );
+    } finally {
+      Object.defineProperty(window, 'Notification', { value: origNotification, configurable: true });
+      Object.defineProperty(window, 'PushManager', { value: origPushManager, configurable: true });
+      Object.defineProperty(navigator, 'serviceWorker', { value: origServiceWorker, configurable: true });
+    }
+  });
 });
