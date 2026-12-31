@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/web-BWH36UCY.js","assets/index-DSyI4P8u.js","assets/vendor-react-BKlGzLU6.js","assets/vendor-supabase-BexM5LD-.js","assets/index-CBtU1cj5.css"])))=>i.map(i=>d[i]);
+import{r as t,_ as e}from"./index-DSyI4P8u.js";import{f as r}from"./synapse-BI6OLHAM.js";import"./vendor-react-BKlGzLU6.js";import"./vendor-supabase-BexM5LD-.js";const a=t("Geolocation",{web:()=>e(()=>import("./web-BWH36UCY.js"),__vite__mapDeps([0,1,2,3,4])).then(o=>new o.GeolocationWeb)});r();export{a as Geolocation};
