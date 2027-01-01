@@ -115,7 +115,6 @@ const MeterReviewDrawer = ({
           <ReviewPhotoPane
             reading={reading}
             meter={review.effectiveMeter}
-            partner={review.effectivePartner}
           />
 
           {/* RIGHT: rail-aligned context strip, primary verification chips, then flat hairline rows */}

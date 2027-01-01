@@ -15,7 +15,7 @@ const ROTATE_CLASS = { 90: 'is-rot-90', 180: 'is-rot-180', 270: 'is-rot-270' };
  * tap-to-open fullscreen lightbox, zoom/rotate/JPG-download toolbar,
  * and multi-photo selector strip.
  */
-const ReviewPhotoPane = ({ reading, meter = null, partner = null }) => {
+const ReviewPhotoPane = ({ reading, meter = null }) => {
   const readingId = reading?.id ?? null;
   const [downloading, setDownloading] = useState(false);
   // Scope photo viewer controls to readingId so switching readings resets immediately without useEffect
@@ -87,13 +87,12 @@ const ReviewPhotoPane = ({ reading, meter = null, partner = null }) => {
         url: activePhotoUrl,
         reading,
         meter,
-        partner,
         photoIndex: activePhotoIdx,
       });
     } finally {
       setDownloading(false);
     }
-  }, [activePhotoUrl, downloading, reading, meter, partner, activePhotoIdx]);
+  }, [activePhotoUrl, downloading, reading, meter, activePhotoIdx]);
 
   const renderToolbar = (extraClass = '') => (
     <div

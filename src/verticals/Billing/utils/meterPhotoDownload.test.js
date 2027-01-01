@@ -10,28 +10,39 @@ describe('meterPhotoDownload', () => {
     vi.unstubAllGlobals();
   });
 
-  it('builds YYMM_PartnerCode_MeterCode_MeterNumber.jpg from reading, meter, and partner', () => {
-    const reading = {
-      reading_date: '2026-12-06',
-      meter: { meter_code: 'MTR_HDI_01', serial_number: 'SN-990112' },
-      tentative_partner: { partner_code: 'KAZAM', partner_name: 'Kazam EV' },
+  it('builds YYMM_MeterLabel_MeterNumber.jpg and maps 1st-of-month readings to the previous billing month (2027-01-01 -> 2612)', () => {
+    const janFirstReading = {
+      reading_date: '2027-01-01',
+      meter: { meter_label: 'BSM_01', meter_code: 'MTR_HDI_01', serial_number: '26179520' },
+      tentative_partner: { partner_code: 'BSM', partner_name: 'Battery Smart' },
     };
 
-    expect(buildMeterPhotoFilename({ reading })).toBe('2612_KAZAM_MTR-HDI-01_SN-990112.jpg');
-    expect(buildMeterPhotoFilename({ reading, photoIndex: 1 })).toBe(
-      '2612_KAZAM_MTR-HDI-01_SN-990112_2.jpg'
+    expect(buildMeterPhotoFilename({ reading: janFirstReading })).toBe('2612_BSM_01_26179520.jpg');
+    expect(buildMeterPhotoFilename({ reading: janFirstReading, photoIndex: 1 })).toBe(
+      '2612_BSM_01_26179520_2.jpg'
     );
+
+    const janSecondReading = {
+      reading_date: '2027-01-02',
+      meter: { meter_label: 'EXE_01', meter_code: 'MTR02', serial_number: 'SN-990112' },
+    };
+    expect(buildMeterPhotoFilename({ reading: janSecondReading })).toBe('2701_EXE_01_SN-990112.jpg');
   });
 
-  it('prefers approved_partner and explicit meter/partner overrides, and handles unlisted meters', () => {
-    const reading = {
-      reading_date: '2027-01-15',
-      tentative_partner: { partner_code: 'BLU' },
-      approved_partner: { partner_code: 'INF' },
+  it('falls back to meter_code when meter_label is absent and handles unlisted meters', () => {
+    const unlistedReading = {
+      reading_date: '2026-12-01',
       extra_data: { unlisted_meter_number: '26179520' },
     };
+    expect(buildMeterPhotoFilename({ reading: unlistedReading })).toBe('2611_UNLISTED_26179520.jpg');
 
-    expect(buildMeterPhotoFilename({ reading })).toBe('2701_INF_UNLISTED_26179520.jpg');
+    const codeOnlyMeter = { meter_code: 'MTR09', serial_number: '887766' };
+    expect(
+      buildMeterPhotoFilename({
+        reading: { reading_date: '2026-12-15' },
+        meter: codeOnlyMeter,
+      })
+    ).toBe('2612_MTR09_887766.jpg');
   });
 
   it('downloads an existing JPEG blob directly with the canonical .jpg filename', async () => {
@@ -47,13 +58,12 @@ describe('meterPhotoDownload', () => {
     const filename = await downloadMeterPhotoAsJpg({
       url: 'https://example.test/photo.jpg',
       reading: {
-        reading_date: '2026-12-23',
-        meter: { meter_code: 'MTR01', serial_number: '998877' },
-        tentative_partner: { partner_code: 'BLU' },
+        reading_date: '2027-01-01',
+        meter: { meter_label: 'EXE_01', meter_code: 'MTR01', serial_number: '998877' },
       },
     });
 
-    expect(filename).toBe('2612_BLU_MTR01_998877.jpg');
+    expect(filename).toBe('2612_EXE_01_998877.jpg');
     expect(createObjectURL).toHaveBeenCalledWith(jpegBlob);
     expect(clickSpy).toHaveBeenCalledTimes(1);
   });
@@ -68,12 +78,11 @@ describe('meterPhotoDownload', () => {
       url: 'https://example.test/photo.webp',
       reading: {
         reading_date: '2026-12-23',
-        meter: { meter_code: 'MTR01', serial_number: '998877' },
-        tentative_partner: { partner_code: 'BLU' },
+        meter: { meter_label: 'BSM_01', meter_code: 'MTR01', serial_number: '998877' },
       },
     });
 
-    expect(filename).toBe('2612_BLU_MTR01_998877.jpg');
+    expect(filename).toBe('2612_BSM_01_998877.jpg');
     expect(clickSpy).toHaveBeenCalledTimes(1);
   });
 });
