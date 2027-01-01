@@ -16,7 +16,20 @@
 }
 
 .meter-review-modal .task-modal-header {
-  padding: 16px 24px;
+  padding: 14px 24px;
+}
+
+.meter-review-header-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.meter-review-header-divider {
+  width: 1px;
+  height: 18px;
+  background: color-mix(in srgb, var(--text-color), transparent 86%);
 }
 
 /* Shared flex-column primitives */
@@ -36,9 +49,7 @@
   flex-direction: column;
 }
 
-.meter-review-meta-strip,
-.meter-review-lightbox-head,
-.meter-review-footer {
+.meter-review-lightbox-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -60,11 +71,12 @@
   background: color-mix(in srgb, var(--text-color), transparent 65%);
 }
 
-/* ───────── Context bar ───────── */
+/* ───────── Context strip (aligned on right-pane 12px inner rail) ───────── */
 .meter-review-meta-strip {
+  display: flex;
+  align-items: center;
   gap: 12px;
-  padding: 12px 24px;
-  border-bottom: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
+  padding: 0 12px 2px;
 }
 
 .meter-review-meta-text {
@@ -433,10 +445,6 @@
     scroll-padding-bottom: 136px;
   }
 
-  .meter-review-meta-strip {
-    padding: 8px 16px;
-  }
-
   .meter-review-grid {
     display: flex;
     flex-direction: column;
@@ -453,6 +461,7 @@
     order: 4;
   }
 
+  .meter-review-form-pane > .meter-review-meta-strip { order: 0; padding: 0; }
   .meter-review-form-pane > [role="alert"],
   .meter-review-form-pane > [role="status"] { order: 0; }
   .meter-review-photo-pane { order: 1; padding: 0; gap: 8px; }

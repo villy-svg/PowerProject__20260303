@@ -58,64 +58,83 @@ const MeterReviewDrawer = ({
       onClose={onClose}
       title="Review meter reading"
       ariaLabel="Meter Reading Review Workbench"
+      hideHeader
       className="meter-review-modal"
     >
-      <div className="meter-review-shell">
-        {/* Context bar: hub, date, status & anomaly tags + queue position */}
-        <div className="meter-review-meta-strip">
-          <div className="meter-review-meta-text">
-            <strong>{reading.hub?.hub_code || reading.hub?.name || 'Hub'}</strong>
-            {review.effectiveMeter?.meter_label && (
-              <>
-                <span className="meter-review-dot" aria-hidden="true" />
-                <span className="meter-review-muted">{review.effectiveMeter.meter_label}</span>
-              </>
-            )}
-            <span className="meter-review-dot" aria-hidden="true" />
-            <span className="meter-review-muted">{reading.reading_date}</span>
-            <ReadingStatusBadge status={reading.status} />
-            {reading.shared_to_whatsapp_at && (
-              <span className="meter-review-wa-tag">Shared on WhatsApp</span>
-            )}
-          </div>
+      {/* Unified single header (neutral Sentence-case title + queue nav + close) */}
+      <header className="task-modal-header">
+        <h2>Review meter reading</h2>
+        <div className="meter-review-header-right">
           {queue.length > 1 && review.currentQueueIndex !== -1 && (
-            <div className="meter-review-queue-nav">
-              {onSelectReading && review.prevReadingInQueue && (
-                <button
-                  type="button"
-                  className="sys-icon-btn sys-icon-btn--borderless sys-icon-btn--round"
-                  onClick={() => onSelectReading(review.prevReadingInQueue)}
-                  disabled={review.submitting}
-                  aria-label="Previous pending reading"
-                  title="Previous pending reading"
-                >
-                  <IconChevronLeft size={16} />
-                </button>
-              )}
-              <span className="meter-review-queue-pos">
-                {review.currentQueueIndex + 1} of {queue.length}
-              </span>
-              {onSelectReading && review.nextReadingInQueue && (
-                <button
-                  type="button"
-                  className="sys-icon-btn sys-icon-btn--borderless sys-icon-btn--round"
-                  onClick={() => onSelectReading(review.nextReadingInQueue)}
-                  disabled={review.submitting}
-                  aria-label="Next pending reading"
-                  title="Next pending reading"
-                >
-                  <IconChevronRight size={16} />
-                </button>
-              )}
-            </div>
+            <>
+              <div className="meter-review-queue-nav">
+                {onSelectReading && review.prevReadingInQueue && (
+                  <button
+                    type="button"
+                    className="sys-icon-btn sys-icon-btn--borderless sys-icon-btn--round"
+                    onClick={() => onSelectReading(review.prevReadingInQueue)}
+                    disabled={review.submitting}
+                    aria-label="Previous pending reading"
+                    title="Previous pending reading"
+                  >
+                    <IconChevronLeft size={16} />
+                  </button>
+                )}
+                <span className="meter-review-queue-pos">
+                  {review.currentQueueIndex + 1} of {queue.length}
+                </span>
+                {onSelectReading && review.nextReadingInQueue && (
+                  <button
+                    type="button"
+                    className="sys-icon-btn sys-icon-btn--borderless sys-icon-btn--round"
+                    onClick={() => onSelectReading(review.nextReadingInQueue)}
+                    disabled={review.submitting}
+                    aria-label="Next pending reading"
+                    title="Next pending reading"
+                  >
+                    <IconChevronRight size={16} />
+                  </button>
+                )}
+              </div>
+              <span className="meter-review-header-divider" aria-hidden="true" />
+            </>
           )}
+          <button
+            type="button"
+            className="close-modal-btn"
+            onClick={onClose}
+            aria-label="Close Modal"
+          >
+            &times;
+          </button>
         </div>
+      </header>
 
+      <div className="meter-review-shell">
         <div className="meter-review-grid">
-          <ReviewPhotoPane reading={reading} />
+          <ReviewPhotoPane
+            reading={reading}
+            meter={review.effectiveMeter}
+            partner={review.effectivePartner}
+          />
 
-          {/* RIGHT: primary verification chips (Option 1), then flat hairline rows (Option 2) */}
+          {/* RIGHT: rail-aligned context strip, primary verification chips, then flat hairline rows */}
           <section className="meter-review-form-pane" aria-label="Reading verification form">
+            {/* Context strip: canonical hub badge, meter label, date, status & WhatsApp indicator */}
+            <div className="meter-review-meta-strip">
+              <div className="meter-review-meta-text">
+                <span className="hub-badge">{reading.hub?.hub_code || reading.hub?.name || 'Hub'}</span>
+                {review.effectiveMeter?.meter_label && (
+                  <span className="meter-review-muted">{review.effectiveMeter.meter_label}</span>
+                )}
+                <span className="meter-review-dot" aria-hidden="true" />
+                <span className="meter-review-muted">{reading.reading_date}</span>
+                <ReadingStatusBadge status={reading.status} />
+                {reading.shared_to_whatsapp_at && (
+                  <span className="meter-review-wa-tag">Shared on WhatsApp</span>
+                )}
+              </div>
+            </div>
             {review.errorMsg && (
               <div role="alert">
                 <StatusMsg msg={{ type: 'error', text: review.errorMsg }} />
@@ -150,7 +169,7 @@ const MeterReviewDrawer = ({
                 <div className="sys-chip">
                   <span className="sys-field-label">Operator</span>
                   <span className="sys-field-value meter-review-submitter">
-                    {reading.submitted_by_name || 'Field Operator'}
+                    {reading.submitted_by_name || '—'}
                   </span>
                 </div>
               </div>
@@ -186,7 +205,7 @@ const MeterReviewDrawer = ({
               {review.isPending && review.wasModified && (
                 <div className="sys-chip sys-chip--editable">
                   <label htmlFor="checker-correction-reason" className="sys-field-label">
-                    Correction reason <span className="badge-base badge-status-revision">Required</span>
+                    Correction reason <span className="badge-base badge-warning">Required</span>
                   </label>
                   <input
                     id="checker-correction-reason"

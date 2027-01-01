@@ -441,6 +441,58 @@ describe('billingMeterReadingsService pure analytics & CSV helpers', () => {
     expect(byMonth[0].readings).toHaveLength(1);
     expect(byMonth[0].readings[0].periodApprovedUnits).toBe(300);
   });
+
+  it('excludes partners with extra_data.exclude_from_unit_totals from KPI, By Hub, and By Month totals while keeping their By Partner card visible', () => {
+    const excludedPartner = {
+      id: 'p-internal',
+      partner_name: 'BESCOM Grid',
+      partner_code: 'BESCOM',
+      is_active: true,
+      extra_data: { exclude_from_unit_totals: true },
+    };
+    const includedMeter = { ...ACTIVE_METERS[0], id: 'm-inc', default_partner: PARTNER_1 };
+    const excludedMeter = { ...ACTIVE_METERS[0], id: 'm-exc', meter_code: 'MTR-EXC', default_partner: excludedPartner };
+    const rows = [
+      {
+        ...READINGS[0],
+        id: 'r-inc',
+        meter_id: 'm-inc',
+        meter: includedMeter,
+        tentative_partner: PARTNER_1,
+        approved_partner: PARTNER_1,
+        units_consumed: 400,
+        status: 'approved',
+      },
+      {
+        ...READINGS[0],
+        id: 'r-exc',
+        meter_id: 'm-exc',
+        meter: excludedMeter,
+        tentative_partner: excludedPartner,
+        approved_partner: excludedPartner,
+        units_consumed: 900,
+        status: 'approved',
+      },
+    ];
+
+    const kpi = computeNavigatorMetrics({ activeMeters: [includedMeter, excludedMeter], readings: rows });
+    expect(kpi.totalApprovedUnits).toBe(400);
+
+    const byHub = groupMetersByHub({ activeMeters: [includedMeter, excludedMeter], readings: rows });
+    expect(byHub[0].approvedUnits).toBe(400);
+
+    const byMonth = groupReadingsByMonth({ readings: rows, cycleMode: 'first_to_first' });
+    expect(byMonth[0].approvedUnits).toBe(400);
+
+    const byPartner = groupReadingsByPartner({
+      activeMeters: [includedMeter, excludedMeter],
+      readings: rows,
+      partners: [PARTNER_1, excludedPartner],
+    });
+    const excGroup = byPartner.find((g) => g.partnerId === 'p-internal');
+    expect(excGroup.approvedUnits).toBe(900);
+    expect(excGroup.excludeFromUnitTotals).toBe(true);
+  });
 });
 
 describe('bulk historical readings parser, import & batch undo', () => {

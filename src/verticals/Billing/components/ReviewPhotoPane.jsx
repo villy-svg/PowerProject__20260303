@@ -2,8 +2,9 @@ import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import ReactDOM from 'react-dom';
 import { useBackButtonClose } from '../../../app/contexts/AppNavigationContext';
 import StatusMsg from '../../../components/ui/StatusMsg';
-import { IconRefresh } from '../../../components/ui/Icons';
+import { IconRefresh, IconDownload } from '../../../components/ui/Icons';
 import { useSignedMeterPhoto } from '../hooks/useSignedMeterPhoto';
+import { downloadMeterPhotoAsJpg } from '../utils/meterPhotoDownload';
 
 const ZOOM_LEVELS = [1, 1.5, 2, 3];
 const ZOOM_CLASS = { 1.5: 'is-zoom-15', 2: 'is-zoom-2', 3: 'is-zoom-3' };
@@ -11,11 +12,12 @@ const ROTATE_CLASS = { 90: 'is-rot-90', 180: 'is-rot-180', 270: 'is-rot-270' };
 
 /**
  * Left evidence pane for MeterReviewDrawer: signed meter photo display,
- * tap-to-open fullscreen lightbox, zoom/rotate toolbar, multi-photo selector
- * strip, and submitter attribution.
+ * tap-to-open fullscreen lightbox, zoom/rotate/JPG-download toolbar,
+ * and multi-photo selector strip.
  */
-const ReviewPhotoPane = ({ reading }) => {
+const ReviewPhotoPane = ({ reading, meter = null, partner = null }) => {
   const readingId = reading?.id ?? null;
+  const [downloading, setDownloading] = useState(false);
   // Scope photo viewer controls to readingId so switching readings resets immediately without useEffect
   const [viewer, setViewer] = useState({
     readingId,
@@ -72,10 +74,26 @@ const ReviewPhotoPane = ({ reading }) => {
   } = useSignedMeterPhoto(activeLink, readingId ? `${readingId}-${activePhotoIdx}` : '');
 
   const zoomLevel = ZOOM_LEVELS[zoomIdx] || 1;
-  const photoAlt = `Meter ${reading.meter?.meter_code || ''} reading on ${reading.reading_date}`;
+  const photoAlt = `Meter ${meter?.meter_code || reading.meter?.meter_code || ''} reading on ${reading.reading_date}`;
   const photoClassName = ['meter-review-photo-img', ZOOM_CLASS[zoomLevel], ROTATE_CLASS[rotation]]
     .filter(Boolean)
     .join(' ');
+
+  const handleDownload = useCallback(async () => {
+    if (!activePhotoUrl || downloading) return;
+    setDownloading(true);
+    try {
+      await downloadMeterPhotoAsJpg({
+        url: activePhotoUrl,
+        reading,
+        meter,
+        partner,
+        photoIndex: activePhotoIdx,
+      });
+    } finally {
+      setDownloading(false);
+    }
+  }, [activePhotoUrl, downloading, reading, meter, partner, activePhotoIdx]);
 
   const renderToolbar = (extraClass = '') => (
     <div
@@ -113,6 +131,17 @@ const ReviewPhotoPane = ({ reading }) => {
         title="Rotate 90°"
       >
         <IconRefresh size={15} />
+      </button>
+      <span className="meter-review-toolbar-divider" aria-hidden="true" />
+      <button
+        type="button"
+        className="sys-icon-btn sys-icon-btn--borderless sys-icon-btn--round"
+        onClick={handleDownload}
+        disabled={!activePhotoUrl || downloading}
+        aria-label="Download meter photo as JPG"
+        title="Download JPG"
+      >
+        <IconDownload size={15} />
       </button>
     </div>
   );

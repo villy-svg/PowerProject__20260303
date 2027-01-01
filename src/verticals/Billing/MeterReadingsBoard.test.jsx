@@ -137,8 +137,8 @@ describe('Billing Accounts, Meter Readings & Sub-Sidebar Alignment', () => {
     );
     expect(screen.getByText('Accounts')).toBeInTheDocument();
     expect(screen.getByTestId('accounts-partner-directory')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Open Meter Readings' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Meter Setup' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open Meter Readings' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Meter Setup' })).not.toBeInTheDocument();
     expect(screen.getByTestId('rbac-manage-btn')).toBeInTheDocument();
   });
 

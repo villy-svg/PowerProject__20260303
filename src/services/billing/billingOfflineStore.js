@@ -190,7 +190,11 @@ const buildSeedData = () => {
       anomaly_flags: [],
       links: [],
       shared_to_whatsapp_at: nowIso,
+      submitted_by: 'offline-op-1',
+      submitted_by_name: 'Kiran Nair',
       submitted_at: nowIso,
+      approved_by: 'offline-reviewer',
+      approved_by_name: 'Ananya Rao',
       approved_at: nowIso,
     },
     {
@@ -209,6 +213,8 @@ const buildSeedData = () => {
       anomaly_flags: [],
       links: [],
       shared_to_whatsapp_at: nowIso,
+      submitted_by: 'offline-op-2',
+      submitted_by_name: 'Riya Sharma',
       submitted_at: nowIso,
     },
     {
@@ -226,6 +232,8 @@ const buildSeedData = () => {
       status: 'pending_approval',
       anomaly_flags: ['high_spike'],
       links: [],
+      submitted_by: 'offline-op-2',
+      submitted_by_name: 'Riya Sharma',
       submitted_at: nowIso,
     },
   ];
@@ -354,6 +362,7 @@ export const hydrateOfflineMeter = (meter, hubs = getOfflineHubs(), partners = g
           partner_code: defaultPartner.partner_code,
           whatsapp_tag: defaultPartner.whatsapp_tag,
           partner_type: defaultPartner.partner_type,
+          extra_data: defaultPartner.extra_data || {},
         }
       : null,
   };

@@ -3,10 +3,11 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useLayoutShell } from '../../app/shells/useLayoutShell';
 import TaskModal from '../../components/modals/TaskModal';
 import StatusMsg from '../../components/ui/StatusMsg';
-import { IconRefresh } from '../../components/ui/Icons';
+import { IconRefresh, IconDownload } from '../../components/ui/Icons';
 import MappedMachinesBadges from './components/MappedMachinesBadges';
 import ReadingStatusBadge from './components/ReadingStatusBadge';
 import { useSignedMeterPhoto } from './hooks/useSignedMeterPhoto';
+import { downloadMeterPhotoAsJpg } from './utils/meterPhotoDownload';
 import {
   billingMeterReadingsService,
   formatMeterNumber,
@@ -55,6 +56,7 @@ const MeterHistoryModal = ({
   const [error, setError] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
   const [activePhoto, setActivePhoto] = useState(null);
+  const [downloadingPhoto, setDownloadingPhoto] = useState(false);
   const [expandedRejectedIds, setExpandedRejectedIds] = useState(() => new Set());
   const [selectedRow, setSelectedRow] = useState(null);
   const detailCardRef = useRef(null);
@@ -115,13 +117,30 @@ const MeterHistoryModal = ({
     };
   }, [meter]);
 
-  const handleOpenPhoto = (reading, link) => {
+  const handleOpenPhoto = (reading, link, photoIndex = 0) => {
     setSelectedRow(null);
     setActivePhoto({
       link,
-      key: `${reading.id}-0`,
+      reading,
+      photoIndex,
+      key: `${reading.id}-${photoIndex}`,
       caption: `${meter.meter_code} · ${reading.reading_date} (${link.tier === 'cold' ? 'Cold Archive' : 'Hot Storage'})`,
     });
+  };
+
+  const handleDownloadActivePhoto = async (readingRow, photoIndex = 0) => {
+    if (!photoUrl || downloadingPhoto) return;
+    setDownloadingPhoto(true);
+    try {
+      await downloadMeterPhotoAsJpg({
+        url: photoUrl,
+        reading: readingRow,
+        meter,
+        photoIndex,
+      });
+    } finally {
+      setDownloadingPhoto(false);
+    }
   };
 
   // Mobile 2-tap progressive disclosure: collapsed rejected rows expand on 1st tap and open the
@@ -238,13 +257,29 @@ const MeterHistoryModal = ({
             <div className="meter-photo-lightbox">
               <div className="u-flex-between">
                 <span className="billing-dir-muted">{activePhoto.caption}</span>
-                <button
-                  type="button"
-                  className="sys-btn-ghost billing-dir-row-btn"
-                  onClick={() => setActivePhoto(null)}
-                >
-                  Close photo
-                </button>
+                <div className="u-flex-center-gap-8">
+                  {photoUrl && (
+                    <button
+                      type="button"
+                      className="sys-btn-ghost billing-dir-row-btn"
+                      onClick={() =>
+                        handleDownloadActivePhoto(activePhoto.reading, activePhoto.photoIndex || 0)
+                      }
+                      disabled={downloadingPhoto}
+                      aria-label="Download meter photo as JPG"
+                    >
+                      <IconDownload size={14} />
+                      {downloadingPhoto ? 'Downloading...' : 'Download JPG'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="sys-btn-ghost billing-dir-row-btn"
+                    onClick={() => setActivePhoto(null)}
+                  >
+                    Close photo
+                  </button>
+                </div>
               </div>
               {photoLoading ? (
                 <p className="billing-dir-empty">Loading signed photo...</p>
@@ -305,17 +340,31 @@ const MeterHistoryModal = ({
                   />
                 ) : null
               )}
-              {(selectedCanReview || selectedCanReopen) && (
+              {(selectedCanReview || selectedCanReopen || (selectedPhotoLink && photoUrl)) && (
                 <div className="meter-history-detail-actions">
-                  <button
-                    type="button"
-                    className={`${selectedCanReview ? 'halo-button' : 'sys-btn-ghost'} billing-dir-row-btn`}
-                    onClick={() =>
-                      onReviewReading({ ...selectedRow, meter, hub: meter?.hub || selectedRow.hub })
-                    }
-                  >
-                    {selectedCanReview ? 'Review' : 'Re-open'}
-                  </button>
+                  {selectedPhotoLink && photoUrl && (
+                    <button
+                      type="button"
+                      className="sys-btn-ghost billing-dir-row-btn"
+                      onClick={() => handleDownloadActivePhoto(selectedRow, 0)}
+                      disabled={downloadingPhoto}
+                      aria-label="Download meter photo as JPG"
+                    >
+                      <IconDownload size={14} />
+                      {downloadingPhoto ? 'Downloading...' : 'Download JPG'}
+                    </button>
+                  )}
+                  {(selectedCanReview || selectedCanReopen) && (
+                    <button
+                      type="button"
+                      className={`${selectedCanReview ? 'halo-button' : 'sys-btn-ghost'} billing-dir-row-btn`}
+                      onClick={() =>
+                        onReviewReading({ ...selectedRow, meter, hub: meter?.hub || selectedRow.hub })
+                      }
+                    >
+                      {selectedCanReview ? 'Review' : 'Re-open'}
+                    </button>
+                  )}
                 </div>
               )}
             </div>

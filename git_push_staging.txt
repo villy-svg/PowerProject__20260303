@@ -7,7 +7,7 @@ npx supabase db push --linked --include-all --yes
 # 1. Commit Staging Local to Staging Server
 git checkout staging
 git add .
-git commit -m "261231 Meter Reading 1.0.1"
+git commit -m "261231 Meter Reading 1.0.2"
 git push origin staging
 git checkout main
 git merge staging 
@@ -19,6 +19,17 @@ git checkout staging
 
 #Check Current Git Branch
 #git branch --show-current
+
+npx supabase secrets set --project-ref dhhbdgzutlltiojbsboi `
+  VAPID_PUBLIC_KEY="BPMvZjSujgy-Rn0NEC6LU3P7G7FeufqO1jpu42fhkz4T7JvghjSV2Wx3pHt78VCQSpwZK3_yJ1OW0F1HcJ1udWw" `
+  VAPID_PRIVATE_KEY="NdGdU1-blZlmLYsaalv4bBYRoTNQUlEDbuFIqCHLs5c" `
+  VAPID_SUBJECT="mailto:villy@powerpod.in"
+
+npx supabase secrets set --project-ref eeoibqxhfkrgbylnluvk `
+  VAPID_PUBLIC_KEY="BPMvZjSujgy-Rn0NEC6LU3P7G7FeufqO1jpu42fhkz4T7JvghjSV2Wx3pHt78VCQSpwZK3_yJ1OW0F1HcJ1udWw" `
+  VAPID_PRIVATE_KEY="NdGdU1-blZlmLYsaalv4bBYRoTNQUlEDbuFIqCHLs5c" `
+  VAPID_SUBJECT="mailto:villy@powerpod.in"
+
 
 #Check Current Supabase Link : staging : eeoibqxhfkrgbylnluvk | prod : dhhbdgzutlltiojbsboi
 npx supabase link --project-ref dhhbdgzutlltiojbsboi

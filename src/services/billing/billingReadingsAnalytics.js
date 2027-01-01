@@ -8,6 +8,10 @@ import {
 
 export { getParentMeterId, isSubMeter };
 
+// Returns true when an admin has toggled a partner off from total unit rollups (default: included).
+export const isPartnerExcludedFromUnitTotals = (partner) =>
+  Boolean(partner?.extra_data?.exclude_from_unit_totals);
+
 export const READING_STATUS_BADGE = {
   approved: { label: 'Approved', cls: 'badge-success' },
   pending_approval: { label: 'Pending', cls: 'badge-warning' },
@@ -75,6 +79,12 @@ export const getEffectiveReadingValue = (row) => {
 
 export const getEffectivePartner = (row) =>
   row?.approved_partner || row?.tentative_partner || null;
+
+// Checks whether a reading/meter belongs to a partner toggled off from total unit rollups
+const isReadingExcludedFromUnitTotals = (row, meter = null) => {
+  const partner = getEffectivePartner(row) || meter?.default_partner || row?.meter?.default_partner || null;
+  return isPartnerExcludedFromUnitTotals(partner);
+};
 
 const INACTIVE_ANOMALY_STATUSES = new Set(['rejected', 'superseded']);
 
@@ -198,13 +208,13 @@ export const computeNavigatorMetrics = ({ activeMeters = [], readings = [] } = {
     }
     if (r.status === 'pending_approval') pendingCount += 1;
     if (hasAnomalies(r)) anomalyCount += 1;
-    // Exclude sub-meters so master + sub-meters are never double-counted.
-    // Master meter remains the source of truth even if a sub-meter burns out or is missing.
+    // Exclude sub-meters (never double-count master + sub-meter) and partners toggled off from unit totals.
     if (
       r.status === 'approved' &&
       r.units_consumed !== null &&
       r.units_consumed !== undefined &&
-      !isSubMeter(r.meter)
+      !isSubMeter(r.meter) &&
+      !isReadingExcludedFromUnitTotals(r)
     ) {
       totalApprovedUnits += Number(r.units_consumed) || 0;
     }
@@ -282,7 +292,11 @@ export const groupMetersByHub = ({
     if (summary?.periodHasAnomaly || (summary && hasAnomalies(summary)) || isUnclosedMidMonth) {
       group.anomalyCount += 1;
     }
-    if (periodApprovedUnits !== null && !isSubMeter(meter)) {
+    if (
+      periodApprovedUnits !== null &&
+      !isSubMeter(meter) &&
+      !isReadingExcludedFromUnitTotals(summary, meter)
+    ) {
       group.approvedUnits += periodApprovedUnits;
     }
     group.meters.push({
@@ -320,6 +334,7 @@ export const groupReadingsByPartner = ({ activeMeters = [], readings = [], partn
         partnerCode: partnerObj?.partner_code || '',
         partnerType: partnerObj?.partner_type || '',
         whatsappTag: partnerObj?.whatsapp_tag || '',
+        excludeFromUnitTotals: isPartnerExcludedFromUnitTotals(partnerObj),
         hubIds: new Set(),
         meterIds: new Set(),
         capturedMeterIds: new Set(),
@@ -369,6 +384,7 @@ export const groupReadingsByPartner = ({ activeMeters = [], readings = [], partn
       partnerCode: p.partnerCode,
       partnerType: p.partnerType,
       whatsappTag: p.whatsappTag,
+      excludeFromUnitTotals: p.excludeFromUnitTotals,
       hubCount: p.hubIds.size,
       meterCount: p.meterIds.size,
       capturedCount: p.capturedMeterIds.size,
@@ -409,7 +425,12 @@ export const groupReadingsByMonth = ({ readings = [], cycleMode = 'first_to_firs
     if (r.hub_id) entry.hubIds.add(r.hub_id);
     if (r.status === 'pending_approval') entry.pendingCount += 1;
     if (hasAnomalies(r)) entry.anomalyCount += 1;
-    if (r.status === 'approved' && r.units_consumed != null && !isSubMeter(r.meter)) {
+    if (
+      r.status === 'approved' &&
+      r.units_consumed != null &&
+      !isSubMeter(r.meter) &&
+      !isReadingExcludedFromUnitTotals(r)
+    ) {
       entry.approvedUnits += Number(r.units_consumed) || 0;
     }
     entry.rawReadings.push(r);

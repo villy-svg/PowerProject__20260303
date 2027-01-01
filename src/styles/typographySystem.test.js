@@ -140,6 +140,10 @@ describe('Typography & Sheet System Regression Guards (All Unlocked CSS — Wave
     const reviewCss = readFile('src/verticals/Billing/MeterReviewDrawer.css');
     expect(reviewCss).toMatch(/\.meter-review-shell\s*\{[\s\S]*?overflow-y:\s*auto;/);
     expect(reviewCss).toContain('min-height: 44px;');
+
+    // Mobile checkbox touch-target rule must exclude .sys-switch so 44x26 pill switches never inflate into 44x44 circles
+    const themeCss = readFile('src/styles/globalTheme.css');
+    expect(themeCss).toContain('input[type="checkbox"]:not(.sys-switch)');
   });
 
   it('has zero raw intermediate font-sizes or dead 16px/max(1rem) overrides across ALL unlocked stylesheets in src/', () => {

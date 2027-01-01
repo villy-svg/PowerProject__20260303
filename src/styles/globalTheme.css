@@ -555,7 +555,8 @@ input[type="checkbox"].halo-checkbox:disabled {
   button,
   a,
   select,
-  input[type="checkbox"],
+  /* Exclude .sys-switch (whose parent .sys-flat-row provides a 48px touch target) so 44x26 pill switches don't inflate into 44x44 circles */
+  input[type="checkbox"]:not(.sys-switch),
   input[type="radio"],
   .selection-area,
   .halo-checkbox-hit,

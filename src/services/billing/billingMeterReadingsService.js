@@ -46,6 +46,7 @@ export {
   computeDeltaFlags,
   getEffectiveReadingValue,
   getEffectivePartner,
+  isPartnerExcludedFromUnitTotals,
   getParentMeterId,
   isSubMeter,
   isLiveNavigatorReading,
@@ -81,9 +82,57 @@ const READING_SELECT = `
   *,
   hub:hubs ( id, name, hub_code, city ),
   meter:billing_hub_meters ( id, meter_code, meter_label, meter_group, serial_number, unit, multiplier, status, extra_data ),
-  tentative_partner:billing_tentative_partners!billing_meter_readings_tentative_partner_id_fkey ( id, partner_name, partner_code, whatsapp_tag, partner_type ),
-  approved_partner:billing_tentative_partners!billing_meter_readings_approved_tentative_partner_id_fkey ( id, partner_name, partner_code, whatsapp_tag, partner_type )
+  tentative_partner:billing_tentative_partners!billing_meter_readings_tentative_partner_id_fkey ( id, partner_name, partner_code, whatsapp_tag, partner_type, extra_data ),
+  approved_partner:billing_tentative_partners!billing_meter_readings_approved_tentative_partner_id_fkey ( id, partner_name, partner_code, whatsapp_tag, partner_type, extra_data )
 `;
+
+/**
+ * Batch-resolves submitted_by and approved_by UUIDs against public.user_profiles
+ * so MeterReviewDrawer and history views display real operator/reviewer names
+ * instead of hardcoded fallbacks. Non-fatal if profile lookup fails.
+ */
+export async function attachUserDisplayNames(rows = []) {
+  if (!Array.isArray(rows) || rows.length === 0) return rows || [];
+  const userIds = Array.from(
+    new Set(
+      rows
+        .flatMap((r) => [r?.submitted_by, r?.approved_by])
+        .filter((id) => typeof id === 'string' && id.trim() !== '')
+    )
+  );
+  if (userIds.length === 0) return rows;
+
+  try {
+    const { data, error } = await supabase
+      .from('user_profiles')
+      .select('id, name, email')
+      .in('id', userIds);
+
+    if (error || !Array.isArray(data)) return rows;
+
+    const nameById = new Map();
+    data.forEach((p) => {
+      if (!p?.id) return;
+      const label = String(p.name || '').trim() || String(p.email || '').trim();
+      if (label) nameById.set(p.id, label);
+    });
+
+    if (nameById.size === 0) return rows;
+
+    return rows.map((r) => {
+      if (!r) return r;
+      const submittedName = r.submitted_by_name || (r.submitted_by ? nameById.get(r.submitted_by) : null) || null;
+      const approvedName = r.approved_by_name || (r.approved_by ? nameById.get(r.approved_by) : null) || null;
+      return {
+        ...r,
+        submitted_by_name: submittedName,
+        approved_by_name: approvedName,
+      };
+    });
+  } catch {
+    return rows;
+  }
+}
 
 export const billingMeterReadingsService = {
   // Delegates to billingMeterService to avoid duplicating active-meter query & offline hydration
@@ -144,7 +193,7 @@ export const billingMeterReadingsService = {
 
     const { data, error } = await query;
     if (error) throw new Error(error.message || 'Failed to load meter readings');
-    return data || [];
+    return attachUserDisplayNames(data || []);
   },
 
   async listMeterHistory(meterId, limit = 100) {
@@ -166,7 +215,7 @@ export const billingMeterReadingsService = {
       .limit(limit);
 
     if (error) throw new Error(error.message || 'Failed to load meter reading history');
-    return data || [];
+    return attachUserDisplayNames(data || []);
   },
 
   async listReadingEvents(readingIds = []) {

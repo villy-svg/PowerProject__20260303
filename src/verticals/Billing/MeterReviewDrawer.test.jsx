@@ -600,4 +600,33 @@ describe('MeterReviewDrawer', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: /Fullscreen meter photo/i })).not.toBeInTheDocument();
   });
+
+  it('renders hub code with canonical .hub-badge inside the right verification pane, falls back to em-dash instead of hardcoded Field Operator, and offers JPG download', async () => {
+    const readingWithoutName = {
+      ...SAMPLE_PENDING,
+      submitted_by_name: null,
+    };
+
+    render(
+      <MeterReviewDrawer
+        reading={readingWithoutName}
+        queue={[readingWithoutName]}
+        partners={PARTNERS}
+        user={{ id: 'editor-1', roleId: 'editor' }}
+        onClose={vi.fn()}
+      />
+    );
+
+    const formPane = await screen.findByLabelText(/Reading verification form/i);
+    const hubBadge = formPane.querySelector('.meter-review-meta-strip .hub-badge');
+    expect(hubBadge).toBeInTheDocument();
+    expect(hubBadge).toHaveTextContent('ECT');
+
+    const submitter = formPane.querySelector('.meter-review-submitter');
+    expect(submitter).toHaveTextContent('—');
+    expect(screen.queryByText(/Field Operator/i)).not.toBeInTheDocument();
+
+    const downloadBtn = await screen.findByRole('button', { name: /Download meter photo as JPG/i });
+    await waitFor(() => expect(downloadBtn).not.toBeDisabled());
+  });
 });

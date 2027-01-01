@@ -478,6 +478,9 @@ const MeterReadingsNavigator = ({
                       {group.pendingCount > 0 && (
                         <span className="meter-nav-meta--warn">· {group.pendingCount} pending</span>
                       )}
+                      {group.excludeFromUnitTotals && (
+                        <span>· Excluded from totals</span>
+                      )}
                     </>
                   }
                 >

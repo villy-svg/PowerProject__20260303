@@ -1,4 +1,4 @@
-/* BillingPartnerManagement.css — Page-specific layout for Partner & Account Directory */
+/* BillingPartnerManagement.css — Compact 4-column desktop & 1-tap mobile Accounts directory */
 
 .billing-partner-mgmt {
   display: flex;
@@ -8,17 +8,15 @@
   min-height: 0;
   overflow-y: auto;
   width: 100%;
-  max-width: 1120px;
+  max-width: 1080px;
   margin: 0 auto;
   padding: clamp(0.75rem, 2vw, 1.25rem);
 }
 
-/* Single-row sleek quick-add bar on desktop */
-.billing-partner-form-grid {
-  display: grid;
-  grid-template-columns: minmax(175px, 1.5fr) minmax(165px, 1.25fr) minmax(115px, 0.85fr) minmax(125px, 0.95fr) auto;
-  gap: 0.65rem;
-  align-items: end;
+.billing-partner-mgmt--embedded {
+  max-width: none;
+  padding: 0;
+  overflow: visible;
 }
 
 .billing-partner-search-row {
@@ -29,51 +27,169 @@
 }
 
 .billing-partner-search-pill {
-  min-width: 230px;
+  min-width: 220px;
+}
+
+/* ── Desktop 4-column table ── */
+.billing-partner-table td {
+  padding: 0.7rem 0.65rem;
+  vertical-align: middle;
+}
+
+.billing-partner-col-rel {
+  width: 200px;
+}
+
+.billing-partner-col-toggle {
+  width: 140px;
+}
+
+.billing-partner-col-action {
+  width: 96px;
+  text-align: right;
+}
+
+.billing-partner-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.billing-partner-identity__top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.billing-partner-identity__sub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: var(--font-xs);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 .billing-partner-name {
   font-weight: 600;
-}
-
-.billing-partner-type-cell {
-  min-width: 150px;
+  color: var(--text-color);
 }
 
 .billing-partner-tag {
   font-family: var(--font-main);
   font-variant-numeric: tabular-nums;
   font-size: var(--font-xs);
+  color: var(--text-secondary);
+}
+
+/* Quiet borderless inline relationship selector (inherits clean BaseDropdown styling) */
+.billing-partner-inline-rel {
+  display: inline-flex;
+  align-items: center;
+  max-width: 185px;
+}
+
+.billing-partner-inline-rel .custom-select-container {
+  width: auto;
+}
+
+.billing-partner-inline-rel .custom-select-container .bd-trigger,
+.billing-partner-inline-rel .custom-select-container .custom-select-trigger,
+.billing-partner-inline-rel .bd-trigger .selected-label,
+.billing-partner-inline-rel .custom-select-trigger .selected-label {
+  font-family: var(--font-main);
+  font-size: var(--font-sm);
+  font-weight: 500;
+  color: var(--text-color);
+  gap: 6px;
+  min-height: 32px;
+  padding: 0;
+}
+
+.billing-partner-archive-link:hover:not(:disabled) {
+  color: var(--status-danger);
+}
+
+/* ── Mobile flat hairline list (1-tap switch on row + 1-row expansion) ── */
+.billing-partner-mobile-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.billing-partner-mobile-meta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+}
+
+.billing-partner-archived-active {
   color: var(--brand-green);
 }
 
-.billing-partner-mgmt--embedded {
-  max-width: none;
-  padding: 0;
-  overflow: visible;
+.billing-partner-mobile-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
 }
 
-.billing-partner-mobile-type {
+.billing-partner-mobile-item {
+  border-bottom: 1px solid color-mix(in srgb, var(--text-color), transparent 92%);
+}
+
+.billing-partner-mobile-item.is-muted {
+  opacity: 0.62;
+}
+
+.billing-partner-mobile-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 4px;
+}
+
+.billing-partner-mobile-info {
   flex: 1 1 0%;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-color);
+  text-align: left;
+  cursor: pointer;
 }
 
-.billing-partner-mobile-archive-btn {
-  flex: 0 0 auto;
-  width: auto;
-  padding: 0 0.85rem;
+.billing-partner-mobile-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--font-sm);
 }
 
-/* Small laptop / tablet landscape (11" & 13" responsiveness) */
-@media screen and (max-width: 1024px) {
-  .billing-partner-form-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.billing-partner-mobile-sub {
+  font-size: var(--font-xs);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
-  .billing-partner-submit-btn {
-    grid-column: 1 / -1;
-    justify-self: end;
-  }
+.billing-partner-mobile-expand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 4px 12px;
 }
 
 @media screen and (max-width: 768px) {
@@ -84,37 +200,11 @@
     padding: 0;
   }
 
-  .billing-partner-mgmt .board-view-toggle {
-    width: 100%;
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .billing-partner-search-row {
-    width: 100%;
-    flex-wrap: nowrap;
-  }
-
-  .billing-partner-search-pill {
-    flex: 1 1 0%;
-    min-width: 0;
+  .billing-partner-inline-rel .custom-select-container .bd-trigger {
     min-height: 44px;
   }
 
-  .billing-partner-search-row .board-filter-pill {
-    flex: 0 0 auto;
-    width: auto;
+  .billing-partner-mobile-expand .sys-inline-action {
     min-height: 44px;
-  }
-}
-
-@media screen and (max-width: 560px) {
-  .billing-partner-form-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .billing-partner-submit-btn {
-    width: 100%;
-    justify-self: stretch;
   }
 }

@@ -13,6 +13,13 @@ export const PARTNER_TYPES = [
 ];
 
 /**
+ * Returns true when an admin has toggled a partner off from total unit rollups.
+ * Defaults to false (included) when extra_data.exclude_from_unit_totals is unset.
+ */
+export const isPartnerExcludedFromUnitTotals = (partner) =>
+  Boolean(partner?.extra_data?.exclude_from_unit_totals);
+
+/**
  * Generates a clean uppercase partner code (e.g. "BluSmart Mobility" -> "BLUSMART")
  */
 export const suggestPartnerCode = (partnerName = '') => {
@@ -62,11 +69,19 @@ export const billingPartnerService = {
     return data || [];
   },
 
-  async createPartner({ partner_name, partner_code, whatsapp_tag, partner_type = 'client', created_by = null }) {
+  async createPartner({
+    partner_name,
+    partner_code,
+    whatsapp_tag,
+    partner_type = 'client',
+    exclude_from_unit_totals = false,
+    created_by = null,
+  }) {
     const cleanName = String(partner_name || '').trim();
     const cleanCode = (String(partner_code || '').trim() || suggestPartnerCode(cleanName)).toUpperCase();
     const rawTag = String(whatsapp_tag || '').trim() || suggestWhatsappTag(cleanName);
     const cleanTag = rawTag.startsWith('#') ? rawTag : `#${rawTag}`;
+    const extra_data = exclude_from_unit_totals ? { exclude_from_unit_totals: true } : {};
 
     if (!cleanName) throw new Error('Partner name is required.');
     if (!cleanCode) throw new Error('Partner code is required.');
@@ -86,6 +101,7 @@ export const billingPartnerService = {
         partner_code: cleanCode,
         whatsapp_tag: cleanTag,
         partner_type,
+        extra_data,
         is_active: true,
         created_by,
         created_at: nowIso,
@@ -102,6 +118,7 @@ export const billingPartnerService = {
         partner_code: cleanCode,
         whatsapp_tag: cleanTag,
         partner_type,
+        extra_data,
         created_by,
       })
       .select()

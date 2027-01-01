@@ -8,13 +8,19 @@ const mockGetEvents = vi.fn();
 const mockRecalculate = vi.fn();
 
 const mockUseLayoutShell = vi.fn(() => ({ isMobile: false }));
+const mockUseSignedMeterPhoto = vi.fn(() => ({ url: null, loading: false, error: '' }));
+const mockDownloadMeterPhotoAsJpg = vi.fn(async () => '2612_BLU_MTR-01_MTR-01.jpg');
 
 vi.mock('../../app/shells/useLayoutShell', () => ({
   useLayoutShell: () => mockUseLayoutShell(),
 }));
 
 vi.mock('./hooks/useSignedMeterPhoto', () => ({
-  useSignedMeterPhoto: () => ({ url: null, loading: false, error: '' }),
+  useSignedMeterPhoto: (...args) => mockUseSignedMeterPhoto(...args),
+}));
+
+vi.mock('./utils/meterPhotoDownload', () => ({
+  downloadMeterPhotoAsJpg: (...args) => mockDownloadMeterPhotoAsJpg(...args),
 }));
 
 vi.mock('../../services/billing/billingMeterReadingsService', async () => {
@@ -186,5 +192,43 @@ describe('MeterHistoryModal footer actions', () => {
     fireEvent.click(toggleBtn);
     expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('whatsapp_shared')).toBeInTheDocument();
+  });
+
+  it('offers Download JPG button when opening a meter photo in MeterHistoryModal', async () => {
+    mockUseSignedMeterPhoto.mockReturnValue({
+      url: 'https://example.test/meter-photo.webp',
+      loading: false,
+      error: '',
+    });
+    mockGetHistory.mockResolvedValue([
+      {
+        ...SAMPLE_READING,
+        links: [{ url: 'h1/m1/photo.webp', tier: 'hot' }],
+      },
+    ]);
+
+    render(
+      <MeterHistoryModal
+        meter={SAMPLE_METER}
+        isMasterAdmin={false}
+        onClose={vi.fn()}
+      />
+    );
+
+    const photoBtn = await screen.findByRole('button', { name: /^Photo$/i });
+    fireEvent.click(photoBtn);
+
+    const downloadBtn = await screen.findByRole('button', { name: /Download meter photo as JPG/i });
+    fireEvent.click(downloadBtn);
+
+    await waitFor(() => {
+      expect(mockDownloadMeterPhotoAsJpg).toHaveBeenCalledWith(
+        expect.objectContaining({
+          url: 'https://example.test/meter-photo.webp',
+          meter: SAMPLE_METER,
+          photoIndex: 0,
+        })
+      );
+    });
   });
 });

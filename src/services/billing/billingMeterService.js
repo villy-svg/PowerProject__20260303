@@ -350,7 +350,7 @@ export const parseBulkMetersText = (
 const METER_SELECT = `
   *,
   hub:hubs ( id, name, hub_code, city ),
-  default_partner:billing_tentative_partners ( id, partner_name, partner_code, whatsapp_tag, partner_type )
+  default_partner:billing_tentative_partners ( id, partner_name, partner_code, whatsapp_tag, partner_type, extra_data )
 `;
 
 const filterPhysicalHubs = (rows = []) =>

@@ -26,10 +26,15 @@ vi.mock('../../services/billing/billingPartnerService', async (importOriginal) =
 });
 
 vi.mock('../../components/layout/MasterPageHeader', () => ({
-  default: ({ title, description, rightActions }) => (
+  default: ({ title, description, rightActions, canAdd, onAddClick, addLabel }) => (
     <header>
       <h1>{title}</h1>
       <p>{description}</p>
+      {canAdd && (
+        <button type="button" onClick={onAddClick}>
+          {addLabel || 'Add'}
+        </button>
+      )}
       {rightActions}
     </header>
   ),
@@ -52,7 +57,7 @@ describe('BillingPartnerManagement', () => {
     expect(screen.getByText('Access Restricted')).toBeInTheDocument();
   });
 
-  it('loads and filters partners via BoardViewToggle, Search, and Show Archived BoardFilterPill', async () => {
+  it('loads and filters partners via BoardViewToggle, Search, and Show archived BoardFilterPill', async () => {
     mockListPartners.mockResolvedValue([
       { id: '1', partner_name: 'BluSmart', partner_code: 'BLUSMART', whatsapp_tag: '#BluSmart', partner_type: 'client', is_active: true },
       { id: '2', partner_name: 'BESCOM Power', partner_code: 'BESCOM', whatsapp_tag: '#BESCOM', partner_type: 'vendor', is_active: true },
@@ -81,9 +86,9 @@ describe('BillingPartnerManagement', () => {
     expect(screen.getByText('BESCOM Power')).toBeInTheDocument();
     expect(screen.queryByText('Tata Power')).not.toBeInTheDocument();
 
-    // Reset to All and toggle Show Archived pill (no raw checkbox)
+    // Reset to All and toggle Show archived pill
     fireEvent.click(screen.getByRole('button', { name: 'All' }));
-    const archivedPill = screen.getByRole('button', { name: 'Show Archived' });
+    const archivedPill = screen.getByRole('button', { name: /Show archived/i });
     expect(archivedPill).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(archivedPill);
     expect(archivedPill).toHaveAttribute('aria-pressed', 'true');
@@ -98,9 +103,9 @@ describe('BillingPartnerManagement', () => {
     expect(screen.getByText('BluSmart')).toBeInTheDocument();
   });
 
-  it('creates a partner, updates relationship type via BaseDropdown, and archives a partner', async () => {
+  it('creates a partner via FormModalShell, toggles Count in totals, updates relationship type, and archives quietly', async () => {
     mockListPartners.mockResolvedValue([
-      { id: '1', partner_name: 'BluSmart', partner_code: 'BLUSMART', whatsapp_tag: '#BluSmart', partner_type: 'client', is_active: true },
+      { id: '1', partner_name: 'BluSmart', partner_code: 'BLUSMART', whatsapp_tag: '#BluSmart', partner_type: 'client', extra_data: {}, is_active: true },
     ]);
     mockCreatePartner.mockResolvedValue({
       id: '2',
@@ -108,6 +113,7 @@ describe('BillingPartnerManagement', () => {
       partner_code: 'LITHIUM_URBAN',
       whatsapp_tag: '#LithiumUrban',
       partner_type: 'both',
+      extra_data: {},
       is_active: true,
     });
     mockUpdatePartner
@@ -116,7 +122,8 @@ describe('BillingPartnerManagement', () => {
         partner_name: 'BluSmart',
         partner_code: 'BLUSMART',
         whatsapp_tag: '#BluSmart',
-        partner_type: 'vendor',
+        partner_type: 'client',
+        extra_data: { exclude_from_unit_totals: true },
         is_active: true,
       })
       .mockResolvedValueOnce({
@@ -125,6 +132,16 @@ describe('BillingPartnerManagement', () => {
         partner_code: 'BLUSMART',
         whatsapp_tag: '#BluSmart',
         partner_type: 'vendor',
+        extra_data: { exclude_from_unit_totals: true },
+        is_active: true,
+      })
+      .mockResolvedValueOnce({
+        id: '1',
+        partner_name: 'BluSmart',
+        partner_code: 'BLUSMART',
+        whatsapp_tag: '#BluSmart',
+        partner_type: 'vendor',
+        extra_data: { exclude_from_unit_totals: true },
         is_active: false,
       });
 
@@ -138,12 +155,13 @@ describe('BillingPartnerManagement', () => {
 
     await waitFor(() => expect(screen.getByText('BluSmart')).toBeInTheDocument());
 
-    // Fill Add Partner form using BaseDropdown for Relationship type
+    // Open Add Partner modal via header button and submit
+    fireEvent.click(screen.getByRole('button', { name: 'Add Partner' }));
     fireEvent.change(screen.getByPlaceholderText('e.g. BluSmart Mobility'), { target: { value: 'Lithium Urban' } });
-    fireEvent.click(screen.getByLabelText('Relationship type *'));
+    fireEvent.click(screen.getByLabelText('Relationship type'));
     const formListbox = screen.getByRole('listbox');
     fireEvent.click(within(formListbox).getByText('Both (Client & Vendor)'));
-    fireEvent.click(screen.getByRole('button', { name: '+ Add partner' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add partner' }));
 
     await waitFor(() => expect(screen.getByText('Lithium Urban')).toBeInTheDocument());
     expect(mockCreatePartner).toHaveBeenCalledWith(
@@ -152,28 +170,39 @@ describe('BillingPartnerManagement', () => {
         partner_code: 'LITHIUM_URBAN',
         whatsapp_tag: '#LithiumUrban',
         partner_type: 'both',
+        exclude_from_unit_totals: false,
+      })
+    );
+
+    // Toggle Count in totals switch off for BluSmart
+    const bluSmartRow = screen.getByText('BluSmart').closest('tr');
+    const totalsSwitch = within(bluSmartRow).getByRole('switch', { name: /Count BluSmart in total units/i });
+    expect(totalsSwitch).toBeChecked();
+    fireEvent.click(totalsSwitch);
+    await waitFor(() =>
+      expect(mockUpdatePartner).toHaveBeenCalledWith('1', {
+        extra_data: { exclude_from_unit_totals: true },
       })
     );
 
     // Update BluSmart relationship type via inline BaseDropdown
-    const bluSmartRow = screen.getByText('BluSmart').closest('tr');
     fireEvent.click(within(bluSmartRow).getByRole('button', { expanded: false }));
     const rowListbox = screen.getByRole('listbox');
-    fireEvent.click(within(rowListbox).getByText('Vendor (Payable)'));
+    fireEvent.click(within(rowListbox).getByText('Vendor'));
     await waitFor(() => expect(mockUpdatePartner).toHaveBeenCalledWith('1', { partner_type: 'vendor' }));
 
-    // Archive BluSmart uses quiet danger ghost button (never .halo-button)
+    // Archive BluSmart uses quiet borderless .sys-inline-action (never .halo-button)
     const archiveBtn = within(bluSmartRow).getByRole('button', { name: 'Archive' });
-    expect(archiveBtn).toHaveClass('sys-btn-ghost', 'sys-btn-ghost--danger');
+    expect(archiveBtn).toHaveClass('sys-inline-action');
     expect(archiveBtn).not.toHaveClass('halo-button');
     fireEvent.click(archiveBtn);
     await waitFor(() => expect(mockUpdatePartner).toHaveBeenCalledWith('1', { is_active: false }));
   });
 
-  it('renders read-only Accounts directory when embedded for non-admin Billing users and uses mobile cards on phone', async () => {
+  it('renders read-only Accounts directory when embedded for non-admin Billing users on phone', async () => {
     mockUseLayoutShell.mockReturnValue({ isMobile: true });
     mockListPartners.mockResolvedValue([
-      { id: '1', partner_name: 'BluSmart', partner_code: 'BLUSMART', whatsapp_tag: '#BluSmart', partner_type: 'client', is_active: true },
+      { id: '1', partner_name: 'BluSmart', partner_code: 'BLUSMART', whatsapp_tag: '#BluSmart', partner_type: 'client', extra_data: { exclude_from_unit_totals: true }, is_active: true },
     ]);
 
     render(
@@ -186,8 +215,9 @@ describe('BillingPartnerManagement', () => {
     );
 
     await waitFor(() => expect(screen.getByText('BluSmart')).toBeInTheDocument());
-    expect(screen.getByText('#BluSmart')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '+ Add Partner' })).not.toBeInTheDocument();
+    expect(screen.getByText(/#BluSmart/)).toBeInTheDocument();
+    expect(screen.getByText('Excluded')).toBeInTheDocument();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument();
   });
 });
